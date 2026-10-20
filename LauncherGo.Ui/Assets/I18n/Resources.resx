@@ -1452,4 +1452,10 @@
   <data name="ModStatusDeleteFailedFormat" xml:space="preserve">
     <value>Failed to delete mod(s): {0}</value>
   </data>
+  <data name="DirectorySettingsAutoStartOpenApiOnLaunch" xml:space="preserve">
+    <value>Auto-start Open API on launch</value>
+  </data>
+  <data name="DirectorySettingsAutoStartOpenApiHint" xml:space="preserve">
+    <value>Uses the auto-start server profiles, or the default launch profiles when none are selected, with each profile's saved API port.</value>
+  </data>
 </root>

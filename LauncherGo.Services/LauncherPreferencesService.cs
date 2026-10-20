@@ -107,6 +107,7 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
             AutoStartThirdPartyFrpcOnLaunch = source.AutoStartThirdPartyFrpcOnLaunch,
             AutoStartEasyTierOnLaunch = source.AutoStartEasyTierOnLaunch,
             AutoStartGatewayOnLaunch = source.AutoStartGatewayOnLaunch,
+            AutoStartOpenApiOnLaunch = source.AutoStartOpenApiOnLaunch,
             Robot = NormalizeRobot(source.Robot, qqBotDirectory),
             Frp = NormalizeFrp(source.Frp),
             EasyTier = NormalizeEasyTier(source.EasyTier),

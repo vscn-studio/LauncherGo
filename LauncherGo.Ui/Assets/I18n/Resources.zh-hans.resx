@@ -1452,4 +1452,10 @@
   <data name="ModStatusDeleteFailedFormat" xml:space="preserve">
     <value>删除模组失败：{0}</value>
   </data>
+  <data name="DirectorySettingsAutoStartOpenApiOnLaunch" xml:space="preserve">
+    <value>启动时自动启动开放API</value>
+  </data>
+  <data name="DirectorySettingsAutoStartOpenApiHint" xml:space="preserve">
+    <value>使用下方自启动服务器档案；未选择时使用默认启动档案，并使用各档案保存的 API 端口。</value>
+  </data>
 </root>

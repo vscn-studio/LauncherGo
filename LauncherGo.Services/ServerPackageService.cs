@@ -222,6 +222,23 @@ public sealed partial class ServerPackageService : IServerPackageService
         progress?.Report(1d);
     }
 
+    public Task DeleteServerPackageAsync(
+        string serverDirectory,
+        string fileName,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serverDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        if (fileName.IndexOfAny(['/', '\\']) >= 0 ||
+            fileName != Path.GetFileName(fileName) || !IsServerZipFileName(fileName))
+            throw new ArgumentException("无效的服务端压缩包文件名。", nameof(fileName));
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var root = Path.GetFullPath(serverDirectory.Trim());
+        File.Delete(Path.Combine(root, fileName));
+        return Task.CompletedTask;
+    }
+
     public Task<int> ClearDownloadCacheAsync(
         string serverDirectory,
         CancellationToken cancellationToken = default)

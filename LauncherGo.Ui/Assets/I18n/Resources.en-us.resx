@@ -1452,4 +1452,10 @@
   <data name="AutomationBackupHintText" xml:space="preserve">
     <value>Backs up the active savegame. Online servers use /genbackup, offline servers copy the current vcdbs.</value>
   </data>
+  <data name="DirectorySettingsAutoStartOpenApiOnLaunch" xml:space="preserve">
+    <value>Auto-start Open API on launch</value>
+  </data>
+  <data name="DirectorySettingsAutoStartOpenApiHint" xml:space="preserve">
+    <value>Uses the auto-start server profiles, or the default launch profiles when none are selected, with each profile's saved API port.</value>
+  </data>
 </root>

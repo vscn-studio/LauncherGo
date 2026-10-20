@@ -30,7 +30,6 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IModUpdateService, ModUpdateService>();
         services.AddSingleton<IServerAuthService, ServerAuthService>();
         services.AddSingleton<IServerMapService, ServerMapService>();
-        services.AddSingleton<IVoiceWebService, VoiceWebService>();
         services.AddSingleton<IOpenApiService, OpenApiService>();
         services.AddSingleton<IServerBridgeService, ServerBridgeService>();
         services.AddSingleton<ServerBridgeStateStore>();

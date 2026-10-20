@@ -13,6 +13,11 @@ public interface IServerPackageService
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default);
 
+    Task DeleteServerPackageAsync(
+        string serverDirectory,
+        string fileName,
+        CancellationToken cancellationToken = default);
+
     Task<int> ClearDownloadCacheAsync(
         string serverDirectory,
         CancellationToken cancellationToken = default);

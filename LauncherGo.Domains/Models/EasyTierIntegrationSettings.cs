@@ -8,11 +8,7 @@ public sealed class EasyTierIntegrationSettings
     public const int DefaultGamePort = 42420;
     public const string DefaultRoomPrefix = "MVL";
     public const string DefaultIpv4Address = "10.144.144.1";
-    public const string DefaultPeerNodesText =
-        "tcp://public.easytier.top:11010\n" +
-        "tcp://public2.easytier.cn:54321\n" +
-        "https://etnode.zkitefly.eu.org/node1\n" +
-        "https://etnode.zkitefly.eu.org/node2";
+    public const string DefaultPeerNodesText = "";
 
     /// <summary>
     ///     MVL 分享码使用的房间前缀。

@@ -74,6 +74,7 @@ public static class LauncherPathHelper
             AutoRestartServerAfterCrash = false,
             AutoStartServerProfileId = string.Empty,
             AutoStartGatewayOnLaunch = false,
+            AutoStartOpenApiOnLaunch = false,
             Robot = new RobotIntegrationSettings
             {
                 DatabasePath = Path.Combine(DefaultQqBotDirectory, "vs2qq.db")

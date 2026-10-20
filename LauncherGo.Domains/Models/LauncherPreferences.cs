@@ -75,6 +75,8 @@ public class LauncherPreferences
 
     public bool AutoStartGatewayOnLaunch { get; set; }
 
+    public bool AutoStartOpenApiOnLaunch { get; set; }
+
     public RobotIntegrationSettings Robot { get; set; } = new();
 
     public FrpIntegrationSettings Frp { get; set; } = new();

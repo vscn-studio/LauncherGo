@@ -346,9 +346,7 @@ public partial class LauncherMainWindow : Window
     private readonly ObservableCollection<GatewayBackendRuntimeItem> _gatewayBackendRuntimeItems = [];
     private readonly ObservableCollection<InstanceProfile> _serverMapProfileItems = [];
     private readonly ObservableCollection<ProfileConfigListItem> _serverMapConfigItems = [];
-    private readonly ObservableCollection<VoiceConfigListItem> _voiceConfigItems = [];
     private readonly ObservableCollection<OpenApiProfileItem> _openApiProfileItems = [];
-    private readonly IVoiceWebService _voiceWebService;
     private readonly HashSet<GatewayBackendStatisticsWindow> _gatewayStatisticsWindows = [];
     private readonly ObservableCollection<DashboardServerItem> _dashboardServerItems = [];
     private readonly ObservableCollection<DashboardPlayerItem> _dashboardOnlinePlayerItems = [];
@@ -418,11 +416,8 @@ public partial class LauncherMainWindow : Window
     private bool _isRefreshingAuth;
     private bool _isRefreshingServerBridge;
     private bool _isRefreshingServerMap;
-    private bool _isRefreshingVoice;
     private bool _isMaintainingServerMap;
     private string _editingServerMapProfileId = string.Empty;
-    private string _editingVoiceProfileId = string.Empty;
-    private bool _isTogglingVoice;
     private bool _toastPointerOver;
     private string _editingConfigProfileId = string.Empty;
     private string _pendingConfigLoadProfileId = string.Empty;
@@ -493,8 +488,7 @@ public partial class LauncherMainWindow : Window
         IOpenApiService openApiService,
         ILauncherUpdateService launcherUpdateService,
         ILogger<LauncherMainWindow>? logger = null,
-        ILocalizationService? localizationService = null,
-        IVoiceWebService? voiceWebService = null)
+        ILocalizationService? localizationService = null)
     {
         _preferencesService = preferencesService;
         _serverPackageService = serverPackageService;
@@ -516,7 +510,6 @@ public partial class LauncherMainWindow : Window
         _modUpdateService = modUpdateService;
         _serverAuthService = serverAuthService;
         _serverMapService = serverMapService;
-        _voiceWebService = voiceWebService ?? ServiceLocator.GetRequiredService<IVoiceWebService>();
         _serverBridgeService = serverBridgeService;
         _openApiService = openApiService;
         _launcherUpdateService = launcherUpdateService;
@@ -731,6 +724,31 @@ public partial class LauncherMainWindow : Window
         if (preferences.AutoStartServerOnLaunch)
         {
             await StartConfiguredServerAsync(preferences);
+        }
+
+        if (preferences.AutoStartOpenApiOnLaunch)
+        {
+            var profileIds = SplitProfileIds(preferences.AutoStartServerProfileIds, preferences.AutoStartServerProfileId);
+            if (profileIds.Count == 0)
+                profileIds = SplitProfileIds(preferences.DefaultLaunchProfileIds, preferences.DefaultLaunchProfileId);
+
+            foreach (var profileId in profileIds)
+            {
+                if (_profileService.GetProfileById(profileId) is not { } profile)
+                    continue;
+
+                try
+                {
+                    await _openApiService.StartAsync(profile, _openApiService.GetPort(profile));
+                }
+                catch (Exception ex)
+                {
+                    AppendConsoleLine(T(
+                        $"[system] 档案 {profile.Name} 的开放 API 自启动失败：{GetExceptionMessage(ex)}",
+                        $"[system] Open API auto-start failed for {profile.Name}: {GetExceptionMessage(ex)}"));
+                }
+            }
+            RefreshOpenApiProfiles();
         }
 
         // ServerBridge is hosted by each local server profile; there is no launcher-level HTTP listener.
@@ -1175,6 +1193,8 @@ public partial class LauncherMainWindow : Window
         SettingsAutoStartThirdPartyFrpcLabelTextBlock.Text = T("启动时自动开启第三方内网穿透", "Auto-start third-party FRPC on launch");
         SettingsAutoStartEasyTierLabelTextBlock.Text = T("启动时自动开启 EasyTier", "Auto-start EasyTier on launch");
         SettingsAutoStartGatewayLabelTextBlock.Text = T("启动时自动启动网关", "Auto-start Gateway on launch");
+        SettingsAutoStartOpenApiLabelTextBlock.Text = _localizationService["DirectorySettingsAutoStartOpenApiOnLaunch"];
+        ToolTip.SetTip(SettingsAutoStartOpenApiCheckBox, _localizationService["DirectorySettingsAutoStartOpenApiHint"]);
     }
 
     private void InitializeNetworkSettingsStaticTexts()
@@ -3493,7 +3513,6 @@ public partial class LauncherMainWindow : Window
     private void RebuildDownloadVersionItems()
     {
         var preferences = _preferencesService.Load();
-        var installedVersions = _profileService.GetInstalledVersions().ToHashSet(StringComparer.OrdinalIgnoreCase);
         _downloadVersionItems.Clear();
         var searchKeyword = DownloadVersionSearchTextBox.Text?.Trim() ?? string.Empty;
         foreach (var entry in _catalogEntries)
@@ -3504,7 +3523,7 @@ public partial class LauncherMainWindow : Window
                 continue;
             }
 
-            var isDownloaded = IsCatalogEntryDownloaded(entry, preferences.ServerDirectory, installedVersions);
+            var isDownloaded = File.Exists(Path.Combine(preferences.ServerDirectory, entry.FileName));
             _downloadVersionItems.Add(new DownloadVersionListItem(
                 entry,
                 entry.Version,
@@ -3714,7 +3733,6 @@ public partial class LauncherMainWindow : Window
         ConnectionGatewayPanel.IsVisible = tab == ConnectionTab.Gateway;
         ConnectionOpenApiPanel.IsVisible = tab == ConnectionTab.OpenApi;
         ConnectionAuthPanel.IsVisible = tab == ConnectionTab.Auth;
-        ConnectionVoicePanel.IsVisible = tab == ConnectionTab.Voice;
         RefreshSidebarSelection();
         RefreshConnectionSettingsEditor();
         RefreshConnectionRuntimeStatus();
@@ -3733,10 +3751,6 @@ public partial class LauncherMainWindow : Window
             _ = RefreshGatewayStatusAsync();
         }
 
-        if (tab == ConnectionTab.Voice)
-        {
-            RefreshVoiceProfiles();
-        }
         if (tab == ConnectionTab.OpenApi)
         {
             RefreshOpenApiProfiles();
@@ -3764,7 +3778,6 @@ public partial class LauncherMainWindow : Window
         SetSelectedClass(ConnectionEasyTierTabButton, !_logsNavSelected && _selectedTab == MainTab.Connection && _selectedConnectionTab == ConnectionTab.EasyTier);
         SetSelectedClass(ConnectionGatewayTabButton, !_logsNavSelected && _selectedTab == MainTab.Connection && _selectedConnectionTab == ConnectionTab.Gateway);
         SetSelectedClass(ConnectionRobotTabButton, !_logsNavSelected && _selectedTab == MainTab.Connection && _selectedConnectionTab == ConnectionTab.Robot);
-        SetSelectedClass(ConnectionVoiceTabButton, !_logsNavSelected && _selectedTab == MainTab.Connection && _selectedConnectionTab == ConnectionTab.Voice);
         SetSelectedClass(ServerMapTabButton, !_logsNavSelected && _selectedTab == MainTab.InstanceManage && _selectedInstanceManageTab == InstanceManageTab.ServerMap);
         SetSelectedClass(ServerSettingsTabButton, !_logsNavSelected && _selectedTab == MainTab.Settings && _selectedSettingsTab == SettingsTab.Server);
         SetSelectedClass(AppearanceSettingsTabButton, !_logsNavSelected && _selectedTab == MainTab.Settings && _selectedSettingsTab == SettingsTab.Appearance);
@@ -3794,6 +3807,7 @@ public partial class LauncherMainWindow : Window
                      SettingsAutoStartThirdPartyFrpcCheckBox,
                      SettingsAutoStartEasyTierCheckBox,
                      SettingsAutoStartGatewayCheckBox,
+                     SettingsAutoStartOpenApiCheckBox,
                      SettingsSaveCompressionEnabledCheckBox,
                      SettingsSaveCompressionDeleteSourceCheckBox
                  })
@@ -4050,6 +4064,7 @@ public partial class LauncherMainWindow : Window
             SettingsAutoStartThirdPartyFrpcCheckBox.IsChecked = preferences.AutoStartThirdPartyFrpcOnLaunch;
             SettingsAutoStartEasyTierCheckBox.IsChecked = preferences.AutoStartEasyTierOnLaunch;
             SettingsAutoStartGatewayCheckBox.IsChecked = preferences.AutoStartGatewayOnLaunch;
+            SettingsAutoStartOpenApiCheckBox.IsChecked = preferences.AutoStartOpenApiOnLaunch;
             SettingsAutoStartServerProfileComboBox.ItemsSource = profiles;
             var autoStartIds = SplitProfileIds(preferences.AutoStartServerProfileIds, preferences.AutoStartServerProfileId);
             SettingsAutoStartServerProfileComboBox.SelectedItem = profiles.FirstOrDefault(profile =>
@@ -4094,6 +4109,7 @@ public partial class LauncherMainWindow : Window
         preferences.AutoStartThirdPartyFrpcOnLaunch = SettingsAutoStartThirdPartyFrpcCheckBox.IsChecked == true;
         preferences.AutoStartEasyTierOnLaunch = SettingsAutoStartEasyTierCheckBox.IsChecked == true;
         preferences.AutoStartGatewayOnLaunch = SettingsAutoStartGatewayCheckBox.IsChecked == true;
+        preferences.AutoStartOpenApiOnLaunch = SettingsAutoStartOpenApiCheckBox.IsChecked == true;
         _preferencesService.Save(preferences);
         RefreshConsoleLogFilterSnapshot(preferences.ConsoleLogFilters);
         RefreshQuickCommandItems(preferences.QuickCommands);
@@ -4196,24 +4212,6 @@ public partial class LauncherMainWindow : Window
                 ? "项目介绍内容无法显示。"
                 : "The project introduction could not be displayed.");
         }
-    }
-
-    private bool IsCatalogEntryDownloaded(
-        ServerDownloadEntry entry,
-        string serverDirectory,
-        IReadOnlySet<string> installedVersions)
-    {
-        if (installedVersions.Contains(entry.Version))
-        {
-            return true;
-        }
-
-        if (!File.Exists(Path.Combine(serverDirectory, entry.FileName)))
-        {
-            return false;
-        }
-
-        return true;
     }
 
     private void SetAboutFallbackText(string text)
@@ -7231,211 +7229,6 @@ public partial class LauncherMainWindow : Window
     {
         SelectTab(MainTab.Connection);
         SelectConnectionTab(ConnectionTab.Gateway);
-    }
-
-    private void OnConnectionVoiceTabClick(object? sender, RoutedEventArgs e)
-    {
-        SelectTab(MainTab.Connection);
-        SelectConnectionTab(ConnectionTab.Voice);
-    }
-
-    private VoiceSettings CollectVoiceSettings() => new()
-    {
-        Enabled = VoiceEnabledCheckBox.IsChecked == true,
-        ListenAddress = VoiceListenAddressTextBox.Text?.Trim() ?? "127.0.0.1",
-        ListenPort = (int?)VoiceListenPortNumericUpDown.Value ?? 5082,
-        BackendPort = (int?)VoiceBackendPortNumericUpDown.Value ?? 15082,
-        UseHttps = VoiceHttpsCheckBox.IsChecked == true,
-        CertificatePath = VoiceCertificateTextBox.Text?.Trim() ?? "",
-        PrivateKeyPath = VoicePrivateKeyTextBox.Text?.Trim() ?? "",
-        PublicUrl = VoicePublicUrlTextBox.Text?.Trim() ?? ""
-    };
-
-    private void RefreshVoiceProfiles()
-    {
-        if (_isRefreshingVoice || _isTogglingVoice) return;
-        _isRefreshingVoice = true;
-        try
-        {
-            RefreshVoiceConfigItems();
-            if (VoiceEditorPanel.IsVisible)
-            {
-                if (_profileService.GetProfileById(_editingVoiceProfileId) is { } profile) LoadVoiceEditor(profile);
-                else ShowVoiceList();
-            }
-            VoiceStatusTextBlock.Text = T("每个档案独立启停语音网页。网页服务与游戏服务器分别运行。", "Each profile has an independent voice web service, separate from the game server.");
-        }
-        catch (Exception ex) { VoiceStatusTextBlock.Text = ex.Message; }
-        finally { _isRefreshingVoice = false; }
-    }
-
-    private void RefreshVoiceConfigItems()
-    {
-        _voiceConfigItems.Clear();
-        foreach (var profile in _profileService.GetProfiles().OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
-        {
-            try
-            {
-                var status = _voiceWebService.GetStatus(profile);
-                var item = VoiceConfigListItem.FromProfile(profile, status.Url, status.IsRunning);
-                item.StatusText = status.Error.Length > 0 ? T("网页异常", "Web error") : status.IsRunning ? T("网页运行中", "Web running") : T("网页未启动", "Web stopped");
-                _voiceConfigItems.Add(item);
-            }
-            catch (Exception)
-            {
-                var item = VoiceConfigListItem.FromProfile(profile, "", false);
-                item.StatusText = T("配置错误", "Invalid configuration");
-                _voiceConfigItems.Add(item);
-            }
-        }
-        VoiceConfigItemsControl.ItemsSource = _voiceConfigItems;
-    }
-
-    private void ShowVoiceList()
-    {
-        if (_isTogglingVoice) return;
-        _editingVoiceProfileId = string.Empty;
-        VoiceListPanel.IsVisible = true;
-        VoiceEditorPanel.IsVisible = false;
-        VoiceClearButton.IsVisible = true;
-        VoiceBackButton.IsVisible = false;
-        VoiceSaveButton.IsVisible = false;
-        VoiceToggleButton.IsVisible = false;
-        VoiceOpenWebButton.IsVisible = false;
-        RefreshVoiceConfigItems();
-    }
-
-    private void LoadVoiceEditor(InstanceProfile profile)
-    {
-        try
-        {
-            var settings = _voiceWebService.LoadSettings(profile);
-            VoiceEnabledCheckBox.IsChecked = settings.Enabled;
-            VoiceHttpsCheckBox.IsChecked = settings.UseHttps;
-            VoiceListenAddressTextBox.Text = settings.ListenAddress;
-            VoiceListenPortNumericUpDown.Value = settings.ListenPort;
-            VoiceBackendPortNumericUpDown.Value = settings.BackendPort;
-            VoiceCertificateTextBox.Text = settings.CertificatePath;
-            VoicePrivateKeyTextBox.Text = settings.PrivateKeyPath;
-            VoicePublicUrlTextBox.Text = settings.PublicUrl;
-            RefreshVoiceRuntime(profile);
-        }
-        catch (Exception ex) { VoiceStatusTextBlock.Text = ex.Message; }
-    }
-
-    private void RefreshVoiceRuntime(InstanceProfile profile)
-    {
-        var status = _voiceWebService.GetStatus(profile);
-        VoiceToggleButton.Content = status.IsRunning ? T("停止语音网页", "Stop voice web") : T("启动语音网页", "Start voice web");
-        VoiceOpenWebButton.IsEnabled = status.IsRunning && status.Error.Length == 0;
-        if (status.Error.Length > 0) VoiceStatusTextBlock.Text = status.Error;
-    }
-
-    private void OnVoiceEditConfigClick(object? sender, RoutedEventArgs e)
-    {
-        if (_isTogglingVoice) return;
-        if (sender is Button { Tag: VoiceConfigListItem item } && _profileService.GetProfileById(item.ProfileId) is { } profile)
-        {
-            _editingVoiceProfileId = profile.Id;
-            VoiceListPanel.IsVisible = false; VoiceEditorPanel.IsVisible = true;
-            VoiceClearButton.IsVisible = false; VoiceBackButton.IsVisible = true; VoiceSaveButton.IsVisible = true;
-            VoiceToggleButton.IsVisible = true; VoiceOpenWebButton.IsVisible = true;
-            VoiceStatusTextBlock.Text = T($"当前档案：{profile.Name}", $"Profile: {profile.Name}");
-            LoadVoiceEditor(profile);
-        }
-    }
-
-    private void OnVoiceBackClick(object? sender, RoutedEventArgs e) => ShowVoiceList();
-    private void OnVoiceRefreshClick(object? sender, RoutedEventArgs e) => RefreshVoiceProfiles();
-
-    private void OnVoiceSaveClick(object? sender, RoutedEventArgs e)
-    {
-        if (_isTogglingVoice || _profileService.GetProfileById(_editingVoiceProfileId) is not { } profile) return;
-        try
-        {
-            _voiceWebService.SaveSettings(profile, CollectVoiceSettings());
-            LoadVoiceEditor(profile); RefreshVoiceConfigItems();
-            VoiceStatusTextBlock.Text = T("已保存。网页配置在下次启动网页时生效；修改模组接入端口后需手动重启游戏服务器。", "Saved. Restart the web service to apply web settings; restart the game server manually only when the mod port changes.");
-        }
-        catch (Exception ex) { VoiceStatusTextBlock.Text = T($"保存失败：{ex.Message}", $"Save failed: {ex.Message}"); }
-    }
-
-    private async void OnVoiceToggleClick(object? sender, RoutedEventArgs e)
-    {
-        if (_isTogglingVoice || _profileService.GetProfileById(_editingVoiceProfileId) is not { } profile) return;
-        _isTogglingVoice = true;
-        VoiceStatusTextBlock.Text = string.Empty;
-        VoiceToggleButton.IsEnabled = VoiceSaveButton.IsEnabled = VoiceBackButton.IsEnabled = VoiceRefreshButton.IsEnabled = false;
-        try
-        {
-            if (_voiceWebService.GetStatus(profile).IsRunning) await _voiceWebService.StopAsync(profile);
-            else
-            {
-                _voiceWebService.SaveSettings(profile, CollectVoiceSettings());
-                await _voiceWebService.StartAsync(profile);
-            }
-            RefreshVoiceRuntime(profile);
-            RefreshVoiceConfigItems();
-        }
-        catch (Exception ex) { VoiceStatusTextBlock.Text = T($"网页操作失败：{ex.Message}", $"Web operation failed: {ex.Message}"); }
-        finally
-        {
-            _isTogglingVoice = false;
-            VoiceToggleButton.IsEnabled = VoiceSaveButton.IsEnabled = VoiceBackButton.IsEnabled = VoiceRefreshButton.IsEnabled = true;
-        }
-    }
-
-    private async void OnVoiceClearClick(object? sender, RoutedEventArgs e)
-    {
-        if (_isTogglingVoice) return;
-        _isTogglingVoice = true;
-        VoiceClearButton.IsEnabled = false;
-        try
-        {
-            foreach (var item in _voiceConfigItems.Where(i => i.IsSelected).ToArray())
-                if (_profileService.GetProfileById(item.ProfileId) is { } profile)
-                {
-                    await _voiceWebService.StopAsync(profile);
-                    var previous = _voiceWebService.LoadSettings(profile);
-                    _voiceWebService.SaveSettings(profile, new VoiceSettings { Enabled = false, ListenPort = previous.ListenPort, BackendPort = previous.BackendPort });
-                }
-            RefreshVoiceConfigItems();
-        }
-        catch (Exception ex) { VoiceStatusTextBlock.Text = ex.Message; }
-        finally { _isTogglingVoice = false; VoiceClearButton.IsEnabled = true; }
-    }
-
-    private void OnVoiceOpenWebClick(object? sender, RoutedEventArgs e)
-    {
-        if (_profileService.GetProfileById(_editingVoiceProfileId) is not { } profile) return;
-        try
-        {
-            var status = _voiceWebService.GetStatus(profile);
-            if (!status.IsRunning || status.Error.Length > 0) { VoiceStatusTextBlock.Text = T("请先启动语音网页。", "Start the voice web service first."); return; }
-            Process.Start(new ProcessStartInfo(status.Url) { UseShellExecute = true });
-        }
-        catch (Exception ex) { VoiceStatusTextBlock.Text = ex.Message; }
-    }
-
-    private async void OnVoiceCopyUrlClick(object? sender, RoutedEventArgs e)
-    {
-        if (_profileService.GetProfileById(_editingVoiceProfileId) is not { } profile) return;
-        try { await CopyVoiceTextAsync(_voiceWebService.GetStatus(profile).Url, "语音网页地址"); }
-        catch (Exception ex) { VoiceStatusTextBlock.Text = ex.Message; }
-    }
-    private async Task CopyVoiceTextAsync(string? value, string name)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            VoiceStatusTextBlock.Text = T($"没有可复制的{name}。", $"There is no {name} to copy.");
-            return;
-        }
-        try
-        {
-            await TopLevel.GetTopLevel(this)!.Clipboard!.SetTextAsync(value);
-            VoiceStatusTextBlock.Text = T($"{name}已复制。", $"{name} copied.");
-        }
-        catch (Exception ex) { VoiceStatusTextBlock.Text = T($"复制失败：{ex.Message}", $"Copy failed: {ex.Message}"); }
     }
 
     private async void OnGatewaySaveClick(object? sender, RoutedEventArgs e)
@@ -11843,6 +11636,30 @@ public partial class LauncherMainWindow : Window
         }
     }
 
+    private async void OnDeleteDownloadVersionClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: DownloadVersionListItem item } || !item.IsDownloaded)
+            return;
+
+        try
+        {
+            DownloadVersionsListBox.IsEnabled = false;
+            var preferences = _preferencesService.Load();
+            await _serverPackageService.DeleteServerPackageAsync(preferences.ServerDirectory, item.Entry.FileName);
+            RefreshProfiles();
+            RebuildDownloadVersionItems();
+            SetDownloadStatus(T($"已删除下载包：{item.Entry.Version}", $"Deleted downloaded package: {item.Entry.Version}"));
+        }
+        catch (Exception ex)
+        {
+            SetDownloadStatus(T($"删除失败：{ex.Message}", $"Delete failed: {ex.Message}"));
+        }
+        finally
+        {
+            DownloadVersionsListBox.IsEnabled = true;
+        }
+    }
+
     private async Task DownloadCatalogEntryAsync(ServerDownloadEntry entry, string serverDirectory)
     {
         foreach (var current in new[] { entry })
@@ -12223,8 +12040,7 @@ public partial class LauncherMainWindow : Window
         Gateway,
         Auth,
         OpenApi,
-        ServerMap,
-        Voice
+        ServerMap
     }
 
     private enum ConnectionProcessKind
@@ -12536,33 +12352,6 @@ public partial class LauncherMainWindow : Window
         public string DownloadedText { get; } = downloadedText;
 
         public string ActionText { get; } = actionText;
-    }
-
-    public sealed class VoiceConfigListItem : INotifyPropertyChanged
-    {
-        private bool _isSelected;
-        public string ProfileId { get; init; } = string.Empty;
-        public string ProfileName { get; init; } = string.Empty;
-        public string Url { get; init; } = string.Empty;
-        private string _statusText = string.Empty;
-        public string StatusText
-        {
-            get => _statusText;
-            set { if (_statusText == value) return; _statusText = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText))); }
-        }
-        public bool IsSelected
-        {
-            get => _isSelected;
-            set { if (_isSelected == value) return; _isSelected = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected))); }
-        }
-        public event PropertyChangedEventHandler? PropertyChanged;
-        public static VoiceConfigListItem FromProfile(InstanceProfile profile, string url, bool running) => new()
-        {
-            ProfileId = profile.Id,
-            ProfileName = profile.Name,
-            Url = url,
-            StatusText = running ? "运行中" : "未运行"
-        };
     }
 
     public sealed class ProfileConfigListItem : INotifyPropertyChanged
