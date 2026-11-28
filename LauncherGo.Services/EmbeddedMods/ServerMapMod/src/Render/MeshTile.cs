@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-using System.IO.Compression;
 using ServerMap.Util;
 using ServerMap.World;
 using Vintagestory.API.Client;
@@ -29,6 +27,7 @@ public sealed class MeshTile
         public readonly List<byte> Lights = [];
         public readonly List<float> Uvs = [];
         public readonly List<int> Indices = [];
+        public readonly List<ushort> Columns = [];
         public bool Empty => Vertices.Count == 0 || Indices.Count == 0;
     }
 
@@ -78,6 +77,8 @@ public sealed class MeshTile
     private readonly MaterialCatalog materials;
     private readonly int scanAboveTerrain;
     private readonly DoorStateCache doorStates;
+    private readonly bool includeInternalFaces;
+    private readonly bool surfaceBand;
 
     // MeshTile uses its own face order so it can keep the captured material
     // arrays compact: west, east, down, up, north, south.  The bit values in
@@ -91,7 +92,7 @@ public sealed class MeshTile
     private static readonly int[] OppositeFace = [1, 0, 3, 2, 5, 4];
 
     public MeshTile(WorldDatabaseReader reader, string root, int mapSizeY, MaterialCatalog materials, int scanAboveTerrain,
-        DoorStateCache doorStates)
+        DoorStateCache doorStates, string geometryMode = "surface")
     {
         this.reader = reader;
         this.root = root;
@@ -99,15 +100,21 @@ public sealed class MeshTile
         this.materials = materials;
         this.scanAboveTerrain = scanAboveTerrain;
         this.doorStates = doorStates;
+        includeInternalFaces = string.Equals(geometryMode, "solid", StringComparison.OrdinalIgnoreCase);
+        surfaceBand = string.Equals(geometryMode, "slice", StringComparison.OrdinalIgnoreCase);
     }
 
-    public bool Render(ChunkKey tile, int tileSize, int lod, bool surfaceOnly, int minY)
+    public SceneMesh? Extract(ChunkKey tile, SceneObjectCache? objects = null)
     {
+        const int tileSize = 32; var lod = 1; var surfaceOnly = surfaceBand; var minY = tile.Y * 32;
+        var maxY = Math.Min(mapSizeY - 1, minY + 31);
         // ServerMap exports the real voxel grid.  Coarser values skip source
         // blocks and stretch the survivors over multiple cells, which loses
         // geometry and cannot be repaired by browser-side filtering.
         lod = 1;
         MeshBuffer[] layers = [new(), new(), new(), new()];
+        var objectLayers = new List<SceneLayer>();
+        var missingObjects = new List<string>();
         var minWorldX = tile.X * tileSize;
         var minWorldZ = tile.Z * tileSize;
         var maxWorldX = (tile.X + 1) * tileSize - lod;
@@ -136,7 +143,7 @@ public sealed class MeshTile
             // column blocks this tile.
             if (cx >= tileMinChunkX && cx <= tileMaxChunkX
                 && cz >= tileMinChunkZ && cz <= tileMaxChunkZ
-                && map.CurrentIncompletePass < EnumWorldGenPass.Done) return false;
+                && map.CurrentIncompletePass < EnumWorldGenPass.Done) return null;
             var terrainMin = map.WorldGenTerrainHeightMap?.Min(value => (int)value) ?? 0;
             var terrainMax = map.WorldGenTerrainHeightMap?.Max(value => (int)value) ?? 0;
             var rainMax = map.RainHeightMap?.Max(value => (int)value) ?? terrainMax;
@@ -152,7 +159,11 @@ public sealed class MeshTile
         // A region can contain unexplored mapchunk coordinates at its edges.
         // Do not ask the server to generate those columns: an empty tile is
         // not useful and the peek callback can block a render worker for 45s.
-        if (!mapChunks.Values.Any(map => map != null)) return false;
+        if (!mapChunks.Values.Any(map => map != null)) return null;
+        // A missing source row is not proof of an empty chunk.
+        if (!reader.ChunkYs(tile.X, tile.Z).Contains(tile.Y)) return null;
+        snapshotMinY = Math.Max(0, minY - 1);
+        snapshotMaxY = Math.Min(mapSizeY - 1, maxY + 1);
 
         snapshotMinY = Math.Clamp(snapshotMinY, 0, mapSizeY - 1);
         snapshotMaxY = Math.Clamp(Math.Max(snapshotMinY, snapshotMaxY), 0, mapSizeY - 1);
@@ -186,19 +197,42 @@ public sealed class MeshTile
                 var columnIndex = lz * 32 + lx;
                 var terrain = Math.Clamp(map.WorldGenTerrainHeightMap?[columnIndex] ?? 0, 0, mapSizeY - 1);
                 var rain = Math.Clamp(map.RainHeightMap?[columnIndex] ?? terrain, 0, mapSizeY - 1);
-                var floor = surfaceOnly ? Math.Max(minY, terrain - 2) : minY;
+                var floor = minY;
                 var ceiling = surfaceOnly
                     ? Math.Min(mapSizeY - 1, Math.Max(terrain, rain) + scanAboveTerrain)
-                    : mapSizeY - 1;
+                    : maxY;
                 if (ceiling < floor) continue;
 
                 for (var y = floor; y <= ceiling; y++)
                 for (var sourceLayer = 0; sourceLayer < 2; sourceLayer++)
                 {
+                    var starts = layers.Select(layer => layer.Indices.Count / 3).ToArray();
+                    try
+                    {
                     var id = sourceLayer == 0 ? Read(chunks, cx, cz, lx, y, lz) : ReadFluid(chunks, cx, cz, lx, y, lz);
                     if (id == 0) continue;
                     var info = materials.Get(id);
+                    if (sourceLayer == 0 && objects != null && chunks.TryGetValue((cx,y>>5,cz),out var ownerChunk) && ownerChunk != null
+                        && ownerChunk.BlockEntities.TryGetValue(new BlockPos(wx,y,wz),out var ownerEntity)
+                        && !info.IsMicroBlock && !info.IsDynamicShape
+                        && (ownerEntity is BlockEntityGroundStorage or BlockEntityGenericTypedContainer
+                            || info.SourceBlock?.Code?.Domain is not (null or "game" or "survival")))
+                    {
+                        var model = objects.Get(ownerEntity,info.Code,materials.Fingerprint);
+                        if (model != null)
+                        {
+                            var light = SampleBlockLight(chunks,wx,y,wz,1);
+                            objectLayers.AddRange(SceneObjectCache.Layers(model,lx,y-tile.Y*32,lz,ToByte(light.R),ToByte(light.G),ToByte(light.B),ToByte(light.Sky)));
+                            continue;
+                        }
+                        // Do not silently represent an unknown block entity as a normal block.
+                        if (missingObjects.Count < 32) missingObjects.Add($"{info.Code}@{wx},{y},{wz}");
+                        var missing = layers[0];
+                        AddCuboid(missing,wx,y,wz,wx+1,y+1,wz+1,materials.MissingMaterial,0,0,0,0,0,0,chunks,wx,y,wz,1);
+                        continue;
+                    }
                     if (info.Geometry == BlockGeometryKind.Empty) continue;
+                    if (missingObjects.Count < 32 && !info.IsMicroBlock && !info.IsDynamicShape && materials.HasMissingAsset(info)) missingObjects.Add($"material:{info.Code}");
                     var mesh = layers[(int)info.Layer];
                     var topSoilOverlayMesh = info.HasTopSoilOverlay
                         ? layers[(int)MeshMaterialLayer.Cutout]
@@ -207,6 +241,11 @@ public sealed class MeshTile
 
                     if (info.Geometry == BlockGeometryKind.Cross)
                     {
+                        // An unavailable cutout texture has no coverage mask.
+                        // Rendering its opaque audit tile creates black sheets
+                        // across the ground. Keep the chunk waiting for assets
+                        // and add vegetation only when its texture is available.
+                        if (materials.HasMissingAsset(info)) continue;
                         AddCross(mesh, wx, y, wz, lod, info, SampleBlockLight(chunks, wx, y, wz, lod));
                         continue;
                     }
@@ -301,30 +340,26 @@ public sealed class MeshTile
                             west, east, bottom, top, north, south, chunks, wx, y, wz, lod,
                             overlayMesh: topSoilOverlayMesh, overlayFaceTiles: info.TopSoilOverlayTiles);
                     }
+                    }
+                    finally
+                    {
+                        for (var layerIndex = 0; layerIndex < layers.Length; layerIndex++)
+                            for (var triangle = starts[layerIndex]; triangle < layers[layerIndex].Indices.Count / 3; triangle++)
+                                layers[layerIndex].Columns.Add((ushort)(lx + lz * 32));
+                    }
                 }
             }
 
-            // A partially available column can legitimately produce no
-            // geometry (for example while its saved chunk rows are still
-            // missing). Do not replace a previously valid tile with an empty
-            // SMESH file; on the first render simply leave the tile absent so
-            // the web client keeps its existing neighbours and retries later.
-            if (layers.All(layer => layer.Empty)) return false;
-
-            var path = Path.Combine(root, "3d", lod.ToString(), $"{tile.X}_{tile.Z}.smesh");
-            AtomicFile.Replace(path, temp =>
+            var output = layers.Select(layer =>
             {
-                using var stream = File.Create(temp);
-                stream.Write("SMESH6"u8);
-                using var compressed = new GZipStream(stream, CompressionLevel.SmallestSize, leaveOpen: true);
-                compressed.WriteByte((byte)layers.Length);
-                for (var layer = 0; layer < layers.Length; layer++)
+                var positions = layer.Vertices.ToArray();
+                for (var i = 0; i < positions.Length; i += 3)
                 {
-                    compressed.WriteByte((byte)layer);
-                    WriteLayer(compressed, layers[layer]);
+                    positions[i] -= tile.X * 32; positions[i + 1] -= tile.Y * 32; positions[i + 2] -= tile.Z * 32;
                 }
-            });
-            return true;
+                return new SceneLayer(positions, layer.Uvs.ToArray(), layer.Lights.ToArray(), layer.Indices.ToArray(), layer.Columns.ToArray());
+            }).ToArray();
+            return new SceneMesh(tile.X, tile.Y, tile.Z, materials.Fingerprint, output.Concat(objectLayers).ToArray(),missingObjects.ToArray());
         }
         finally
         {
@@ -1446,7 +1481,7 @@ public sealed class MeshTile
                 var shapeTiles = IsNamedRoof(material)
                     ? string.Join(",", Enumerable.Range(0, 6).Select(face =>
                         ResolveMicroShapeTile(material, new MicroCuboid(x0, y0, z0, x1, y1, z1,
-                            material.Id, material, false), face, material.FaceTiles[face])))
+                            material.Id, material, false), face, material.FaceTiles![face])))
                     : "<none>";
                 reader.LogNotification(
                     "ServerMap microblock material: pos={0},{1},{2}; name={3}; index={4}; source={5}; resolved={6}; material={7}; resolution={8}; bounds={9},{10},{11}-{12},{13},{14}; rotation={15}; faces={16}; shapeFaces={17}; blockIds=[{18}]",
@@ -1455,7 +1490,7 @@ public sealed class MeshTile
                     material.Id > 0 ? $"{material.Id}:{material.Code}" : "<missing>", resolution,
                     x0, y0, z0, x1, y1, z1, materialRotation, faceTiles, shapeTiles, ids);
             }
-            if (materialId > 0 && (material.Id == MaterialCatalog.MissingBlockId || material.FaceTiles.All(tile => tile == MaterialCatalog.MissingBlockId)))
+            if (materialId > 0 && (material.Id == MaterialCatalog.MissingBlockId || material.FaceTiles!.All(tile => tile == MaterialCatalog.MissingBlockId)))
             {
                 var key = $"{materialId}:{materials.Get(materialId).Code}";
                 if (microDiagnostics.Add(key))
@@ -2193,12 +2228,12 @@ public sealed class MeshTile
             x1,y1,z1, x2,y1,z1, x2,y2,z1, x1,y2,z1,
             x1,y1,z2, x2,y1,z2, x2,y2,z2, x1,y2,z2
         ];
-        if (!materials.HidesFace(info, 4, north, 5)) EmitFace(4, FaceTile(info, overrideFaceTiles, 4), 0, 3, 2, 1);
-        if (!materials.HidesFace(info, 5, south, 4)) EmitFace(5, FaceTile(info, overrideFaceTiles, 5), 5, 6, 7, 4);
-        if (!materials.HidesFace(info, 0, west, 1)) EmitFace(0, FaceTile(info, overrideFaceTiles, 0), 4, 7, 3, 0);
-        if (!materials.HidesFace(info, 1, east, 0)) EmitFace(1, FaceTile(info, overrideFaceTiles, 1), 1, 2, 6, 5);
-        if (!materials.HidesFace(info, 3, top, 2)) EmitFace(3, FaceTile(info, overrideFaceTiles, 3), 6, 2, 3, 7);
-        if (!materials.HidesFace(info, 2, bottom, 3)) EmitFace(2, FaceTile(info, overrideFaceTiles, 2), 4, 0, 1, 5);
+        if (!HidesFace(info, 4, north, 5)) EmitFace(4, FaceTile(info, overrideFaceTiles, 4), 0, 3, 2, 1);
+        if (!HidesFace(info, 5, south, 4)) EmitFace(5, FaceTile(info, overrideFaceTiles, 5), 5, 6, 7, 4);
+        if (!HidesFace(info, 0, west, 1)) EmitFace(0, FaceTile(info, overrideFaceTiles, 0), 4, 7, 3, 0);
+        if (!HidesFace(info, 1, east, 0)) EmitFace(1, FaceTile(info, overrideFaceTiles, 1), 1, 2, 6, 5);
+        if (!HidesFace(info, 3, top, 2)) EmitFace(3, FaceTile(info, overrideFaceTiles, 3), 6, 2, 3, 7);
+        if (!HidesFace(info, 2, bottom, 3)) EmitFace(2, FaceTile(info, overrideFaceTiles, 2), 4, 0, 1, 5);
 
         void EmitFace(int face, int tile, int c0, int c1, int c2, int c3)
         {
@@ -2229,6 +2264,9 @@ public sealed class MeshTile
                 microUv, c0, c1, c2, c3);
         }
     }
+
+    private bool HidesFace(BlockMaterialInfo info, int currentFace, int neighborId, int neighborFace) =>
+        !includeInternalFaces && materials.HidesFace(info, currentFace, neighborId, neighborFace);
 
     private static int FaceTile(BlockMaterialInfo info, int[]? overrideFaceTiles, int face) =>
         overrideFaceTiles != null && (uint)face < (uint)overrideFaceTiles.Length
@@ -2405,7 +2443,7 @@ public sealed class MeshTile
                 ? -1
                 : RotatedFace(face.BoundaryFace, sin, cos);
             if (boundaryFace >= 0
-                && materials.HidesFace(info, boundaryFace, neighbors[boundaryFace], OppositeFace[boundaryFace])) continue;
+                && HidesFace(info, boundaryFace, neighbors[boundaryFace], OppositeFace[boundaryFace])) continue;
             var points = new float[12];
             for (var vertex = 0; vertex < 4; vertex++)
             {
@@ -2726,51 +2764,5 @@ public sealed class MeshTile
 
     private static int FloorDiv(int value, int divisor) => value >= 0 ? value / divisor : (value - divisor + 1) / divisor;
 
-    private static void WriteLayer(Stream target, MeshBuffer mesh)
-    {
-        var vertexCount = mesh.Vertices.Count / 3;
-        if (mesh.Lights.Count != vertexCount * 4)
-            throw new InvalidDataException($"Mesh light payload mismatch ({mesh.Lights.Count} bytes for {vertexCount} vertices).");
-        Write(target, vertexCount);
-        Write(target, mesh.Indices.Count);
-        var useShortIndices = vertexCount <= ushort.MaxValue;
-        target.WriteByte(useShortIndices ? (byte)1 : (byte)0);
-        if (mesh.Empty)
-        {
-            for (var i = 0; i < 3; i++) Write(target, 0f);
-            for (var i = 0; i < 3; i++) Write(target, 1f);
-            return;
-        }
-
-        var minX = float.PositiveInfinity; var minY = float.PositiveInfinity; var minZ = float.PositiveInfinity;
-        var maxX = float.NegativeInfinity; var maxY = float.NegativeInfinity; var maxZ = float.NegativeInfinity;
-        for (var index = 0; index < vertexCount; index++)
-        {
-            var x = mesh.Vertices[index * 3]; var y = mesh.Vertices[index * 3 + 1]; var z = mesh.Vertices[index * 3 + 2];
-            minX = Math.Min(minX, x); minY = Math.Min(minY, y); minZ = Math.Min(minZ, z);
-            maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y); maxZ = Math.Max(maxZ, z);
-        }
-        var scaleX = Math.Max((maxX - minX) / ushort.MaxValue, 1f / 65535f);
-        var scaleY = Math.Max((maxY - minY) / ushort.MaxValue, 1f / 65535f);
-        var scaleZ = Math.Max((maxZ - minZ) / ushort.MaxValue, 1f / 65535f);
-        Write(target, minX); Write(target, minY); Write(target, minZ);
-        Write(target, scaleX); Write(target, scaleY); Write(target, scaleZ);
-        for (var index = 0; index < vertexCount; index++)
-        {
-            Write(target, Quantize(mesh.Vertices[index * 3], minX, scaleX));
-            Write(target, Quantize(mesh.Vertices[index * 3 + 1], minY, scaleY));
-            Write(target, Quantize(mesh.Vertices[index * 3 + 2], minZ, scaleZ));
-        }
-        target.Write(mesh.Lights.ToArray());
-        foreach (var uv in mesh.Uvs) Write(target, (ushort)Math.Clamp((int)Math.Round(Math.Clamp(uv, 0, 1) * ushort.MaxValue), 0, ushort.MaxValue));
-        if (useShortIndices) foreach (var index in mesh.Indices) Write(target, (ushort)index);
-        else foreach (var index in mesh.Indices) Write(target, index);
-    }
-
-    private static ushort Quantize(float value, float origin, float scale) =>
-        (ushort)Math.Clamp((int)Math.Round((value - origin) / scale), 0, ushort.MaxValue);
     private static byte ToByte(float value) => (byte)Math.Clamp((int)Math.Round(value * 255f), 0, 255);
-    private static void Write(Stream stream, int value) { Span<byte> bytes = stackalloc byte[4]; BinaryPrimitives.WriteInt32LittleEndian(bytes, value); stream.Write(bytes); }
-    private static void Write(Stream stream, float value) { Span<byte> bytes = stackalloc byte[4]; BinaryPrimitives.WriteSingleLittleEndian(bytes, value); stream.Write(bytes); }
-    private static void Write(Stream stream, ushort value) { Span<byte> bytes = stackalloc byte[2]; BinaryPrimitives.WriteUInt16LittleEndian(bytes, value); stream.Write(bytes); }
 }

@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>ServerMap</AssemblyName>
-    <Version>0.4.4</Version>
+    <Version>0.5.0</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>bin\$(Configuration)\package</OutputPath>
     <PackagePath>bin\$(Configuration)\servermap.zip</PackagePath>
@@ -23,7 +23,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="modinfo.json;README.txt;LICENSE.txt;THIRD_PARTY_NOTICES.txt;VS-LiveMap-Revival-LICENSE.txt;WebCartographer-LICENSE.txt;assets\**" CopyToOutputDirectory="PreserveNewest" />
-    <Compile Remove="src\Render\MaterialCatalog.cs;src\Render\MeshTile.cs" />
   </ItemGroup>
   <Target Name="Package" AfterTargets="Build">
     <ItemGroup>

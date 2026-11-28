@@ -1,0 +1,18 @@
+#sceneView{position:fixed;inset:0;z-index:600;background:#a8bfd0;touch-action:none}
+#sceneView[hidden],#scenePanel[hidden],#sceneRenderer[hidden]{display:none}
+#scenePanel[data-failed="true"] .scene-row,#scenePanel[data-failed="true"] details{display:none}
+#sceneView canvas{display:block;width:100%;height:100%}
+#sceneLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.scene-label{position:absolute;padding:3px 6px;border-radius:4px;background:#13212cda;color:#fff;font:12px system-ui;white-space:nowrap;transform:translate(-50%,-100%)}
+#scenePanel{position:fixed;bottom:48px;left:10px;z-index:1002;width:min(330px,calc(100vw - 20px));padding:10px;border:1px solid #718096;border-radius:8px;background:#142431ed;color:#edf5fa;font:13px system-ui;max-height:55vh;overflow:auto}
+#scenePanel button,#scenePanel input,#scenePanel select{font:inherit;background:#293e50;color:#fff;border:1px solid #718096;border-radius:4px;padding:5px;min-height:30px}
+#scenePanel button{cursor:pointer}#scenePanel .scene-row{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:5px 0}
+#scenePanel input[type=number]{width:68px}#scenePanel input[type=range]{width:100px}
+#sceneMessage{line-height:1.5;white-space:pre-line}#sceneDebug{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;max-height:160px;overflow:auto}
+#sceneToggle{position:fixed;left:270px;bottom:10px;z-index:1002;background:#142431ed;color:#fff;border:1px solid #718096;border-radius:6px;padding:8px 12px;cursor:pointer}
+#sceneTouch{position:absolute;right:14px;bottom:75px;display:grid;grid-template-columns:repeat(3,42px);gap:5px;z-index:2}
+#sceneTouch button{height:42px;border:1px solid #718096;border-radius:6px;background:#142431c9;color:#fff;font-size:18px;touch-action:none}
+@media(pointer:fine){#sceneTouch{display:none}}
+#sceneTouch[hidden]{display:none}
+@media(pointer:coarse){#sceneToggle{top:64px;bottom:auto;left:10px}#scenePanel{top:110px;bottom:auto;max-height:40vh;width:min(300px,calc(100vw - 20px))}}
+body.scene-active .leaflet-control-container{visibility:hidden}

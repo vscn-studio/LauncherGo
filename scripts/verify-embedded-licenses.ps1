@@ -63,10 +63,10 @@ if ($OutputRoot) {
             Assert-License (Join-Path $mapOutput $file) (Join-Path $mapSource $file)
         }
     }
-    foreach ($file in @('LICENSE.txt', 'THIRD_PARTY_NOTICES.txt', 'vendor/leaflet/LICENSE.txt', 'vendor/WebCartographer-LICENSE.txt', 'vendor/VS-LiveMap-Revival-LICENSE.txt', 'vendor/Feather-LICENSE.txt')) {
+    foreach ($file in @('LICENSE.txt', 'THIRD_PARTY_NOTICES.txt', 'vendor/leaflet/LICENSE.txt', 'vendor/WebCartographer-LICENSE.txt', 'vendor/VS-LiveMap-Revival-LICENSE.txt', 'vendor/Feather-LICENSE.txt', 'vendor/three/LICENSE')) {
         Assert-License (Join-Path $OutputRoot "WebRoot/$file") (Join-Path $webSource $file)
     }
-    foreach ($file in @('index.html', 'mobile.css', 'notebook.js', 'notebook.css', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'vendor/webcartographer-route.js')) {
+    foreach ($file in @('index.html', 'mobile.css', 'notebook.js', 'notebook.css', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'vendor/webcartographer-route.js', 'assets/scene.js', 'assets/scene.css', 'vendor/three/build/three.module.js', 'vendor/three/examples/jsm/loaders/GLTFLoader.js', 'vendor/three/examples/jsm/controls/OrbitControls.js', 'vendor/three/examples/jsm/utils/BufferGeometryUtils.js')) {
         Assert-File (Join-Path $OutputRoot "WebRoot/$file")
     }
     $spawnIcon = Join-Path $OutputRoot 'WebRoot/assets/icons/spawn.png'
@@ -81,7 +81,7 @@ if ($OutputRoot) {
 }
 if ($MapPackage) { Assert-MapPackage $MapPackage }
 if ($WebRoot) {
-    foreach ($file in @('LICENSE.txt','THIRD_PARTY_NOTICES.txt','vendor/leaflet/LICENSE.txt','vendor/WebCartographer-LICENSE.txt','vendor/VS-LiveMap-Revival-LICENSE.txt','vendor/Feather-LICENSE.txt')) { Assert-License (Join-Path $WebRoot $file) (Join-Path $webSource $file) }
-    foreach ($file in @('index.html','mobile.css','notebook.js','notebook.css')) { Assert-File (Join-Path $WebRoot $file) }
+    foreach ($file in @('LICENSE.txt','THIRD_PARTY_NOTICES.txt','vendor/leaflet/LICENSE.txt','vendor/WebCartographer-LICENSE.txt','vendor/VS-LiveMap-Revival-LICENSE.txt','vendor/Feather-LICENSE.txt', 'vendor/three/LICENSE')) { Assert-License (Join-Path $WebRoot $file) (Join-Path $webSource $file) }
+    foreach ($file in @('index.html','mobile.css','notebook.js','notebook.css','assets/scene.js','assets/scene.css','vendor/three/build/three.module.js','vendor/three/examples/jsm/loaders/GLTFLoader.js','vendor/three/examples/jsm/controls/OrbitControls.js','vendor/three/examples/jsm/utils/BufferGeometryUtils.js')) { Assert-File (Join-Path $WebRoot $file) }
     Write-Output "Verified standalone web licenses: $WebRoot"
 }

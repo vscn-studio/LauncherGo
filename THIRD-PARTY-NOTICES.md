@@ -207,3 +207,7 @@ image.
 
 The application icons (`app-icon.svg` and `app-icon.ico`) are also first-party
 LauncherGo project content owned by HansJack, the project owner.
+
+### Three.js 0.170.0
+
+The 3D map ships Three.js and its GLTFLoader, OrbitControls and BufferGeometryUtils modules under MIT. The full license is in `LauncherGo.ServerMapHost/WebRoot/vendor/three/LICENSE`. Module imports use local relative paths. Runtime game assets are not included.

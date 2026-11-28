@@ -34,7 +34,7 @@ public enum MeshMaterialLayer : byte
 
 public readonly record struct MaterialBox(float X1, float Y1, float Z1, float X2, float Y2, float Z2);
 
-public sealed class ShapeFaceTemplate
+public sealed record ShapeFaceTemplate
 {
     public required float[] Vertices { get; init; }
     // The native JSON tesselator keeps the transformed face normal even when
@@ -55,7 +55,7 @@ public sealed class ShapeFaceTemplate
     public required short RenderPass { get; init; }
 }
 
-public sealed class ShapeTemplate
+public sealed record ShapeTemplate
 {
     public required ShapeFaceTemplate[] Faces { get; init; }
     // The vanilla door/trapdoor renderer applies the "opened" animation to
@@ -69,7 +69,7 @@ public sealed class ShapeTemplate
     public float OpenedOriginZ { get; init; }
 }
 
-public sealed class DynamicShapeMaterial
+public sealed record DynamicShapeMaterial
 {
     public required ShapeTemplate[] Shapes { get; init; }
     public Dictionary<string, ShapeTemplate[]> OverrideVariants { get; init; } = new(StringComparer.OrdinalIgnoreCase);
@@ -92,7 +92,7 @@ public sealed class DynamicShapeMaterial
     }
 }
 
-public sealed class BlockMaterialInfo
+public sealed record BlockMaterialInfo
 {
     private static readonly float[] RandomRotations = [-22.5f, 22.5f, 67.5f, 112.5f, 157.5f, 202.5f, 247.5f, 292.5f];
 
@@ -116,6 +116,7 @@ public sealed class BlockMaterialInfo
     public required EnumChunkRenderPass RenderPass { get; init; }
     public required bool CullBetweenTransparents { get; init; }
     public required BlockGeometryKind Geometry { get; init; }
+    public bool MissingShape { get; init; }
     public required MeshMaterialLayer Layer { get; init; }
     public required MaterialBox[] Boxes { get; init; }
     public required ShapeTemplate[] Shapes { get; init; }
@@ -136,7 +137,8 @@ public sealed class BlockMaterialInfo
     public required int LiquidLevel { get; init; }
     // Retain the resolved registry block for runtime-only contracts such as
     // 1.22.x BlockMultiblock control offsets. This is not serialized.
-    public Block? SourceBlock { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Block? SourceBlock { get; set; }
 
     public ShapeTemplate? Shape => Shapes.FirstOrDefault();
     public bool HasTopSoilOverlay => TopSoilOverlayTiles.Any(tile => tile >= 0);
@@ -166,6 +168,60 @@ public sealed class BlockMaterialInfo
 
 public sealed class MaterialCatalog
 {
+    public sealed record Transfer(int Protocol, BlockMaterialInfo[] Blocks, List<byte[]> Cells,
+        int MissingTile, int ResolvedTextures, int FallbackTextures, int ShapeBlocks, int ShapeFaces, int MissingShapes,
+        Dictionary<string, DynamicShapeMaterial> DynamicShapes);
+    private static readonly JsonSerializerOptions TransferJson = new() { IgnoreReadOnlyProperties = true };
+    public byte[] Export()
+    {
+        using var output = new MemoryStream();
+        using (var zip = new System.IO.Compression.BrotliStream(output, System.IO.Compression.CompressionLevel.Optimal, true))
+            JsonSerializer.Serialize(zip, new Transfer(1, blocks, cells, MissingMaterial.FaceTiles[0], ResolvedTextures, FallbackTextures,
+                ShapeBlocks, ShapeFaces, MissingShapes, dynamicShapes), TransferJson);
+        return output.ToArray();
+    }
+    public static MaterialCatalog Import(byte[] bytes, ICoreAPI api)
+    {
+        using var input = new MemoryStream(bytes);
+        using var zip = new System.IO.Compression.BrotliStream(input, System.IO.Compression.CompressionMode.Decompress);
+        // A vanilla catalog with all shape variants exceeds 512 MiB of JSON.
+        // Deserialize incrementally instead of retaining another full JSON copy.
+        using var json = new CatalogReadStream(zip, 1024L * 1024 * 1024);
+        var value = JsonSerializer.Deserialize<Transfer>(json, TransferJson) ?? throw new InvalidDataException("Empty 3D catalog");
+        if (value.Protocol != 1 || value.Blocks.Length > 200000 || value.Cells.Count is < 2 or > 32768
+            || value.MissingTile < 0 || value.MissingTile >= value.Cells.Count || value.Cells.Any(c => c.Length != CellSize * CellSize * 4))
+            throw new InvalidDataException("Invalid 3D catalog");
+        var registry = api.World.Blocks.Where(b => b != null).ToDictionary(b => b.Id);
+        if (value.Blocks.Length != registry.Keys.Max() + 1) throw new InvalidDataException("Client and server block registries differ");
+        foreach (var block in value.Blocks.Where(b => b != null))
+        {
+            if (!registry.TryGetValue(block.Id, out var source) || !string.Equals(source.Code?.ToString(), block.Code, StringComparison.Ordinal))
+                throw new InvalidDataException("Client and server block registries differ");
+            block.SourceBlock = source;
+        }
+        return new MaterialCatalog(value.Blocks, value.Cells, value.MissingTile, value.ResolvedTextures, value.FallbackTextures,
+            value.ShapeBlocks, value.ShapeFaces, value.MissingShapes, value.DynamicShapes);
+    }
+    private sealed class CatalogReadStream(Stream source, long limit) : Stream
+    {
+        private long consumed;
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+        public override int Read(Span<byte> buffer)
+        {
+            var read = source.Read(buffer); consumed += read;
+            if (consumed > limit) throw new InvalidDataException("3D catalog exceeds limit");
+            return read;
+        }
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => consumed; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
     private sealed record TextureAssetSource(IAsset? Asset, string? FilePath);
 
     // Keep enough source detail for foliage and grass coverage.  A 32px bake
@@ -259,7 +315,56 @@ public sealed class MaterialCatalog
     public int ShapeFaces { get; }
     public int MissingShapes { get; }
     public int BlockCount => blocks.Length;
+    public bool HasUncapturedBlocks => blocks.Any(block => block == null);
+    public bool NeedsBasicTerrainTextures => blocks.Any(block => block?.SourceBlock is { } source
+        && IsUniformTerrainCube(source) && HasMissingAsset(block));
+    private static bool IsUniformTerrainCube(Block block) => block.BlockMaterial is EnumBlockMaterial.Gravel or EnumBlockMaterial.Sand
+        && block.Shape?.Base?.Path == "block/basic/cube";
+    // A partial client catalog replaces only captured blocks. Preserve the
+    // existing shapes and culling of everything else, especially grass/leaves:
+    // replacing them with the missing-material cube hides the ground below.
+    public MaterialCatalog WithFallback(MaterialCatalog fallback)
+    {
+        if (blocks.Length != fallback.blocks.Length) throw new InvalidDataException("Catalog registries differ");
+        var combinedCells = new List<byte[]>(cells);
+        var tiles = new Dictionary<int, int> { [0] = 0, [fallback.MissingMaterial.FaceTiles[0]] = MissingMaterial.FaceTiles[0] };
+        int Tile(int tile)
+        {
+            if (tile < 0) return tile;
+            if (tiles.TryGetValue(tile, out var mapped)) return mapped;
+            mapped = combinedCells.Count; combinedCells.Add(fallback.cells[tile]); tiles[tile] = mapped; return mapped;
+        }
+        var shapes = new Dictionary<ShapeTemplate, ShapeTemplate>(ReferenceEqualityComparer.Instance);
+        ShapeTemplate Shape(ShapeTemplate shape)
+        {
+            if (!shapes.TryGetValue(shape, out var mapped))
+                shapes[shape] = mapped = shape with { Faces = shape.Faces.Select(face => face with { Tile = Tile(face.Tile) }).ToArray() };
+            return mapped;
+        }
+        var combinedBlocks = (BlockMaterialInfo[])blocks.Clone();
+        for (var id = 0; id < combinedBlocks.Length; id++)
+            if (fallback.blocks[id] is { } source && (combinedBlocks[id] == null
+                || HasMissingAsset(combinedBlocks[id]) && !fallback.HasMissingAsset(source)))
+                combinedBlocks[id] = source with
+                {
+                    FaceTiles = source.FaceTiles.Select(Tile).ToArray(), InsideFaceTiles = source.InsideFaceTiles.Select(Tile).ToArray(),
+                    TopSoilOverlayTiles = source.TopSoilOverlayTiles.Select(Tile).ToArray(), Shapes = source.Shapes.Select(Shape).ToArray()
+                };
+        var combinedDynamic = new Dictionary<string, DynamicShapeMaterial>(dynamicShapes, StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in fallback.dynamicShapes)
+            if (!combinedDynamic.ContainsKey(key)) combinedDynamic[key] = value with
+            {
+                Shapes = value.Shapes.Select(Shape).ToArray(),
+                OverrideVariants = value.OverrideVariants.ToDictionary(pair => pair.Key, pair => pair.Value.Select(Shape).ToArray(), StringComparer.OrdinalIgnoreCase)
+            };
+        return new MaterialCatalog(combinedBlocks, combinedCells, MissingMaterial.FaceTiles[0], ResolvedTextures + tiles.Count - 2,
+            FallbackTextures + fallback.FallbackTextures, combinedBlocks.Count(b => b?.Shapes.Length > 0),
+            combinedBlocks.Sum(b => b?.Shapes.Sum(s => s.Faces.Length) ?? 0), combinedBlocks.Count(b => b?.MissingShape == true), combinedDynamic);
+    }
     public BlockMaterialInfo MissingMaterial { get; }
+    public bool HasMissingAsset(BlockMaterialInfo block) => block.MissingShape ||
+        (block.Geometry == BlockGeometryKind.Shape ? block.Shapes.SelectMany(s => s.Faces).Any(f => f.Tile == MissingMaterial.FaceTiles[0])
+            : block.FaceTiles.Any(tile => tile == MissingMaterial.FaceTiles[0]));
     public bool HasClientColormap => Volatile.Read(ref clientColors) != null;
     public int ClientColormapMonth => Volatile.Read(ref clientColormapMonth);
 
@@ -523,7 +628,9 @@ public sealed class MaterialCatalog
         return (u, v);
     }
 
-    public static MaterialCatalog Capture(ICoreAPI api, string? clientAssetsPath = null)
+    public static MaterialCatalog Capture(ICoreAPI api, string? clientAssetsPath = null) => CaptureSteps(api, clientAssetsPath).Last()!;
+
+    public static IEnumerable<MaterialCatalog?> CaptureSteps(ICoreAPI api, string? clientAssetsPath = null, bool publishTerrainFirst = false)
     {
         var worldBlocks = api.World.Blocks;
         var blocksByCode = worldBlocks
@@ -550,6 +657,7 @@ public sealed class MaterialCatalog
         var shapeCache = new Dictionary<AssetLocation, Shape?>();
         var shapeTextureCache = new Dictionary<AssetLocation, IDictionary<string, CompositeTexture>?>();
         var colorMaps = new Dictionary<string, ColorMap>(StringComparer.OrdinalIgnoreCase);
+        var tintCache = new Dictionary<(string Climate, string Season), SKColor>();
         foreach (var block in worldBlocks.Where(block => block != null))
         {
             if (!string.IsNullOrWhiteSpace(block.ClimateColorMap) && block.ClimateColorMapResolved != null) colorMaps[block.ClimateColorMap] = block.ClimateColorMapResolved;
@@ -609,6 +717,12 @@ public sealed class MaterialCatalog
         int ResolveTile(CompositeTexture? texture, Block block, int discriminator, string? climateMap, string? seasonMap,
             bool topSoilOverlay = false, bool topSoilTop = false)
         {
+            // Vanilla sand/gravel use a JSON basic cube, whose headless shape
+            // points at unknown after world textures are freed. Their persisted
+            // inContainerTexture is the same uniform terrain texture (not an
+            // inventory icon). Restrict this fallback to those single-texture cubes.
+            if ((texture == null || IsUnknownTexture(texture)) && IsUniformTerrainCube(block))
+                texture = DeserializeWithDomain(block.Attributes?["inContainerTexture"], (CompositeTexture?)null, block.Code.Domain) ?? texture;
             // Variant-resolved client blocks normally have already replaced
             // placeholders such as meta's {type}. Headless server captures
             // can retain the raw path, so resolve the variant from the
@@ -636,9 +750,15 @@ public sealed class MaterialCatalog
             var effectiveSeason = seasonMap;
             if (selectiveTint && string.IsNullOrWhiteSpace(effectiveClimate)) effectiveClimate = "climatePlantTint";
             if (selectiveTint && string.IsNullOrWhiteSpace(effectiveSeason)) effectiveSeason = InferSeasonMap(block.Code.Path);
-            var tint = !topSoilOverlay && block.DrawType == EnumDrawType.TopSoil
-                ? SKColors.White
-                : ResolveTint(textureAssets, colorMaps, effectiveClimate, effectiveSeason);
+            var tint = SKColors.White;
+            if (topSoilOverlay || block.DrawType != EnumDrawType.TopSoil)
+            {
+                var tintKey = (effectiveClimate ?? "", effectiveSeason ?? "");
+                // Sampling a tint decodes a PNG. Repeating that for every shape
+                // face made a catalog take minutes even when tiles were cached.
+                if (!tintCache.TryGetValue(tintKey, out tint))
+                    tintCache[tintKey] = tint = ResolveTint(textureAssets, colorMaps, effectiveClimate, effectiveSeason);
+            }
             // The client shader samples specialSecondTexture from two
             // adjacent halves: sides use the left half and the top uses the
             // right half. Keep those atlas cells distinct so a topsoil top
@@ -648,7 +768,7 @@ public sealed class MaterialCatalog
             if (Regex.IsMatch(roofingCode, "^slantedroofing-", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
                 && roofingDiagnostics.Add($"{block.Code}:{texture?.Base}"))
             {
-                var found = texture?.Base != null && FindTexture(textureAssets, texture.Base, block.Code.Domain) != null;
+                var found = texture?.Base != null && FindTexture(textureAssets, texture.Base, (block.Code?.Domain ?? "game")) != null;
                 api.Logger.Notification("ServerMap roofing texture: {0}; base={1}; found={2}; top={3}; agedstraw={4}; bamboo-top={5}",
                     block.Code, texture?.Base?.ToString() ?? "missing", found,
                     block.Textures?.ContainsKey("top") == true,
@@ -679,7 +799,7 @@ public sealed class MaterialCatalog
 
             byte[] cell;
             var textureFace = discriminator is >= 0 and < 12 ? discriminator % 6 : -1;
-            if (TryBuildTextureCell(textureAssets, texture, block.Code.Domain, tint, selectiveTint,
+            if (TryBuildTextureCell(textureAssets, texture, block.Code?.Domain ?? "game", tint, selectiveTint,
                 topSoilOverlay, topSoilTop, textureFace, out cell))
             {
                 resolved++;
@@ -700,9 +820,23 @@ public sealed class MaterialCatalog
             return tile;
         }
 
-        foreach (var block in worldBlocks.Where(block => block?.Code != null).OrderBy(block => block.Id))
+        // Dedicated servers omit ordinary block texture bindings. Publish these
+        // first so terrain need not wait for every decorative shape and variant.
+        static bool Basic(Block block) => ResolveGeometry(block) is BlockGeometryKind.Cube or BlockGeometryKind.Fluid or BlockGeometryKind.Empty or BlockGeometryKind.Cross
+            || block.Shape?.Base?.Path == "block/basic/cube";
+        var terrainPublished = false;
+        foreach (var block in worldBlocks.Where(block => block?.Code != null)
+            .OrderBy(block => publishTerrainFirst && !Basic(block) ? 1 : 0).ThenBy(block => block.Id))
         {
+            if (publishTerrainFirst && !terrainPublished && !Basic(block))
+            {
+                terrainPublished = true;
+                yield return new MaterialCatalog((BlockMaterialInfo[])result.Clone(), new List<byte[]>(cells), missingTile,
+                    resolved, fallback, shapeBlocks, shapeFaces, missingShapes);
+            }
+            yield return null;
             var geometry = ResolveGeometry(block);
+            var missingShape = false;
             var faceTiles = new int[6];
             var insideFaceTiles = new int[6];
             var topSoilOverlayTiles = Enumerable.Repeat(-1, 6).ToArray();
@@ -747,6 +881,7 @@ public sealed class MaterialCatalog
                 else
                 {
                     missingShapes++;
+                    missingShape = true;
                     if (missingShapeExamples.Count < 20) missingShapeExamples.Add($"{block.Code} -> {block.Shape?.Base}");
                     geometry = ResolveFallbackGeometry(block);
                 }
@@ -827,6 +962,7 @@ public sealed class MaterialCatalog
                 // materials, including transparent ones.
                 CullBetweenTransparents = true,
                 Geometry = geometry,
+                MissingShape = missingShape,
                 Layer = layer,
                 Boxes = boxes,
                 Shapes = templates,
@@ -851,6 +987,10 @@ public sealed class MaterialCatalog
             };
         }
 
+        if (publishTerrainFirst && !terrainPublished)
+            yield return new MaterialCatalog((BlockMaterialInfo[])result.Clone(), new List<byte[]>(cells), missingTile,
+                resolved, fallback, shapeBlocks, shapeFaces, missingShapes);
+
         // BlockClutter/ShapeFromAttributes resolves its shape and texture
         // groups from the block-entity `type` at runtime.  Capture every
         // registered type here so ruins and trader structures use the same
@@ -860,8 +1000,19 @@ public sealed class MaterialCatalog
         var dynamicTypeCount = 0;
         foreach (var shapeBlock in worldBlocks.OfType<BlockShapeFromAttributes>())
         {
-            try
+            using var steps = CaptureDynamicSteps(shapeBlock).GetEnumerator();
+            while (true)
             {
+                bool moved;
+                try { moved = steps.MoveNext(); }
+                catch (Exception ex)
+                { api.Logger.Warning("ServerMap dynamic shape capture failed for {0}: {1}", shapeBlock.Code, ex.Message); break; }
+                if (!moved) break;
+                yield return null;
+            }
+        }
+        IEnumerable<object?> CaptureDynamicSteps(BlockShapeFromAttributes shapeBlock)
+        {
                 dynamicBlockCount++;
                 // LoadTypes normally populates AllTypes during asset
                 // finalisation. On a headless server some content packs leave
@@ -882,8 +1033,10 @@ public sealed class MaterialCatalog
                 var types = rawTypes is { Length: > 0 }
                     ? rawTypes.Cast<IShapeTypeProps>().ToArray()
                     : shapeBlock.AllTypes?.ToArray() ?? [];
+                var typesByDomain = new Dictionary<string, Dictionary<string, ClutterTypeProps>>(StringComparer.OrdinalIgnoreCase);
                 foreach (var type in types)
                 {
+                    yield return null;
                     if (string.IsNullOrWhiteSpace(type.Code)) continue;
                     dynamicTypeCount++;
                     var shapePath = ResolveDynamicShapePath(api, shapeBlock, type);
@@ -893,9 +1046,14 @@ public sealed class MaterialCatalog
                     // are registered in game: but their shape/type JSON and
                     // relative textures live in survival:.
                     var captureDomain = string.IsNullOrWhiteSpace(shapePath.Domain) ? blockDomain : shapePath.Domain;
-                    var domainTypes = DeserializeWithDomain(shapeBlock.Attributes?["types"], Array.Empty<ClutterTypeProps>(), captureDomain);
-                    var runtimeType = domainTypes?.FirstOrDefault(candidate =>
-                        string.Equals(candidate?.Code, type.Code, StringComparison.OrdinalIgnoreCase)) ?? type;
+                    if (!typesByDomain.TryGetValue(captureDomain, out var domainTypes))
+                    {
+                        domainTypes = new Dictionary<string, ClutterTypeProps>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var candidate in DeserializeWithDomain(shapeBlock.Attributes?["types"], Array.Empty<ClutterTypeProps>(), captureDomain) ?? [])
+                            if (candidate?.Code != null) domainTypes.TryAdd(candidate.Code, candidate);
+                        typesByDomain[captureDomain] = domainTypes;
+                    }
+                    var runtimeType = domainTypes.TryGetValue(type.Code, out var domainType) ? domainType : type;
                     var serializedTextures = DeserializeWithDomain(shapeBlock.Attributes?["textures"],
                         (IDictionary<string, CompositeTexture>)new Dictionary<string, CompositeTexture>(StringComparer.OrdinalIgnoreCase), captureDomain);
                     var serializedOverrideGroups = DeserializeWithDomain(shapeBlock.Attributes?["overrideTextureGroups"],
@@ -950,6 +1108,7 @@ public sealed class MaterialCatalog
                     {
                         foreach (var pair in group)
                         {
+                            yield return null;
                             if (pair.Value == null) continue;
                             var variantTextures = new Dictionary<string, CompositeTexture>(dynamicTextures, StringComparer.OrdinalIgnoreCase)
                             {
@@ -970,11 +1129,6 @@ public sealed class MaterialCatalog
                     if (!string.Equals(canonicalType, runtimeType.Code, StringComparison.OrdinalIgnoreCase))
                         dynamicShapes[DynamicShapeKey(shapeBlock.Id, canonicalType)] = material;
                 }
-            }
-            catch (Exception ex)
-            {
-                api.Logger.Warning("ServerMap dynamic shape capture failed for {0}: {1}", shapeBlock.Code, ex.Message);
-            }
         }
 
         // BlockCrate is a dynamic shape entity in 1.22.x.  The normal block
@@ -990,8 +1144,19 @@ public sealed class MaterialCatalog
             crateBlocks.Sum(crate => crate.Props?.Properties?.Count ?? 0));
         foreach (var crate in crateBlocks)
         {
-            try
+            using var steps = CaptureCrateSteps(crate).GetEnumerator();
+            while (true)
             {
+                bool moved;
+                try { moved = steps.MoveNext(); }
+                catch (Exception ex)
+                { api.Logger.Warning("ServerMap crate shape capture failed for {0}: {1}", crate.Code, ex.Message); break; }
+                if (!moved) break;
+                yield return null;
+            }
+        }
+        IEnumerable<object?> CaptureCrateSteps(BlockCrate crate)
+        {
                 var props = crate.Props;
                 if (props?.Properties == null || props.Types is not { Length: > 0 })
                 {
@@ -1012,7 +1177,7 @@ public sealed class MaterialCatalog
                     api.Logger.Warning("ServerMap crate runtime Props unavailable for {0}; raw 1.22.x crate.json fallback={1}.",
                         crate.Code, props != null);
                 }
-                if (props?.Properties == null) continue;
+                if (props?.Properties == null) yield break;
                 // Props.Properties only contains special overrides plus "*";
                 // the actual vanilla type list (including wood-maple) lives
                 // in Props.Types. Expand that list exactly as BlockCrate's
@@ -1028,10 +1193,11 @@ public sealed class MaterialCatalog
                     if (typeProps?.Shape?.Base == null) continue;
                     foreach (var lidState in new[] { "closed", "opened" })
                     {
+                        yield return null;
                         var shape = typeProps.Shape.Clone();
                         if (lidState == "opened") shape.Base.Path = shape.Base.Path.Replace("closed", "opened", StringComparison.OrdinalIgnoreCase);
                         var shapePath = shape.Base;
-                        var captureDomain = string.IsNullOrWhiteSpace(shapePath.Domain) ? crate.Code.Domain : shapePath.Domain;
+                        var captureDomain = string.IsNullOrWhiteSpace(shapePath.Domain) ? crate.Code?.Domain ?? "game" : shapePath.Domain;
                         var serializedTextures = crate.Textures;
                         var crateTextures = new Dictionary<string, CompositeTexture>(StringComparer.OrdinalIgnoreCase);
                         if (serializedTextures != null)
@@ -1093,11 +1259,6 @@ public sealed class MaterialCatalog
                         crateVariantCount++;
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                api.Logger.Warning("ServerMap crate shape capture failed for {0}: {1}", crate.Code, ex.Message);
-            }
         }
         api.Logger.Notification("ServerMap inspected {0} ShapeFromAttributes blocks/{1} types; captured {2} runtime shape variants.",
             dynamicBlockCount, dynamicTypeCount, dynamicShapes.Count);
@@ -1115,7 +1276,7 @@ public sealed class MaterialCatalog
         if (unresolved.Count > 0) api.Logger.Warning("ServerMap unresolved texture examples: {0}", string.Join(", ", unresolved));
         if (missingShapeExamples.Count > 0) api.Logger.Warning("ServerMap shape fallback examples: {0}", string.Join("; ", missingShapeExamples));
         api.Logger.Notification("ServerMap parsed {0} JSON shape blocks with {1} faces; {2} shapes used fallback geometry.", shapeBlocks, shapeFaces, missingShapes);
-        return new MaterialCatalog(result, cells, missingTile, resolved, fallback, shapeBlocks, shapeFaces, missingShapes, dynamicShapes);
+        yield return new MaterialCatalog(result, cells, missingTile, resolved, fallback, shapeBlocks, shapeFaces, missingShapes, dynamicShapes);
     }
 
     private static string RemapDynamicType(string type)
@@ -1230,6 +1391,8 @@ public sealed class MaterialCatalog
         Directory.CreateDirectory(directory);
         var atlasPath = Path.Combine(directory, "atlas.png");
         var manifestPath = Path.Combine(directory, "materials.json");
+        // Fingerprinted outputs are immutable and atomically published.
+        if (File.Exists(atlasPath) && new FileInfo(atlasPath).Length > 0 && File.Exists(manifestPath)) return;
         AtomicFile.Replace(atlasPath, path => File.WriteAllBytes(path, BuildAtlasPng()));
         AtomicFile.Replace(manifestPath, path => File.WriteAllText(path, JsonSerializer.Serialize(new
         {
@@ -1277,22 +1440,27 @@ public sealed class MaterialCatalog
         }, new JsonSerializerOptions { WriteIndented = true })));
     }
 
-    private byte[] BuildAtlasPng()
+    private unsafe byte[] BuildAtlasPng()
     {
         using var bitmap = new SKBitmap(AtlasWidth, AtlasHeight, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         bitmap.Erase(SKColors.Transparent);
+        var pixels = (byte*)bitmap.GetPixels().ToPointer();
         for (var tile = 0; tile < cells.Count; tile++)
         {
             var x = tile % AtlasColumns * AtlasSlotSize + AtlasGutter;
             var y = tile / AtlasColumns * AtlasSlotSize + AtlasGutter;
             var cell = cells[tile];
             for (var py = -AtlasGutter; py < CellSize + AtlasGutter; py++)
-            for (var px = -AtlasGutter; px < CellSize + AtlasGutter; px++)
             {
-                var sourceX = Math.Clamp(px, 0, CellSize - 1);
                 var sourceY = Math.Clamp(py, 0, CellSize - 1);
-                var offset = (sourceY * CellSize + sourceX) * 4;
-                bitmap.SetPixel(x + px, y + py, new SKColor(cell[offset], cell[offset + 1], cell[offset + 2], cell[offset + 3]));
+                var source = cell.AsSpan(sourceY * CellSize * 4, CellSize * 4);
+                var row = new Span<byte>(pixels + (y + py) * bitmap.RowBytes + (x - AtlasGutter) * 4, AtlasSlotSize * 4);
+                source.CopyTo(row.Slice(AtlasGutter * 4, CellSize * 4));
+                for (var padding = 0; padding < AtlasGutter; padding++)
+                {
+                    source[..4].CopyTo(row.Slice(padding * 4, 4));
+                    source[^4..].CopyTo(row.Slice((AtlasGutter + CellSize + padding) * 4, 4));
+                }
             }
         }
         using var image = SKImage.FromBitmap(bitmap);
@@ -2252,8 +2420,9 @@ public sealed class MaterialCatalog
                     : new SKRect(0, 0, half, decoded.Height);
             }
             var blendMode = layer.BlendMode;
-            using var paint = new SKPaint { IsAntialias = false, FilterQuality = SKFilterQuality.None, BlendMode = blendMode };
-            canvas.DrawBitmap(decoded, sourceRect, new SKRect(0, 0, CellSize, CellSize), paint);
+            using var paint = new SKPaint { IsAntialias = false, BlendMode = blendMode };
+            using var sourceImage = SKImage.FromBitmap(decoded);
+            canvas.DrawImage(sourceImage, sourceRect, new SKRect(0, 0, CellSize, CellSize), new SKSamplingOptions(SKFilterMode.Nearest), paint);
             loaded = true;
         }
         if (!loaded) return false;

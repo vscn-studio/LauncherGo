@@ -138,6 +138,7 @@ public sealed class ServerMapModSystem : ModSystem
         background?.Enqueue("startup", async token =>
         {
             web?.StartBackgroundMaintenance();
+            web?.StartScene();
             if (cache!.Get("initialized") != "yes") foreach (var key in web?.ExistingRegions ?? []) cache.NoteRegion(RegionId(key));
             web?.RestoreRegions(cache.Regions.Select(RegionKey));
             QueueSaved(restoredDirty); restoredDirty.Clear();
@@ -320,6 +321,7 @@ public sealed class ServerMapModSystem : ModSystem
     private void QueueSaved(Dictionary<string, long> frozen)
     {
         if (disposed || cache == null) return;
+        web?.Scene?.Saved(frozen.Keys);
         db?.Clear(); if (saveAdapter != null) lastError = null;
         // Buried roads can change without changing any surface pixel. Notify
         // after the save/read-cache fence, even when no surface merge follows.
@@ -359,6 +361,7 @@ public sealed class ServerMapModSystem : ModSystem
             if (config == null || string.IsNullOrWhiteSpace(configPath)) { Reply(player, groupId, "ServerMap configuration is not initialized."); return; }
             var oldBind = config.BindAddress; var oldPort = config.Port; var oldEnabled = config.Enabled; var oldThreads = config.RenderThreads; var oldCache = config.ChunkCacheSize;
             if (!ServerMapConfig.TryReload(configPath, config, out var error)) { Reply(player, groupId, "ServerMap config reload failed: " + error); return; }
+            web?.SceneConfigurationChanged();
             var restartRequired = oldBind != config.BindAddress || oldPort != config.Port || oldEnabled != config.Enabled || oldThreads != config.RenderThreads || oldCache != config.ChunkCacheSize;
             Reply(player, groupId, restartRequired ? "ServerMap config reloaded. BindAddress, Port, Enabled, RenderThreads or ChunkCacheSize changes require a server restart." : "ServerMap config reloaded and applied.");
             return;

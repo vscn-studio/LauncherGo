@@ -51,3 +51,9 @@ Rights in game models, textures, waypoint icons and avatars generated from those
 
 Keep LICENSE.txt, THIRD_PARTY_NOTICES.txt and VS-LiveMap-Revival-LICENSE.txt
 together with the mod when redistributing it.
+
+3D block-entity preview approach
+The detached create/restore/tessellate workflow follows VS_BuildWright
+(https://github.com/VSCN-Studio/VS_BuildWright), Copyright (c) 2026 VSCN-Studio, MIT.
+The implementation here uses ServerMap texture capture and bounded network payloads.
+The MIT terms are reproduced in LICENSE.txt. No game assets are shipped.

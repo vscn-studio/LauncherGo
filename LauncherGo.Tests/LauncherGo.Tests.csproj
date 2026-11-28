@@ -24,6 +24,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\SceneMesh.cs" Link="ServerMap\SceneMesh.cs" />
+    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Configuration\ServerMapConfig.cs" Link="ServerMap\ServerMapConfig.cs" />
     <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\MapCacheState.cs" Link="ServerMap\MapCacheState.cs" />
     <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\SurfaceRegion.cs" Link="ServerMap\SurfaceRegion.cs" />
     <!-- Test the actual map scheduling/query helpers without redistributing game assemblies. -->

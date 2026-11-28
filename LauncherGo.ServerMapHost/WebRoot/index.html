@@ -110,6 +110,7 @@
   <link rel="stylesheet" href="map-management.css?v=sitecode1">
   <link rel="stylesheet" href="assets/ore-probes.css?v=coords1">
   <link rel="stylesheet" href="assets/web-settings.css?v=1">
+  <link rel="stylesheet" href="assets/scene.css?v=1">
 </head>
 <body>
   <div id="map"></div>
@@ -276,6 +277,7 @@
     // Terrain PNGs are already masked for the current viewer by the server.
     // Do not expand world coverage into invisible paths on every pan/zoom.
     function refreshPrivateTiles(){
+      window.dispatchEvent(new Event("servermap-privacy"));
       tilePrivacyVersion++;
       // Remove cross-fading layers as well as reloading the current tiles:
       // an old anonymous/masked layer must not survive an admin preview change.
@@ -675,7 +677,16 @@ document.querySelector('#nearestTranslocator').onclick=locateNearestTranslocator
     events.addEventListener('open',scheduleExplorationRefresh);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleExplorationRefresh();});
     events.onerror=()=>status.textContent='实时连接已断开';start().then(()=>Promise.all([notebook.ready(),areas.ready()])).catch(error=>status.textContent=`地图初始化失败: ${error.message}`);
+    window.ServerMapSceneBridge = {
+      api, events, renderer: () => rendererName, ready: () => viewReady, language: () => language,
+      center: () => gamePoint(map.getCenter()), spawn: () => metadata?.spawn || {x:0,z:0},
+      auth: () => authState, hideRegions: () => notebook?.hideRegions() !== false,
+      layerVisible: name => !!layers[name]?.visible && !layers[name]?.forbidden,
+      setCenter: (x,z) => map.setView(gameLatLng(x,z),map.getZoom(),{animate:false}),
+      onMove: callback => map.on('moveend',callback)
+    };
   })();
   </script>
+  <script type="module" src="assets/scene.js?v=1"></script>
 </body>
 </html>

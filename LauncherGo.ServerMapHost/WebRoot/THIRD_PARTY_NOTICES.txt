@@ -69,3 +69,10 @@ html-to-image 1.11.13
 Source: https://github.com/bubkoo/html-to-image/tree/v1.11.13
 MIT License; full text: vendor/html-to-image-LICENSE.txt.
 Distributed file: vendor/html-to-image.js. Used to export visible DOM map overlays.
+
+Three.js 0.170.0 (MIT)
+Copyright © 2010-2024 three.js authors.
+Source: https://github.com/mrdoob/three.js/tree/r170
+Included modules: three.module.js, GLTFLoader, OrbitControls, BufferGeometryUtils.
+ES module imports are changed to local relative paths; no CDN is needed at runtime.
+Full license: vendor/three/LICENSE

@@ -9,7 +9,8 @@ public sealed class ServerMapConfig
     public int Port { get; set; } = 5080;
     public string Token { get; set; } = "";
     public bool Enable2D { get; set; } = true;
-    public bool Enable3D { get; set; } = false;
+    public bool Enable3D { get; set; } = true;
+    public int SceneConfigVersion { get; set; }
     public int RenderThreads { get; set; } = 1;
     public int ChunkCacheSize { get; set; } = 512;
     public int MeshTileSize { get; set; } = 128;
@@ -17,6 +18,11 @@ public sealed class ServerMapConfig
     // 3D meshes must include caves, buildings and suspended structures.  The
     // 2D renderer still uses height maps for its fast top-down pass.
     public bool SurfaceOnly { get; set; } = false;
+    // surface keeps the normal exposed voxel shell; solid is a diagnostic
+    // mode that retains internal faces and is intentionally opt-in because
+    // it can multiply mesh size on dense terrain; slice keeps only the
+    // terrain band above the height map.
+    public string SceneGeometryMode { get; set; } = "surface";
     public int ScanAboveTerrain { get; set; } = 96;
     public int UndergroundMinY { get; set; } = 0;
     // Map snapshots can be written while the game world is at night.  Keep a
@@ -33,8 +39,8 @@ public sealed class ServerMapConfig
     public void ApplyFrom(ServerMapConfig value)
     {
         Enabled = value.Enabled; BindAddress = value.BindAddress; Port = value.Port; Token = value.Token;
-        Enable2D = value.Enable2D; Enable3D = false; RenderThreads = value.RenderThreads; ChunkCacheSize = value.ChunkCacheSize;
-        MeshTileSize = value.MeshTileSize; Lod = value.Lod; SurfaceOnly = value.SurfaceOnly; ScanAboveTerrain = value.ScanAboveTerrain;
+        Enable2D = value.Enable2D; Enable3D = value.Enable3D; SceneConfigVersion = value.SceneConfigVersion; RenderThreads = value.RenderThreads; ChunkCacheSize = value.ChunkCacheSize;
+        MeshTileSize = value.MeshTileSize; Lod = value.Lod; SurfaceOnly = value.SurfaceOnly; SceneGeometryMode = NormalizeGeometryMode(value.SceneGeometryMode); ScanAboveTerrain = value.ScanAboveTerrain;
         UndergroundMinY = value.UndergroundMinY; MapAmbientLight = value.MapAmbientLight; PlayerUpdateMs = value.PlayerUpdateMs;
         PublicPlayers = value.PublicPlayers; MaxPoisPerPlayer = value.MaxPoisPerPlayer; ClientAssetsPath = value.ClientAssetsPath;
         AvatarAssetsPath = value.AvatarAssetsPath;
@@ -46,7 +52,10 @@ public sealed class ServerMapConfig
         {
             var value = JsonSerializer.Deserialize<ServerMapConfig>(File.ReadAllText(path));
             if (value == null) { error = "Configuration is empty."; return false; }
-            value.Enable3D = false; target.ApplyFrom(value);
+            var migrated = value.SceneConfigVersion < 1;
+            Migrate(value);
+            if (migrated) File.WriteAllText(path, JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }));
+            target.ApplyFrom(value);
             error = ""; return true;
         }
         catch (Exception ex) { error = ex.Message; return false; }
@@ -61,7 +70,7 @@ public sealed class ServerMapConfig
                 var value = JsonSerializer.Deserialize<ServerMapConfig>(File.ReadAllText(path));
                 if (value != null)
                 {
-                    value.Enable3D = false;
+                    Migrate(value);
                     File.WriteAllText(path, JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }));
                     return value;
                 }
@@ -69,8 +78,24 @@ public sealed class ServerMapConfig
         }
         catch (Exception ex) { log($"Failed to read config: {ex.Message}"); }
         var config = new ServerMapConfig();
+        Migrate(config);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true }));
         return config;
     }
+
+    private static void Migrate(ServerMapConfig value)
+    {
+        value.SceneGeometryMode = NormalizeGeometryMode(value.SceneGeometryMode);
+        if (value.SceneConfigVersion >= 1) return;
+        value.Enable3D = true;
+        value.SceneConfigVersion = 1;
+    }
+
+    private static string NormalizeGeometryMode(string? mode) => mode?.ToLowerInvariant() switch
+    {
+        "solid" => "solid",
+        "slice" => "slice",
+        _ => "surface"
+    };
 }

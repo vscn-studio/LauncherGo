@@ -86,6 +86,7 @@ public sealed partial class ServerMapWebServer : IDisposable
         {
             var path = context.Request.Url?.AbsolutePath.Trim('/') ?? "";
             if (path.StartsWith("servermap/", StringComparison.OrdinalIgnoreCase)) path = path[10..];
+            if (SceneRequest(context, path)) return;
             if (ManagementRequest(context, path)) return;
             if (AreaMarkerRequest(context, path)) return;
             if (NotebookRequest(context, path)) return;
@@ -510,7 +511,7 @@ public sealed partial class ServerMapWebServer : IDisposable
             version = 12,
             serverName = api.Server.Config.ServerName,
             updatedAt = startedAt,
-            serverMapVersion = "0.4.4",
+            serverMapVersion = "0.5.0",
             poiZoomRanges = true,
             tileVersion = typeof(ServerMapWebServer).Assembly.ManifestModule.ModuleVersionId.ToString("N"),
             colorVersion = materials.ClientColormapVersion,
@@ -534,7 +535,7 @@ public sealed partial class ServerMapWebServer : IDisposable
             // Flat aliases keep the metadata easy to consume for lightweight
             // custom web roots that do not understand the nested objects.
             serverVersion = GameVersion.LongGameVersion,
-            mapVersion = "0.4.4",
+            mapVersion = "0.5.0",
             mapSize = $"{mapSizeX} × {mapSizeZ} × {mapSizeY}",
             cacheSizeBytes = cacheBytes,
             renderTimeMs = RenderMilliseconds,
@@ -563,7 +564,36 @@ public sealed partial class ServerMapWebServer : IDisposable
         catch (IOException) { return 0; }
         catch (UnauthorizedAccessException) { return 0; }
     }
-    private object Settings() => new { version = 7, enable2d = config.Enable2D, colormapReady = materials.HasClientColormap, colormapMonth = materials.ClientColormapMonth, ranges = Metadata() };
+    private object SceneEnvironment()
+    {
+        var calendar = api.World.Calendar;
+        if (calendar == null) return new { season = "unknown", month = 1, day = 1, hour = 12f, sun = new { x = 0f, y = 1f, z = 0f }, moon = new { x = 0f, y = -1f, z = 0f, phase = 0d, brightness = 0f }, sky = new { day = "#9fc3df", horizon = "#d7e8f2", night = "#071326", stars = 1f } };
+        var spawn = api.World.DefaultSpawnPosition;
+        var position = new Vintagestory.API.MathTools.Vec3d(spawn.X, spawn.Y, spawn.Z);
+        var sun = calendar.GetSunPosition(position, calendar.TotalDays).Normalize();
+        var moon = calendar.GetMoonPosition(position, calendar.TotalDays).Normalize();
+        var month = Math.Clamp(calendar.Month, 1, 12);
+        // Vintage Story uses twelve months. This label is intentionally kept
+        // separate from the client colormap: it lets the browser tint the
+        // sky and vegetation continuously without rebuilding voxel geometry.
+        var season = month <= 2 || month >= 11 ? "winter" : month <= 5 ? "spring" : month <= 8 ? "summer" : "autumn";
+        var daylight = Math.Clamp((sun.Y + 0.18f) / 1.18f, 0f, 1f);
+        var cloud = 0f;
+        try
+        {
+            var climate = api.World.BlockAccessor.GetClimateAt(new Vintagestory.API.MathTools.BlockPos((int)spawn.X, (int)spawn.Y, (int)spawn.Z), EnumGetClimateMode.NowValues);
+            cloud = Math.Clamp(climate.RainCloudOverlay, 0f, 1f);
+        }
+        catch { }
+        return new
+        {
+            season, month, day = (int)(calendar.TotalDays % 9d) + 1, hour = calendar.HourOfDay,
+            sun = new { x = sun.X, y = sun.Y, z = sun.Z, elevation = sun.Y },
+            moon = new { x = moon.X, y = moon.Y, z = moon.Z, phase = calendar.MoonPhaseExact, brightness = Math.Clamp(calendar.MoonPhaseBrightness, 0f, 1f) },
+            sky = new { day = daylight > .35f ? "#9fc3df" : "#5b7394", horizon = daylight > .35f ? "#d7e8f2" : "#6c7892", night = "#071326", stars = Math.Clamp(1f - daylight + cloud * .15f, 0f, 1f) }
+        };
+    }
+    private object Settings() => new { version = 9, enable2d = config.Enable2D, enable3d = config.Enable3D, defaultView = "3d", sceneProtocol = 2, sceneHeight = api.World.BlockAccessor.MapSizeY, sceneAmbientLight = config.MapAmbientLight, sceneGeometryMode = config.SceneGeometryMode, colormapReady = materials.HasClientColormap, colormapMonth = materials.ClientColormapMonth, environment = SceneEnvironment(), ranges = Metadata() };
     private object Manifest() => new { version = layerVersions.Values.DefaultIfEmpty().Max(), layers = Layers.Select(name => new { id = name, version = layerVersions[name], visible = !Management.Layer(name).Forbidden && (Management.Layer(name).Forced || Management.Layer(name).DefaultVisible), forbidden = Management.Layer(name).Forbidden, forced = Management.Layer(name).Forced, scale = Management.Layer(name).Scale }).ToArray() };
     private object Players(MapAuthStore.Principal? principal)
     {
@@ -963,7 +993,7 @@ public sealed partial class ServerMapWebServer : IDisposable
                 if (trackingListener != 0) { api.Event.UnregisterGameTickListener(trackingListener); trackingListener = 0; }
                 foreach (var track in trackStore.Active) trackStore.Stop(track.Id, "server-stopped");
                 stop.Cancel(); allianceCleanup.Dispose(); events.Dispose(); avatars?.Dispose(); ClientAvatars?.Dispose(); Mounts.Dispose(); exploration.Dispose(); alliances.Dispose();
-                maintenance = Task.WhenAll(maintenance, StopOreHeatmap());
+                maintenance = Task.WhenAll(maintenance, StopOreHeatmap(), Task.Run(() => Scene?.Dispose()));
                 try { listener?.Stop(); listener?.Close(); } catch { }
             }
             return maintenance;
