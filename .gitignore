@@ -1,35 +1,52 @@
-# Build outputs
+# .NET build outputs
 [Bb]in/
 [Oo]bj/
-**/[Bb]in/
-**/[Oo]bj/
+publish/
+artifacts/bin/
+artifacts/publish/
 
-# User-specific files
+# IDE state
+.vs/
+.vscode/
+.idea/
 *.user
 *.suo
 *.userprefs
 *.csproj.user
 *.vcxproj.user
 
-# IDE settings
-.vs/
-.vscode/
-.idea/
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
 
-# Logs
+# Logs and test reports
 *.log
 logs/
-
-# Test artifacts
 TestResults/
 *.trx
+coverage/
+coverage.*
+*.coverage
+*.coveragexml
+BenchmarkDotNet.Artifacts/
 
-# Packages
+# Temporary and backup files
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# NuGet packages
 *.nupkg
 *.snupkg
 
-# OS files
+# OS metadata
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Generated embedded-mod package
 artifacts/embedded-mods/launchergoauth.zip
