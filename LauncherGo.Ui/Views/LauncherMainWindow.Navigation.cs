@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -28,12 +31,19 @@ public partial class LauncherMainWindow
     private bool _globalServerBusy;
     private bool _serverBusy;
     private bool _sidebarCollapsed;
+    private readonly HashSet<string> _selectedProfileIds = new(StringComparer.OrdinalIgnoreCase);
+    private string _profileSortColumn = "CreatedAt";
+    private bool _profileSortDescending = true;
+
+    private void OnSidebarDividerPointerEntered(object? sender, PointerEventArgs e) => SidebarToggleSurface.IsVisible = true;
+
+    private void OnSidebarDividerPointerExited(object? sender, PointerEventArgs e) => SidebarToggleSurface.IsVisible = false;
 
     private void OnToggleSidebar(object? sender, RoutedEventArgs e)
     {
         _sidebarCollapsed = !_sidebarCollapsed;
-        Sidebar.Width = _sidebarCollapsed ? 60 : 172;
-        ((Grid)GlobalServerPanel.Parent!).ColumnDefinitions[0].Width = new GridLength(_sidebarCollapsed ? 60 : 172);
+        Sidebar.Width = _sidebarCollapsed ? 60 : 258;
+        ((Grid)GlobalServerPanel.Parent!).ColumnDefinitions[0].Width = new GridLength(_sidebarCollapsed ? 60 : 258);
         GlobalServerStatus.IsVisible = !_sidebarCollapsed;
         InstancesLabel.IsVisible = VersionsLabel.IsVisible = LogsLabel.IsVisible = !_sidebarCollapsed;
         SidebarToggleIcon.Kind = _sidebarCollapsed ? Lucide.Avalonia.LucideIconKind.PanelLeftOpen : Lucide.Avalonia.LucideIconKind.PanelLeftClose;
@@ -43,6 +53,7 @@ public partial class LauncherMainWindow
     private async void OnNavigate(object? sender, RoutedEventArgs e)
     {
         InstancesPage.IsVisible = sender == InstancesNav;
+        InstanceContentPage.IsVisible = false;
         VersionsPage.IsVisible = sender == VersionsNav;
         LogsPage.IsVisible = sender == LogsNav;
         foreach (var button in new[] { InstancesNav, VersionsNav, LogsNav })
@@ -51,7 +62,359 @@ public partial class LauncherMainWindow
         if (LogsPage.IsVisible) await RefreshAppLogs();
     }
 
-    private void OnManageInstances(object? sender, RoutedEventArgs e) => InstanceManager.IsVisible = !InstanceManager.IsVisible;
+    private void OnShowCreateInstance(object? sender, RoutedEventArgs e)
+    {
+        RefreshVersions();
+        InstanceDirectoryTextBox.Clear();
+        UpdateCreatePathPreview();
+        InstanceCreateOverlay.IsVisible = true;
+    }
+
+    private void OnCloseCreateInstance(object? sender, RoutedEventArgs e) => InstanceCreateOverlay.IsVisible = false;
+
+    private void OnShowInstanceContent(InstanceProfile profile, int tabIndex)
+    {
+        ProfilesListBox.SelectedItem = profile;
+        InstancesPage.IsVisible = false;
+        InstanceContentPage.IsVisible = true;
+        InstanceTabs.SelectedIndex = tabIndex;
+    }
+
+    private void OnCloseInstanceContent(object? sender, RoutedEventArgs e)
+    {
+        InstanceContentPage.IsVisible = false;
+        InstancesPage.IsVisible = true;
+    }
+
+    private void OnProfileSortClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string column })
+            return;
+        if (string.Equals(column, _profileSortColumn, StringComparison.Ordinal))
+            _profileSortDescending = !_profileSortDescending;
+        else
+        {
+            _profileSortColumn = column;
+            _profileSortDescending = column == "CreatedAt";
+        }
+        UpdateProfileSortButtons();
+        RenderProfileRows();
+    }
+
+    private void OnSortHeaderPointerEntered(object? sender, PointerEventArgs e)
+    {
+        var button = sender as Button ?? (sender as Grid)?.Children.OfType<Button>().FirstOrDefault();
+        if (button is null) return;
+        button.Opacity = 1;
+        if (button.Content is Lucide.Avalonia.LucideIcon icon)
+            icon.Foreground = new SolidColorBrush(Color.Parse("#2955D1"));
+    }
+
+    private void OnSortHeaderPointerExited(object? sender, PointerEventArgs e)
+    {
+        var button = sender as Button ?? (sender as Grid)?.Children.OfType<Button>().FirstOrDefault();
+        if (button is null) return;
+        if (button.Content is Lucide.Avalonia.LucideIcon icon)
+            icon.Foreground = new SolidColorBrush(Color.Parse("#8792A2"));
+        if (!button.Classes.Contains("active"))
+            button.Opacity = 0;
+    }
+
+    private void OnProfilesViewportSizeChanged(object? sender, SizeChangedEventArgs e) =>
+        ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
+
+    private void OnProfileColumnDragDelta(object? sender, VectorEventArgs e)
+    {
+        var contentWidth = ProfilesTable.ColumnDefinitions.Sum(column => column.ActualWidth);
+        ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width, contentWidth);
+    }
+
+    private void ResizeProfilesTable(double viewportWidth, double columnWidth = 0) =>
+        ProfilesTable.Width = Math.Max(1160, Math.Max(viewportWidth, columnWidth));
+
+    private void UpdateProfileSortButtons()
+    {
+        var buttons = new (string Column, Button Button, Lucide.Avalonia.LucideIcon Icon)[]
+        {
+            ("Name", SortNameButton, SortNameIcon),
+            ("Id", SortIdButton, SortIdIcon),
+            ("Version", SortVersionButton, SortVersionIcon),
+            ("Size", SortSizeButton, SortSizeIcon),
+            ("CreatedAt", SortCreatedButton, SortCreatedIcon),
+            ("Path", SortPathButton, SortPathIcon),
+            ("Status", SortStatusButton, SortStatusIcon)
+        };
+
+        foreach (var (column, button, icon) in buttons)
+        {
+            icon.Kind = _profileSortDescending
+                ? Lucide.Avalonia.LucideIconKind.ArrowDown
+                : Lucide.Avalonia.LucideIconKind.ArrowUp;
+            var isActiveNonDefault = column == _profileSortColumn &&
+                (column != "CreatedAt" || !_profileSortDescending);
+            button.Classes.Set("active", isActiveNonDefault);
+            button.Opacity = isActiveNonDefault ? 1 : 0;
+            icon.Foreground = new SolidColorBrush(Color.Parse("#8792A2"));
+        }
+    }
+
+    private void OnToggleAllProfiles(object? sender, RoutedEventArgs e)
+    {
+        _selectedProfileIds.Clear();
+        if (SelectAllProfiles.IsChecked == true)
+            foreach (var profile in _profiles)
+                _selectedProfileIds.Add(profile.Id);
+        RenderProfileRows();
+    }
+
+    private void OnProfileRowSelectionChanged(object? sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { Tag: InstanceProfile profile, IsChecked: true })
+            _selectedProfileIds.Add(profile.Id);
+        else if (sender is CheckBox { Tag: InstanceProfile uncheckedProfile })
+            _selectedProfileIds.Remove(uncheckedProfile.Id);
+        SelectAllProfiles.IsChecked = _profiles.Count > 0 && _selectedProfileIds.Count == _profiles.Count;
+        RenderProfileRows();
+    }
+
+    private void OnDeleteProfileRow(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: InstanceProfile profile })
+            return;
+        if (_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
+        {
+            Report("实例", $"运行中的实例“{profile.Name}”不能移除。");
+            return;
+        }
+        _profileService.DeleteProfiles([profile.Id], deleteData: false);
+        _selectedProfileIds.Remove(profile.Id);
+        RefreshProfiles();
+    }
+
+    private void RenderProfileRows(bool updateSizes = false)
+    {
+        foreach (var row in ProfilesTable.Children.OfType<Control>()
+                     .Where(control => Equals(control.Tag, "ProfileRow") || control.Classes.Contains("profileRowControl")).ToArray())
+            ProfilesTable.Children.Remove(row);
+        while (ProfilesTable.RowDefinitions.Count > 1)
+            ProfilesTable.RowDefinitions.RemoveAt(ProfilesTable.RowDefinitions.Count - 1);
+
+        foreach (var profile in GetSortedProfiles())
+        {
+            var rowIndex = ProfilesTable.RowDefinitions.Count;
+            ProfilesTable.RowDefinitions.Add(new RowDefinition(new GridLength(40)));
+            var isSelected = _selectedProfileIds.Contains(profile.Id);
+            var background = new Border { Tag = "ProfileRow", Classes = { "instanceRow" } };
+            background.Classes.Set("selected", isSelected);
+            Grid.SetRow(background, rowIndex);
+            Grid.SetColumnSpan(background, ProfilesTable.ColumnDefinitions.Count);
+            ProfilesTable.Children.Add(background);
+            var select = new CheckBox
+            {
+                Tag = profile,
+                IsChecked = _selectedProfileIds.Contains(profile.Id),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                Classes = { "profileRowControl" }
+            };
+            select.Click += OnProfileRowSelectionChanged;
+            Grid.SetColumn(select, 0);
+            Grid.SetRow(select, rowIndex);
+            ProfilesTable.Children.Add(select);
+            var nameCell = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 2, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(8, 0), Tag = "ProfileRow" };
+            nameCell.Children.Add(new TextBlock { Text = profile.Name, MaxWidth = 112, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var copyName = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Copy, "ShellCopyInstanceName");
+            copyName.Width = copyName.Height = 32;
+            copyName.Click += OnCopyProfileName;
+            nameCell.Children.Add(copyName);
+            AddProfileControl(nameCell, 1, rowIndex);
+
+            AddProfileCell(profile.Id, 3, rowIndex);
+            AddProfileCell(profile.Version, 5, rowIndex);
+            AddProfileCell(GetProfileSizeText(profile), 7, rowIndex);
+            AddProfileCell(profile.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), 9, rowIndex);
+            var pathCell = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 2, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(8, 0), Tag = "ProfileRow" };
+            pathCell.Children.Add(new TextBlock { Text = profile.DirectoryPath, MaxWidth = 138, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.72 });
+            var openPath = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellOpenFolder");
+            openPath.Width = openPath.Height = 32;
+            openPath.Click += OnOpenProfileDirectory;
+            pathCell.Children.Add(openPath);
+            AddProfileControl(pathCell, 11, rowIndex);
+            var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 2, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Margin = new Thickness(4, 0), Tag = "ProfileRow" };
+            AddProfileAction(actions, profile, "Console", Lucide.Avalonia.LucideIconKind.Terminal, "ShellConsole", 0);
+            AddProfileAction(actions, profile, "Saves", Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellSaves", 1);
+            AddProfileAction(actions, profile, "Mods", Lucide.Avalonia.LucideIconKind.Puzzle, "ShellMods", 2);
+            AddProfileAction(actions, profile, "Configuration", Lucide.Avalonia.LucideIconKind.Settings2, "ShellConfiguration", 3);
+            AddProfileAction(actions, profile, "ToggleServer", Lucide.Avalonia.LucideIconKind.Power, "ShellToggleServer", -1);
+            var delete = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Trash, "ShellRemoveInstance");
+            delete.Click += OnDeleteProfileRow;
+            actions.Children.Add(delete);
+            Grid.SetColumn(actions, 13);
+            Grid.SetRow(actions, rowIndex);
+            ProfilesTable.Children.Add(actions);
+        }
+        SelectAllProfiles.IsChecked = _profiles.Count > 0 && _selectedProfileIds.Count == _profiles.Count;
+        if (updateSizes)
+            _ = UpdateProfileSizesAsync(_profiles.ToArray());
+    }
+
+    private void AddProfileCell(string value, int column, int row, double opacity = 1)
+    {
+        var text = new TextBlock
+        {
+            Text = value,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Opacity = opacity,
+            Margin = new Thickness(8, 0),
+            Tag = "ProfileRow"
+        };
+        Grid.SetColumn(text, column);
+        Grid.SetRow(text, row);
+        ProfilesTable.Children.Add(text);
+    }
+
+    private void AddProfileCell(Grid cell, string value, int column, double opacity = 1)
+    {
+        var text = new TextBlock
+        {
+            Text = value,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Opacity = opacity
+        };
+        Grid.SetColumn(text, column);
+        cell.Children.Add(text);
+    }
+
+    private void AddProfileControl(Control control, int column, int row)
+    {
+        control.Tag = "ProfileRow";
+        Grid.SetColumn(control, column);
+        Grid.SetRow(control, row);
+        ProfilesTable.Children.Add(control);
+    }
+
+    private IEnumerable<InstanceProfile> GetSortedProfiles()
+    {
+        IOrderedEnumerable<InstanceProfile> sorted = _profileSortColumn switch
+        {
+            "Name" => _profiles.OrderBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase),
+            "Id" => _profiles.OrderBy(profile => profile.Id, StringComparer.OrdinalIgnoreCase),
+            "Version" => _profiles.OrderBy(profile => profile.Version, StringComparer.OrdinalIgnoreCase),
+            "Size" => _profiles.OrderBy(profile => _profileSizes.GetValueOrDefault(profile.Id)),
+            "Path" => _profiles.OrderBy(profile => profile.DirectoryPath, StringComparer.OrdinalIgnoreCase),
+            "Status" => _profiles.OrderBy(profile => _serverProcessService.GetCurrentStatus(profile.Id).IsRunning),
+            _ => _profiles.OrderBy(profile => profile.CreatedAtUtc)
+        };
+        return _profileSortDescending ? sorted.Reverse() : sorted;
+    }
+
+    private async void OnCopyProfileName(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: InstanceProfile profile } || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+            return;
+        await clipboard.SetTextAsync(profile.Name);
+        Report("实例", $"已复制名称：{profile.Name}");
+    }
+
+    private void OnOpenProfileDirectory(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: InstanceProfile profile })
+            OpenPath(profile.DirectoryPath);
+    }
+
+    private void AddProfileAction(StackPanel panel, InstanceProfile profile, string action, Lucide.Avalonia.LucideIconKind icon, string resource, int tabIndex)
+    {
+        var button = CreateProfileIconButton(profile, icon, resource);
+        button.Tag = (profile, action, tabIndex);
+        button.Click += OnInstanceRowAction;
+        panel.Children.Add(button);
+    }
+
+    private Button CreateProfileIconButton(InstanceProfile profile, Lucide.Avalonia.LucideIconKind icon, string resource)
+    {
+        var button = new Button
+        {
+            Theme = (Avalonia.Styling.ControlTheme)Resources["RoundStatusIconButton"]!,
+            Width = 30,
+            Height = 30,
+            Tag = profile,
+            [AutomationProperties.NameProperty] = (string?)Resources[resource]
+        };
+        button.Content = new Lucide.Avalonia.LucideIcon { Kind = icon, Size = 16 };
+        return button;
+    }
+
+    private string GetProfileSizeText(InstanceProfile profile) =>
+        _profileSizes.TryGetValue(profile.Id, out var size) ? FormatBytes(size) : "…";
+
+    private readonly Dictionary<string, long> _profileSizes = new(StringComparer.OrdinalIgnoreCase);
+
+    private async Task UpdateProfileSizesAsync(IReadOnlyCollection<InstanceProfile> profiles)
+    {
+        var sizes = await Task.Run(() => profiles.ToDictionary(profile => profile.Id, profile => GetDirectorySize(profile.DirectoryPath)));
+        Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var pair in sizes)
+                _profileSizes[pair.Key] = pair.Value;
+            RenderProfileRows();
+        });
+    }
+
+    private static long GetDirectorySize(string directory)
+    {
+        try
+        {
+            return Directory.Exists(directory)
+                ? Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Sum(file => new FileInfo(file).Length)
+                : 0;
+        }
+        catch (IOException) { return 0; }
+        catch (UnauthorizedAccessException) { return 0; }
+    }
+
+    private void OnBrowseInstanceDirectory(object? sender, RoutedEventArgs e)
+    {
+        _ = BrowseInstanceDirectoryAsync();
+    }
+
+    private async Task BrowseInstanceDirectoryAsync()
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = (string?)Resources["ShellInstanceDirectory"], AllowMultiple = false });
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } directory)
+            InstanceDirectoryTextBox.Text = directory;
+    }
+
+    private void OnInstanceNameChanged(object? sender, Avalonia.Controls.TextChangedEventArgs e) => UpdateCreatePathPreview();
+    private void OnInstanceDirectoryChanged(object? sender, Avalonia.Controls.TextChangedEventArgs e) => UpdateCreatePathPreview();
+
+    private void UpdateCreatePathPreview()
+    {
+        var root = string.IsNullOrWhiteSpace(InstanceDirectoryTextBox.Text)
+            ? Path.Combine(_preferencesService.Load().ProfileDirectory, SanitizeProfileDirectoryName(ProfileNameTextBox.Text))
+            : InstanceDirectoryTextBox.Text.Trim();
+        CreateSavesPathTextBox.Text = Path.Combine(root, "Saves");
+        CreateModsPathTextBox.Text = Path.Combine(root, "Mods");
+        CreateConfigPathTextBox.Text = Path.Combine(root, "serverconfig.json");
+    }
+
+    private static string SanitizeProfileDirectoryName(string? name)
+    {
+        var value = string.IsNullOrWhiteSpace(name) ? "<实例名称>" : name.Trim();
+        foreach (var invalid in Path.GetInvalidFileNameChars())
+            value = value.Replace(invalid, '_');
+        return value;
+    }
+
+    private void OnInstanceRowAction(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: ValueTuple<InstanceProfile, string, int> action }) return;
+        ProfilesListBox.SelectedItem = action.Item1;
+        if (action.Item2 == "ToggleServer") OnLaunchClick(sender, e);
+        else OnShowInstanceContent(action.Item1, action.Item3);
+    }
+
     private void OnSettingsClick(object? sender, RoutedEventArgs e) => OpenUtility(true);
     private void OnTroubleshootClick(object? sender, RoutedEventArgs e) => OpenUtility(false);
 
@@ -317,22 +680,22 @@ public partial class LauncherMainWindow
         IBrush color;
         if (restarting > 0)
         {
-            message = $"服务器重启中（{restarting}）";
+            message = "服务器重启中";
             color = Brushes.DarkOrange;
         }
         else if (starting > 0)
         {
-            message = $"服务器启动中（{starting}）";
+            message = "服务器启动中";
             color = Brushes.DodgerBlue;
         }
         else if (stopping > 0)
         {
-            message = $"服务器停止中（{stopping}）";
+            message = "服务器停止中";
             color = Brushes.DarkOrange;
         }
         else if (running > 0)
         {
-            message = running == statuses.Count ? "服务器运行中" : $"服务器运行中（{running}）";
+            message = "服务器运行中";
             color = Brushes.ForestGreen;
         }
         else
@@ -447,15 +810,155 @@ public partial class LauncherMainWindow
         UpdatePackageText.Text = update.SelectedAsset is { } asset
             ? $"{update.PackageKind}  ·  {asset.Name}  ·  {FormatBytes(asset.Size)}"
             : "没有找到与当前安装方式匹配的更新包。";
-        UpdateNotes.Children.Clear();
-        UpdateNotes.Children.Add(new TextBlock
-        {
-            Text = string.IsNullOrWhiteSpace(update.Release.Body) ? "此版本没有提供更新日志。" : update.Release.Body,
-            TextWrapping = TextWrapping.Wrap
-        });
+        RenderUpdateNotes(string.IsNullOrWhiteSpace(update.Release.Body)
+            ? "此版本没有提供更新日志。"
+            : update.Release.Body);
         InstallUpdateButton.IsEnabled = update.IsUpdateAvailable && update.SelectedAsset is not null;
         UpdateProgress.IsVisible = UpdateProgressText.IsVisible = false;
         UpdateOverlay.IsVisible = true;
+    }
+
+    private void RenderUpdateNotes(string markdown)
+    {
+        UpdateNotes.Children.Clear();
+        var lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
+        var paragraphLines = new List<string>();
+        var codeLines = new List<string>();
+        var inCodeBlock = false;
+
+        void FlushParagraph()
+        {
+            if (paragraphLines.Count == 0)
+                return;
+
+            UpdateNotes.Children.Add(CreateUpdateMarkdownText(string.Join(" ", paragraphLines), 14));
+            paragraphLines.Clear();
+        }
+
+        void FlushCodeBlock()
+        {
+            if (codeLines.Count == 0)
+                return;
+
+            UpdateNotes.Children.Add(new TextBlock
+            {
+                Text = string.Join(Environment.NewLine, codeLines),
+                FontFamily = new FontFamily("JetBrains Mono"),
+                FontSize = 12,
+                Padding = new Thickness(10),
+                Background = new SolidColorBrush(Color.FromArgb(28, 128, 128, 128)),
+                TextWrapping = TextWrapping.WrapWithOverflow
+            });
+            codeLines.Clear();
+        }
+
+        foreach (var rawLine in lines)
+        {
+            var line = rawLine.TrimEnd();
+            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+            {
+                FlushParagraph();
+                if (inCodeBlock)
+                    FlushCodeBlock();
+                inCodeBlock = !inCodeBlock;
+                continue;
+            }
+
+            if (inCodeBlock)
+            {
+                codeLines.Add(rawLine);
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                FlushParagraph();
+                continue;
+            }
+
+            var heading = System.Text.RegularExpressions.Regex.Match(line, "^(#{1,6})\\s+(.+)$");
+            if (heading.Success)
+            {
+                FlushParagraph();
+                var level = heading.Groups[1].Value.Length;
+                UpdateNotes.Children.Add(CreateUpdateMarkdownText(
+                    heading.Groups[2].Value.Trim(), Math.Max(15, 22 - level * 2), FontWeight.SemiBold));
+                continue;
+            }
+
+            var bullet = System.Text.RegularExpressions.Regex.Match(line, "^\\s*[-*+]\\s+(.+)$");
+            var numbered = System.Text.RegularExpressions.Regex.Match(line, "^\\s*(\\d+)[.)]\\s+(.+)$");
+            if (bullet.Success || numbered.Success)
+            {
+                FlushParagraph();
+                var marker = bullet.Success ? "•" : $"{numbered.Groups[1].Value}.";
+                var content = bullet.Success ? bullet.Groups[1].Value : numbered.Groups[2].Value;
+                var item = new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+                    ColumnSpacing = 8
+                };
+                item.Children.Add(new TextBlock { Text = marker, FontSize = 14 });
+                var itemText = CreateUpdateMarkdownText(content, 14);
+                Grid.SetColumn(itemText, 1);
+                item.Children.Add(itemText);
+                UpdateNotes.Children.Add(item);
+                continue;
+            }
+
+            if (System.Text.RegularExpressions.Regex.IsMatch(line.Trim(), "^(---+|\\*\\*\\*+|___+)$"))
+            {
+                FlushParagraph();
+                UpdateNotes.Children.Add(new Border
+                {
+                    Height = 1,
+                    Margin = new Thickness(0, 6),
+                    Background = new SolidColorBrush(Color.FromArgb(70, 128, 128, 128))
+                });
+                continue;
+            }
+
+            paragraphLines.Add(line.Trim());
+        }
+
+        if (inCodeBlock)
+            FlushCodeBlock();
+        FlushParagraph();
+    }
+
+    private static TextBlock CreateUpdateMarkdownText(string markdown, double fontSize, FontWeight? fontWeight = null)
+    {
+        var textBlock = new TextBlock
+        {
+            FontSize = fontSize,
+            FontWeight = fontWeight ?? FontWeight.Regular,
+            TextWrapping = TextWrapping.WrapWithOverflow,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
+        };
+        var pattern = new System.Text.RegularExpressions.Regex(
+            @"(?:(?<boldMarker>\*\*|__)(?<boldText>.+?)\k<boldMarker>)|(?<code>`(?<codeText>.+?)`)|(?<link>\[(?<linkText>.+?)\]\((?<linkUrl>[^)]+)\))|(?:(?<italicMarker>\*|_)(?<italicText>.+?)\k<italicMarker>)",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+        var position = 0;
+        foreach (System.Text.RegularExpressions.Match match in pattern.Matches(markdown))
+        {
+            if (match.Index > position)
+                textBlock.Inlines!.Add(new Run(markdown[position..match.Index]));
+
+            if (match.Groups["boldText"].Success)
+                textBlock.Inlines!.Add(new Run(match.Groups["boldText"].Value) { FontWeight = FontWeight.SemiBold });
+            else if (match.Groups["codeText"].Success)
+                textBlock.Inlines!.Add(new Run(match.Groups["codeText"].Value) { FontFamily = new FontFamily("JetBrains Mono") });
+            else if (match.Groups["linkText"].Success)
+                textBlock.Inlines!.Add(new Run(match.Groups["linkText"].Value) { TextDecorations = TextDecorations.Underline });
+            else
+                textBlock.Inlines!.Add(new Run(match.Groups["italicText"].Value) { FontStyle = FontStyle.Italic });
+
+            position = match.Index + match.Length;
+        }
+
+        if (position < markdown.Length)
+            textBlock.Inlines!.Add(new Run(markdown[position..]));
+        return textBlock;
     }
 
     private void OnCloseUpdate(object? sender, RoutedEventArgs e) => UpdateOverlay.IsVisible = false;

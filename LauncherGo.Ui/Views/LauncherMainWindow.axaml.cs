@@ -166,6 +166,8 @@ public partial class LauncherMainWindow : Window
         _profiles.Clear();
         foreach (var profile in profiles)
             _profiles.Add(profile);
+        _selectedProfileIds.RemoveWhere(id => profiles.All(profile => profile.Id != id));
+        RenderProfileRows(updateSizes: true);
 
         var target = profiles.FirstOrDefault(profile => profile.Id == selectId)
             ?? profiles.FirstOrDefault(profile => profile.Id == _selectedProfile?.Id)
@@ -175,7 +177,6 @@ public partial class LauncherMainWindow : Window
         {
             _selectedProfile = null;
             _selectionLoad?.Cancel();
-            InstanceManager.IsVisible = true;
             _ = _logTailService.StopAsync();
             SavesList.ItemsSource = null;
             ModsList.ItemsSource = null;
@@ -196,6 +197,7 @@ public partial class LauncherMainWindow : Window
         using var load = new CancellationTokenSource();
         _selectionLoad = load;
         _selectedProfile = profile;
+        InstanceContentTitle.Text = profile.Name;
         ConfigPathText.Text = Path.Combine(profile.DirectoryPath, "serverconfig.json");
         LogPathText.Text = Path.Combine(profile.DirectoryPath, "Logs");
         UpdateStatus();
@@ -237,10 +239,11 @@ public partial class LauncherMainWindow : Window
 
         await RunAction($"创建实例 {name}", async () =>
         {
-            var profile = await Task.Run(() => _profileService.CreateProfile(name, version));
+            var profileDirectory = Path.GetDirectoryName(CreateSavesPathTextBox.Text) ?? _preferencesService.Load().ProfileDirectory;
+            var profile = await Task.Run(() => _profileService.CreateProfile(name, version, profileDirectory));
             ProfileNameTextBox.Text = string.Empty;
             RefreshProfiles(profile.Id);
-            InstanceManager.IsVisible = false;
+            InstanceCreateOverlay.IsVisible = false;
         });
     }
 
@@ -259,7 +262,7 @@ public partial class LauncherMainWindow : Window
             var path = folders[0].TryGetLocalPath()!;
             var profile = await Task.Run(() => _profileService.ImportProfile(path));
             RefreshProfiles(profile.Id);
-            InstanceManager.IsVisible = false;
+            InstanceCreateOverlay.IsVisible = false;
         });
     }
 

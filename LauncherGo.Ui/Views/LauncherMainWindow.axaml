@@ -75,7 +75,7 @@
                 <ControlTemplate>
                     <ContentPresenter Content="{TemplateBinding Content}"
                                       Background="{TemplateBinding Background}"
-                                      CornerRadius="16"
+                                      CornerRadius="{TemplateBinding CornerRadius}"
                                       HorizontalContentAlignment="Center"
                                       VerticalContentAlignment="Center" />
                 </ControlTemplate>
@@ -104,6 +104,19 @@
                 </ControlTemplate>
             </Setter>
         </ControlTheme>
+        <ControlTheme x:Key="ProfileColumnSplitter" TargetType="GridSplitter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Background="Transparent">
+                    <LucideIcon Name="PART_DividerIcon" Kind="GripVertical" Size="32" Foreground="#8792A2" HorizontalAlignment="Center" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ LucideIcon#PART_DividerIcon">
+                <Setter Property="Foreground" Value="#2955D1" />
+            </Style>
+        </ControlTheme>
             </ResourceDictionary>
     </Window.Resources>
     <Window.Styles>
@@ -113,20 +126,24 @@
         <Style Selector="Button.nav">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" /><Setter Property="Height" Value="40" />
-            <Setter Property="Background" Value="Transparent" /><Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Background" Value="Transparent" /><Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Foreground" Value="#171717" />
         </Style>
         <Style Selector="Button.nav.active"><Setter Property="Background" Value="#232955D1" /></Style>
-        <Style Selector="Grid.divider Border"><Setter Property="Opacity" Value="0" /></Style>
-        <Style Selector="Grid.divider:pointerover Border, Grid.divider:focus-within Border"><Setter Property="Opacity" Value="1" /></Style>
-        <Style Selector="Grid.divider Button"><Setter Property="Opacity" Value="0" /></Style>
-        <Style Selector="Grid.divider:pointerover Button, Grid.divider:focus-within Button"><Setter Property="Opacity" Value="1" /></Style>
-        <Style Selector="Grid.divider Border">
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="#D8DEE8" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="BoxShadow" Value="0 2 8 0 #30000000" />
+        <Style Selector="Button.nav:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
+        <Style Selector="Border.instanceRow:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
+        <Style Selector="Border.instanceRow.selected"><Setter Property="Background" Value="#232955D1" /></Style>
+        <Style Selector="Grid.profileHeader TextBlock"><Setter Property="FontSize" Value="13" /></Style>
+        <Style Selector="Button.sort">
+            <Setter Property="Width" Value="32" /><Setter Property="Height" Value="32" /><Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="16" /><Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" /><Setter Property="Opacity" Value="0" />
+            <Setter Property="Foreground" Value="#8792A2" />
         </Style>
+        <Style Selector="Grid.sortHeader:pointerover Button.sort, Button.sort.active"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector="Button.sort:pointerover"><Setter Property="Foreground" Value="#2955D1" /></Style>
+        <Style Selector="Button.sort:pointerover"><Setter Property="Background" Value="#EAF0FF" /></Style>
+        <Style Selector="Button.sort:pressed"><Setter Property="Background" Value="#DCE6FF" /></Style>
         <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
     </Window.Styles>
     <Grid RowDefinitions="64,*,32">
@@ -164,33 +181,73 @@
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
             <Grid>
                 <Grid x:Name="Workspace" ColumnDefinitions="Auto,*">
-                    <Border x:Name="Sidebar" Width="172" Background="{DynamicResource SidebarBrush}" BorderBrush="Transparent" BorderThickness="0" Padding="8,18">
+                    <Border x:Name="Sidebar" Width="258" Background="{DynamicResource SidebarBrush}" BorderBrush="Transparent" BorderThickness="0" Padding="8,18">
                         <StackPanel Spacing="4">
                             <Button x:Name="InstancesNav" Classes="nav active" AutomationProperties.Name="{DynamicResource ShellInstances}" Click="OnNavigate">
-                                <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Server" Size="18" /><TextBlock x:Name="InstancesLabel" Text="{DynamicResource ShellInstances}" /></StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Server" Size="18" Foreground="#171717" /><TextBlock x:Name="InstancesLabel" Text="{DynamicResource ShellInstances}" Foreground="#171717" /></StackPanel>
                             </Button>
                             <Button x:Name="VersionsNav" Classes="nav" AutomationProperties.Name="{DynamicResource ShellVersions}" Click="OnNavigate">
-                                <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Package" Size="18" /><TextBlock x:Name="VersionsLabel" Text="{DynamicResource ShellVersions}" /></StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Package" Size="18" Foreground="#171717" /><TextBlock x:Name="VersionsLabel" Text="{DynamicResource ShellVersions}" Foreground="#171717" /></StackPanel>
                             </Button>
                             <Button x:Name="LogsNav" Classes="nav" AutomationProperties.Name="{DynamicResource ShellLogs}" Click="OnNavigate">
-                                <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="ScrollText" Size="18" /><TextBlock x:Name="LogsLabel" Text="{DynamicResource ShellLogs}" /></StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="ScrollText" Size="18" Foreground="#171717" /><TextBlock x:Name="LogsLabel" Text="{DynamicResource ShellLogs}" Foreground="#171717" /></StackPanel>
                             </Button>
                         </StackPanel>
                     </Border>
                     <Grid Grid.Column="1" Margin="24,18">
-                        <Grid x:Name="InstancesPage" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10">
-                            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="heading" Text="{DynamicResource ShellInstances}" /><Button Grid.Column="1" Content="{DynamicResource ShellManageInstances}" Click="OnManageInstances" /></Grid>
-                            <StackPanel x:Name="InstanceManager" Grid.Row="1" IsVisible="False" Spacing="6">
-                                <TextBox x:Name="ProfileNameTextBox" PlaceholderText="{DynamicResource ShellNewInstanceName}" />
-                                <ComboBox x:Name="InstalledVersionsComboBox" PlaceholderText="{DynamicResource ShellInstalledServerVersion}" />
-                                <WrapPanel><Button Content="{DynamicResource ShellCreateInstance}" Click="OnCreateProfileClick" /><Button Margin="6,0" Content="{DynamicResource ShellImportServerDirectory}" Click="OnImportProfileClick" /><Button Content="{DynamicResource ShellRemoveInstance}" Click="OnDeleteProfileClick" /></WrapPanel>
-                            </StackPanel>
-                            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <StackPanel Spacing="4"><ComboBox x:Name="ProfilesListBox" PlaceholderText="{DynamicResource ShellSelectInstance}" SelectionChanged="OnProfileSelectionChanged" />
-                                    <TextBlock x:Name="ServerStatusText" Text="{DynamicResource ShellStopped}" Opacity="0.72" /></StackPanel>
-                                <Button x:Name="LaunchButton" Grid.Column="1" Content="{DynamicResource ShellStartServer}" VerticalAlignment="Top" Click="OnLaunchClick" />
+                        <Grid x:Name="InstancesPage" RowDefinitions="Auto,*" RowSpacing="12">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="heading" FontSize="14" FontWeight="SemiBold" Text="{DynamicResource ShellInstances}" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
                             </Grid>
-                            <TabControl x:Name="InstanceTabs" Grid.Row="3">
+                            <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="OnProfilesViewportSizeChanged">
+                            <Grid x:Name="ProfilesTable" Classes="profileHeader" Width="1160" ColumnDefinitions="40,150,32,190,32,70,32,60,32,110,32,180,32,*" RowDefinitions="32,*">
+                                <CheckBox x:Name="SelectAllProfiles" Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center" Click="OnToggleAllProfiles" />
+                                <Grid Grid.Column="1" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                    <TextBlock Text="{DynamicResource ShellInstanceName}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    <Button x:Name="SortNameButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Name" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortNameIcon" Kind="ArrowDown" Size="16" /></Button>
+                                </Grid>
+                                <GridSplitter Grid.Column="2" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
+                                <Grid Grid.Column="3" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                    <TextBlock Text="{DynamicResource ShellInstanceId}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    <Button x:Name="SortIdButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Id" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortIdIcon" Kind="ArrowDown" Size="16" /></Button>
+                                </Grid>
+                                <GridSplitter Grid.Column="4" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
+                                <Grid Grid.Column="5" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                    <TextBlock Text="{DynamicResource ShellVersion}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    <Button x:Name="SortVersionButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Version" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortVersionIcon" Kind="ArrowDown" Size="16" /></Button>
+                                </Grid>
+                                <GridSplitter Grid.Column="6" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
+                                <Grid Grid.Column="7" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                    <TextBlock Text="{DynamicResource ShellSize}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    <Button x:Name="SortSizeButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Size" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortSizeIcon" Kind="ArrowDown" Size="16" /></Button>
+                                </Grid>
+                                <GridSplitter Grid.Column="8" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
+                                <Grid Grid.Column="9" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                    <TextBlock Text="{DynamicResource ShellCreatedAt}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    <Button x:Name="SortCreatedButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="CreatedAt" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortCreatedIcon" Kind="ArrowDown" Size="16" /></Button>
+                                </Grid>
+                                <GridSplitter Grid.Column="10" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
+                                <Grid Grid.Column="11" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                    <TextBlock Text="{DynamicResource ShellDirectory}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    <Button x:Name="SortPathButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Path" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortPathIcon" Kind="ArrowDown" Size="16" /></Button>
+                                </Grid>
+                                <GridSplitter Grid.Column="12" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
+                                <Grid Grid.Column="13" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                    <TextBlock Text="{DynamicResource ShellActions}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    <Button x:Name="SortStatusButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Status" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortStatusIcon" Kind="ArrowDown" Size="16" /></Button>
+                                </Grid>
+                            </Grid>
+                            </ScrollViewer>
+                            <ListBox x:Name="ProfilesListBox" IsVisible="False" SelectionChanged="OnProfileSelectionChanged" />
+                        </Grid>
+                        <Grid x:Name="InstanceContentPage" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <StackPanel Spacing="3"><TextBlock x:Name="InstanceContentTitle" FontSize="14" FontWeight="SemiBold" /><TextBlock x:Name="ServerStatusText" Text="{DynamicResource ShellStopped}" Opacity="0.72" /></StackPanel>
+                                <Button x:Name="LaunchButton" Grid.Column="1" Content="{DynamicResource ShellStartServer}" VerticalAlignment="Center" Click="OnLaunchClick" />
+                                <Button Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseInstanceContent"><LucideIcon Kind="X" Size="16" /></Button>
+                            </Grid>
+                            <TabControl x:Name="InstanceTabs" Grid.Row="1">
                                 <TabItem Header="{DynamicResource ShellConsole}">
                                     <Grid Margin="0,8" RowDefinitions="Auto,*,Auto" RowSpacing="8">
                                         <Grid ColumnDefinitions="*,Auto,Auto">
@@ -239,13 +296,14 @@
                             <avaloniaEdit:TextEditor Grid.Row="2" x:Name="AppLogViewer" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" IsReadOnly="True" ShowLineNumbers="False" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
                         </Grid>
                     </Grid>
-                    <Grid Classes="divider" Width="30" Margin="0,0,-15,0" HorizontalAlignment="Right" Background="Transparent" ZIndex="1">
-                        <Border Width="36" Height="36" VerticalAlignment="Top" Margin="0,230,0,0">
-                            <Button x:Name="ToggleSidebar" Theme="{StaticResource RoundStatusIconButton}" Width="36" Height="36"
+                    <Grid x:Name="SidebarDivider" Width="36" Margin="0,0,-18,0" HorizontalAlignment="Right" Background="Transparent" ZIndex="1" PointerEntered="OnSidebarDividerPointerEntered" PointerExited="OnSidebarDividerPointerExited">
+                        <Grid x:Name="SidebarToggleSurface" Width="36" Height="36" VerticalAlignment="Top" Margin="0,230,0,0" IsVisible="False">
+                            <Border Background="White" BorderBrush="#D8DEE8" BorderThickness="1" CornerRadius="18" BoxShadow="0 2 8 0 #30000000" />
+                            <Button x:Name="ToggleSidebar" Theme="{StaticResource RoundStatusIconButton}" Width="36" Height="36" CornerRadius="18"
                                     AutomationProperties.Name="{DynamicResource ShellCollapseSidebar}" Click="OnToggleSidebar">
                                 <LucideIcon x:Name="SidebarToggleIcon" Kind="PanelLeftClose" Size="16" Foreground="#2955D1" />
                             </Button>
-                        </Border>
+                        </Grid>
                     </Grid>
                 </Grid>
                 <Grid x:Name="UtilityPage" IsVisible="False" Margin="24,18" RowDefinitions="Auto,*" RowSpacing="18">
@@ -303,6 +361,38 @@
                     <ScrollViewer Grid.Row="1"><ItemsControl x:Name="NotificationItems"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Margin="0,4,0,8" Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
                 </Grid>
             </Border>
+            <Border x:Name="InstanceCreateOverlay" Grid.ColumnSpan="2" Width="500" HorizontalAlignment="Right" Padding="22,18"
+                    IsVisible="False" Background="{DynamicResource UpdateOverlayBrush}" BorderBrush="#30808080"
+                    BorderThickness="1,0,0,0" ZIndex="2">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="heading" FontSize="18" Text="{DynamicResource ShellCreateInstance}" />
+                        <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseCreateInstance"><LucideIcon Kind="X" Size="16" /></Button>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="{DynamicResource ShellNewInstanceName}" />
+                            <TextBox x:Name="ProfileNameTextBox" PlaceholderText="{DynamicResource ShellNewInstanceName}" TextChanged="OnInstanceNameChanged" />
+                            <TextBlock Text="{DynamicResource ShellInstalledServerVersion}" />
+                            <ComboBox x:Name="InstalledVersionsComboBox" PlaceholderText="{DynamicResource ShellInstalledServerVersion}" />
+                            <TextBlock Text="{DynamicResource ShellInstanceDirectory}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <TextBox x:Name="InstanceDirectoryTextBox" PlaceholderText="{DynamicResource ShellAutomaticPath}" TextChanged="OnInstanceDirectoryChanged" />
+                                <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellBrowse}" Click="OnBrowseInstanceDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource ShellInstanceDataPaths}" FontWeight="SemiBold" Margin="0,8,0,0" />
+                            <TextBlock Text="{DynamicResource ShellSaves}" />
+                            <TextBox x:Name="CreateSavesPathTextBox" IsReadOnly="True" />
+                            <TextBlock Text="{DynamicResource ShellMods}" />
+                            <TextBox x:Name="CreateModsPathTextBox" IsReadOnly="True" />
+                            <TextBlock Text="{DynamicResource ShellConfiguration}" />
+                            <TextBox x:Name="CreateConfigPathTextBox" IsReadOnly="True" />
+                            <Button Content="{DynamicResource ShellImportServerDirectory}" HorizontalAlignment="Left" Click="OnImportProfileClick" />
+                        </StackPanel>
+                    </ScrollViewer>
+                    <Button Grid.Row="2" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
+                </Grid>
+            </Border>
             <Border x:Name="UpdateOverlay" Grid.ColumnSpan="2" Width="560" HorizontalAlignment="Right" Padding="22,18"
                     IsVisible="False" Background="{DynamicResource UpdateOverlayBrush}" BorderBrush="#30808080"
                     BorderThickness="1,0,0,0" ZIndex="2">
@@ -332,7 +422,7 @@
         <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="Transparent" BorderThickness="0">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="172" />
+                    <ColumnDefinition Width="258" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>

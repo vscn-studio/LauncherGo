@@ -12,6 +12,9 @@ public interface IInstanceProfileService
 
     InstanceProfile CreateProfile(string profileName, string version);
 
+    InstanceProfile CreateProfile(string profileName, string version, string directoryPath) =>
+        CreateProfile(profileName, version);
+
     InstanceProfile ImportProfile(string directoryPath);
 
     void UpdateProfile(InstanceProfile profile);

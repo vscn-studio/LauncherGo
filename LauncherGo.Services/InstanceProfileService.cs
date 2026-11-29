@@ -87,6 +87,11 @@ public sealed class InstanceProfileService(ILauncherPreferencesService preferenc
 
     public InstanceProfile CreateProfile(string profileName, string version)
     {
+        return CreateProfile(profileName, version, string.Empty);
+    }
+
+    public InstanceProfile CreateProfile(string profileName, string version, string directoryPath)
+    {
         if (string.IsNullOrWhiteSpace(profileName))
         {
             throw new InvalidOperationException("档案名称不能为空。");
@@ -100,18 +105,34 @@ public sealed class InstanceProfileService(ILauncherPreferencesService preferenc
         var preferences = LoadPreferences();
         var selectedVersion = version.Trim();
         var installPath = EnsureVersionInstalled(selectedVersion);
+        var requestedDirectory = string.IsNullOrWhiteSpace(directoryPath)
+            ? null
+            : Path.GetFullPath(directoryPath.Trim());
 
         lock (_gate)
         {
             var profileId = Guid.NewGuid().ToString("N");
+            var profileDirectory = requestedDirectory ?? LauncherWorkspacePathHelper.ProfileDataPath(preferences, profileId);
+            var existingProfiles = ReadIndex(preferences).Profiles;
+            if (existingProfiles.Any(existing => LauncherWorkspacePathHelper.NormalizePath(existing.DirectoryPath)
+                    .Equals(LauncherWorkspacePathHelper.NormalizePath(profileDirectory), StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidOperationException("该实例目录已被其他实例使用。");
+            }
+
+            if (Directory.Exists(profileDirectory) && Directory.EnumerateFileSystemEntries(profileDirectory).Any())
+            {
+                throw new InvalidOperationException("实例目录必须为空，或尚未创建。");
+            }
+
             var profile = new InstanceProfile
             {
                 Id = profileId,
                 Name = profileName.Trim(),
                 Version = selectedVersion,
-                DirectoryPath = LauncherWorkspacePathHelper.ProfileDataPath(preferences, profileId),
-                SaveDirectory = LauncherWorkspacePathHelper.ProfileSaveDirectory(preferences, profileId),
-                ActiveSaveFile = LauncherWorkspacePathHelper.ProfileDefaultSaveFile(preferences, profileId),
+                DirectoryPath = profileDirectory,
+                SaveDirectory = Path.Combine(profileDirectory, "Saves"),
+                ActiveSaveFile = Path.Combine(profileDirectory, "Saves", "default.vcdbs"),
                 CreatedAtUtc = DateTimeOffset.UtcNow,
                 LastUpdatedUtc = DateTimeOffset.UtcNow
             };
