@@ -104,16 +104,17 @@
                 </ControlTemplate>
             </Setter>
         </ControlTheme>
-        <ControlTheme x:Key="ProfileColumnSplitter" TargetType="GridSplitter">
+        <ControlTheme x:Key="ProfileColumnSplitter" TargetType="Thumb">
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="SizeWestEast" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Grid Background="Transparent">
-                    <LucideIcon Name="PART_DividerIcon" Kind="GripVertical" Size="32" Foreground="#8792A2" HorizontalAlignment="Center" />
-                    </Grid>
+                    <Border Background="{TemplateBinding Background}">
+                        <LucideIcon Kind="LetterI" Size="16" Foreground="#8792A2" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
                 </ControlTemplate>
             </Setter>
-            <Style Selector="^:pointerover /template/ LucideIcon#PART_DividerIcon">
+            <Style Selector="^:pointerover /template/ LucideIcon">
                 <Setter Property="Foreground" Value="#2955D1" />
             </Style>
         </ControlTheme>
@@ -141,9 +142,12 @@
             <Setter Property="Foreground" Value="#8792A2" />
         </Style>
         <Style Selector="Grid.sortHeader:pointerover Button.sort, Button.sort.active"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector="Button.sort.splitterHovered"><Setter Property="Opacity" Value="1" /><Setter Property="Background" Value="#EAF0FF" /></Style>
         <Style Selector="Button.sort:pointerover"><Setter Property="Foreground" Value="#2955D1" /></Style>
         <Style Selector="Button.sort:pointerover"><Setter Property="Background" Value="#EAF0FF" /></Style>
         <Style Selector="Button.sort:pressed"><Setter Property="Background" Value="#DCE6FF" /></Style>
+        <Style Selector="Button.sort LucideIcon"><Setter Property="Foreground" Value="#8792A2" /></Style>
+        <Style Selector="Button.sort:pointerover LucideIcon"><Setter Property="Foreground" Value="#2955D1" /></Style>
         <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
     </Window.Styles>
     <Grid RowDefinitions="64,*,32">
@@ -201,41 +205,41 @@
                                 <Button Grid.Column="1" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
                             </Grid>
                             <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="OnProfilesViewportSizeChanged">
-                            <Grid x:Name="ProfilesTable" Classes="profileHeader" Width="1160" ColumnDefinitions="40,150,32,190,32,70,32,60,32,110,32,180,32,*" RowDefinitions="32,*">
+                            <Grid x:Name="ProfilesTable" Classes="profileHeader" Width="1020" ColumnDefinitions="40,150,190,70,60,110,180,220" RowDefinitions="32,*">
                                 <CheckBox x:Name="SelectAllProfiles" Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center" Click="OnToggleAllProfiles" />
-                                <Grid Grid.Column="1" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                <Grid Grid.Column="1" Classes="sortHeader" ColumnDefinitions="*,32" Margin="0">
                                     <TextBlock Text="{DynamicResource ShellInstanceName}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                    <Button x:Name="SortNameButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Name" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortNameIcon" Kind="ArrowDown" Size="16" /></Button>
+                                    <Button x:Name="SortNameButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Name" Click="OnProfileSortClick"><LucideIcon x:Name="SortNameIcon" Kind="ArrowDown" Size="16" /></Button>
                                 </Grid>
-                                <GridSplitter Grid.Column="2" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
-                                <Grid Grid.Column="3" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                <Thumb Grid.Column="1" Tag="1" Width="32" Height="32" HorizontalAlignment="Right" Margin="0,0,-16,0" Theme="{StaticResource ProfileColumnSplitter}" PointerEntered="OnProfileColumnSplitterPointerEntered" PointerExited="OnProfileColumnSplitterPointerExited" DragStarted="OnProfileColumnDragStarted" DragDelta="OnProfileColumnDragDelta" DragCompleted="OnProfileColumnDragCompleted" ZIndex="2" />
+                                <Grid Grid.Column="2" Classes="sortHeader" ColumnDefinitions="*,32" Margin="0">
                                     <TextBlock Text="{DynamicResource ShellInstanceId}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                    <Button x:Name="SortIdButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Id" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortIdIcon" Kind="ArrowDown" Size="16" /></Button>
+                                    <Button x:Name="SortIdButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Id" Click="OnProfileSortClick"><LucideIcon x:Name="SortIdIcon" Kind="ArrowDown" Size="16" /></Button>
                                 </Grid>
-                                <GridSplitter Grid.Column="4" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
-                                <Grid Grid.Column="5" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                <Thumb Grid.Column="2" Tag="2" Width="32" Height="32" HorizontalAlignment="Right" Margin="0,0,-16,0" Theme="{StaticResource ProfileColumnSplitter}" PointerEntered="OnProfileColumnSplitterPointerEntered" PointerExited="OnProfileColumnSplitterPointerExited" DragStarted="OnProfileColumnDragStarted" DragDelta="OnProfileColumnDragDelta" DragCompleted="OnProfileColumnDragCompleted" ZIndex="2" />
+                                <Grid Grid.Column="3" Classes="sortHeader" ColumnDefinitions="*,32" Margin="0">
                                     <TextBlock Text="{DynamicResource ShellVersion}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                    <Button x:Name="SortVersionButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Version" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortVersionIcon" Kind="ArrowDown" Size="16" /></Button>
+                                    <Button x:Name="SortVersionButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Version" Click="OnProfileSortClick"><LucideIcon x:Name="SortVersionIcon" Kind="ArrowDown" Size="16" /></Button>
                                 </Grid>
-                                <GridSplitter Grid.Column="6" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
-                                <Grid Grid.Column="7" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                <Thumb Grid.Column="3" Tag="3" Width="32" Height="32" HorizontalAlignment="Right" Margin="0,0,-16,0" Theme="{StaticResource ProfileColumnSplitter}" PointerEntered="OnProfileColumnSplitterPointerEntered" PointerExited="OnProfileColumnSplitterPointerExited" DragStarted="OnProfileColumnDragStarted" DragDelta="OnProfileColumnDragDelta" DragCompleted="OnProfileColumnDragCompleted" ZIndex="2" />
+                                <Grid Grid.Column="4" Classes="sortHeader" ColumnDefinitions="*,32" Margin="0">
                                     <TextBlock Text="{DynamicResource ShellSize}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                    <Button x:Name="SortSizeButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Size" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortSizeIcon" Kind="ArrowDown" Size="16" /></Button>
+                                    <Button x:Name="SortSizeButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Size" Click="OnProfileSortClick"><LucideIcon x:Name="SortSizeIcon" Kind="ArrowDown" /></Button>
                                 </Grid>
-                                <GridSplitter Grid.Column="8" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
-                                <Grid Grid.Column="9" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                <Thumb Grid.Column="4" Tag="4" Width="32" Height="32" HorizontalAlignment="Right" Margin="0,0,-16,0" Theme="{StaticResource ProfileColumnSplitter}" PointerEntered="OnProfileColumnSplitterPointerEntered" PointerExited="OnProfileColumnSplitterPointerExited" DragStarted="OnProfileColumnDragStarted" DragDelta="OnProfileColumnDragDelta" DragCompleted="OnProfileColumnDragCompleted" ZIndex="2" />
+                                <Grid Grid.Column="5" Classes="sortHeader" ColumnDefinitions="*,32" Margin="0">
                                     <TextBlock Text="{DynamicResource ShellCreatedAt}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                    <Button x:Name="SortCreatedButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="CreatedAt" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortCreatedIcon" Kind="ArrowDown" Size="16" /></Button>
+                                    <Button x:Name="SortCreatedButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="CreatedAt" Click="OnProfileSortClick"><LucideIcon x:Name="SortCreatedIcon" Kind="ArrowDown" Size="16" /></Button>
                                 </Grid>
-                                <GridSplitter Grid.Column="10" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
-                                <Grid Grid.Column="11" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                <Thumb Grid.Column="5" Tag="5" Width="32" Height="32" HorizontalAlignment="Right" Margin="0,0,-16,0" Theme="{StaticResource ProfileColumnSplitter}" PointerEntered="OnProfileColumnSplitterPointerEntered" PointerExited="OnProfileColumnSplitterPointerExited" DragStarted="OnProfileColumnDragStarted" DragDelta="OnProfileColumnDragDelta" DragCompleted="OnProfileColumnDragCompleted" ZIndex="2" />
+                                <Grid Grid.Column="6" Classes="sortHeader" ColumnDefinitions="*,32" Margin="0">
                                     <TextBlock Text="{DynamicResource ShellDirectory}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                    <Button x:Name="SortPathButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Path" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortPathIcon" Kind="ArrowDown" Size="16" /></Button>
+                                    <Button x:Name="SortPathButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Path" Click="OnProfileSortClick"><LucideIcon x:Name="SortPathIcon" Kind="ArrowDown" Size="16" /></Button>
                                 </Grid>
-                                <GridSplitter Grid.Column="12" Width="32" MinWidth="32" Theme="{StaticResource ProfileColumnSplitter}" ResizeDirection="Columns" ShowsPreview="False" DragDelta="OnProfileColumnDragDelta" />
-                                <Grid Grid.Column="13" Classes="sortHeader" ColumnDefinitions="*,Auto" Margin="8,0" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited">
+                                <Thumb Grid.Column="6" Tag="6" Width="32" Height="32" HorizontalAlignment="Right" Margin="0,0,-16,0" Theme="{StaticResource ProfileColumnSplitter}" PointerEntered="OnProfileColumnSplitterPointerEntered" PointerExited="OnProfileColumnSplitterPointerExited" DragStarted="OnProfileColumnDragStarted" DragDelta="OnProfileColumnDragDelta" DragCompleted="OnProfileColumnDragCompleted" ZIndex="2" />
+                                <Grid Grid.Column="7" Classes="sortHeader" ColumnDefinitions="*,32" Margin="0">
                                     <TextBlock Text="{DynamicResource ShellActions}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                    <Button x:Name="SortStatusButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Status" PointerEntered="OnSortHeaderPointerEntered" PointerExited="OnSortHeaderPointerExited" Click="OnProfileSortClick"><LucideIcon x:Name="SortStatusIcon" Kind="ArrowDown" Size="16" /></Button>
+                                    <Button x:Name="SortStatusButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Classes="sort" Tag="Status" Click="OnProfileSortClick"><LucideIcon x:Name="SortStatusIcon" Kind="ArrowDown" Size="16" /></Button>
                                 </Grid>
                             </Grid>
                             </ScrollViewer>
