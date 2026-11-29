@@ -62,6 +62,7 @@ public partial class LauncherMainWindow : Window
         InitializeComponent();
         ApplyLanguage();
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, ReleaseSidebarToggleOnPointerMove, RoutingStrategies.Tunnel);
         ProfilesTable.AddHandler(PointerPressedEvent, OnProfileTablePointerPressed, RoutingStrategies.Tunnel);
         ProfilesListBox.ItemsSource = _profiles;
         NotificationItems.ItemsSource = _notifications;

@@ -36,14 +36,31 @@ public partial class LauncherMainWindow
     private readonly HashSet<string> _selectedProfileIds = new(StringComparer.OrdinalIgnoreCase);
     private string _profileSortColumn = "CreatedAt";
     private bool _profileSortDescending = true;
-    private readonly double[] _profileColumnWidths = [40, 150, 190, 80, 80, 110, 180, 220];
+    private const double MinProfileColumnWidth = 48;
+    // Name, actions, version, size, creation time, ID, directory.
+    private static readonly int[] ProfileColumnPriority = [1, 7, 3, 4, 5, 2, 6];
+    private readonly double[] _preferredProfileWidths = new double[8];
+    private double[]? _manualProfileWidths;
+    private bool _keepSidebarToggleVisible;
 
-    private void OnSidebarDividerPointerEntered(object? sender, PointerEventArgs e) => SidebarToggleSurface.IsVisible = true;
+    private void OnSidebarPointerEntered(object? sender, PointerEventArgs e) => SidebarToggleSurface.IsVisible = true;
 
-    private void OnSidebarDividerPointerExited(object? sender, PointerEventArgs e) => SidebarToggleSurface.IsVisible = false;
+    private void OnSidebarPointerExited(object? sender, PointerEventArgs e)
+    {
+        if (!_keepSidebarToggleVisible)
+            SidebarToggleSurface.IsVisible = false;
+    }
+
+    private void ReleaseSidebarToggleOnPointerMove(object? sender, PointerEventArgs e)
+    {
+        if (!_keepSidebarToggleVisible) return;
+        _keepSidebarToggleVisible = false;
+        SidebarToggleSurface.IsVisible = SidebarRegion.IsPointerOver;
+    }
 
     private void OnToggleSidebar(object? sender, RoutedEventArgs e)
     {
+        _keepSidebarToggleVisible = true;
         _sidebarCollapsed = !_sidebarCollapsed;
         Sidebar.Width = _sidebarCollapsed ? 60 : 258;
         ((Grid)GlobalServerPanel.Parent!).ColumnDefinitions[0].Width = new GridLength(_sidebarCollapsed ? 60 : 258);
@@ -104,8 +121,11 @@ public partial class LauncherMainWindow
         RenderProfileRows();
     }
 
-    private void OnProfilesViewportSizeChanged(object? sender, SizeChangedEventArgs e) =>
-        ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width > 0 ? ProfilesScrollViewer.Viewport.Width : e.NewSize.Width);
+    private void OnProfilesScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (e.ViewportDelta.X != 0)
+            ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
+    }
 
     private void OnProfileColumnDragDelta(object? sender, VectorEventArgs e)
     {
@@ -113,23 +133,49 @@ public partial class LauncherMainWindow
             return;
         var index = Grid.GetColumn(handle);
         var column = ProfilesTable.ColumnDefinitions[index];
-        const double minHeaderWidth = 8 + 32 + 8;
-        _profileColumnWidths[index] = Math.Max(minHeaderWidth, column.ActualWidth + e.Vector.X);
+        _manualProfileWidths ??= ProfilesTable.ColumnDefinitions.Select(c => c.ActualWidth).ToArray();
+        _manualProfileWidths[index] = Math.Max(MinProfileColumnWidth, column.ActualWidth + e.Vector.X);
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
+    }
+
+    private void MeasureProfileColumns()
+    {
+        if (_manualProfileWidths != null) return;
+        Array.Clear(_preferredProfileWidths);
+        foreach (var cell in ProfilesTable.Children)
+        {
+            if (cell is Thumb) continue;
+            cell.Measure(Size.Infinity);
+            var column = Grid.GetColumn(cell);
+            _preferredProfileWidths[column] = Math.Max(_preferredProfileWidths[column], Math.Ceiling(cell.DesiredSize.Width));
+        }
     }
 
     private void ResizeProfilesTable(double viewportWidth)
     {
-        if (viewportWidth <= 0 || ProfilesTable.ColumnDefinitions.Count != _profileColumnWidths.Length)
-            return;
-        var contentWidth = _profileColumnWidths.Sum();
-        var fillWidth = Math.Max(0, viewportWidth - contentWidth);
-        for (var index = 0; index < _profileColumnWidths.Length; index++)
+        if (viewportWidth <= 0) return;
+        double[] widths;
+        if (_manualProfileWidths is { } manual)
         {
-            var width = _profileColumnWidths[index] + (index == _profileColumnWidths.Length - 1 ? fillWidth : 0);
-            ProfilesTable.ColumnDefinitions[index].Width = new GridLength(width);
+            widths = (double[])manual.Clone();
+            widths[^1] += Math.Max(0, viewportWidth - widths.Sum());
         }
-        ProfilesTable.Width = Math.Max(viewportWidth, contentWidth);
+        else
+        {
+            widths = Enumerable.Repeat(MinProfileColumnWidth, _preferredProfileWidths.Length).ToArray();
+            widths[0] = 40;
+            var remaining = Math.Max(0, viewportWidth - widths.Sum());
+            foreach (var index in ProfileColumnPriority)
+            {
+                var extra = Math.Clamp(_preferredProfileWidths[index] - widths[index], 0, remaining);
+                widths[index] += extra;
+                remaining -= extra;
+            }
+            widths[6] += remaining;
+        }
+        for (var index = 0; index < widths.Length; index++)
+            ProfilesTable.ColumnDefinitions[index].Width = new GridLength(widths[index]);
+        ProfilesTable.Width = widths.Sum();
     }
 
     private void OnProfileTablePointerPressed(object? sender, PointerPressedEventArgs e)
@@ -241,10 +287,14 @@ public partial class LauncherMainWindow
             AddProfileCell(select, profile, 0, rowIndex);
 
             var copyName = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Copy, "ShellCopyInstanceName");
-            copyName.Click += OnCopyProfileName;
+            copyName.Tag = profile.Name;
+            copyName.Click += OnCopyProfileValue;
             AddProfileCell(CreateProfileTextWithButton(profile.Name, copyName), profile, 1, rowIndex);
 
-            AddProfileCell(profile.Id, profile, 2, rowIndex);
+            var copyId = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Copy, "ShellCopyInstanceId");
+            copyId.Tag = profile.Id;
+            copyId.Click += OnCopyProfileValue;
+            AddProfileCell(CreateProfileTextWithButton(profile.Id, copyId), profile, 2, rowIndex);
             AddProfileCell(profile.Version, profile, 3, rowIndex);
             AddProfileCell(GetProfileSizeText(profile), profile, 4, rowIndex);
             AddProfileCell(profile.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), profile, 5, rowIndex);
@@ -267,6 +317,7 @@ public partial class LauncherMainWindow
             actions.Children.Add(delete);
             AddProfileCell(actions, profile, 7, rowIndex);
         }
+        MeasureProfileColumns();
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
         UpdateProfileRowSelection();
         if (updateSizes)
@@ -286,7 +337,9 @@ public partial class LauncherMainWindow
         var panel = new DockPanel { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         var text = CreateProfileText(value, opacity);
         text.Margin = new Thickness(8, 0, 0, 0);
-        button.Width = button.Height = 32;
+        button.ClearValue(WidthProperty);
+        button.ClearValue(HeightProperty);
+        button.Classes.Add("cellAction");
         DockPanel.SetDock(button, Dock.Right);
         panel.Children.Add(button);
         panel.Children.Add(text);
@@ -327,12 +380,12 @@ public partial class LauncherMainWindow
         return _profileSortDescending ? sorted.Reverse() : sorted;
     }
 
-    private async void OnCopyProfileName(object? sender, RoutedEventArgs e)
+    private async void OnCopyProfileValue(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: InstanceProfile profile } || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        if (sender is not Button { Tag: string value } || Clipboard is not { } clipboard)
             return;
-        await clipboard.SetTextAsync(profile.Name);
-        Report("实例", $"已复制名称：{profile.Name}");
+        await clipboard.SetTextAsync(value);
+        Report("实例", $"已复制：{value}");
     }
 
     private void OnOpenProfileDirectory(object? sender, RoutedEventArgs e)

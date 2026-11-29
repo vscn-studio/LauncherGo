@@ -4,9 +4,13 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using AvaloniaEdit;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Abstractions.Services.I18n;
 using LauncherGo.Domains.Enums;
@@ -32,8 +36,20 @@ public partial class App : Application
     {
         DataContext = this;
         AvaloniaXamlLoader.Load(this);
+        InputElement.PointerPressedEvent.AddClassHandler<Window>(OnWindowPointerPressed, RoutingStrategies.Tunnel);
         var version = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         Resources["LauncherVersion"] = version.Split('+', 2)[0];
+    }
+
+    private static void OnWindowPointerPressed(Window window, PointerPressedEventArgs e)
+    {
+        if (window.FocusManager?.GetFocusedElement() is not Visual focused || e.Source is not Visual target)
+            return;
+        Visual? field = focused.FindAncestorOfType<NumericUpDown>(includeSelf: true)
+            ?? (Visual?)focused.FindAncestorOfType<TextBox>(includeSelf: true)
+            ?? focused.FindAncestorOfType<TextEditor>(includeSelf: true);
+        if (field != null && field != target && !field.IsVisualAncestorOf(target))
+            window.FocusManager.Focus(null);
     }
 
     public override void OnFrameworkInitializationCompleted()

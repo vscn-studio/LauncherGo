@@ -167,6 +167,16 @@
             <Setter Property="Padding" Value="0" />
         </Style>
         <Style Selector="Border.instanceRow.inlineAction"><Setter Property="Padding" Value="0" /></Style>
+        <Style Selector="Button.cellAction">
+            <Setter Property="Width" Value="0" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.inlineAction:pointerover Button.cellAction, Button.cellAction:focus-visible">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
         <Style Selector="Border.instanceRow:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
         <Style Selector="Border.instanceRow.selected"><Setter Property="Background" Value="#232955D1" /></Style>
         <Style Selector="Grid.profileHeader TextBlock"><Setter Property="FontSize" Value="13" /></Style>
@@ -230,27 +240,37 @@
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
             <Grid>
                 <Grid x:Name="Workspace" ColumnDefinitions="Auto,*">
-                    <Border x:Name="Sidebar" Width="258" Background="{DynamicResource SidebarBrush}" BorderBrush="Transparent" BorderThickness="0" Padding="8,18">
-                        <StackPanel Spacing="4">
-                            <Button x:Name="InstancesNav" Classes="nav active" AutomationProperties.Name="{DynamicResource ShellInstances}" Click="OnNavigate">
-                                <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Server" Size="18" Foreground="#171717" /><TextBlock x:Name="InstancesLabel" Text="{DynamicResource ShellInstances}" Foreground="#171717" /></StackPanel>
+                    <Grid x:Name="SidebarRegion" ColumnDefinitions="Auto,18" HorizontalAlignment="Left" Margin="0,0,-18,0" ZIndex="1"
+                          PointerEntered="OnSidebarPointerEntered" PointerExited="OnSidebarPointerExited">
+                        <Border x:Name="Sidebar" Width="258" Background="{DynamicResource SidebarBrush}" BorderBrush="Transparent" BorderThickness="0" Padding="8,18">
+                            <StackPanel>
+                                <Button x:Name="InstancesNav" Classes="nav active" AutomationProperties.Name="{DynamicResource ShellInstances}" Click="OnNavigate">
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Server" Size="18" Foreground="#171717" /><TextBlock x:Name="InstancesLabel" Text="{DynamicResource ShellInstances}" Foreground="#171717" /></StackPanel>
+                                </Button>
+                                <Button x:Name="VersionsNav" Classes="nav" AutomationProperties.Name="{DynamicResource ShellVersions}" Click="OnNavigate">
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Package" Size="18" Foreground="#171717" /><TextBlock x:Name="VersionsLabel" Text="{DynamicResource ShellVersions}" Foreground="#171717" /></StackPanel>
+                                </Button>
+                                <Button x:Name="LogsNav" Classes="nav" AutomationProperties.Name="{DynamicResource ShellLogs}" Click="OnNavigate">
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="ScrollText" Size="18" Foreground="#171717" /><TextBlock x:Name="LogsLabel" Text="{DynamicResource ShellLogs}" Foreground="#171717" /></StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                        <Grid x:Name="SidebarToggleSurface" Width="36" Height="36" VerticalAlignment="Top" Grid.ColumnSpan="2" HorizontalAlignment="Right" Margin="0,40,0,0" IsVisible="False">
+                            <Border Background="White" BorderBrush="#D8DEE8" BorderThickness="1" CornerRadius="18" BoxShadow="0 2 8 0 #30000000" />
+                            <Button x:Name="ToggleSidebar" Theme="{StaticResource RoundStatusIconButton}" Width="36" Height="36" CornerRadius="18"
+                                    AutomationProperties.Name="{DynamicResource ShellCollapseSidebar}" Click="OnToggleSidebar">
+                                <LucideIcon x:Name="SidebarToggleIcon" Kind="PanelLeftClose" Size="16" Foreground="#2955D1" />
                             </Button>
-                            <Button x:Name="VersionsNav" Classes="nav" AutomationProperties.Name="{DynamicResource ShellVersions}" Click="OnNavigate">
-                                <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Package" Size="18" Foreground="#171717" /><TextBlock x:Name="VersionsLabel" Text="{DynamicResource ShellVersions}" Foreground="#171717" /></StackPanel>
-                            </Button>
-                            <Button x:Name="LogsNav" Classes="nav" AutomationProperties.Name="{DynamicResource ShellLogs}" Click="OnNavigate">
-                                <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="ScrollText" Size="18" Foreground="#171717" /><TextBlock x:Name="LogsLabel" Text="{DynamicResource ShellLogs}" Foreground="#171717" /></StackPanel>
-                            </Button>
-                        </StackPanel>
-                    </Border>
+                        </Grid>
+                    </Grid>
                     <Grid Grid.Column="1" Margin="24,18">
                         <Grid x:Name="InstancesPage" RowDefinitions="Auto,*" RowSpacing="12">
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Classes="heading" FontSize="14" FontWeight="SemiBold" Text="{DynamicResource ShellInstances}" VerticalAlignment="Center" />
                                 <Button Grid.Column="1" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
                             </Grid>
-                            <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="OnProfilesViewportSizeChanged">
-                                <Grid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,150,190,80,80,110,180,220" RowDefinitions="32">
+                            <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
+                                <Grid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,48,48,48,48,48,48,48" RowDefinitions="32">
                                     <ContentControl Theme="{StaticResource ProfileHeaderCell}" Classes="first">
                                         <CheckBox x:Name="SelectAllProfiles" VerticalAlignment="Center" Click="OnToggleAllProfiles" />
                                     </ContentControl>
@@ -380,15 +400,6 @@
                             <TextBlock Classes="heading" Text="{DynamicResource ShellLauncherLogs}" />
                             <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8"><ComboBox x:Name="AppLogFiles" PlaceholderText="{DynamicResource ShellSelectLogFile}" SelectionChanged="OnAppLogSelected" /><Button Grid.Column="1" Content="{DynamicResource ShellRefresh}" Click="OnRefreshAppLogs" /></Grid>
                             <avaloniaEdit:TextEditor Grid.Row="2" x:Name="AppLogViewer" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" IsReadOnly="True" ShowLineNumbers="False" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
-                        </Grid>
-                    </Grid>
-                    <Grid x:Name="SidebarDivider" Width="36" Margin="0,0,-18,0" HorizontalAlignment="Right" Background="Transparent" ZIndex="1" PointerEntered="OnSidebarDividerPointerEntered" PointerExited="OnSidebarDividerPointerExited">
-                        <Grid x:Name="SidebarToggleSurface" Width="36" Height="36" VerticalAlignment="Top" Margin="0,230,0,0" IsVisible="False">
-                            <Border Background="White" BorderBrush="#D8DEE8" BorderThickness="1" CornerRadius="18" BoxShadow="0 2 8 0 #30000000" />
-                            <Button x:Name="ToggleSidebar" Theme="{StaticResource RoundStatusIconButton}" Width="36" Height="36" CornerRadius="18"
-                                    AutomationProperties.Name="{DynamicResource ShellCollapseSidebar}" Click="OnToggleSidebar">
-                                <LucideIcon x:Name="SidebarToggleIcon" Kind="PanelLeftClose" Size="16" Foreground="#2955D1" />
-                            </Button>
                         </Grid>
                     </Grid>
                 </Grid>

@@ -23,6 +23,7 @@ public partial class LauncherMainWindow
         Resources["ShellInstanceId"] = _localization.Resolve("实例 ID", "Instance ID");
         Resources["ShellCreatedAt"] = _localization.Resolve("创建于", "Created");
         Resources["ShellCopyInstanceName"] = _localization.Resolve("复制实例名称", "Copy instance name");
+        Resources["ShellCopyInstanceId"] = _localization.Resolve("复制实例 ID", "Copy instance ID");
         Resources["ShellSize"] = _localization.Resolve("大小", "Size");
         Resources["ShellVersion"] = _localization.Resolve("版本", "Version");
         Resources["ShellDirectory"] = _localization.Resolve("目录", "Directory");
@@ -124,6 +125,7 @@ public partial class LauncherMainWindow
         preferences.Language = code;
         _preferencesService.Save(preferences);
         ApplyLanguage();
+        RenderProfileRows();
         UtilityTitle.Text = SettingsTabs.IsVisible ? (string?)Resources["ShellSettings"] : (string?)Resources["ShellTroubleshooting"];
         UpdateStatus();
     }
