@@ -63,7 +63,6 @@ public partial class LauncherMainWindow : Window
         ApplyLanguage();
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
         ProfilesTable.AddHandler(PointerPressedEvent, OnProfileTablePointerPressed, RoutingStrategies.Tunnel);
-        ProfilesTable.AddHandler(PointerReleasedEvent, OnProfileColumnSplitterPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         ProfilesListBox.ItemsSource = _profiles;
         NotificationItems.ItemsSource = _notifications;
         _serverProcessService.ProfileOutputReceived += OnServerOutput;

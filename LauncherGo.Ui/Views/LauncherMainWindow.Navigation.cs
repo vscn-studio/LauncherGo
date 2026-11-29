@@ -36,12 +36,7 @@ public partial class LauncherMainWindow
     private readonly HashSet<string> _selectedProfileIds = new(StringComparer.OrdinalIgnoreCase);
     private string _profileSortColumn = "CreatedAt";
     private bool _profileSortDescending = true;
-    private readonly double[] _profileColumnMinimums = [32, 32, 32, 32, 32, 32, 32, 202];
-    private readonly double[] _profileColumnWidths = [40, 150, 190, 70, 60, 110, 180, 220];
-    private int _profileColumnDragIndex = -1;
-    private double _profileColumnDragStartWidth;
-    private double _profileColumnDragOffset;
-    private bool _profileColumnDragMoved;
+    private readonly double[] _profileColumnWidths = [40, 150, 190, 80, 80, 110, 180, 220];
 
     private void OnSidebarDividerPointerEntered(object? sender, PointerEventArgs e) => SidebarToggleSurface.IsVisible = true;
 
@@ -112,60 +107,14 @@ public partial class LauncherMainWindow
     private void OnProfilesViewportSizeChanged(object? sender, SizeChangedEventArgs e) =>
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width > 0 ? ProfilesScrollViewer.Viewport.Width : e.NewSize.Width);
 
-    private void OnProfileColumnDragStarted(object? sender, VectorEventArgs e)
-    {
-        if (sender is not Thumb { Tag: string tag } || !int.TryParse(tag, out var columnIndex) || columnIndex < 1 || columnIndex >= _profileColumnWidths.Length)
-            return;
-        _profileColumnDragIndex = columnIndex;
-        _profileColumnDragStartWidth = _profileColumnWidths[columnIndex];
-        _profileColumnDragOffset = 0;
-        _profileColumnDragMoved = false;
-    }
-
     private void OnProfileColumnDragDelta(object? sender, VectorEventArgs e)
     {
-        if (_profileColumnDragIndex < 0)
+        if (sender is not Thumb handle)
             return;
-        _profileColumnDragOffset += e.Vector.X;
-        _profileColumnDragMoved |= Math.Abs(_profileColumnDragOffset) > 1;
-        _profileColumnWidths[_profileColumnDragIndex] = Math.Max(
-            _profileColumnMinimums[_profileColumnDragIndex],
-            _profileColumnDragStartWidth + _profileColumnDragOffset);
+        var index = Grid.GetColumn(handle);
+        var column = ProfilesTable.ColumnDefinitions[index];
+        _profileColumnWidths[index] = Math.Max(32, column.ActualWidth + e.Vector.X);
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
-    }
-
-    private void OnProfileColumnDragCompleted(object? sender, VectorEventArgs e) => _profileColumnDragIndex = -1;
-
-    private Button? GetProfileSortButton(int columnIndex) => columnIndex switch
-    {
-        1 => SortNameButton,
-        2 => SortIdButton,
-        3 => SortVersionButton,
-        4 => SortSizeButton,
-        5 => SortCreatedButton,
-        6 => SortPathButton,
-        _ => null
-    };
-
-    private void OnProfileColumnSplitterPointerEntered(object? sender, PointerEventArgs e)
-    {
-        if (sender is Thumb { Tag: string tag } && int.TryParse(tag, out var columnIndex))
-            GetProfileSortButton(columnIndex)?.Classes.Set("splitterHovered", true);
-    }
-
-    private void OnProfileColumnSplitterPointerExited(object? sender, PointerEventArgs e)
-    {
-        if (sender is Thumb { Tag: string tag } && int.TryParse(tag, out var columnIndex))
-            GetProfileSortButton(columnIndex)?.Classes.Set("splitterHovered", false);
-    }
-
-    private void OnProfileColumnSplitterPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (e.Source is not Thumb { Tag: string tag } || !int.TryParse(tag, out var columnIndex) || _profileColumnDragMoved)
-            return;
-        var button = GetProfileSortButton(columnIndex);
-        if (button is not null)
-            OnProfileSortClick(button, new RoutedEventArgs());
     }
 
     private void ResizeProfilesTable(double viewportWidth)
@@ -184,21 +133,19 @@ public partial class LauncherMainWindow
 
     private void OnProfileTablePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(ProfilesTable).Properties.IsLeftButtonPressed ||
-            e.Source is CheckBox || e.Source is Visual visual && visual.GetVisualAncestors().OfType<CheckBox>().Any())
+        if (!e.GetCurrentPoint(ProfilesTable).Properties.IsLeftButtonPressed || e.Source is not Visual source)
             return;
-        var point = e.GetPosition(ProfilesTable);
-        const double headerHeight = 32;
-        const double rowHeight = 40;
-        if (point.Y < headerHeight)
-            return;
-        var rowIndex = (int)((point.Y - headerHeight) / rowHeight);
-        var profile = GetSortedProfiles().Skip(rowIndex).FirstOrDefault();
-        if (profile is null)
-            return;
-        _selectedProfileIds.Clear();
-        _selectedProfileIds.Add(profile.Id);
-        UpdateProfileRowSelection();
+        for (Visual? target = source; target != null && target != ProfilesTable; target = target.GetVisualParent())
+        {
+            if (target is CheckBox) return;
+            if (target is Border { Tag: string id } cell && cell.Classes.Contains("instanceRow"))
+            {
+                _selectedProfileIds.Clear();
+                _selectedProfileIds.Add(id);
+                UpdateProfileRowSelection();
+                return;
+            }
+        }
     }
 
     private void UpdateProfileRowSelection()
@@ -282,39 +229,33 @@ public partial class LauncherMainWindow
             var rowIndex = ProfilesTable.RowDefinitions.Count;
             ProfilesTable.RowDefinitions.Add(new RowDefinition(new GridLength(40)));
             var isSelected = _selectedProfileIds.Contains(profile.Id);
-            AddProfileCell(new CheckBox
+            var select = new CheckBox
             {
                 Tag = profile,
                 IsChecked = isSelected,
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                Classes = { "profileRowControl" }
-            }, profile, 0, rowIndex);
-            var checkBox = ProfilesTable.Children.OfType<Border>().Last().Child as CheckBox;
-            if (checkBox is not null)
-                checkBox.Click += OnProfileRowSelectionChanged;
-            var nameCell = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 2, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Tag = "ProfileRow" };
-            nameCell.SizeChanged += OnProfileInlineIconCellSizeChanged;
-            nameCell.Children.Add(new TextBlock { Text = profile.Name, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            };
+            select.Click += OnProfileRowSelectionChanged;
+            AddProfileCell(select, profile, 0, rowIndex);
+
             var copyName = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Copy, "ShellCopyInstanceName");
-            copyName.Width = copyName.Height = 32;
             copyName.Click += OnCopyProfileName;
-            nameCell.Children.Add(copyName);
-            AddProfileCell(nameCell, profile, 1, rowIndex, new Thickness(0));
+            AddProfileCell(CreateProfileTextWithButton(profile.Name, copyName), profile, 1, rowIndex);
 
             AddProfileCell(profile.Id, profile, 2, rowIndex);
             AddProfileCell(profile.Version, profile, 3, rowIndex);
             AddProfileCell(GetProfileSizeText(profile), profile, 4, rowIndex);
             AddProfileCell(profile.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), profile, 5, rowIndex);
-            var pathCell = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 2, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Tag = "ProfileRow" };
-            pathCell.SizeChanged += OnProfileInlineIconCellSizeChanged;
-            pathCell.Children.Add(new TextBlock { Text = profile.DirectoryPath, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.72 });
             var openPath = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellOpenFolder");
-            openPath.Width = openPath.Height = 32;
             openPath.Click += OnOpenProfileDirectory;
-            pathCell.Children.Add(openPath);
-            AddProfileCell(pathCell, profile, 6, rowIndex, new Thickness(0));
-            var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 2, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, Margin = new Thickness(4, 0), Tag = "ProfileRow" };
+            AddProfileCell(CreateProfileTextWithButton(profile.DirectoryPath, openPath, 0.72), profile, 6, rowIndex);
+            var actions = new StackPanel
+            {
+                Orientation = Avalonia.Layout.Orientation.Horizontal,
+                Spacing = 2,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            };
             AddProfileAction(actions, profile, "Console", Lucide.Avalonia.LucideIconKind.Terminal, "ShellConsole", 0);
             AddProfileAction(actions, profile, "Saves", Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellSaves", 1);
             AddProfileAction(actions, profile, "Mods", Lucide.Avalonia.LucideIconKind.Puzzle, "ShellMods", 2);
@@ -323,7 +264,7 @@ public partial class LauncherMainWindow
             var delete = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Trash, "ShellRemoveInstance");
             delete.Click += OnDeleteProfileRow;
             actions.Children.Add(delete);
-            AddProfileCell(actions, profile, 7, rowIndex, new Thickness(0));
+            AddProfileCell(actions, profile, 7, rowIndex);
         }
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
         UpdateProfileRowSelection();
@@ -331,41 +272,43 @@ public partial class LauncherMainWindow
             _ = UpdateProfileSizesAsync(_profiles.ToArray());
     }
 
-    private void AddProfileCell(string value, InstanceProfile profile, int column, int row, double opacity = 1)
+    private static TextBlock CreateProfileText(string value, double opacity = 1) => new()
     {
-        var text = new TextBlock
-        {
-            Text = value,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Opacity = opacity,
-            Margin = new Thickness(8, 0),
-            Tag = "ProfileRow"
-        };
-        AddProfileCell(text, profile, column, row);
+        Text = value,
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        Opacity = opacity
+    };
+
+    private static DockPanel CreateProfileTextWithButton(string value, Button button, double opacity = 1)
+    {
+        var panel = new DockPanel { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        var text = CreateProfileText(value, opacity);
+        text.Margin = new Thickness(8, 0, 0, 0);
+        button.Width = button.Height = 32;
+        DockPanel.SetDock(button, Dock.Right);
+        panel.Children.Add(button);
+        panel.Children.Add(text);
+        return panel;
     }
 
-    private void AddProfileCell(Control content, InstanceProfile profile, int column, int row, Thickness? padding = null)
+    private void AddProfileCell(string value, InstanceProfile profile, int column, int row) =>
+        AddProfileCell(CreateProfileText(value), profile, column, row);
+
+    private void AddProfileCell(Control content, InstanceProfile profile, int column, int row)
     {
         var cell = new Border
         {
             Child = content,
-            Background = Brushes.Transparent,
             Tag = profile.Id,
-            Classes = { "instanceRow", "profileRowControl" },
-            Padding = padding ?? new Thickness(8, 0)
+            Classes = { "instanceRow", "profileRowControl" }
         };
+        cell.Classes.Set("first", column == 0);
+        cell.Classes.Set("inlineAction", content is DockPanel);
         cell.Classes.Set("selected", _selectedProfileIds.Contains(profile.Id));
         Grid.SetColumn(cell, column);
         Grid.SetRow(cell, row);
         ProfilesTable.Children.Add(cell);
-    }
-
-    private void OnProfileInlineIconCellSizeChanged(object? sender, SizeChangedEventArgs e)
-    {
-        if (sender is not StackPanel { Children: { Count: >= 2 } children } cell || children[0] is not TextBlock text || children[1] is not Button button)
-            return;
-        text.MaxWidth = Math.Max(0, e.NewSize.Width - button.Width - cell.Spacing - cell.Margin.Left - cell.Margin.Right);
     }
 
     private IEnumerable<InstanceProfile> GetSortedProfiles()
