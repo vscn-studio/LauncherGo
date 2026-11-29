@@ -113,7 +113,8 @@ public partial class LauncherMainWindow
             return;
         var index = Grid.GetColumn(handle);
         var column = ProfilesTable.ColumnDefinitions[index];
-        _profileColumnWidths[index] = Math.Max(32, column.ActualWidth + e.Vector.X);
+        const double minHeaderWidth = 8 + 32 + 8;
+        _profileColumnWidths[index] = Math.Max(minHeaderWidth, column.ActualWidth + e.Vector.X);
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
     }
 

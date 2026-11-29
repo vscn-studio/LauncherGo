@@ -108,46 +108,38 @@
             <Setter Property="Background" Value="{DynamicResource SemiColorFill0}" />
             <Setter Property="BorderBrush" Value="{DynamicResource SemiColorBorder}" />
             <Setter Property="BorderThickness" Value="0,1,1,1" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="8,0" />
             <Setter Property="ClipToBounds" Value="True" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Grid Background="{TemplateBinding Background}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" MaxWidth="8" />
-                            <ColumnDefinition Width="*" MinWidth="32" />
-                            <ColumnDefinition Width="*" MaxWidth="8" />
-                        </Grid.ColumnDefinitions>
-                        <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
+                        <ContentPresenter Margin="{TemplateBinding Padding}" Content="{TemplateBinding Content}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="Center" />
-                        <Border Grid.ColumnSpan="3" IsHitTestVisible="False"
+                        <Border IsHitTestVisible="False"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
                     </Grid>
                 </ControlTemplate>
             </Setter>
-            <Style Selector="^.first"><Setter Property="BorderThickness" Value="1" /></Style>
+            <Style Selector="^.first">
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+            </Style>
         </ControlTheme>
         <ControlTheme x:Key="ProfileColumnSplitter" TargetType="Thumb">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Cursor" Value="SizeWestEast" />
             <Setter Property="Width" Value="12" />
-            <Setter Property="Height" Value="21.3333" />
             <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,-6,0" />
             <Setter Property="ZIndex" Value="2" />
-            <Setter Property="Foreground" Value="#8792A2" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}">
-                        <LucideIcon Kind="LetterI" Size="21.3333" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Border Background="{TemplateBinding Background}" />
                 </ControlTemplate>
             </Setter>
-            <Style Selector="^:pointerover, ^:pressed">
-                <Setter Property="Foreground" Value="#2955D1" />
-            </Style>
         </ControlTheme>
             </ResourceDictionary>
     </Window.Resources>
@@ -182,14 +174,20 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="ClipToBounds" Value="True" />
         </Style>
         <Style Selector="Button.sort">
-            <Setter Property="Width" Value="32" /><Setter Property="Height" Value="32" /><Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="0" /><Setter Property="Height" Value="32" /><Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="16" /><Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" /><Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="Foreground" Value="#8792A2" />
         </Style>
-        <Style Selector="ContentControl:pointerover > DockPanel > Button.sort, Button.sort:focus-visible, Button.sort.active"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector="ContentControl:pointerover > DockPanel > Button.sort, Button.sort:focus-visible, Button.sort.active">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
         <Style Selector="Button.sort:pointerover"><Setter Property="Foreground" Value="#2955D1" /></Style>
         <Style Selector="Button.sort:pointerover"><Setter Property="Background" Value="#EAF0FF" /></Style>
         <Style Selector="Button.sort:pressed"><Setter Property="Background" Value="#DCE6FF" /></Style>
