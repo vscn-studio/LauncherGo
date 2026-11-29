@@ -2,8 +2,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>2.7.6-pre.7</Version>
-    <InformationalVersion>2.7.6-pre.7</InformationalVersion>
+    <Version>3.0.0</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
@@ -11,24 +11,20 @@
     <LauncherGoHostSelfContained Condition="'$(LauncherGoHostSelfContained)' == ''">$(PublishSingleFile)</LauncherGoHostSelfContained>
     <LauncherGoHostPublishSingleFile Condition="'$(LauncherGoHostPublishSingleFile)' == ''">$(PublishSingleFile)</LauncherGoHostPublishSingleFile>
   </PropertyGroup>
-
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <BaseOutputPath>bin\watch\</BaseOutputPath>
   </PropertyGroup>
-
   <ItemGroup>
     <AvaloniaResource Include="Assets\**\*" />
-    <Content Include="..\docs\launchergo-introduction.html" Link="launchergo-introduction.html" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\THIRD-PARTY-LICENSES\**\*" Link="THIRD-PARTY-LICENSES\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.0.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.0.1" />
-    <PackageReference Include="Semi.Avalonia" Version="12.0.1" />
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="Semi.Avalonia" Version="12.1.0.2" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.1">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
@@ -39,33 +35,18 @@
     <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
   </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\LauncherGo.Abstractions\LauncherGo.Abstractions.csproj" />
     <ProjectReference Include="..\LauncherGo.Domains\LauncherGo.Domains.csproj" />
     <ProjectReference Include="..\LauncherGo.Services\LauncherGo.Services.csproj" />
-    <ProjectReference Include="..\LauncherGo.ServerHost\LauncherGo.ServerHost.csproj"
-                      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\LauncherGo.GatewayHost\LauncherGo.GatewayHost.csproj"
-                      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\LauncherGo.ServerMapHost\LauncherGo.ServerMapHost.csproj"
-                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\LauncherGo.ServerHost\LauncherGo.ServerHost.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\LauncherGo.Ui\LauncherGo.Ui.csproj" />
   </ItemGroup>
-
-  <Target Name="RemovePublishSymbolsFromOutput"
-          AfterTargets="Publish"
-          Condition="'$(StripPublishSymbols)' == 'true' and Exists('$(PublishDir)')">
-    <ItemGroup>
-      <_PublishSymbols Include="$(PublishDir)**\*.pdb" />
-    </ItemGroup>
-
+  <Target Name="RemovePublishSymbolsFromOutput" AfterTargets="Publish" Condition="'$(StripPublishSymbols)' == 'true' and Exists('$(PublishDir)')">
+    <ItemGroup><_PublishSymbols Include="$(PublishDir)**\*.pdb" /></ItemGroup>
     <Delete Files="@(_PublishSymbols)" />
   </Target>
-
-  <Target Name="CopyServerHostBuildOutput"
-          AfterTargets="Build"
-          Condition="'$(DesignTimeBuild)' != 'true'">
+  <Target Name="CopyServerHostBuildOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
       <_ServerHostBuildDir>$(MSBuildProjectDirectory)\..\LauncherGo.ServerHost\bin\$(Configuration)\net10.0\</_ServerHostBuildDir>
       <_ServerHostBuildDir Condition="'$(RuntimeIdentifier)' != ''">$(_ServerHostBuildDir)$(RuntimeIdentifier)\</_ServerHostBuildDir>
@@ -76,22 +57,15 @@
       <_ServerHostBuildFile Include="$(_ServerHostBuildDir)LauncherGo.ServerHost.deps.json" />
       <_ServerHostBuildFile Include="$(_ServerHostBuildDir)LauncherGo.ServerHost.runtimeconfig.json" />
     </ItemGroup>
-    <Copy SourceFiles="@(_ServerHostBuildFile)"
-          DestinationFolder="$(TargetDir)"
-          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_ServerHostBuildFile)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
   </Target>
-
-  <Target Name="PublishServerHost"
-          AfterTargets="Publish"
-          Condition="'$(RuntimeIdentifier)' != ''">
+  <Target Name="PublishServerHost" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' != ''">
     <PropertyGroup>
       <_ServerHostProject>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\LauncherGo.ServerHost\LauncherGo.ServerHost.csproj'))</_ServerHostProject>
       <_ServerHostPublishDir>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)serverhost-publish'))\</_ServerHostPublishDir>
     </PropertyGroup>
-
     <RemoveDir Directories="$(_ServerHostPublishDir)" />
-    <MSBuild Projects="$(_ServerHostProject)"
-             Targets="Publish"
+    <MSBuild Projects="$(_ServerHostProject)" Targets="Publish"
              Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(LauncherGoHostSelfContained);PublishSingleFile=$(LauncherGoHostPublishSingleFile);IncludeNativeLibrariesForSelfExtract=$(LauncherGoHostSelfContained);DebugType=None;DebugSymbols=false;PublishDir=$(_ServerHostPublishDir)" />
     <ItemGroup>
       <_ServerHostPublishFile Include="$(_ServerHostPublishDir)LauncherGo.ServerHost.exe" Condition="Exists('$(_ServerHostPublishDir)LauncherGo.ServerHost.exe')" />
@@ -101,156 +75,4 @@
     </ItemGroup>
     <Copy SourceFiles="@(_ServerHostPublishFile)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
-
-  <Target Name="CopyGatewayHostBuildOutput"
-          AfterTargets="Build"
-          Condition="'$(DesignTimeBuild)' != 'true'">
-    <PropertyGroup>
-      <_GatewayHostBuildDir>$(MSBuildProjectDirectory)\..\LauncherGo.GatewayHost\bin\$(Configuration)\net10.0\</_GatewayHostBuildDir>
-      <_GatewayHostBuildDir Condition="'$(RuntimeIdentifier)' != ''">$(_GatewayHostBuildDir)$(RuntimeIdentifier)\</_GatewayHostBuildDir>
-    </PropertyGroup>
-    <ItemGroup>
-      <_GatewayHostBuildFile Include="$(_GatewayHostBuildDir)LauncherGo.GatewayHost.exe" />
-      <_GatewayHostBuildFile Include="$(_GatewayHostBuildDir)LauncherGo.GatewayHost.dll" />
-      <_GatewayHostBuildFile Include="$(_GatewayHostBuildDir)LauncherGo.GatewayHost.deps.json" />
-      <_GatewayHostBuildFile Include="$(_GatewayHostBuildDir)LauncherGo.GatewayHost.runtimeconfig.json" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_GatewayHostBuildFile)"
-          DestinationFolder="$(TargetDir)"
-          SkipUnchangedFiles="true" />
-  </Target>
-
-  <Target Name="BuildServerMapMod" BeforeTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and '$(BuildEmbeddedServerMapMod)' != 'false'">
-    <MSBuild Projects="$(MSBuildProjectDirectory)\..\LauncherGo.Services\EmbeddedMods\ServerMapMod\ServerMapMod.csproj"
-             Targets="Restore;Build"
-             RemoveProperties="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishDir"
-             Properties="Configuration=$(Configuration);VINTAGE_STORY=$(VINTAGE_STORY)" />
-  </Target>
-
-  <Target Name="CopyServerMapHostBuildOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
-    <PropertyGroup>
-      <_ServerMapHostBuildDir>$(MSBuildProjectDirectory)\..\LauncherGo.ServerMapHost\bin\$(Configuration)\net10.0\</_ServerMapHostBuildDir>
-      <_ServerMapHostBuildDir Condition="'$(RuntimeIdentifier)' != ''">$(_ServerMapHostBuildDir)$(RuntimeIdentifier)\</_ServerMapHostBuildDir>
-    </PropertyGroup>
-    <ItemGroup>
-      <_ServerMapHostBuildFile Include="$(_ServerMapHostBuildDir)LauncherGo.ServerMapHost.exe" />
-      <_ServerMapHostBuildFile Include="$(_ServerMapHostBuildDir)LauncherGo.ServerMapHost.dll" />
-      <_ServerMapHostBuildFile Include="$(_ServerMapHostBuildDir)LauncherGo.ServerMapHost.deps.json" />
-      <_ServerMapHostBuildFile Include="$(_ServerMapHostBuildDir)LauncherGo.ServerMapHost.runtimeconfig.json" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_ServerMapHostBuildFile)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
-    <ItemGroup>
-      <_ServerMapWebFiles Include="$(_ServerMapHostBuildDir)WebRoot\**\*" />
-    </ItemGroup>
-    <MakeDir Directories="$(TargetDir)WebRoot" />
-    <Copy SourceFiles="@(_ServerMapWebFiles)"
-          DestinationFolder="$(TargetDir)WebRoot\%(RecursiveDir)"
-          SkipUnchangedFiles="true" />
-    <Delete Files="$(TargetDir)WebRoot\assets\icons\temporal-gear.png" />
-    <MakeDir Directories="$(TargetDir)EmbeddedMods\servermap" />
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\LauncherGo.Services\EmbeddedMods\ServerMapMod\bin\$(Configuration)\servermap.zip"
-          DestinationFiles="$(TargetDir)EmbeddedMods\servermap\servermap.zip"
-          SkipUnchangedFiles="true" />
-  </Target>
-
-  <Target Name="PublishServerMapHost" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' != '' and Exists('$(PublishDir)')">
-    <PropertyGroup>
-      <_ServerMapHostProject>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\LauncherGo.ServerMapHost\LauncherGo.ServerMapHost.csproj'))</_ServerMapHostProject>
-      <_ServerMapHostPublishDir>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)servermaphost-publish'))\</_ServerMapHostPublishDir>
-    </PropertyGroup>
-    <RemoveDir Directories="$(_ServerMapHostPublishDir)" />
-    <MSBuild Projects="$(_ServerMapHostProject)"
-             Targets="Publish"
-             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(LauncherGoHostSelfContained);PublishSingleFile=$(LauncherGoHostPublishSingleFile);IncludeNativeLibrariesForSelfExtract=$(LauncherGoHostSelfContained);DebugType=None;DebugSymbols=false;PublishDir=$(_ServerMapHostPublishDir)" />
-    <ItemGroup>
-      <_ServerMapHostPublishFile Include="$(_ServerMapHostPublishDir)LauncherGo.ServerMapHost.exe" Condition="Exists('$(_ServerMapHostPublishDir)LauncherGo.ServerMapHost.exe')" />
-      <_ServerMapHostPublishFile Include="$(_ServerMapHostPublishDir)LauncherGo.ServerMapHost.dll" Condition="Exists('$(_ServerMapHostPublishDir)LauncherGo.ServerMapHost.dll')" />
-      <_ServerMapHostPublishFile Include="$(_ServerMapHostPublishDir)LauncherGo.ServerMapHost.deps.json" Condition="Exists('$(_ServerMapHostPublishDir)LauncherGo.ServerMapHost.deps.json')" />
-      <_ServerMapHostPublishFile Include="$(_ServerMapHostPublishDir)LauncherGo.ServerMapHost.runtimeconfig.json" Condition="Exists('$(_ServerMapHostPublishDir)LauncherGo.ServerMapHost.runtimeconfig.json')" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_ServerMapHostPublishFile)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
-    <ItemGroup>
-      <_ServerMapHostWebFiles Include="$(_ServerMapHostPublishDir)WebRoot\**\*" />
-    </ItemGroup>
-    <MakeDir Directories="$(PublishDir)WebRoot" />
-    <Copy SourceFiles="@(_ServerMapHostWebFiles)"
-          DestinationFolder="$(PublishDir)WebRoot\%(RecursiveDir)"
-          SkipUnchangedFiles="true" />
-    <Delete Files="$(PublishDir)WebRoot\assets\icons\temporal-gear.png" />
-    <MakeDir Directories="$(PublishDir)EmbeddedMods\servermap" />
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\LauncherGo.Services\EmbeddedMods\ServerMapMod\bin\$(Configuration)\servermap.zip"
-          DestinationFiles="$(PublishDir)EmbeddedMods\servermap\servermap.zip"
-          SkipUnchangedFiles="true" />
-  </Target>
-
-  <Target Name="BuildServerBridgeMod"
-          BeforeTargets="Build"
-          Condition="'$(DesignTimeBuild)' != 'true'">
-    <PropertyGroup>
-      <_ServerBridgeProject>$(MSBuildProjectDirectory)\..\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\LauncherGoServerBridgeMod.csproj</_ServerBridgeProject>
-    </PropertyGroup>
-    <MSBuild Projects="$(_ServerBridgeProject)"
-             Targets="Restore"
-             Properties="Configuration=$(Configuration);VINTAGE_STORY=$(VINTAGE_STORY)" />
-    <MSBuild Projects="$(_ServerBridgeProject)"
-             Targets="Build"
-             Properties="Configuration=$(Configuration);VINTAGE_STORY=$(VINTAGE_STORY);NoRestore=true" />
-  </Target>
-
-  <Target Name="CopyServerBridgeModBuildOutput"
-          AfterTargets="Build"
-          Condition="'$(DesignTimeBuild)' != 'true'">
-    <PropertyGroup>
-      <_ServerBridgeBuildDir>$(MSBuildProjectDirectory)\..\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\bin\$(Configuration)\net10.0\</_ServerBridgeBuildDir>
-      <_ServerBridgeContentDir>$(MSBuildProjectDirectory)\..\LauncherGo.Services\EmbeddedMods\launchergoserverbridge\</_ServerBridgeContentDir>
-      <_ServerBridgeOutputDir>$(TargetDir)EmbeddedMods\launchergoserverbridge\</_ServerBridgeOutputDir>
-    </PropertyGroup>
-    <RemoveDir Directories="$(_ServerBridgeOutputDir)" />
-    <MakeDir Directories="$(_ServerBridgeOutputDir)" />
-    <Copy SourceFiles="$(_ServerBridgeBuildDir)serverbridge.dll"
-          DestinationFiles="$(_ServerBridgeOutputDir)serverbridge.dll"
-          SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(_ServerBridgeContentDir)modinfo.json;$(_ServerBridgeContentDir)README.txt;$(_ServerBridgeContentDir)LICENSE.txt"
-          DestinationFolder="$(_ServerBridgeOutputDir)"
-          SkipUnchangedFiles="true" />
-  </Target>
-
-  <Target Name="CopyServerBridgeModPublishOutput"
-          AfterTargets="Publish"
-          Condition="'$(DesignTimeBuild)' != 'true' and Exists('$(PublishDir)')">
-    <PropertyGroup>
-      <_ServerBridgeBuildDir>$(MSBuildProjectDirectory)\..\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\bin\$(Configuration)\net10.0\</_ServerBridgeBuildDir>
-      <_ServerBridgeContentDir>$(MSBuildProjectDirectory)\..\LauncherGo.Services\EmbeddedMods\launchergoserverbridge\</_ServerBridgeContentDir>
-      <_ServerBridgePublishDir>$(PublishDir)EmbeddedMods\launchergoserverbridge\</_ServerBridgePublishDir>
-    </PropertyGroup>
-    <RemoveDir Directories="$(_ServerBridgePublishDir)" />
-    <MakeDir Directories="$(_ServerBridgePublishDir)" />
-    <Copy SourceFiles="$(_ServerBridgeBuildDir)serverbridge.dll"
-          DestinationFiles="$(_ServerBridgePublishDir)serverbridge.dll"
-          SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(_ServerBridgeContentDir)modinfo.json;$(_ServerBridgeContentDir)README.txt;$(_ServerBridgeContentDir)LICENSE.txt"
-          DestinationFolder="$(_ServerBridgePublishDir)"
-          SkipUnchangedFiles="true" />
-  </Target>
-
-  <Target Name="PublishGatewayHost"
-          AfterTargets="Publish"
-          Condition="'$(RuntimeIdentifier)' != ''">
-    <PropertyGroup>
-      <_GatewayHostProject>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\LauncherGo.GatewayHost\LauncherGo.GatewayHost.csproj'))</_GatewayHostProject>
-      <_GatewayHostPublishDir>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)gatewayhost-publish'))\</_GatewayHostPublishDir>
-    </PropertyGroup>
-    <RemoveDir Directories="$(_GatewayHostPublishDir)" />
-    <MSBuild Projects="$(_GatewayHostProject)"
-             Targets="Publish"
-             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(LauncherGoHostSelfContained);PublishSingleFile=$(LauncherGoHostPublishSingleFile);IncludeNativeLibrariesForSelfExtract=$(LauncherGoHostSelfContained);DebugType=None;DebugSymbols=false;PublishDir=$(_GatewayHostPublishDir)" />
-    <ItemGroup>
-      <_GatewayHostPublishFile Include="$(_GatewayHostPublishDir)LauncherGo.GatewayHost.exe" Condition="Exists('$(_GatewayHostPublishDir)LauncherGo.GatewayHost.exe')" />
-      <_GatewayHostPublishFile Include="$(_GatewayHostPublishDir)LauncherGo.GatewayHost.dll" Condition="Exists('$(_GatewayHostPublishDir)LauncherGo.GatewayHost.dll')" />
-      <_GatewayHostPublishFile Include="$(_GatewayHostPublishDir)LauncherGo.GatewayHost.deps.json" Condition="Exists('$(_GatewayHostPublishDir)LauncherGo.GatewayHost.deps.json')" />
-      <_GatewayHostPublishFile Include="$(_GatewayHostPublishDir)LauncherGo.GatewayHost.runtimeconfig.json" Condition="Exists('$(_GatewayHostPublishDir)LauncherGo.GatewayHost.runtimeconfig.json')" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_GatewayHostPublishFile)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
-  </Target>
-
 </Project>

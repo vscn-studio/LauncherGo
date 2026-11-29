@@ -7,15 +7,29 @@
     xmlns:semi="https://irihi.tech/semi"
     RequestedThemeVariant="Default">
 
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://AvaloniaEdit/Themes/Base.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <FontFamily x:Key="LauncherUiFont">avares://LauncherGo.Ui/Assets/Fonts#Inter, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN</FontFamily>
+        </ResourceDictionary>
+    </Application.Resources>
     <Application.Styles>
         <semi:SemiTheme Locale="zh-CN" />
-        <StyleInclude Source="avares://LauncherGo.Ui/Styles/AvaloniaEditSemi.axaml" />
+        <Style Selector=":is(Window)">
+            <Setter Property="FontFamily" Value="{StaticResource LauncherUiFont}" />
+            <Setter Property="ToolTip.ServiceEnabled" Value="False" />
+        </Style>
+        <Style Selector=":is(Button), TabItem">
+            <Setter Property="FontFamily" Value="{StaticResource LauncherUiFont}" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
     </Application.Styles>
 
     <TrayIcon.Icons>
         <TrayIcons>
             <TrayIcon Icon="/Assets/app-icon.ico"
-                      ToolTipText="Launcher Go"
                       Clicked="OnTrayIconClicked">
                 <TrayIcon.Menu>
                     <NativeMenu>

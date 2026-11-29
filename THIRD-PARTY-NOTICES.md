@@ -7,8 +7,8 @@ package mapping and release checks. When making a release, keep this file,
 
 Runtime dependency and map resource notice audit: 2026-09-09.
 
-`THIRD-PARTY-LICENSES/nuget-packages.json` inventories 95 restored NuGet
-packages (including transitive/build dependencies) with their published
+`THIRD-PARTY-LICENSES/nuget-packages.json` inventories 78 runtime NuGet
+packages (including transitive dependencies) with their published
 copyright, license metadata and repository references. Package-supplied
 licenses/notices are retained byte-for-byte in `packages/`, deduplicated by
 SHA-256. `upstream-sources.json` maps additional full upstream licenses to the
@@ -27,26 +27,20 @@ LauncherGo.slnx package --include-transitive` and local `.nuspec` metadata.
 
 | Component | Version | License metadata found | Source / license |
 | --- | --- | --- | --- |
-| Newtonsoft.Json | 13.0.3 | MIT | https://github.com/JamesNK/Newtonsoft.Json |
-| System.Reactive | 6.0.0 | MIT | https://github.com/dotnet/reactive |
-| System.Interactive.Async, System.Linq.Async | 6.0.1 | MIT | https://github.com/dotnet/reactive |
-| Microsoft.Bcl.AsyncInterfaces | 6.0.0 | MIT | https://github.com/dotnet/runtime |
-| Avalonia | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.Desktop | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.FreeDesktop | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.FreeDesktop.AtSpi | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.HarfBuzz | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.Native | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.Remote.Protocol | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.Skia | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.Win32 | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.X11 | 12.0.1 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Desktop | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.FreeDesktop | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.FreeDesktop.AtSpi | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.HarfBuzz | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Native | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Remote.Protocol | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Skia | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Win32 | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.X11 | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
 | Avalonia.AvaloniaEdit | 12.0.0 | MIT | https://github.com/AvaloniaUI/AvaloniaEdit |
-| Avalonia.BuildServices | 11.3.2 | MIT | https://github.com/AvaloniaUI/Avalonia |
-| Avalonia.Angle.Windows.Natives | 2.1.25547.20250602 | LICENSE file in NuGet package | https://github.com/AvaloniaUI/angle |
+| Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | LICENSE file in NuGet package | https://github.com/AvaloniaUI/angle |
 | HarfBuzzSharp and native asset packages | 8.3.1.3 | MIT | https://github.com/mono/SkiaSharp |
-| Irihi.Avalonia.Shared | 0.4.0 | MIT | https://github.com/irihitech |
-| MicroCom.Runtime | 0.11.4 | MIT | https://github.com/AvaloniaUI/MicroCom |
+| MicroCom.Runtime | 0.11.7 | MIT | https://github.com/AvaloniaUI/MicroCom |
 | Microsoft.Data.Sqlite and Microsoft.Data.Sqlite.Core | 10.0.7 | MIT | https://github.com/dotnet/efcore |
 | Microsoft.Extensions.* packages | 10.0.0-10.0.1 | MIT | https://github.com/dotnet/runtime |
 | Microsoft.IO.RecyclableMemoryStream | 3.0.1 | MIT | https://github.com/microsoft/Microsoft.IO.RecyclableMemoryStream |
@@ -57,14 +51,15 @@ LauncherGo.slnx package --include-transitive` and local `.nuspec` metadata.
 | System.Security.Cryptography.Pkcs | 10.0.6 | MIT | https://github.com/dotnet/runtime |
 | System.Security.Cryptography.Xml | 10.0.6 | MIT | https://github.com/dotnet/runtime |
 | System.ServiceModel.Primitives | 10.0.652802 | MIT | https://github.com/dotnet/wcf |
-| Tmds.DBus.Protocol | 0.92.0 | MIT | https://github.com/tmds/Tmds.DBus |
-| Semi.Avalonia | 12.0.1 | MIT | https://github.com/irihitech/Semi.Avalonia |
+| Tmds.DBus.Protocol | 0.94.1 | MIT | https://github.com/tmds/Tmds.DBus |
+| Semi.Avalonia | 12.1.0.2 | MIT | https://github.com/irihitech/Semi.Avalonia |
+| Lucide.Avalonia | 0.2.32 | MIT; embedded Lucide icon paths are ISC with Feather-derived MIT icons | https://github.com/dme-compunet/Lucide.Avalonia |
 | Serilog, Serilog.Enrichers.Thread, Serilog.Extensions.Logging, Serilog.Sinks.File | 4.0.0-10.0.0 | Apache-2.0 | https://github.com/serilog |
 | protobuf-net and protobuf-net.Core | 3.2.56 | Apache-2.0 | https://github.com/protobuf-net/protobuf-net |
 | SQLitePCLRaw.bundle_e_sqlite3, SQLitePCLRaw.batteries_v2, SQLitePCLRaw.core, SQLitePCLRaw.lib.e_sqlite3, SQLitePCLRaw.provider.e_sqlite3 | 2.1.11 | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
 | Nerdbank.MessagePack | 1.3.29-beta | MIT | https://github.com/AArnott/Nerdbank.MessagePack |
 | PolyType | 1.4.1 | MIT | https://github.com/eiriktsarpalis/PolyType |
-| SkiaSharp and native asset packages | 3.119.3-preview.1.1 | MIT | https://github.com/mono/SkiaSharp |
+| SkiaSharp and native asset packages | 3.119.4 | MIT | https://github.com/mono/SkiaSharp |
 | ZstdSharp.Port | 0.8.6 | MIT | https://github.com/oleg-st/ZstdSharp |
 | NaCl.Net | 0.1.13 | MPL-2.0 | https://github.com/somdoron/NaCl.net |
 | AsyncIO | 0.1.69 | Upstream LICENSE.md is MPL-2.0; NuGet metadata does not declare a license field | https://github.com/somdoron/AsyncIO |
@@ -75,10 +70,19 @@ Complete license texts for the table above are in `THIRD-PARTY-LICENSES/`.
 Package-specific copyright notices remain the responsibility of the upstream
 projects and are preserved by retaining the published package notice files.
 
+The desktop title-bar controls use Lucide.Avalonia. The complete library and
+icon-set license texts are in `THIRD-PARTY-LICENSES/upstream/Lucide.Avalonia-0.2.32.txt`
+and `THIRD-PARTY-LICENSES/upstream/Lucide-ISC.txt`.
+
+## Inter, Source Han Sans and JetBrains Mono
+
+The interface uses Inter 3.019 and Source Han Sans CN 1.004. The log viewer uses JetBrains Mono 2.304 for Latin text.
+Their copyright notices and SIL Open Font License 1.1 are included in `THIRD-PARTY-LICENSES/upstream/LauncherGo-Fonts-OFL.txt`.
+
 ## Font Awesome
 
-The UI uses Font Awesome Free 7.2.0 icon paths. Copyright 2026 Fonticons, Inc.
-Icons are licensed under CC BY 4.0. The complete license text is in
+The retained ServerMap web interface uses Font Awesome Free 7.2.0 icon paths.
+Copyright 2026 Fonticons, Inc. Icons are licensed under CC BY 4.0. The complete license text is in
 `THIRD-PARTY-LICENSES/CC-BY-4.0.txt` and the source/license page is
 https://fontawesome.com/license/free.
 

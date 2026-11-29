@@ -26,7 +26,7 @@ public sealed partial class ServerMapWebServer : IDisposable
     private readonly WorldDatabaseReader reader; private readonly MapPalette materials; private readonly MapRenderer renderer; private readonly TilePyramidBuilder pyramid;
     private readonly MapAuthStore auth; private readonly PoiStore pois; private readonly AnnouncementStore announcements; private readonly ExplorationStore exploration; private readonly AllianceStore alliances;
     private readonly MomentLikeStore momentLikes;
-    private readonly Timer allianceCleanup;
+    private readonly System.Threading.Timer allianceCleanup;
     private readonly SemaphoreSlim poiWrites = new(1, 1);
     private readonly PoiImageStore poiImages;
     private readonly CancellationTokenSource stop = new(); private readonly LiveEventHub events = new();

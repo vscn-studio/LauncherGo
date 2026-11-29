@@ -11,6 +11,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using Serilog.Events;
+using Serilog.Core;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
+using LauncherGo.Ui.Views;
 
 namespace LauncherGo.App;
 
@@ -72,6 +76,7 @@ internal static class Program
             .MinimumLevel.Debug()
             .Enrich.WithThreadId()
             .Enrich.WithThreadName()
+            .WriteTo.Sink(new NotificationSink(), restrictedToMinimumLevel: LogEventLevel.Warning)
             .WriteTo.File(
                 Path.Combine(LauncherPathHelper.LogDirectory, "LauncherGo-.log"),
                 rollingInterval: RollingInterval.Day,
@@ -82,6 +87,22 @@ internal static class Program
             .CreateLogger();
 
         Log.Information("LauncherGo bootstrap logger initialized. LogDirectory={LogDirectory}", LauncherPathHelper.LogDirectory);
+    }
+
+    private sealed class NotificationSink : ILogEventSink
+    {
+        public void Emit(LogEvent entry)
+        {
+            var message = entry.RenderMessage();
+            if (entry.Exception is { } exception)
+                message += Environment.NewLine + exception.Message;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
+                    { MainWindow: LauncherMainWindow window })
+                    window.Report(entry.Level >= LogEventLevel.Error ? "应用错误" : "应用警告", message);
+            });
+        }
     }
 
     private static void RegisterUnhandledExceptionLogging()

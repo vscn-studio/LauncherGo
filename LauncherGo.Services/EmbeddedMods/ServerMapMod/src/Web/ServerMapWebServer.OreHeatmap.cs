@@ -9,13 +9,13 @@ namespace ServerMap.Web;
 public sealed partial class ServerMapWebServer
 {
     private OreHeatmapStore oreHeatmap = null!;
-    private Timer? oreSaveTimer;
+    private System.Threading.Timer? oreSaveTimer;
 
     private void InitializeOreHeatmap()
     {
         oreHeatmap = new OreHeatmapStore(Path.Combine(root, "ore-heatmap.json"), GlobalConstants.ChunkSize, api.Logger.Warning);
         // Persistence runs off the game thread. Records are snapshotted before file IO.
-        oreSaveTimer = new Timer(_ => oreHeatmap.Save(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        oreSaveTimer = new System.Threading.Timer(_ => oreHeatmap.Save(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
 
     internal void RecordProspecting(PropickReading reading, IServerPlayer player)

@@ -80,8 +80,9 @@ public sealed class MapRenderer
                     var pixelX = (singleColumn ? 0 : chunkOffsetX) * 32 + x;
                     var pixelZ = (singleColumn ? 0 : chunkOffsetZ) * 32 + z;
                     var pixel = pixelZ * size + pixelX;
+                    var blockEntityIndex = (y & 31) * 1024 + z * 32 + x;
                     if (materials.Get(id).IsRoof && chunks.TryGetValue(y >> 5, out var roofChunk) && roofChunk != null
-                        && roofChunk.BlockEntities.TryGetValue(new BlockPos(cx * 32 + x, y, cz * 32 + z), out var roofEntity)
+                        && roofChunk.BlockEntities.TryGetValue(blockEntityIndex, out var roofEntity)
                         && materials.Roofing is { } roofing)
                     {
                         var roofKey = roofing.Resolve(roofEntity, out var infillId);
@@ -90,7 +91,7 @@ public sealed class MapRenderer
                     }
                     if (materials.Get(id).IsGroundStorage && materials.GroundStorage is { } storage
                         && chunks.TryGetValue(y >> 5, out var storageChunk) && storageChunk != null
-                        && storageChunk.BlockEntities.TryGetValue(new BlockPos(cx * 32 + x, y, cz * 32 + z), out var storageEntity))
+                        && storageChunk.BlockEntities.TryGetValue(blockEntityIndex, out var storageEntity))
                         entityKeys![pixel] = storage.Resolve(storageEntity, cx * 32 + x, y, cz * 32 + z) ?? "";
                     hasData[pixel] = true;
                     heights[pixel] = (ushort)y;
@@ -263,8 +264,8 @@ public sealed class MapRenderer
         // coordinates (the same lookup used by LiveMap's RenderTask).
         if (y >= 0 && chunks.TryGetValue(y >> 5, out var chunk) && chunk != null)
         {
-            var position = new BlockPos(chunkX * 32 + x, y, chunkZ * 32 + z);
-            if (chunk.BlockEntities.TryGetValue(position, out var entity)
+            var blockEntityIndex = (y & 31) * 1024 + z * 32 + x;
+            if (chunk.BlockEntities.TryGetValue(blockEntityIndex, out var entity)
                 && entity is BlockEntityMicroBlock micro
                 && micro.BlockIds is { Length: > 0 } blockIds
                 && blockIds[0] > 0
@@ -276,7 +277,7 @@ public sealed class MapRenderer
                 // with the same worldgen rule used by the server before
                 // asking the client colormap for its colour.
                 var sourceId = blockIds[0];
-                var resolved = reader.ResolveMetaBlockLayer(position.X, position.Y, position.Z, sourceId);
+                var resolved = reader.ResolveMetaBlockLayer(chunkX * 32 + x, y, chunkZ * 32 + z, sourceId);
                 return resolved is > 0 ? resolved.Value : MapPalette.MissingBlockId;
             }
         }

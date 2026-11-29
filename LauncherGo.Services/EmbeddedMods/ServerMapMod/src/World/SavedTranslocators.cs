@@ -24,7 +24,9 @@ internal static class SavedTranslocators
             using var reader = new BinaryReader(entityStream);
             if (!reader.ReadString().Equals("StaticTranslocator", StringComparison.Ordinal)) continue;
             var tree = new TreeAttribute();
-            tree.FromBytes(reader);
+            var remaining = reader.ReadBytes((int)(entityStream.Length - entityStream.Position));
+            var spanReader = new BinarySpanReader(remaining);
+            tree.FromBytes(ref spanReader);
             if (!tree.GetBool("canTele")) continue;
             var x = tree.GetInt("teleX"); var y = tree.GetInt("teleY"); var z = tree.GetInt("teleZ");
             if (x == 0 && z == 0 || tree.GetBool("tpLocationIsOffset")) continue;

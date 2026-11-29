@@ -116,11 +116,8 @@ public sealed partial class ServerMapWebServer
                 foreach (var player in api.World.AllOnlinePlayers.OfType<Vintagestory.API.Server.IServerPlayer>())
                 {
                     if (player.PlayerUID != owner && !(existing?.OwningPlayerGroupId >= 0 && player.ServerData.PlayerGroupMemberships.ContainsKey(existing.OwningPlayerGroupId))) continue;
-                    try {
-#pragma warning disable CS0618 // This public compatibility entry point performs the game's own owner/group filtering and resend.
-                        layer.OnViewChangedServer(player, new List<FastVec2i>(), new List<FastVec2i>());
-#pragma warning restore CS0618
-                    } catch (Exception ex) { api.Logger.Warning("ServerMap waypoint client refresh failed: {0}", ex.Message); }
+                    try { layer.OnViewChangedServer(player, 0, 0, 0, 0); }
+                    catch (Exception ex) { api.Logger.Warning("ServerMap waypoint client refresh failed: {0}", ex.Message); }
                 }
                 return waypoint == null ? new { removed = true } : WaypointView(SnapshotWaypoint(waypoint));
             });

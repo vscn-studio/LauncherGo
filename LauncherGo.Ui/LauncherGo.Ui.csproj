@@ -6,8 +6,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.0.1" />
+    <PackageReference Include="Avalonia" Version="12.2.0" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <PackageReference Include="Lucide.Avalonia" Version="0.2.32" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.1" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.1" />
@@ -16,6 +17,11 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\**\*" />
     <AvaloniaResource Remove="Assets\I18n\**\*.resx" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Views\FirstLaunchGuideWindow.axaml.cs;Views\Gateway*.axaml.cs;Views\Mod*.axaml.cs;Views\ServerPlayerDetailsWindow.axaml.cs;Views\LauncherUpdateWindow.axaml.cs;Views\LauncherExitConfirmationWindow.axaml.cs" />
+    <AvaloniaXaml Remove="Views\FirstLaunchGuideWindow.axaml;Views\Gateway*.axaml;Views\Mod*.axaml;Views\ServerPlayerDetailsWindow.axaml;Views\LauncherUpdateWindow.axaml;Views\LauncherExitConfirmationWindow.axaml" />
   </ItemGroup>
 
   <PropertyGroup>

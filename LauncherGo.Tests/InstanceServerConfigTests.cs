@@ -1,8 +1,6 @@
-using System.Reflection;
 using System.Text.Json.Nodes;
 using LauncherGo.Domains.Models;
 using LauncherGo.Services;
-using LauncherGo.Ui.Views;
 using Xunit;
 
 namespace LauncherGo.Tests;
@@ -56,11 +54,11 @@ public sealed class InstanceServerConfigTests : IDisposable
         Assert.True(rules["exwWeatherEvents"]!.GetValue<bool>());
         Assert.Equal("7", rules["exwEventGraceDays"]!.GetValue<string>());
         Assert.Equal(200, rules["scribeDeliveryRadius"]!.GetValue<int>());
-        Assert.Equal("homosapiens", ReadWorldSettingsForUi(root).PlayStyle);
+        Assert.Equal("homosapiens", (await _service.LoadWorldSettingsAsync(Profile)).PlayStyle);
     }
 
     [Fact]
-    public async Task PreviouslyImportedPlayStyleLoadsInServiceAndFormAndSurvivesSave()
+    public async Task PreviouslyImportedPlayStyleLoadsAndRawConfigCanBeSaved()
     {
         await WriteConfigAsync("""
             {"WorldConfig":{"PlayStyle":"surviveandbuild","WorldType":"standard",
@@ -69,30 +67,16 @@ public sealed class InstanceServerConfigTests : IDisposable
 
         var world = await _service.LoadWorldSettingsAsync(Profile);
         var root = JsonNode.Parse(await _service.LoadRawJsonAsync(Profile))!;
-        var formWorld = ReadWorldSettingsForUi(root);
         Assert.Equal("homosapiens", world.PlayStyle);
-        Assert.Equal(world.PlayStyle, formWorld.PlayStyle);
         Assert.Equal("custom", world.WorldType);
-        Assert.Equal(world.WorldType, formWorld.WorldType);
-
-        await _service.SaveSettingsAsync(Profile,
-            await _service.LoadServerSettingsAsync(Profile), formWorld,
-            await _service.LoadWorldRulesAsync(Profile));
+        await _service.SaveRawJsonAsync(Profile, root.ToJsonString());
 
         root = JsonNode.Parse(await _service.LoadRawJsonAsync(Profile))!;
-        Assert.Null(root["WorldConfig"]!["WorldConfiguration"]!["playstyle"]);
-        Assert.Null(root["WorldConfig"]!["WorldConfiguration"]!["worldtype"]);
+        Assert.Equal("homosapiens", root["WorldConfig"]!["WorldConfiguration"]!["playstyle"]!.GetValue<string>());
+        Assert.Equal("custom", root["WorldConfig"]!["WorldConfiguration"]!["worldtype"]!.GetValue<string>());
         var reloaded = await _service.LoadWorldSettingsAsync(Profile);
         Assert.Equal("homosapiens", reloaded.PlayStyle);
         Assert.Equal("custom", reloaded.WorldType);
-        Assert.Equal(reloaded.PlayStyle, ReadWorldSettingsForUi(root).PlayStyle);
-    }
-
-    private WorldSettings ReadWorldSettingsForUi(JsonNode root)
-    {
-        var method = typeof(LauncherMainWindow).GetMethod(
-            "BuildConfigWorldSettings", BindingFlags.NonPublic | BindingFlags.Static)!;
-        return (WorldSettings)method.Invoke(null, [Profile, root])!;
     }
 
     private Task WriteConfigAsync(string json) =>

@@ -1,6 +1,5 @@
-using System.Globalization;
 using System;
-using System.Threading.Tasks;
+using System.Reflection;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -33,6 +32,8 @@ public partial class App : Application
     {
         DataContext = this;
         AvaloniaXamlLoader.Load(this);
+        var version = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        Resources["LauncherVersion"] = version.Split('+', 2)[0];
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -53,30 +54,10 @@ public partial class App : Application
 
             ApplyTheme(preferences.ThemeMode);
 
-            desktop.MainWindow = preferences.IsOnboardingCompleted
-                ? ServiceLocator.GetRequiredService<LauncherMainWindow>()
-                : ServiceLocator.GetRequiredService<FirstLaunchGuideWindow>();
-
-            // Migration may touch a locked SQLite database. Run it after the
-            // window is assigned so startup never blocks the desktop lifetime.
-            _ = RunServerBridgeMigrationAsync();
+            desktop.MainWindow = ServiceLocator.GetRequiredService<LauncherMainWindow>();
         }
 
         base.OnFrameworkInitializationCompleted();
-    }
-
-    private static async Task RunServerBridgeMigrationAsync()
-    {
-        try
-        {
-            await ServiceLocator.GetRequiredService<IServerBridgeMigrationService>()
-                .MigrateAsync()
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Server bridge legacy migration failed.");
-        }
     }
 
     private void ApplyTheme(ThemeMode mode)

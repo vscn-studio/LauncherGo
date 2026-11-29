@@ -1,33 +1,19 @@
 [
   {
     "packages": [
-      "Avalonia.BuildServices/11.3.2"
+      "Avalonia/12.2.0",
+      "Avalonia.Desktop/12.2.0",
+      "Avalonia.FreeDesktop/12.2.0",
+      "Avalonia.FreeDesktop.AtSpi/12.2.0",
+      "Avalonia.HarfBuzz/12.2.0",
+      "Avalonia.Native/12.2.0",
+      "Avalonia.Remote.Protocol/12.2.0",
+      "Avalonia.Skia/12.2.0",
+      "Avalonia.Win32/12.2.0",
+      "Avalonia.X11/12.2.0"
     ],
-    "url": "https://raw.githubusercontent.com/AvaloniaUI/Avalonia.BuildServices/777f975b0a0cecf0311273711d56697212c558c0/LICENSE",
-    "file": "THIRD-PARTY-LICENSES/upstream/Avalonia.BuildServices-11.3.2.txt"
-  },
-  {
-    "packages": [
-      "Irihi.Avalonia.Shared/0.4.0"
-    ],
-    "url": "https://raw.githubusercontent.com/irihitech/Irihi.Avalonia.Shared/8c16a0e790c99c96ade7194ffbefd1a99207bd67/LICENSE",
-    "file": "THIRD-PARTY-LICENSES/upstream/Irihi.Avalonia.Shared-0.4.0.txt"
-  },
-  {
-    "packages": [
-      "Avalonia/12.0.1",
-      "Avalonia.Desktop/12.0.1",
-      "Avalonia.FreeDesktop/12.0.1",
-      "Avalonia.FreeDesktop.AtSpi/12.0.1",
-      "Avalonia.HarfBuzz/12.0.1",
-      "Avalonia.Native/12.0.1",
-      "Avalonia.Remote.Protocol/12.0.1",
-      "Avalonia.Skia/12.0.1",
-      "Avalonia.Win32/12.0.1",
-      "Avalonia.X11/12.0.1"
-    ],
-    "url": "https://raw.githubusercontent.com/AvaloniaUI/Avalonia/fe2741d62a467c3efa4f0c5f68f7861bc338c99f/licence.md",
-    "file": "THIRD-PARTY-LICENSES/upstream/Avalonia-12.0.1.txt"
+    "url": "https://raw.githubusercontent.com/AvaloniaUI/Avalonia/5d9e6d1b0e87337f74f233bead580db186412357/licence.md",
+    "file": "THIRD-PARTY-LICENSES/upstream/Avalonia-12.2.0.txt"
   },
   {
     "packages": [
@@ -45,10 +31,10 @@
   },
   {
     "packages": [
-      "MicroCom.Runtime/0.11.4"
+      "MicroCom.Runtime/0.11.7"
     ],
-    "url": "https://raw.githubusercontent.com/kekekeks/MicroCom/28850f85fb586488828ab7267ed4a87e8c970b51/LICENSE",
-    "file": "THIRD-PARTY-LICENSES/upstream/MicroCom.Runtime-0.11.4.txt"
+    "url": "https://raw.githubusercontent.com/kekekeks/MicroCom/cd2fa3c89525fbe7b46bd13f9ec8c77bd829e815/LICENSE",
+    "file": "THIRD-PARTY-LICENSES/upstream/MicroCom.Runtime-0.11.7.txt"
   },
   {
     "packages": [
@@ -242,10 +228,10 @@
   },
   {
     "packages": [
-      "Tmds.DBus.Protocol/0.92.0"
+      "Tmds.DBus.Protocol/0.94.1"
     ],
-    "url": "https://raw.githubusercontent.com/tmds/Tmds.DBus/282acebca8d4e4e3ba211646ac650911ee94edfd/COPYING",
-    "file": "THIRD-PARTY-LICENSES/upstream/Tmds.DBus.Protocol-0.92.0.txt"
+    "url": "https://raw.githubusercontent.com/tmds/Tmds.DBus/b4a7fed0b878f74cb54f7cca84d2889af4e596ba/COPYING",
+    "file": "THIRD-PARTY-LICENSES/upstream/Tmds.DBus.Protocol-0.94.1.txt"
   },
   {
     "packages": [
@@ -253,5 +239,19 @@
     ],
     "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/GPL-3.0-only.txt",
     "file": "THIRD-PARTY-LICENSES/GPL-3.0.txt"
+  },
+  {
+    "packages": [
+      "Lucide.Avalonia/0.2.32"
+    ],
+    "url": "https://raw.githubusercontent.com/dme-compunet/Lucide.Avalonia/42ad608ab5134e5611c2c6ff69a096ba063e618d/LICENSE",
+    "file": "THIRD-PARTY-LICENSES/upstream/Lucide.Avalonia-0.2.32.txt"
+  },
+  {
+    "packages": [
+      "Lucide.Avalonia/0.2.32"
+    ],
+    "url": "https://raw.githubusercontent.com/lucide-icons/lucide/main/LICENSE",
+    "file": "THIRD-PARTY-LICENSES/upstream/Lucide-ISC.txt"
   }
 ]

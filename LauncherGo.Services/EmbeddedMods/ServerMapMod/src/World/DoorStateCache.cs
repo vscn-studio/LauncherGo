@@ -52,7 +52,8 @@ public sealed class DoorStateCache
         {
             var door = entry.Value.GetBehavior<BEBehaviorDoor>();
             if (door == null) continue;
-            states[new Position(entry.Key.X, entry.Key.Y, entry.Key.Z)] =
+            var position = FastBlockPos.FromIndex3d(entry.Key, chunkPosition.X, chunkPosition.Y, chunkPosition.Z);
+            states[new Position(position.X, position.Y, position.Z)] =
                 new State(door.RotateYRad, door.Opened, door.InvertHandles);
             captured++;
         }

@@ -17,6 +17,9 @@ function Get-ReleaseLicensePackages([System.Collections.IDictionary]$Assets) {
             }
         }
     }
-    # ReleaseAssets removes this debug-only component in the application project.
-    $required | Where-Object { $_ -notlike 'AvaloniaUI.DiagnosticsSupport/*' } | Sort-Object
+    # The application excludes this Debug-only package and its transitive runtime dependency.
+    $required | Where-Object {
+        $_ -notlike 'AvaloniaUI.DiagnosticsSupport/*' -and
+        $_ -notlike 'Microsoft.IO.RecyclableMemoryStream/*'
+    } | Sort-Object
 }

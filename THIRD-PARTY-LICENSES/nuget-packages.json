@@ -10,12 +10,12 @@
     "documents": []
   },
   {
-    "package": "Avalonia.Angle.Windows.Natives/2.1.25547.20250602",
-    "copyright": "Copyright 2013-2025 © The AvaloniaUI Project",
+    "package": "Avalonia.Angle.Windows.Natives/2.1.27548.20260419",
+    "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "LICENSE",
     "licenseUrl": "https://aka.ms/deprecateLicenseUrl",
     "repository": "https://github.com/AvaloniaUI/angle/",
-    "commit": "cb8b4e1307a9d8f5ff56b8c5973bea4158ffead8",
+    "commit": "1c89805903c1482166356d3b950d474973180e61",
     "project": "https://avaloniaui.net/",
     "documents": [
       {
@@ -26,122 +26,102 @@
     ]
   },
   {
-    "package": "Avalonia.AvaloniaEdit/12.0.0",
-    "copyright": "Copyright 2017-2026 © The AvaloniaUI Project",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/AvaloniaUI/AvaloniaEdit/",
-    "commit": "86fdebec4cff7affb0e14c7885df71d28edce777",
-    "project": "",
-    "documents": []
-  },
-  {
-    "package": "Avalonia.BuildServices/11.3.2",
-    "copyright": "Copyright 2023-2025 © The AvaloniaUI Project",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/AvaloniaUI/Avalonia.BuildServices",
-    "commit": "777f975b0a0cecf0311273711d56697212c558c0",
-    "project": "https://avaloniaui.net/",
-    "documents": []
-  },
-  {
-    "package": "Avalonia.Desktop/12.0.1",
+    "package": "Avalonia.Desktop/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
   {
-    "package": "Avalonia.FreeDesktop.AtSpi/12.0.1",
+    "package": "Avalonia.FreeDesktop.AtSpi/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
   {
-    "package": "Avalonia.FreeDesktop/12.0.1",
+    "package": "Avalonia.FreeDesktop/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
   {
-    "package": "Avalonia.HarfBuzz/12.0.1",
+    "package": "Avalonia.HarfBuzz/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
   {
-    "package": "Avalonia.Native/12.0.1",
+    "package": "Avalonia.Native/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
   {
-    "package": "Avalonia.Remote.Protocol/12.0.1",
+    "package": "Avalonia.Remote.Protocol/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
   {
-    "package": "Avalonia.Skia/12.0.1",
+    "package": "Avalonia.Skia/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
   {
-    "package": "Avalonia.Win32/12.0.1",
+    "package": "Avalonia.Win32/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
   {
-    "package": "Avalonia.X11/12.0.1",
+    "package": "Avalonia.X11/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
   {
-    "package": "Avalonia/12.0.1",
+    "package": "Avalonia/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/AvaloniaUI/Avalonia/",
-    "commit": "fe2741d62a467c3efa4f0c5f68f7861bc338c99f",
+    "commit": "5d9e6d1b0e87337f74f233bead580db186412357",
     "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
     "documents": []
   },
@@ -168,27 +148,6 @@
   },
   {
     "package": "HarfBuzzSharp.NativeAssets.macOS/8.3.1.3",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
-    "commit": "2888c737ad016d584c74525e2d35db5097ea8576",
-    "project": "https://go.microsoft.com/fwlink/?linkid=868515",
-    "documents": [
-      {
-        "source": "LICENSE.txt",
-        "file": "packages/89101e35a8c66fd4d6dffc1763259161d35cb564c169714ec227a768c89f2938.txt",
-        "sha256": "89101e35a8c66fd4d6dffc1763259161d35cb564c169714ec227a768c89f2938"
-      },
-      {
-        "source": "THIRD-PARTY-NOTICES.txt",
-        "file": "packages/21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5.txt",
-        "sha256": "21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5"
-      }
-    ]
-  },
-  {
-    "package": "HarfBuzzSharp.NativeAssets.WebAssembly/8.3.1.3",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -246,58 +205,43 @@
     ]
   },
   {
-    "package": "Irihi.Avalonia.Shared/0.4.0",
+    "package": "Irihi.Avalonia.Shared/0.5.0",
     "copyright": "",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/irihitech/Irihi.Avalonia.Shared",
-    "commit": "8c16a0e790c99c96ade7194ffbefd1a99207bd67",
+    "commit": "3514e169837878c80c71c315be1437ac942743b3",
     "project": "https://github.com/irihitech/Ursa.Avalonia",
-    "documents": []
-  },
-  {
-    "package": "MicroCom.Runtime/0.11.4",
-    "copyright": "Copyright 2021 © Nikita Tsukanov",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/kekekeks/MicroCom",
-    "commit": "28850f85fb586488828ab7267ed4a87e8c970b51",
-    "project": "",
-    "documents": []
-  },
-  {
-    "package": "Microsoft.Bcl.AsyncInterfaces/6.0.0",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/runtime",
-    "commit": "4822e3c3aa77eb82b2fb33c9321f923cf11ddde6",
-    "project": "https://dot.net/",
     "documents": [
       {
-        "source": "LICENSE.TXT",
-        "file": "packages/d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b.txt",
-        "sha256": "d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b"
-      },
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/a6344bfb229bc08d1071cec400eea216e307439f961c5943ec1b56d2245acb95.txt",
-        "sha256": "a6344bfb229bc08d1071cec400eea216e307439f961c5943ec1b56d2245acb95"
+        "source": "LICENSE",
+        "file": "packages/ec35403fdfacfc7de897d520dc2d68387997eb881cf9f3eea45b89cbeae19f5b.txt",
+        "sha256": "ec35403fdfacfc7de897d520dc2d68387997eb881cf9f3eea45b89cbeae19f5b"
       }
     ]
   },
   {
-    "package": "Microsoft.Data.Sqlite.Core/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
+    "package": "Lucide.Avalonia/0.2.32",
+    "copyright": "",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://docs.microsoft.com/dotnet/standard/data/sqlite/",
+    "repository": "https://github.com/dme-compunet/Lucide.Avalonia",
+    "commit": "42ad608ab5134e5611c2c6ff69a096ba063e618d",
+    "project": "",
     "documents": []
   },
   {
-    "package": "Microsoft.Data.Sqlite/10.0.7",
+    "package": "MicroCom.Runtime/0.11.7",
+    "copyright": "Copyright 2021 © Nikita Tsukanov",
+    "license": "MIT",
+    "licenseUrl": "https://licenses.nuget.org/MIT",
+    "repository": "https://github.com/kekekeks/MicroCom",
+    "commit": "cd2fa3c89525fbe7b46bd13f9ec8c77bd829e815",
+    "project": "",
+    "documents": []
+  },
+  {
+    "package": "Microsoft.Data.Sqlite.Core/10.0.7",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
@@ -755,16 +699,6 @@
     ]
   },
   {
-    "package": "Microsoft.IO.RecyclableMemoryStream/3.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/Microsoft/Microsoft.IO.RecyclableMemoryStream",
-    "commit": "e29a28387da9018fa9605a1dcb3f7a0435aa9974",
-    "project": "https://github.com/Microsoft/Microsoft.IO.RecyclableMemoryStream",
-    "documents": []
-  },
-  {
     "package": "Microsoft.VisualStudio.Validation/17.13.22",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
@@ -817,22 +751,6 @@
     "documents": []
   },
   {
-    "package": "Newtonsoft.Json/13.0.3",
-    "copyright": "Copyright © James Newton-King 2008",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/JamesNK/Newtonsoft.Json",
-    "commit": "0a2e291c0d9c0c7675d445703e51750363a549ef",
-    "project": "https://www.newtonsoft.com/json",
-    "documents": [
-      {
-        "source": "LICENSE.md",
-        "file": "packages/b98a397897ff55f76cddc380041507a95a896b2946e0188703bf0496793d6516.txt",
-        "sha256": "b98a397897ff55f76cddc380041507a95a896b2946e0188703bf0496793d6516"
-      }
-    ]
-  },
-  {
     "package": "PDFsharp-MigraDoc/6.2.4",
     "copyright": "© 2026 empira",
     "license": "MIT",
@@ -883,12 +801,12 @@
     "documents": []
   },
   {
-    "package": "Semi.Avalonia/12.0.1",
+    "package": "Semi.Avalonia/12.1.0.2",
     "copyright": "",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/irihitech/Semi.Avalonia",
-    "commit": "a024d2ca0eecc617cb477d962e4cab60d9686b1e",
+    "commit": "b9b91a69778afb2ea152a8a9da45a83c4f63fc66",
     "project": "https://github.com/irihitech/Semi.Avalonia",
     "documents": [
       {
@@ -939,12 +857,12 @@
     "documents": []
   },
   {
-    "package": "SkiaSharp.NativeAssets.Linux/3.119.3-preview.1.1",
+    "package": "SkiaSharp.NativeAssets.Linux/3.119.4",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
-    "commit": "fffd3fe4e869647ad526bd9bb20ee6aea5bf98e9",
+    "commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5",
     "project": "https://go.microsoft.com/fwlink/?linkid=868515",
     "documents": [
       {
@@ -960,12 +878,12 @@
     ]
   },
   {
-    "package": "SkiaSharp.NativeAssets.macOS/3.119.3-preview.1.1",
+    "package": "SkiaSharp.NativeAssets.macOS/3.119.4",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
-    "commit": "fffd3fe4e869647ad526bd9bb20ee6aea5bf98e9",
+    "commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5",
     "project": "https://go.microsoft.com/fwlink/?linkid=868515",
     "documents": [
       {
@@ -981,12 +899,12 @@
     ]
   },
   {
-    "package": "SkiaSharp.NativeAssets.WebAssembly/3.119.3-preview.1.1",
+    "package": "SkiaSharp.NativeAssets.Win32/3.119.4",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
-    "commit": "fffd3fe4e869647ad526bd9bb20ee6aea5bf98e9",
+    "commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5",
     "project": "https://go.microsoft.com/fwlink/?linkid=868515",
     "documents": [
       {
@@ -1002,33 +920,12 @@
     ]
   },
   {
-    "package": "SkiaSharp.NativeAssets.Win32/3.119.3-preview.1.1",
+    "package": "SkiaSharp/3.119.4",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
-    "commit": "fffd3fe4e869647ad526bd9bb20ee6aea5bf98e9",
-    "project": "https://go.microsoft.com/fwlink/?linkid=868515",
-    "documents": [
-      {
-        "source": "LICENSE.txt",
-        "file": "packages/89101e35a8c66fd4d6dffc1763259161d35cb564c169714ec227a768c89f2938.txt",
-        "sha256": "89101e35a8c66fd4d6dffc1763259161d35cb564c169714ec227a768c89f2938"
-      },
-      {
-        "source": "THIRD-PARTY-NOTICES.txt",
-        "file": "packages/21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5.txt",
-        "sha256": "21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5"
-      }
-    ]
-  },
-  {
-    "package": "SkiaSharp/3.119.3-preview.1.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
-    "commit": "fffd3fe4e869647ad526bd9bb20ee6aea5bf98e9",
+    "commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5",
     "project": "https://go.microsoft.com/fwlink/?linkid=868515",
     "documents": [
       {
@@ -1111,26 +1008,6 @@
     ]
   },
   {
-    "package": "System.Interactive.Async/6.0.1",
-    "copyright": "Copyright (c) .NET Foundation and Contributors.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/reactive",
-    "commit": "8d8c10ceb7cc0bdb1e49b362efe5826e577dfeff",
-    "project": "https://github.com/dotnet/reactive",
-    "documents": []
-  },
-  {
-    "package": "System.Linq.Async/6.0.1",
-    "copyright": "Copyright (c) .NET Foundation and Contributors.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/reactive",
-    "commit": "8d8c10ceb7cc0bdb1e49b362efe5826e577dfeff",
-    "project": "https://github.com/dotnet/reactive",
-    "documents": []
-  },
-  {
     "package": "System.Management/10.0.8",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
@@ -1145,16 +1022,6 @@
         "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
       }
     ]
-  },
-  {
-    "package": "System.Reactive/6.0.0",
-    "copyright": "Copyright (c) .NET Foundation and Contributors.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/reactive",
-    "commit": "e29c7a50db88513a87651c366088da8b7f40b1f0",
-    "project": "https://github.com/dotnet/reactive",
-    "documents": []
   },
   {
     "package": "System.Security.Cryptography.Pkcs/10.0.6",
@@ -1210,12 +1077,12 @@
     ]
   },
   {
-    "package": "Tmds.DBus.Protocol/0.92.0",
+    "package": "Tmds.DBus.Protocol/0.94.1",
     "copyright": "Tom Deseyn",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/tmds/Tmds.DBus.git",
-    "commit": "282acebca8d4e4e3ba211646ac650911ee94edfd",
+    "commit": "b4a7fed0b878f74cb54f7cca84d2889af4e596ba",
     "project": "",
     "documents": []
   },

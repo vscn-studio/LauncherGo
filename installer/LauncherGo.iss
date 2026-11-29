@@ -45,8 +45,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#SourcePath}Install-DotNetRuntimes.ps1"; Flags: dontcopy
 Source: "{#BuildDir}\LauncherGo.ServerHost.runtimeconfig.json"; Flags: dontcopy
-Source: "{#BuildDir}\LauncherGo.GatewayHost.runtimeconfig.json"; Flags: dontcopy
-Source: "{#BuildDir}\LauncherGo.ServerMapHost.runtimeconfig.json"; Flags: dontcopy
 Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
@@ -64,8 +62,6 @@ begin
   Result := '';
   ExtractTemporaryFile('Install-DotNetRuntimes.ps1');
   ExtractTemporaryFile('LauncherGo.ServerHost.runtimeconfig.json');
-  ExtractTemporaryFile('LauncherGo.GatewayHost.runtimeconfig.json');
-  ExtractTemporaryFile('LauncherGo.ServerMapHost.runtimeconfig.json');
   WizardForm.StatusLabel.Caption := 'Checking / installing Microsoft .NET 10 runtimes...';
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     ExpandConstant('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{tmp}\Install-DotNetRuntimes.ps1" -PayloadRoot "{tmp}"'),
