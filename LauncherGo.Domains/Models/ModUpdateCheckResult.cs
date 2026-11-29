@@ -20,4 +20,7 @@ public sealed class ModUpdateCheckResult
     public string HomepageUrl { get; init; } = string.Empty;
 
     public string DownloadUrl { get; init; } = string.Empty;
+    public IReadOnlyList<ModRelease> Releases { get; init; } = [];
 }
+
+public sealed record ModRelease(string FileName, string Version, string DownloadUrl, string Created);

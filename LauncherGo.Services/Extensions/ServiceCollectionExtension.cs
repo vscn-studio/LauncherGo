@@ -13,6 +13,8 @@ public static class ServiceCollectionExtension
         services.AddSingleton<ILogTailService, LogTailService>();
         services.AddSingleton<IServerPackageService, ServerPackageService>();
         services.AddSingleton<IInstanceSaveService, InstanceSaveService>();
+        services.AddSingleton<IInstanceModService, InstanceModService>();
+        services.AddSingleton<IModUpdateService, ModUpdateService>();
         services.AddSingleton<ILauncherUpdateService, LauncherUpdateService>();
         services.AddSingleton<IServerProcessService>(provider => new ServerProcessService(
             provider.GetRequiredService<IInstanceProfileService>(),

@@ -11,6 +11,8 @@ public sealed class SaveFileEntry
     public required string ProfileName { get; init; }
 
     public long SizeBytes { get; init; }
+    public bool Exists { get; init; } = true;
+    public DateTimeOffset? CreatedAtUtc { get; init; }
 
     public DateTimeOffset LastWriteTimeUtc { get; init; }
 

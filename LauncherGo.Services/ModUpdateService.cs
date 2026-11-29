@@ -67,7 +67,13 @@ public sealed class ModUpdateService : IModUpdateService
             ReleaseDate = releaseDate,
             Changelog = changelog,
             HomepageUrl = homepage,
-            DownloadUrl = downloadUrl
+            DownloadUrl = downloadUrl,
+            Releases = releasesElement.EnumerateArray()
+                .Where(r => r.ValueKind == JsonValueKind.Object && GetString(r, "modversion").Length > 0)
+                .OrderByDescending(r => GetString(r, "modversion"), Comparer<string>.Create(CompareVersions))
+                .ThenByDescending(r => ParseDate(GetString(r, "created")))
+                .Select(r => new ModRelease(GetString(r, "filename"), GetString(r, "modversion"),
+                    GetString(r, "mainfile"), FormatDate(GetString(r, "created")))).ToArray()
         };
     }
 

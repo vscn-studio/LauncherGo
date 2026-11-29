@@ -230,6 +230,63 @@ public sealed class InstanceModServiceTests
     }
 
     [Fact]
+    public async Task GetModsAsync_ReadsInstallDetailsAndOnlyAssociatedTextConfigurations()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-mod-details-");
+        try
+        {
+            var mod = root.CreateSubdirectory("Mods/ore");
+            var manifest = Path.Combine(mod.FullName, "modinfo.json");
+            await File.WriteAllTextAsync(manifest, """{"modid":"ore","name":"矿石","version":"1.2","authors":["test"]}""");
+            var configs = root.CreateSubdirectory("ModConfig");
+            var nested = configs.CreateSubdirectory("ore/client");
+            foreach (var name in new[] { "ore-server.json", "OreSettings.json", "moreores.json", "o.json" })
+                await File.WriteAllTextAsync(Path.Combine(configs.FullName, name), "{}");
+            await File.WriteAllTextAsync(Path.Combine(nested.FullName, "options.toml"), "on=true");
+            await File.WriteAllBytesAsync(Path.Combine(nested.FullName, "texture.png"), [1]);
+
+            var service = new InstanceModService(new StubServerConfigService());
+            var actual = Assert.Single(await service.GetModsAsync(new InstanceProfile { DirectoryPath = root.FullName }));
+            Assert.Equal(new FileInfo(manifest).Length, actual.SizeBytes);
+            Assert.NotNull(actual.AddedAt);
+            Assert.NotNull(actual.UpdatedAt);
+            Assert.Contains("矿石", actual.MetadataJson);
+            Assert.Equal(new[] { "options.toml", "ore-server.json", "OreSettings.json" },
+                actual.ConfigFiles.Select(Path.GetFileName).Order(StringComparer.OrdinalIgnoreCase));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public async Task SwitchingAndDeletingOneVersionPreservesOtherVersionsDisabledState()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-mod-versions-");
+        try
+        {
+            var profile = new InstanceProfile { DirectoryPath = root.FullName, SaveDirectory = root.CreateSubdirectory("Saves").FullName };
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "serverconfig.json"),
+                """{"WorldConfig":{"DisabledMods":["ore"]}}""");
+            foreach (var version in new[] { "1.0", "2.0" })
+            {
+                var folder = root.CreateSubdirectory("Mods/ore-" + version);
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, "modinfo.json"),
+                    $$"""{"modid":"ore","version":"{{version}}"}""");
+            }
+            var service = new InstanceModService(new InstanceServerConfigService());
+            await service.SetModEnabledAsync(profile, "ore", "1.0", true);
+            var mods = await service.GetModsAsync(profile);
+            var first = Assert.Single(mods, m => m.Version == "1.0");
+            Assert.False(first.IsDisabled);
+            Assert.True(Assert.Single(mods, m => m.Version == "2.0").IsDisabled);
+            await service.SetModEnabledAsync(profile, "ore", "1.0", false);
+            Assert.All(await service.GetModsAsync(profile), m => Assert.True(m.IsDisabled));
+            await service.DeleteModsAsync(profile, [first]);
+            Assert.True(Assert.Single(await service.GetModsAsync(profile)).IsDisabled);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public void ExtractModDirectory_FindsWrappedModRoot()
     {
         var directory = Directory.CreateTempSubdirectory("launchergo-mod-update-folder-");

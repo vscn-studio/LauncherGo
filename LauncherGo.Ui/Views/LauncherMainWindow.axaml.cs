@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -38,7 +37,9 @@ public partial class LauncherMainWindow : Window
             ServiceLocator.GetRequiredService<ILogTailService>(),
             ServiceLocator.GetRequiredService<IServerPackageService>(),
             ServiceLocator.GetRequiredService<IInstanceSaveService>(),
-            ServiceLocator.GetRequiredService<ILauncherUpdateService>())
+            ServiceLocator.GetRequiredService<ILauncherUpdateService>(),
+            ServiceLocator.GetRequiredService<IInstanceModService>(),
+            ServiceLocator.GetRequiredService<IModUpdateService>())
     {
     }
 
@@ -48,7 +49,8 @@ public partial class LauncherMainWindow : Window
         IInstanceServerConfigService configService,
         IServerProcessService serverProcessService,
         ILogTailService logTailService, IServerPackageService packages,
-        IInstanceSaveService saves, ILauncherUpdateService updates)
+        IInstanceSaveService saves, ILauncherUpdateService updates,
+        IInstanceModService mods, IModUpdateService modUpdates)
     {
         _preferencesService = preferencesService;
         _profileService = profileService;
@@ -58,6 +60,8 @@ public partial class LauncherMainWindow : Window
         _packages = packages;
         _saves = saves;
         _updates = updates;
+        _mods = mods;
+        _modUpdates = modUpdates;
 
         InitializeComponent();
         ApplyLanguage();
@@ -153,6 +157,7 @@ public partial class LauncherMainWindow : Window
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        LeaveInstancePage();
         _serverProcessService.StatusChanged -= OnServerStatusChanged;
         _statusTimer?.Stop();
         if (_statusTimer is not null) _statusTimer.Tick -= OnStatusTimer;
@@ -180,11 +185,10 @@ public partial class LauncherMainWindow : Window
             _selectedProfile = null;
             _selectionLoad?.Cancel();
             _ = _logTailService.StopAsync();
-            SavesList.ItemsSource = null;
-            ModsList.ItemsSource = null;
+            LeaveInstancePage();
+            CloseInstanceDrawers();
             ConfigPathText.Text = string.Empty;
             LogPathText.Text = string.Empty;
-            ConfigEditor.Text = string.Empty;
             LogViewer.Text = string.Empty;
             UpdateStatus();
         }
@@ -198,21 +202,14 @@ public partial class LauncherMainWindow : Window
         _selectionLoad?.Cancel();
         using var load = new CancellationTokenSource();
         _selectionLoad = load;
+        if (_selectedProfile?.Id != profile.Id) CommandInput.Clear();
         _selectedProfile = profile;
-        InstanceContentTitle.Text = profile.Name;
-        ConfigPathText.Text = Path.Combine(profile.DirectoryPath, "serverconfig.json");
-        LogPathText.Text = Path.Combine(profile.DirectoryPath, "Logs");
+        LogPathText.Text = _logTailService.GetLogDirectory(profile);
         UpdateStatus();
         LogViewer.Text = string.Empty;
 
-        ConfigEditor.Text = string.Empty;
         try
         {
-            var json = await _configService.LoadRawJsonAsync(profile, load.Token);
-            load.Token.ThrowIfCancellationRequested();
-            ConfigEditor.Text = json;
-            await RefreshInstanceFiles(profile);
-            load.Token.ThrowIfCancellationRequested();
             await _logTailService.StopAsync();
             load.Token.ThrowIfCancellationRequested();
             await _logTailService.StartAsync(profile, replayExisting: true, cancellationToken: load.Token);
@@ -284,37 +281,6 @@ public partial class LauncherMainWindow : Window
         RefreshProfiles();
     }
 
-    private async void OnSaveConfigClick(object? sender, RoutedEventArgs e)
-    {
-        if (_selectedProfile is not { } profile || ConfigEditor.Text is not { } json)
-            return;
-        await RunAction($"保存配置 {profile.Name}", async () =>
-        {
-            using var document = JsonDocument.Parse(json);
-            await _configService.SaveRawJsonAsync(profile, json);
-        });
-    }
-
-    private async void OnImportConfigClick(object? sender, RoutedEventArgs e)
-    {
-        if (_selectedProfile is not { } profile)
-            return;
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "选择服务端 JSON 配置",
-            AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }]
-        });
-        if (files.Count == 0 || string.IsNullOrWhiteSpace(files[0].TryGetLocalPath()))
-            return;
-
-        await RunAction($"导入配置 {profile.Name}", async () =>
-        {
-            await _configService.ImportRawJsonAsync(profile, files[0].TryGetLocalPath()!);
-            var json = await _configService.LoadRawJsonAsync(profile);
-            if (profile == _selectedProfile) ConfigEditor.Text = json;
-        });
-    }
 
     private async void OnLaunchClick(object? sender, RoutedEventArgs e)
     {
@@ -347,12 +313,6 @@ public partial class LauncherMainWindow : Window
         var status = _selectedProfile is null
             ? new ServerRuntimeStatus()
             : _serverProcessService.GetCurrentStatus(_selectedProfile.Id);
-        ServerStatusText.Text = status.IsRunning
-            ? $"运行中 · PID {status.ProcessId} · {status.OnlinePlayers} 位玩家"
-            : string.IsNullOrWhiteSpace(status.Message) ? (string?)Resources["ShellStopped"] : status.Message;
-        LaunchButton.Content = Resources[status.IsRunning ? "ShellStopServer" : "ShellStartServer"];
-        LaunchButton.IsEnabled = _selectedProfile is not null && !_serverBusy;
-        InstanceTabs.IsEnabled = _selectedProfile is not null;
         RestartServer.IsEnabled = status.IsRunning && !_serverBusy;
         TroubleTarget.Text = _selectedProfile?.Name ?? (string?)Resources["ShellNoInstanceSelected"];
         CommandInput.IsEnabled = status.IsRunning && status.CanSendCommands;
@@ -384,13 +344,11 @@ public partial class LauncherMainWindow : Window
         LogViewer.TextArea.Caret.BringCaretToView();
     }
 
-    private void OnClearLogsClick(object? sender, RoutedEventArgs e) => LogViewer.Text = string.Empty;
-
     private void OnOpenLogFolderClick(object? sender, RoutedEventArgs e)
     {
         if (_selectedProfile is null)
             return;
-        var path = Path.Combine(_selectedProfile.DirectoryPath, "Logs");
+        var path = _logTailService.GetLogDirectory(_selectedProfile);
         Directory.CreateDirectory(path);
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }

@@ -204,6 +204,11 @@
         <Style Selector="Button.sort LucideIcon"><Setter Property="Foreground" Value="#8792A2" /></Style>
         <Style Selector="Button.sort:pointerover LucideIcon"><Setter Property="Foreground" Value="#2955D1" /></Style>
         <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+        <Style Selector="Border.instanceDrawer">
+            <Setter Property="Width" Value="560" /><Setter Property="HorizontalAlignment" Value="Right" /><Setter Property="Padding" Value="22,18" />
+            <Setter Property="Background" Value="{DynamicResource UpdateOverlayBrush}" /><Setter Property="BorderBrush" Value="#30808080" />
+            <Setter Property="BorderThickness" Value="1,0,0,0" /><Setter Property="ZIndex" Value="2" />
+        </Style>
     </Window.Styles>
     <Grid RowDefinitions="64,*,32">
         <Border Grid.Row="0" Padding="20,0,10,0" Background="#2955d1">
@@ -348,46 +353,38 @@
                             <ListBox x:Name="ProfilesListBox" IsVisible="False" SelectionChanged="OnProfileSelectionChanged" />
                         </Grid>
                         <Grid x:Name="InstanceContentPage" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12">
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                <StackPanel Spacing="3"><TextBlock x:Name="InstanceContentTitle" FontSize="14" FontWeight="SemiBold" /><TextBlock x:Name="ServerStatusText" Text="{DynamicResource ShellStopped}" Opacity="0.72" /></StackPanel>
-                                <Button x:Name="LaunchButton" Grid.Column="1" Content="{DynamicResource ShellStartServer}" VerticalAlignment="Center" Click="OnLaunchClick" />
-                                <Button Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseInstanceContent"><LucideIcon Kind="X" Size="16" /></Button>
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button Theme="{StaticResource FlatStatusActionButton}" Content="{DynamicResource ShellInstances}" Click="OnCloseInstanceContent" />
+                                <TextBlock Text="/" VerticalAlignment="Center" /><TextBlock x:Name="InstanceContentTitle" VerticalAlignment="Center" />
+                                <TextBlock Text="/" VerticalAlignment="Center" /><TextBlock x:Name="InstanceSectionTitle" VerticalAlignment="Center" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <Grid x:Name="InstanceModsPage" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
+                                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+                                    <TextBox x:Name="ModSearch" Width="220" HorizontalAlignment="Left" PlaceholderText="{DynamicResource ShellSearchMods}" TextChanged="OnModSearch" />
+                                    <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportMods}">
+                                        <Button.Flyout>
+                                            <MenuFlyout>
+                                                <MenuItem Header="{DynamicResource ShellImportModZip}" Click="OnImportModZips" />
+                                                <MenuItem Header="{DynamicResource ShellImportModFolder}" Click="OnImportModFolders" />
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                        <LucideIcon Kind="Import" Size="16" />
+                                    </Button>
+                                    <Button Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellCheckVersions}" Click="OnCheckModVersions"><LucideIcon Kind="ListChecks" Size="16" /></Button>
+                                    <Button Grid.Column="3" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnRefreshMods"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
+                                </Grid>
+                                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ModTableHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" /></ScrollViewer>
                             </Grid>
-                            <TabControl x:Name="InstanceTabs" Grid.Row="1">
-                                <TabItem Header="{DynamicResource ShellConsole}">
-                                    <Grid Margin="0,8" RowDefinitions="Auto,*,Auto" RowSpacing="8">
-                                        <Grid ColumnDefinitions="*,Auto,Auto">
-                                            <TextBlock x:Name="LogPathText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                            <Button Grid.Column="1" Content="{DynamicResource ShellOpenFolder}" Click="OnOpenLogFolderClick" />
-                                            <Button Grid.Column="2" Margin="6,0,0,0" Content="{DynamicResource ShellClearView}" Click="OnClearLogsClick" />
-                                        </Grid>
-                                        <avaloniaEdit:TextEditor x:Name="LogViewer" Grid.Row="1" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" IsReadOnly="True" ShowLineNumbers="False" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
-                                        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                            <ComboBox x:Name="QuickCommandList" Width="100" PlaceholderText="{DynamicResource ShellQuickCommands}" SelectionChanged="OnQuickCommand" />
-                                            <TextBox Grid.Column="1" x:Name="CommandInput" PlaceholderText="{DynamicResource ShellServerCommand}" KeyDown="OnCommandKeyDown" />
-                                            <Button Grid.Column="2" Content="{DynamicResource ShellSend}" Click="OnSendCommand" />
-                                        </Grid>
-                                    </Grid>
-                                </TabItem>
-                                <TabItem Header="{DynamicResource ShellSaves}"><Grid RowDefinitions="Auto,*" RowSpacing="8">
-                                    <WrapPanel><Button Content="{DynamicResource ShellOpenSavesFolder}" Tag="Saves" Click="OnOpenInstanceFolder" /><Button Content="{DynamicResource ShellRefresh}" Margin="6,0" Click="OnRefreshFiles" /><Button Content="{DynamicResource ShellBackUpActiveSave}" Click="OnBackup" /></WrapPanel>
-                                    <ListBox x:Name="SavesList" Grid.Row="1" /></Grid></TabItem>
-                                <TabItem Header="{DynamicResource ShellMods}"><Grid RowDefinitions="Auto,*" RowSpacing="8">
-                                    <WrapPanel><Button Content="{DynamicResource ShellOpenModsFolder}" Tag="Mods" Click="OnOpenInstanceFolder" /><Button Content="{DynamicResource ShellRefresh}" Margin="6,0" Click="OnRefreshFiles" /></WrapPanel>
-                                    <ListBox x:Name="ModsList" Grid.Row="1" /></Grid></TabItem>
-                                <TabItem Header="{DynamicResource ShellConfiguration}">
-                                    <Grid RowDefinitions="Auto,*" Margin="12">
-                                        <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
-                                            <TextBlock x:Name="ConfigPathText" VerticalAlignment="Center" Opacity="0.72" TextTrimming="CharacterEllipsis" />
-                                            <Button Grid.Column="1" Content="{DynamicResource ShellImportJSON}" Margin="8,0" Click="OnImportConfigClick" />
-                                            <Button Grid.Column="2" Content="{DynamicResource ShellSaveConfiguration}" Click="OnSaveConfigClick" />
-                                        </Grid>
-                        <avaloniaEdit:TextEditor x:Name="ConfigEditor" Grid.Row="1" ShowLineNumbers="True" WordWrap="False"
-                                 FontFamily="Consolas, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN" FontSize="13"
-                                 HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
-                                    </Grid>
-                                </TabItem>
-                            </TabControl>
+                            <Grid x:Name="InstanceConfigPage" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8" IsVisible="False">
+                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+                                    <TextBlock x:Name="ConfigPathText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnReloadConfig"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
+                                    <Button Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportJSON}" Click="OnImportConfigClick"><LucideIcon Kind="Import" Size="16" /></Button>
+                                    <Button Grid.Column="3" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellEditJSON}" Click="OnEditRawConfig"><LucideIcon Kind="Braces" Size="16" /></Button>
+                                    <Button x:Name="SaveConfigButton" Grid.Column="4" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellSaveConfiguration}" Click="OnSaveConfigClick"><LucideIcon Kind="Save" Size="16" /></Button>
+                                </Grid>
+                                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ConfigFormHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" /></ScrollViewer>
+                            </Grid>
                         </Grid>
                         <Grid x:Name="VersionsPage" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
                             <TextBlock Classes="heading" Text="{DynamicResource ShellVersions}" />
@@ -488,6 +485,45 @@
                         </StackPanel>
                     </ScrollViewer>
                     <Button Grid.Row="2" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
+                </Grid>
+            </Border>
+            <Border x:Name="TerminalOverlay" Classes="instanceDrawer" IsVisible="False" Grid.ColumnSpan="2">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{DynamicResource ShellTerminal}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseTerminal"><LucideIcon Kind="X" Size="16" /></Button>
+                    </Grid>
+                    <DockPanel Grid.Row="1" HorizontalAlignment="Left">
+                        <Button DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenLogFolderClick"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
+                        <TextBlock x:Name="LogPathText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <avaloniaEdit:TextEditor x:Name="LogViewer" Grid.Row="2" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" IsReadOnly="True" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                    <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <ComboBox x:Name="QuickCommandList" Width="130" PlaceholderText="{DynamicResource ShellQuickCommands}" SelectionChanged="OnQuickCommand" />
+                        <TextBox Grid.Column="1" x:Name="CommandInput" PlaceholderText="{DynamicResource ShellServerCommand}" KeyDown="OnCommandKeyDown" />
+                    </Grid>
+                </Grid>
+            </Border>
+            <Border x:Name="ModDetailOverlay" Classes="instanceDrawer" Width="650" IsVisible="False" Grid.ColumnSpan="2">
+                <Grid RowDefinitions="Auto,*" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock x:Name="ModDetailTitle" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseModDetail"><LucideIcon Kind="X" Size="16" /></Button>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                <Panel Width="56" Height="56"><LucideIcon x:Name="ModFallbackIcon" Kind="Puzzle" Size="32" /><Image x:Name="ModDetailIcon" Stretch="Uniform" /></Panel>
+                                <SelectableTextBlock x:Name="ModDetailInfo" Grid.Column="1" TextWrapping="Wrap" />
+                            </Grid>
+                            <Expander Header="modinfo.json"><SelectableTextBlock x:Name="ModManifest" TextWrapping="Wrap" FontFamily="{DynamicResource ConsoleFont}" /></Expander>
+                            <TextBlock Text="{DynamicResource ShellModReleases}" FontWeight="SemiBold" />
+                            <TextBlock x:Name="ModReleaseStatus" TextWrapping="Wrap" />
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ReleaseTableHost" HorizontalContentAlignment="Stretch" /></ScrollViewer>
+                            <TextBlock Text="{DynamicResource ShellModConfigs}" FontWeight="SemiBold" />
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ModConfigTableHost" HorizontalContentAlignment="Stretch" /></ScrollViewer>
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </Border>
             <Border x:Name="UpdateOverlay" Grid.ColumnSpan="2" Width="560" HorizontalAlignment="Right" Padding="22,18"

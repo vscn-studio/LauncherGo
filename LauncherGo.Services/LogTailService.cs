@@ -21,7 +21,8 @@ public sealed class LogTailService : ILogTailService
     /// <inheritdoc />
     public event EventHandler<ProfileLogLine>? ProfileLogLineReceived;
 
-    /// <inheritdoc />
+    public string GetLogDirectory(InstanceProfile profile) => WorkspacePathHelper.GetProfileLogsPath(profile.DirectoryPath);
+
     public async Task StartAsync(InstanceProfile profile, bool replayExisting = false, CancellationToken cancellationToken = default)
     {
         if (profile is null)
@@ -37,7 +38,7 @@ public sealed class LogTailService : ILogTailService
         await StopAsync(profile.Id, cancellationToken);
 
         var profileDataPath = WorkspacePathHelper.ResolveProfileDataPath(profile.DirectoryPath);
-        var logsPath = WorkspacePathHelper.GetProfileLogsPath(profileDataPath);
+        var logsPath = GetLogDirectory(profile);
         Directory.CreateDirectory(logsPath);
 
         var mainLogPath = WorkspacePathHelper.GetServerMainLogPath(profileDataPath);

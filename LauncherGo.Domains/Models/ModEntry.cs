@@ -16,6 +16,11 @@ public class ModEntry
     public required string FilePath { get; init; }
 
     public string ConfigPath { get; init; } = "-";
+    public IReadOnlyList<string> ConfigFiles { get; init; } = [];
+    public string MetadataJson { get; init; } = string.Empty;
+    public long? SizeBytes { get; init; }
+    public DateTimeOffset? AddedAt { get; init; }
+    public DateTimeOffset? UpdatedAt { get; init; }
 
     public required string Status { get; init; }
 

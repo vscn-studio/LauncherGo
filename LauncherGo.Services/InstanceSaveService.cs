@@ -57,6 +57,7 @@ public sealed class InstanceSaveService(
                     ProfileId = item.Id,
                     ProfileName = item.Name,
                     SizeBytes = info.Length,
+                    CreatedAtUtc = info.CreationTimeUtc,
                     LastWriteTimeUtc = info.LastWriteTimeUtc
                 });
             }
@@ -100,6 +101,8 @@ public sealed class InstanceSaveService(
                 ProfileId = item.Id,
                 ProfileName = item.Name,
                 SizeBytes = activeInfo?.Length ?? 0,
+                Exists = activeExists,
+                CreatedAtUtc = activeInfo?.CreationTimeUtc,
                 LastWriteTimeUtc = activeInfo?.LastWriteTimeUtc ?? item.LastUpdatedUtc
             });
         }

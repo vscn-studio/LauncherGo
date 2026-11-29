@@ -11,6 +11,8 @@ public interface ILogTailService : IDisposable
 
     event EventHandler<ProfileLogLine>? ProfileLogLineReceived;
 
+    string GetLogDirectory(InstanceProfile profile);
+
     Task StartAsync(InstanceProfile profile, bool replayExisting = false, CancellationToken cancellationToken = default);
 
     Task StopAsync(string profileId, CancellationToken cancellationToken = default);

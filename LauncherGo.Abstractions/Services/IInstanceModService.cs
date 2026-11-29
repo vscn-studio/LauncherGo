@@ -20,7 +20,8 @@ public interface IInstanceModService
         InstanceProfile profile,
         ModEntry installedMod,
         string downloadUrl,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? expectedVersion = null);
 
     /// <summary>
     ///     导入一个或多个 Mod ZIP 文件或模组文件夹。

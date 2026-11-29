@@ -24,7 +24,7 @@ public partial class LauncherMainWindow
     private readonly IInstanceSaveService _saves;
     private readonly ILauncherUpdateService _updates;
     private readonly ObservableCollection<string> _notifications = [];
-    private readonly HashSet<string> _activeTasks = [];
+    private readonly HashSet<object> _activeTasks = [];
     private readonly ObservableCollection<ConsoleLogFilterRule> _filterDrafts = [];
     private readonly Dictionary<string, string> _serverOperations = new(StringComparer.OrdinalIgnoreCase);
     private List<ConsoleLogFilterRule> _logFilters = [];
@@ -72,6 +72,8 @@ public partial class LauncherMainWindow
 
     private async void OnNavigate(object? sender, RoutedEventArgs e)
     {
+        CloseInstanceDrawers();
+        LeaveInstancePage();
         InstancesPage.IsVisible = sender == InstancesNav;
         InstanceContentPage.IsVisible = false;
         VersionsPage.IsVisible = sender == VersionsNav;
@@ -84,6 +86,7 @@ public partial class LauncherMainWindow
 
     private void OnShowCreateInstance(object? sender, RoutedEventArgs e)
     {
+        CloseInstanceDrawers();
         RefreshVersions();
         InstanceDirectoryTextBox.Clear();
         UpdateCreatePathPreview();
@@ -92,16 +95,9 @@ public partial class LauncherMainWindow
 
     private void OnCloseCreateInstance(object? sender, RoutedEventArgs e) => InstanceCreateOverlay.IsVisible = false;
 
-    private void OnShowInstanceContent(InstanceProfile profile, int tabIndex)
-    {
-        ProfilesListBox.SelectedItem = profile;
-        InstancesPage.IsVisible = false;
-        InstanceContentPage.IsVisible = true;
-        InstanceTabs.SelectedIndex = tabIndex;
-    }
-
     private void OnCloseInstanceContent(object? sender, RoutedEventArgs e)
     {
+        LeaveInstancePage();
         InstanceContentPage.IsVisible = false;
         InstancesPage.IsVisible = true;
     }
@@ -144,7 +140,7 @@ public partial class LauncherMainWindow
         Array.Clear(_preferredProfileWidths);
         foreach (var cell in ProfilesTable.Children)
         {
-            if (cell is Thumb) continue;
+            if (cell is Thumb || cell is ScrollViewer) continue;
             cell.Measure(Size.Infinity);
             var column = Grid.GetColumn(cell);
             _preferredProfileWidths[column] = Math.Max(_preferredProfileWidths[column], Math.Ceiling(cell.DesiredSize.Width));
@@ -307,15 +303,18 @@ public partial class LauncherMainWindow
                 Spacing = 2,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
             };
-            AddProfileAction(actions, profile, "Console", Lucide.Avalonia.LucideIconKind.Terminal, "ShellConsole", 0);
-            AddProfileAction(actions, profile, "Saves", Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellSaves", 1);
-            AddProfileAction(actions, profile, "Mods", Lucide.Avalonia.LucideIconKind.Puzzle, "ShellMods", 2);
-            AddProfileAction(actions, profile, "Configuration", Lucide.Avalonia.LucideIconKind.Settings2, "ShellConfiguration", 3);
-            AddProfileAction(actions, profile, "ToggleServer", Lucide.Avalonia.LucideIconKind.Power, "ShellToggleServer", -1);
+            AddProfileAction(actions, profile, "Console", Lucide.Avalonia.LucideIconKind.Terminal, "ShellConsole");
+            AddProfileAction(actions, profile, "Saves", _expandedSaves.ContainsKey(profile.Id)
+                ? Lucide.Avalonia.LucideIconKind.ChevronUp : Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellSaves");
+            AddProfileAction(actions, profile, "Mods", Lucide.Avalonia.LucideIconKind.Puzzle, "ShellMods");
+            AddProfileAction(actions, profile, "Configuration", Lucide.Avalonia.LucideIconKind.Settings2, "ShellConfiguration");
+            AddProfileAction(actions, profile, "ToggleServer", Lucide.Avalonia.LucideIconKind.Power, "ShellToggleServer");
             var delete = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Trash, "ShellRemoveInstance");
             delete.Click += OnDeleteProfileRow;
             actions.Children.Add(delete);
             AddProfileCell(actions, profile, 7, rowIndex);
+            if (_expandedSaves.TryGetValue(profile.Id, out var expansion))
+                AddSaveExpansion(profile, expansion);
         }
         MeasureProfileColumns();
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
@@ -394,10 +393,10 @@ public partial class LauncherMainWindow
             OpenPath(profile.DirectoryPath);
     }
 
-    private void AddProfileAction(StackPanel panel, InstanceProfile profile, string action, Lucide.Avalonia.LucideIconKind icon, string resource, int tabIndex)
+    private void AddProfileAction(StackPanel panel, InstanceProfile profile, string action, Lucide.Avalonia.LucideIconKind icon, string resource)
     {
         var button = CreateProfileIconButton(profile, icon, resource);
-        button.Tag = (profile, action, tabIndex);
+        button.Tag = (profile, action);
         button.Click += OnInstanceRowAction;
         panel.Children.Add(button);
     }
@@ -477,12 +476,24 @@ public partial class LauncherMainWindow
         return value;
     }
 
-    private void OnInstanceRowAction(object? sender, RoutedEventArgs e)
+    private async void OnInstanceRowAction(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: ValueTuple<InstanceProfile, string, int> action }) return;
-        ProfilesListBox.SelectedItem = action.Item1;
-        if (action.Item2 == "ToggleServer") OnLaunchClick(sender, e);
-        else OnShowInstanceContent(action.Item1, action.Item3);
+        if (sender is not Button { Tag: ValueTuple<InstanceProfile, string> action }) return;
+        var (profile, command) = action;
+        if (command == "Saves")
+        {
+            await ToggleSaveExpansion(profile);
+            return;
+        }
+        CloseInstanceDrawers();
+        ProfilesListBox.SelectedItem = profile;
+        switch (command)
+        {
+            case "Console": TerminalOverlay.IsVisible = true; break;
+            case "ToggleServer": OnLaunchClick(sender, e); break;
+            case "Mods": await OpenInstancePage(profile, true); break;
+            case "Configuration": await OpenInstancePage(profile, false); break;
+        }
     }
 
     private void OnSettingsClick(object? sender, RoutedEventArgs e) => OpenUtility(true);
@@ -490,6 +501,7 @@ public partial class LauncherMainWindow
 
     private void OpenUtility(bool settings)
     {
+        CloseInstanceDrawers();
         if (settings && !SettingsTabs.IsEffectivelyVisible) LoadSettings();
         Workspace.IsVisible = false;
         NotificationPanel.IsVisible = false;
@@ -514,9 +526,10 @@ public partial class LauncherMainWindow
         _notifications.Insert(0, $"{DateTime.Now:HH:mm:ss}  {category}\n{message}");
     }
 
-    private async Task RunAction(string name, Func<Task> action)
+    private async Task RunAction(string name, Func<Task> action, object? key = null)
     {
-        if (!_activeTasks.Add(name)) return;
+        key ??= name;
+        if (!_activeTasks.Add(key)) return;
         Report("任务开始", name);
         try
         {
@@ -528,7 +541,7 @@ public partial class LauncherMainWindow
             Report("错误", $"{name}：{ex.Message}");
             if (TroubleshootPage.IsEffectivelyVisible) MaintenanceResult.Text = ex.Message;
         }
-        finally { _activeTasks.Remove(name); }
+        finally { _activeTasks.Remove(key); }
     }
 
     private void OnServerOutput(object? sender, ServerOutputLine output)
@@ -578,47 +591,6 @@ public partial class LauncherMainWindow
         });
     }
 
-    private async Task RefreshInstanceFiles(InstanceProfile profile)
-    {
-        var files = await _saves.GetSavesAsync(profile);
-        if (_selectedProfile != profile) return;
-        SavesList.ItemsSource = files;
-        var path = Path.Combine(profile.DirectoryPath, "Mods");
-        ModsList.ItemsSource = Directory.Exists(path)
-            ? Directory.EnumerateFileSystemEntries(path).Select(Path.GetFileName).Order().ToArray() : [];
-    }
-
-    private async void OnRefreshFiles(object? sender, RoutedEventArgs e)
-    {
-        if (_selectedProfile is { } profile)
-            await RunAction("刷新实例文件", () => RefreshInstanceFiles(profile));
-    }
-
-    private async void OnOpenInstanceFolder(object? sender, RoutedEventArgs e)
-    {
-        if (_selectedProfile is not { } profile) return;
-        await RunAction("打开实例目录", () => {
-            var path = sender is Button { Tag: "Mods" } ? Path.Combine(profile.DirectoryPath, "Mods") : profile.SaveDirectory;
-            Directory.CreateDirectory(path);
-            OpenPath(path);
-            return Task.CompletedTask;
-        });
-    }
-
-    private async void OnBackup(object? sender, RoutedEventArgs e)
-    {
-        if (_selectedProfile is not { } profile) return;
-        await RunAction($"备份 {profile.Name}", async () => {
-            if (_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
-            {
-                await _serverProcessService.SendCommandAsync(profile.Id, "/genbackup");
-                Report("服务器", "已请求在线备份，请在控制台查看结果。");
-            }
-            else Report("存档", await Task.Run(() => _saves.BackupActiveSaveAsync(profile)));
-        });
-    }
-
-    private async void OnSendCommand(object? sender, RoutedEventArgs e) => await SendCommand();
     private async void OnCommandKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
@@ -632,8 +604,8 @@ public partial class LauncherMainWindow
         var command = CommandInput.Text.Trim();
         await RunAction("发送服务器命令", async () => {
             await _serverProcessService.SendCommandAsync(profile.Id, command);
-            if (CommandInput.Text == command) CommandInput.Clear();
-        });
+            if (profile.Id == _selectedProfile?.Id && CommandInput.Text?.Trim() == command) CommandInput.Clear();
+        }, (profile.Id, command));
     }
 
     private void LoadSettings()
@@ -885,6 +857,7 @@ public partial class LauncherMainWindow
             : update.Release.Body);
         InstallUpdateButton.IsEnabled = update.IsUpdateAvailable && update.SelectedAsset is not null;
         UpdateProgress.IsVisible = UpdateProgressText.IsVisible = false;
+        CloseInstanceDrawers();
         UpdateOverlay.IsVisible = true;
     }
 

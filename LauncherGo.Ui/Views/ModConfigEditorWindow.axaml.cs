@@ -18,18 +18,20 @@ public partial class ModConfigEditorWindow : Window
     private bool _isChinese;
     private bool _isLoading;
     private bool _isDirty;
+    private readonly Func<string, Task>? _saveContent;
+    public bool WasSaved { get; private set; }
 
     public ModConfigEditorWindow()
     {
         InitializeComponent();
     }
 
-    public ModConfigEditorWindow(string filePath, bool isChinese)
+    public ModConfigEditorWindow(string filePath, bool isChinese, Func<string, Task>? saveContent = null)
         : this()
     {
         _filePath = Path.GetFullPath(filePath);
         _isChinese = isChinese;
-        _encoding = DetectTextEncoding(_filePath);
+        _saveContent = saveContent;
 
         FileNameTextBlock.Text = Path.GetFileName(_filePath);
         ReloadButton.Content = T("重新加载", "Reload");
@@ -62,7 +64,7 @@ public partial class ModConfigEditorWindow : Window
         ValidateEditorContent();
     }
 
-    private void OnSaveClick(object? sender, RoutedEventArgs e)
+    private async void OnSaveClick(object? sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_filePath))
         {
@@ -77,7 +79,10 @@ public partial class ModConfigEditorWindow : Window
 
         try
         {
-            WriteFileAtomically(_filePath, content, _encoding);
+            IsEnabled = false;
+            if (_saveContent == null) WriteFileAtomically(_filePath, content, _encoding);
+            else await _saveContent(content);
+            WasSaved = true;
             _isDirty = false;
             SetStatus(T("配置已保存。", "Configuration saved."));
             UpdateWindowTitle();
@@ -86,6 +91,7 @@ public partial class ModConfigEditorWindow : Window
         {
             SetStatus(T($"保存失败：{ex.Message}", $"Save failed: {ex.Message}"), isError: true);
         }
+        finally { IsEnabled = true; }
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e)
@@ -237,15 +243,12 @@ public partial class ModConfigEditorWindow : Window
     {
         StatusTextBlock.Text = message;
         StatusTextBlock.Classes.Set("Error", isError);
-        ToolTip.SetTip(StatusTextBlock, message);
     }
 
     private void UpdateWindowTitle()
     {
         var name = string.IsNullOrWhiteSpace(_filePath) ? T("模组配置", "Mod Configuration") : Path.GetFileName(_filePath);
-        Title = _isDirty
-            ? $"* {name} - {T("模组配置", "Mod Configuration")}"
-            : $"{name} - {T("模组配置", "Mod Configuration")}";
+        Title = (_isDirty ? "* " : "") + name;
     }
 
     private string T(string zh, string en)

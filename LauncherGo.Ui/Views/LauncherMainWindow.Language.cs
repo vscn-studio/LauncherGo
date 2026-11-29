@@ -9,6 +9,14 @@ public partial class LauncherMainWindow
 
     private void ApplyLanguage()
     {
+        Resources["ShellTerminal"] = _localization.Resolve("终端", "Terminal");
+        Resources["ShellSearchMods"] = _localization.Resolve("搜索模组名称或 ID", "Search by mod name or ID");
+        Resources["ShellImportMods"] = _localization.Resolve("导入模组", "Import mods");
+        Resources["ShellImportModZip"] = _localization.Resolve("ZIP 文件", "ZIP files");
+        Resources["ShellImportModFolder"] = _localization.Resolve("模组文件夹", "Mod folders");
+        Resources["ShellCheckVersions"] = _localization.Resolve("检查版本", "Check versions");
+        Resources["ShellModReleases"] = _localization.Resolve("版本列表", "Releases");
+        Resources["ShellModConfigs"] = _localization.Resolve("配置文件", "Configuration files");
         Resources["ShellTroubleshooting"] = _localization.Resolve("故障排查", "Troubleshooting");
         Resources["ShellNotifications"] = _localization.Resolve("通知", "Notifications");
         Resources["ShellSettings"] = _localization.Resolve("设置", "Settings");
@@ -55,6 +63,7 @@ public partial class LauncherMainWindow
         Resources["ShellOpenModsFolder"] = _localization.Resolve("打开模组目录", "Open mods folder");
         Resources["ShellConfiguration"] = _localization.Resolve("配置", "Configuration");
         Resources["ShellImportJSON"] = _localization.Resolve("导入 JSON", "Import JSON");
+        Resources["ShellEditJSON"] = _localization.Resolve("编辑原始 JSON", "Edit raw JSON");
         Resources["ShellSaveConfiguration"] = _localization.Resolve("保存配置", "Save configuration");
         Resources["ShellLocalServerVersions"] = _localization.Resolve("本地服务端版本", "Local server versions");
         Resources["ShellImportPackage"] = _localization.Resolve("导入版本包", "Import package");
@@ -126,6 +135,16 @@ public partial class LauncherMainWindow
         _preferencesService.Save(preferences);
         ApplyLanguage();
         RenderProfileRows();
+        if (_instancePage is { } page)
+        {
+            InstanceSectionTitle.Text = (string?)Resources[page.ShowsMods ? "ShellMods" : "ShellConfiguration"];
+            if (page.ShowsMods) RenderMods(page);
+            else if (_configForm is { } form)
+            {
+                foreach (var collect in form.Collect) collect();
+                BuildConfigForm(page, form.Data);
+            }
+        }
         UtilityTitle.Text = SettingsTabs.IsVisible ? (string?)Resources["ShellSettings"] : (string?)Resources["ShellTroubleshooting"];
         UpdateStatus();
     }

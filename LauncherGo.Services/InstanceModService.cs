@@ -45,11 +45,7 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
         var disabledSet = await LoadDisabledModSetAsync(profile, cancellationToken);
         var entries = new List<ModEntry>();
 
-        foreach (var file in Directory.EnumerateFiles(modsPath, "*.zip", SearchOption.TopDirectoryOnly))
-            entries.Add(ReadModFromZip(file, disabledSet, modConfigPath));
-
-        foreach (var directory in Directory.EnumerateDirectories(modsPath, "*", SearchOption.TopDirectoryOnly))
-            entries.Add(ReadModFromDirectory(directory, disabledSet, modConfigPath));
+        entries.AddRange(ReadInstalledMods(modsPath, disabledSet, modConfigPath, cancellationToken));
 
         var enabledModIds = entries
             .Where(static mod => !mod.IsDisabled)
@@ -58,6 +54,8 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
 
         var normalized = entries.Select(mod =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (size, added, updated) = ReadInstallStats(mod.FilePath, cancellationToken);
             var issues = new List<string>(mod.DependencyIssues);
             foreach (var dependency in mod.Dependencies)
             {
@@ -87,7 +85,12 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
                 Version = mod.Version,
                 Side = mod.Side,
                 FilePath = mod.FilePath,
+                SizeBytes = size,
+                AddedAt = added,
+                UpdatedAt = updated,
                 ConfigPath = mod.ConfigPath,
+                ConfigFiles = FindConfigFiles(modConfigPath, mod.ModId),
+                MetadataJson = mod.MetadataJson,
                 Status = status,
                 IsDisabled = mod.IsDisabled,
                 IsDuplicate = duplicate,
@@ -98,6 +101,49 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
         }).OrderBy(static mod => mod.ModId, StringComparer.OrdinalIgnoreCase).ToList();
 
         return normalized;
+    }
+
+    private static IEnumerable<ModEntry> ReadInstalledMods(string root, HashSet<string> disabled, string configs,
+        CancellationToken token)
+    {
+        foreach (var path in Directory.EnumerateFileSystemEntries(root))
+        {
+            token.ThrowIfCancellationRequested();
+            var name = Path.GetFileName(path);
+            if (name.StartsWith(".launchergoupdate-", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains(".launchergobak-", StringComparison.OrdinalIgnoreCase)) continue;
+            if (Directory.Exists(path)) yield return ReadModFromDirectory(path, disabled, configs);
+            else if (Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+                yield return ReadModFromZip(path, disabled, configs);
+        }
+    }
+
+    private static (long? Size, DateTimeOffset? Added, DateTimeOffset? Updated) ReadInstallStats(
+        string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!Directory.Exists(path))
+            {
+                var file = new FileInfo(path);
+                return (file.Length, file.CreationTimeUtc, file.LastWriteTimeUtc);
+            }
+            var directory = new DirectoryInfo(path);
+            long total = 0;
+            var latest = directory.LastWriteTimeUtc;
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var file in directory.EnumerateFiles("*", options))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                total += file.Length;
+                if (file.LastWriteTimeUtc > latest) latest = file.LastWriteTimeUtc;
+            }
+            return (total, directory.CreationTimeUtc, latest);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (null, null, null);
+        }
     }
 
     /// <inheritdoc />
@@ -121,7 +167,8 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
         InstanceProfile profile,
         ModEntry installedMod,
         string downloadUrl,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? expectedVersion = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(installedMod);
@@ -149,7 +196,7 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
 
         try
         {
-            using var response = await UpdateHttpClient.GetAsync(downloadUri, cancellationToken);
+            using var response = await UpdateHttpClient.GetAsync(downloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
             await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
             await using (var target = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -165,6 +212,9 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
             {
                 throw new InvalidOperationException("下载的模组包与当前模组不匹配。");
             }
+            if (expectedVersion != null && !downloadedMod.Version.TrimStart('v', 'V')
+                .Equals(expectedVersion.Trim().TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"下载的模组版本为 {downloadedMod.Version}，所选版本为 {expectedVersion}。");
 
             var updateDirectory = Directory.Exists(existingPath);
             var destinationPath = Path.Combine(modsPath,
@@ -188,7 +238,8 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
                     Directory.Move(extractedModRoot!, destinationPath);
                 else
                     File.Move(tempPath, destinationPath);
-                await SetModEnabledAsync(profile, downloadedMod.ModId, downloadedMod.Version, !installedMod.IsDisabled, cancellationToken);
+                await WriteEnabledStateAsync(profile, downloadedMod.ModId, downloadedMod.Version,
+                    !installedMod.IsDisabled, installedMod.Version, cancellationToken);
             }
             catch
             {
@@ -353,12 +404,16 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
     }
 
     /// <inheritdoc />
-    public async Task SetModEnabledAsync(
+    public Task SetModEnabledAsync(
         InstanceProfile profile,
         string modId,
         string version,
         bool enabled,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        WriteEnabledStateAsync(profile, modId, version, enabled, null, cancellationToken);
+
+    private async Task WriteEnabledStateAsync(InstanceProfile profile, string modId, string version,
+        bool enabled, string? replacedVersion, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(modId))
             throw new InvalidOperationException("模组缺少有效的 modid。");
@@ -372,16 +427,23 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
         var values = disabledArray
             .Where(static item => item is not null)
             .Select(static item => item!.GetValue<string>())
-            .ToList();
-        values.RemoveAll(value =>
-            value.Equals(modId, StringComparison.OrdinalIgnoreCase) ||
-            value.Equals(modVersionKey, StringComparison.OrdinalIgnoreCase) ||
-            value.StartsWith(modId + "@", StringComparison.OrdinalIgnoreCase));
-
-        if (!enabled) values.Add(modVersionKey);
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool expandWildcard = enabled && values.Remove(modId);
+        string? replacedKey = replacedVersion == null ? null : $"{modId}@{replacedVersion}";
+        if (expandWildcard || replacedKey != null && values.Contains(replacedKey))
+        {
+            var modsPath = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
+            var installed = ReadInstalledMods(modsPath, [], string.Empty, cancellationToken)
+                .Where(m => m.ModId.Equals(modId, StringComparison.OrdinalIgnoreCase))
+                .Select(m => $"{modId}@{m.Version}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (expandWildcard) values.UnionWith(installed);
+            if (replacedKey != null && !installed.Contains(replacedKey)) values.Remove(replacedKey);
+        }
+        if (enabled) values.Remove(modVersionKey);
+        else if (!values.Contains(modId)) values.Add(modVersionKey);
 
         disabledArray.Clear();
-        foreach (var value in values.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var value in values)
             disabledArray.Add(value);
 
         await serverConfigService.SaveRawJsonAsync(
@@ -511,6 +573,8 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
         return new ModEntry
         {
             Name = string.IsNullOrWhiteSpace(name) ? modId : name.Trim(),
+            MetadataJson = node.ToJsonString(new JsonSerializerOptions { WriteIndented = true,
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }),
             ModId = modId,
             Version = version,
             Side = NormalizeModSide(side),
@@ -759,6 +823,19 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
         }
     }
 
+    private static IReadOnlyList<string> FindConfigFiles(string root, string modId)
+    {
+        if (string.IsNullOrWhiteSpace(modId) || !Directory.Exists(root)) return [];
+        var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
+        var matches = Directory.EnumerateFileSystemEntries(root, "*", options)
+            .Where(path => IsModConfigMatch(path, modId)).ToArray();
+        options.RecurseSubdirectories = true;
+        return matches.SelectMany(path => Directory.Exists(path)
+                ? Directory.EnumerateFiles(path, "*", options) : new[] { path })
+            .Where(path => Path.GetExtension(path).ToLowerInvariant() is ".json" or ".jsonc" or ".xml" or ".cfg" or ".ini" or ".toml" or ".yaml" or ".yml" or ".txt")
+            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
     private static bool IsModConfigMatch(string candidatePath, string modId)
     {
         var candidateName = Path.GetFileNameWithoutExtension(candidatePath);
@@ -772,11 +849,14 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
                 return true;
             }
 
-            if (normalizedCandidate.Contains(token, StringComparison.OrdinalIgnoreCase) ||
-                token.Contains(normalizedCandidate, StringComparison.OrdinalIgnoreCase))
-            {
+            if (token.Length == 0) continue;
+            // A mod can own several files, such as modid-client.json or ModIdSettings.json.
+            var firstPart = candidateName.Split(['-', '_', '.', ' '], 2)[0];
+            if (NormalizeConfigToken(firstPart).Equals(token, StringComparison.OrdinalIgnoreCase))
                 return true;
-            }
+            if (normalizedCandidate.StartsWith(token, StringComparison.OrdinalIgnoreCase) &&
+                normalizedCandidate[token.Length..].ToLowerInvariant() is "config" or "settings" or "clientconfig" or "serverconfig")
+                return true;
         }
 
         return false;
@@ -864,6 +944,12 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
                 .Select(static item => item!.GetValue<string>())
                 .ToList();
 
+            var modsPath = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
+            foreach (var installed in ReadInstalledMods(modsPath, [], string.Empty, cancellationToken))
+            {
+                deletedModIds.Remove(installed.ModId);
+                deletedVersionKeys.Remove($"{installed.ModId}@{installed.Version}");
+            }
             var cleaned = originalValues
                 .Where(value =>
                 {

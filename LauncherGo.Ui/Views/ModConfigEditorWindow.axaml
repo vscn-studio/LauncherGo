@@ -76,7 +76,7 @@
             <TextBlock x:Name="FileNameTextBlock" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource EditorTextBrush}" TextTrimming="CharacterEllipsis" />
         </StackPanel>
         <Border Grid.Row="1" Background="{DynamicResource EditorPanelBrush}" BorderBrush="{DynamicResource EditorBorderBrush}" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
-            <avaloniaEdit:TextEditor x:Name="Editor" ShowLineNumbers="True" FontFamily="Cascadia Mono, Consolas" FontSize="13" Background="{DynamicResource EditorPanelBrush}" Foreground="{DynamicResource EditorTextBrush}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextChanged="OnEditorTextChanged" />
+            <avaloniaEdit:TextEditor x:Name="Editor" ShowLineNumbers="True" FontFamily="avares://LauncherGo.Ui/Assets/Fonts#JetBrains Mono, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN" FontSize="13" Background="{DynamicResource EditorPanelBrush}" Foreground="{DynamicResource EditorTextBrush}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextChanged="OnEditorTextChanged" />
         </Border>
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
             <TextBlock x:Name="StatusTextBlock" Classes="StatusText" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" />
