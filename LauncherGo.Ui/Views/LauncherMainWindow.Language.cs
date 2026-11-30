@@ -69,11 +69,7 @@ public partial class LauncherMainWindow
         Resources["ShellImportJSON"] = _localization.Resolve("导入 JSON", "Import JSON");
         Resources["ShellEditJSON"] = _localization.Resolve("编辑原始 JSON", "Edit raw JSON");
         Resources["ShellSaveConfiguration"] = _localization.Resolve("保存配置", "Save configuration");
-        Resources["ShellLocalServerVersions"] = _localization.Resolve("本地服务端版本", "Local server versions");
-        Resources["ShellImportPackage"] = _localization.Resolve("导入版本包", "Import package");
-        Resources["ShellFetchAvailableVersions"] = _localization.Resolve("获取可下载版本", "Fetch available versions");
-        Resources["ShellSelectServerVersion"] = _localization.Resolve("选择服务端版本", "Select server version");
-        Resources["ShellDownload"] = _localization.Resolve("下载", "Download");
+        Resources["ShellImportServerPackage"] = _localization.Resolve("导入服务端", "Import server package");
         Resources["ShellLauncherLogs"] = _localization.Resolve("启动器日志", "Launcher logs");
         Resources["ShellSelectLogFile"] = _localization.Resolve("选择日志文件", "Select log file");
         Resources["ShellCollapseSidebar"] = _localization.Resolve("收起侧栏", "Collapse sidebar");

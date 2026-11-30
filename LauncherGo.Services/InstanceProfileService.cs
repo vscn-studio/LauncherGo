@@ -35,7 +35,7 @@ public sealed class InstanceProfileService(ILauncherPreferencesService preferenc
 
         if (Directory.Exists(preferences.ServerDirectory))
         {
-            foreach (var packagePath in Directory.EnumerateFiles(preferences.ServerDirectory, "*.zip", SearchOption.TopDirectoryOnly))
+            foreach (var packagePath in Directory.EnumerateFiles(preferences.ServerDirectory, "vs_server_win-x64_*.zip", SearchOption.TopDirectoryOnly))
             {
                 var version = LauncherWorkspacePathHelper.TryExtractVersionFromPackageName(Path.GetFileName(packagePath));
                 if (!string.IsNullOrWhiteSpace(version))

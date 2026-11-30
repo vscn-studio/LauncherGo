@@ -92,7 +92,7 @@ internal static partial class LauncherWorkspacePathHelper
         }
     }
 
-    [GeneratedRegex(@"^vs_server_win-x64_(?<version>.+)\.zip$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^vs_server_[a-z0-9-]+_(?<version>\d+(?:\.\d+)+(?:[-+][a-z0-9.-]+)?)\.(?:zip|tar\.gz)$", RegexOptions.IgnoreCase)]
     private static partial Regex VanillaServerPackageVersionRegex();
 
 }

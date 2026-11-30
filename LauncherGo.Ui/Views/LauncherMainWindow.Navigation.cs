@@ -83,7 +83,11 @@ public partial class LauncherMainWindow
         LogsPage.IsVisible = sender == LogsNav;
         foreach (var button in new[] { InstancesNav, VersionsNav, LogsNav })
             button.Classes.Set("active", sender == button);
-        if (VersionsPage.IsVisible) RefreshVersions();
+        if (VersionsPage.IsVisible)
+        {
+            _ = LoadServerPackageCatalogAsync();
+            RefreshVersions();
+        }
         if (LogsPage.IsVisible) await RefreshAppLogs();
     }
 
@@ -611,39 +615,17 @@ public partial class LauncherMainWindow
     private void RefreshVersions()
     {
         var versions = _profileService.GetInstalledVersions();
-        VersionsList.ItemsSource = versions;
         InstalledVersionsComboBox.ItemsSource = versions;
+        _ = RefreshServerPackageTableAsync();
     }
 
     private async void OnImportPackage(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
-            Title = "导入服务端版本包", FileTypeFilter = [new("ZIP") { Patterns = ["*.zip"] }] });
+            Title = "导入服务端版本包", FileTypeFilter = [new("服务端压缩包") { Patterns = ["*.zip", "*.tar.gz"] }] });
         if (files.FirstOrDefault()?.TryGetLocalPath() is not { } file) return;
-        await RunAction("导入版本包", async () => {
+            await RunAction("导入服务端包", async () => {
             await _packages.ImportServerPackageAsync(file, _preferencesService.Load().ServerDirectory);
-            RefreshVersions();
-        });
-    }
-
-    private async void OnLoadCatalog(object? sender, RoutedEventArgs e) =>
-        await RunAction("获取服务端版本目录", async () => CatalogList.ItemsSource = await _packages.GetServerDownloadEntriesAsync());
-
-    private async void OnDownloadVersion(object? sender, RoutedEventArgs e)
-    {
-        if (CatalogList.SelectedItem is not ServerDownloadEntry entry) return;
-        await RunAction($"下载 {entry.Version}", async () => {
-            var root = _preferencesService.Load().ServerDirectory;
-            var name = Path.GetFileName(entry.FileName);
-            if (name != entry.FileName || !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("目录返回的版本包文件名无效。");
-            var partial = Path.Combine(root, Guid.NewGuid().ToString("N") + ".part");
-            try
-            {
-                await _packages.DownloadByCdnAsync(entry.CdnUrl, partial);
-                File.Move(partial, Path.Combine(root, name), overwrite: true);
-            }
-            finally { File.Delete(partial); }
             RefreshVersions();
         });
     }

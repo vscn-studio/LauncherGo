@@ -82,8 +82,7 @@ public sealed partial class ServerPackageService : IServerPackageService
             foreach (var platformNode in versionObject)
             {
                 var platformKey = platformNode.Key;
-                if (!platformKey.Contains("windows", StringComparison.OrdinalIgnoreCase) ||
-                    !platformKey.Contains("server", StringComparison.OrdinalIgnoreCase))
+                if (!platformKey.Contains("server", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -94,18 +93,26 @@ public sealed partial class ServerPackageService : IServerPackageService
                 }
 
                 var fileName = artifactObject["filename"]?.GetValue<string>();
-                var fileSize = FormatCatalogFileSize(artifactObject["filesize"]?.GetValue<string>());
+                var fileSizeValue = artifactObject["filesize"]?.GetValue<string>();
+                var fileSize = FormatCatalogFileSize(fileSizeValue);
                 var cdnUrl = artifactObject["urls"]?["cdn"]?.GetValue<string>();
-                if (string.IsNullOrWhiteSpace(fileName) || string.IsNullOrWhiteSpace(cdnUrl))
+                if (string.IsNullOrWhiteSpace(fileName) || string.IsNullOrWhiteSpace(cdnUrl) ||
+                    LauncherWorkspacePathHelper.TryExtractVersionFromPackageName(fileName) is null)
                 {
                     continue;
                 }
+
+                var fileSizeBytes = long.TryParse(fileSizeValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedSize) && parsedSize >= 0
+                    ? parsedSize
+                    : (long?)null;
 
                 result.Add(new ServerDownloadEntry
                 {
                     Version = versionNode.Key,
                     Platform = platformKey,
                     FileSize = fileSize,
+                    FileSizeBytes = fileSizeBytes,
+                    Md5 = artifactObject["md5"]?.GetValue<string>() ?? string.Empty,
                     FileName = fileName,
                     CdnUrl = cdnUrl,
                 });
@@ -230,7 +237,7 @@ public sealed partial class ServerPackageService : IServerPackageService
         ArgumentException.ThrowIfNullOrWhiteSpace(serverDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         if (fileName.IndexOfAny(['/', '\\']) >= 0 ||
-            fileName != Path.GetFileName(fileName) || !IsServerZipFileName(fileName))
+            fileName != Path.GetFileName(fileName) || !IsServerPackageFileName(fileName))
             throw new ArgumentException("无效的服务端压缩包文件名。", nameof(fileName));
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -255,10 +262,12 @@ public sealed partial class ServerPackageService : IServerPackageService
         }
 
         var deleted = 0;
-        foreach (var path in Directory.EnumerateFiles(root, "*.zip", SearchOption.TopDirectoryOnly))
+        var packagePaths = Directory.EnumerateFiles(root, "*.zip", SearchOption.TopDirectoryOnly)
+            .Concat(Directory.EnumerateFiles(root, "*.tar.gz", SearchOption.TopDirectoryOnly));
+        foreach (var path in packagePaths)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!IsServerZipFileName(Path.GetFileName(path)))
+            if (!IsServerPackageFileName(Path.GetFileName(path)))
             {
                 continue;
             }
@@ -400,9 +409,9 @@ public sealed partial class ServerPackageService : IServerPackageService
         }
 
         var fileName = Path.GetFileName(sourceFullPath);
-        if (!IsServerZipFileName(fileName))
+        if (!IsServerPackageFileName(fileName))
         {
-            throw new InvalidOperationException("仅支持导入官方 Windows 服务端压缩包（vs_server_win-x64_*.zip）。");
+            throw new InvalidOperationException("仅支持导入 Vintage Story 服务端压缩包（vs_server_<platform>_<version>.zip 或 .tar.gz）。");
         }
 
         var targetRoot = Path.GetFullPath(targetDirectory.Trim());
@@ -417,7 +426,7 @@ public sealed partial class ServerPackageService : IServerPackageService
         return targetFilePath;
     }
 
-    private static bool IsServerZipFileName(string? fileName)
+    private static bool IsServerPackageFileName(string? fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName))
         {

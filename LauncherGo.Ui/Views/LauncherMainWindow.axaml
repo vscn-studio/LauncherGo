@@ -453,12 +453,17 @@
                                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ConfigFormHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" /></ScrollViewer>
                             </Grid>
                         </Grid>
-                        <Grid x:Name="VersionsPage" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
-                            <TextBlock Classes="heading" Text="{DynamicResource ShellVersions}" />
-                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto"><TextBlock Text="{DynamicResource ShellLocalServerVersions}" VerticalAlignment="Center" /><Button Grid.Column="1" Content="{DynamicResource ShellImportPackage}" Click="OnImportPackage" /></Grid>
-                            <ListBox Grid.Row="2" x:Name="VersionsList" />
-                            <Button Grid.Row="3" Content="{DynamicResource ShellFetchAvailableVersions}" Click="OnLoadCatalog" />
-                            <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="8"><ComboBox x:Name="CatalogList" PlaceholderText="{DynamicResource ShellSelectServerVersion}" /><Button Grid.Column="1" Content="{DynamicResource ShellDownload}" Click="OnDownloadVersion" /></Grid>
+                        <Grid x:Name="VersionsPage" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="heading" Text="{DynamicResource ShellVersions}" VerticalAlignment="Center" />
+                                <Button x:Name="ImportServerPackageButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}"
+                                        AutomationProperties.Name="{DynamicResource ShellImportServerPackage}" Click="OnImportPackage">
+                                    <LucideIcon Kind="Import" Size="16" />
+                                </Button>
+                            </Grid>
+                            <ScrollViewer x:Name="ServerPackagesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <ContentControl x:Name="ServerPackagesTableHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" />
+                            </ScrollViewer>
                         </Grid>
                         <Grid x:Name="LogsPage" IsVisible="False" RowDefinitions="Auto,Auto,*" RowSpacing="10">
                             <TextBlock Classes="heading" Text="{DynamicResource ShellLauncherLogs}" />

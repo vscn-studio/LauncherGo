@@ -34,6 +34,26 @@ public sealed class ServerPackageDeletionTests
         }
     }
 
+    [Fact]
+    public async Task DeleteServerPackage_DeletesLinuxTarGzPackage()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-linux-package-");
+        try
+        {
+            const string fileName = "vs_server_linux-x64_1.22.6.tar.gz";
+            var packagePath = Path.Combine(root.FullName, fileName);
+            await File.WriteAllTextAsync(packagePath, "linux package");
+
+            await new ServerPackageService(null!).DeleteServerPackageAsync(root.FullName, fileName);
+
+            Assert.False(File.Exists(packagePath));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("../vs_server_win-x64_1.22.6.zip")]
     [InlineData("..\\vs_server_win-x64_1.22.6.zip")]
