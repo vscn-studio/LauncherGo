@@ -111,8 +111,7 @@ public partial class LauncherMainWindow
             var items = choices.ToList();
             var current = items.Find(o => o.Value.Equals(value, StringComparison.OrdinalIgnoreCase));
             if (current == null) items.Add(current = new ConfigChoice(value, value));
-            var input = new ComboBox { ItemsSource = items, SelectedItem = current, HorizontalAlignment = HorizontalAlignment.Stretch,
-                Classes = { "instanceConfigDropdown" } };
+            var input = new ComboBox { ItemsSource = items, SelectedItem = current, HorizontalAlignment = HorizontalAlignment.Stretch };
             Field(key, label, input, () => assign(((ConfigChoice)input.SelectedItem!).Value), creationOnly);
             return input;
         }
@@ -124,7 +123,7 @@ public partial class LauncherMainWindow
         Choice(nameof(s.ServerLanguage), L("服务器语言", "Server language"), s.ServerLanguage, languages.Select(l => new ConfigChoice(l, l)), v => s.ServerLanguage = v);
         var role = new TextBox { Text = s.DefaultRoleCode };
         var roles = new ComboBox { ItemsSource = new[] { "suplayer", "sumod", "suadmin", "crplayer", "crmod", "cradmin" },
-            PlaceholderText = L("预设角色", "Preset role"), Classes = { "instanceConfigDropdown" } };
+            PlaceholderText = L("预设角色", "Preset role") };
         roles.SelectionChanged += (_, _) => { if (roles.SelectedItem is string code) role.Text = code; };
         var roleField = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 6 };
         Grid.SetColumn(role, 1);

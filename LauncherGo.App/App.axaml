@@ -13,6 +13,14 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://AvaloniaEdit/Themes/Base.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="ComboBoxPopupBorderBrush">#D0D5DD</SolidColorBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ComboBoxPopupBorderBrush">#45484F</SolidColorBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
             <FontFamily x:Key="LauncherUiFont">avares://LauncherGo.Ui/Assets/Fonts#Inter, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN</FontFamily>
             <SolidColorBrush x:Key="TextBoxDefaultBackground">Transparent</SolidColorBrush>
             <SolidColorBrush x:Key="TextBoxPointeroverBackground">Transparent</SolidColorBrush>
@@ -42,12 +50,20 @@
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxFocusBorderBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
+        <Style Selector="ComboBox:not(:dropdownopen) /template/ PathIcon#DropDownGlyph">
+            <Setter Property="Data" Value="{DynamicResource SemiIconChevronRight}" />
+        </Style>
+        <Style Selector="ComboBox:dropdownopen /template/ PathIcon#DropDownGlyph">
+            <Setter Property="Data" Value="{DynamicResource SemiIconChevronDown}" />
+        </Style>
         <Style Selector="ComboBox /template/ Popup#PART_Popup">
             <Setter Property="OverlayDismissEventPassThrough" Value="True" />
         </Style>
         <Style Selector="ComboBox:dropdownopen /template/ Border#PopupBorder">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="MinWidth" Value="0" />
             <Setter Property="Background" Value="{DynamicResource SemiColorBackground0}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxDefaultBorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxPopupBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="MenuFlyoutPresenter">

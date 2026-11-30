@@ -21,7 +21,6 @@
             <ResourceDictionary x:Key="Default">
                 <SolidColorBrush x:Key="SidebarBrush">#F3F4F5</SolidColorBrush>
                 <SolidColorBrush x:Key="UpdateOverlayBrush">#FFFFFF</SolidColorBrush>
-                <SolidColorBrush x:Key="ConfigDropdownPopupBorderBrush">#D0D5DD</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationCardBrush">#F0F1F3</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationTextBrush">#202124</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationMutedBrush">#737985</SolidColorBrush>
@@ -33,7 +32,6 @@
             <ResourceDictionary x:Key="Dark">
                 <SolidColorBrush x:Key="SidebarBrush">#28292C</SolidColorBrush>
                 <SolidColorBrush x:Key="UpdateOverlayBrush">#1F2023</SolidColorBrush>
-                <SolidColorBrush x:Key="ConfigDropdownPopupBorderBrush">#45484F</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationCardBrush">#303136</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationTextBrush">#F2F2F3</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationMutedBrush">#B4B7BF</SolidColorBrush>
@@ -321,18 +319,6 @@
         <Style Selector="Button.sort LucideIcon"><Setter Property="Foreground" Value="#8792A2" /></Style>
         <Style Selector="Button.sort:pointerover LucideIcon"><Setter Property="Foreground" Value="#2955D1" /></Style>
         <Style Selector="Button.danger LucideIcon"><Setter Property="Foreground" Value="#C62828" /></Style>
-        <Style Selector="ComboBox.instanceConfigDropdown /template/ PathIcon#DropDownGlyph">
-            <Setter Property="Data" Value="{DynamicResource SemiIconChevronRight}" />
-        </Style>
-        <Style Selector="ComboBox.instanceConfigDropdown:dropdownopen /template/ PathIcon#DropDownGlyph">
-            <Setter Property="Data" Value="{DynamicResource SemiIconChevronDown}" />
-        </Style>
-        <Style Selector="ComboBox.instanceConfigDropdown /template/ Border#PopupBorder">
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ConfigDropdownPopupBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-        </Style>
         <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
     </Window.Styles>
     <Grid RowDefinitions="64,*,32">

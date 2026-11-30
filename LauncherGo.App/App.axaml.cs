@@ -4,6 +4,8 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
@@ -37,6 +39,12 @@ public partial class App : Application
     {
         DataContext = this;
         AvaloniaXamlLoader.Load(this);
+        TemplatedControl.TemplateAppliedEvent.AddClassHandler<ComboBox>((_, e) =>
+        {
+            // Semi binds the popup's minimum width locally, overriding the content-sized dropdown style.
+            if (e.NameScope.Find<Border>("PopupBorder") is { } border)
+                BindingOperations.GetBindingExpressionBase(border, Border.MinWidthProperty)?.Dispose();
+        });
         InputElement.PointerPressedEvent.AddClassHandler<Window>(OnWindowPointerPressed, RoutingStrategies.Tunnel);
         var version = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         Resources["LauncherVersion"] = version.Split('+', 2)[0];
