@@ -243,15 +243,13 @@ public partial class LauncherMainWindow
         _serverCatalogLoading = true;
         try
         {
-            Report("任务开始", "获取服务端版本目录");
             _serverCatalogEntries = await _packages.GetServerDownloadEntriesAsync();
             _loadedServerCatalogUrl = catalogUrl;
             _serverCatalogLoaded = true;
-            Report("任务完成", $"加载 {_serverCatalogEntries.Count} 个服务端包");
         }
         catch (Exception ex)
         {
-            Report("错误", $"获取服务端版本目录：{ex.Message}");
+            Report("错误", $"获取服务端版本目录：{ex.Message}", isError: true);
         }
         finally
         {

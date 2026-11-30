@@ -148,7 +148,6 @@ public partial class LauncherMainWindow : Window
             Hide();
         }
         LoadSettings();
-        Report("软件", "启动器已就绪");
         if (preferences.AutoCheckUpdates)
             _ = CheckUpdatesAsync(false);
         if (preferences.AutoStartServerOnLaunch)
@@ -162,6 +161,7 @@ public partial class LauncherMainWindow : Window
         LeaveInstancePage();
         _serverProcessService.StatusChanged -= OnServerStatusChanged;
         _statusTimer?.Stop();
+        _toastTimer?.Stop();
         if (_statusTimer is not null) _statusTimer.Tick -= OnStatusTimer;
         _serverProcessService.ProfileOutputReceived -= OnServerOutput;
         _selectionLoad?.Cancel();
@@ -332,8 +332,6 @@ public partial class LauncherMainWindow : Window
 
     private void AppendLog(string line)
     {
-        if (line.StartsWith("[系统]", StringComparison.Ordinal))
-            Report("启动器", line[4..].Trim());
         var document = LogViewer.Document;
         document.Insert(document.TextLength, line + Environment.NewLine);
         while (document.LineCount > 1200)

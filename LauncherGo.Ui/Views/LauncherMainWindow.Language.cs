@@ -23,6 +23,9 @@ public partial class LauncherMainWindow
         Resources["ShellModConfigs"] = _localization.Resolve("配置文件", "Configuration files");
         Resources["ShellTroubleshooting"] = _localization.Resolve("故障排查", "Troubleshooting");
         Resources["ShellNotifications"] = _localization.Resolve("通知", "Notifications");
+        Resources["ShellNotificationTimeline"] = _localization.Resolve("时间线", "Timeline");
+        Resources["ShellClearNotifications"] = _localization.Resolve("清空全部", "Clear all");
+        Resources["ShellDismissNotification"] = _localization.Resolve("关闭通知", "Dismiss notification");
         Resources["ShellSettings"] = _localization.Resolve("设置", "Settings");
         Resources["ShellCancel"] = _localization.Resolve("取消", "Cancel");
         Resources["ShellApply"] = _localization.Resolve("应用", "Apply");

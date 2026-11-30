@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Lucide.Avalonia;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
@@ -23,8 +24,9 @@ public partial class LauncherMainWindow
     private readonly IServerPackageService _packages;
     private readonly IInstanceSaveService _saves;
     private readonly ILauncherUpdateService _updates;
-    private readonly ObservableCollection<string> _notifications = [];
+    private readonly ObservableCollection<NotificationEntry> _notifications = [];
     private int _unreadNotifications;
+    private DispatcherTimer? _toastTimer;
     private readonly HashSet<object> _activeTasks = [];
     private readonly ObservableCollection<ConsoleLogFilterRule> _filterDrafts = [];
     private readonly Dictionary<string, string> _serverOperations = new(StringComparer.OrdinalIgnoreCase);
@@ -43,6 +45,15 @@ public partial class LauncherMainWindow
     private readonly double[] _preferredProfileWidths = new double[8];
     private readonly HashSet<int> _hiddenProfileColumns = [];
     private readonly double[] _lastVisibleProfileWidths = new double[8];
+
+    private enum ToastSeverity { Information, Success, Error }
+
+    private sealed record NotificationEntry(string Category, string Message, DateTime Timestamp, int RepeatCount, bool IsError)
+    {
+        public string TimeText => Timestamp.ToString("HH:mm");
+        public string RepeatText => RepeatCount > 1 ? $"×{RepeatCount}" : string.Empty;
+        public bool IsInformation => !IsError;
+    }
     private double[]? _manualProfileWidths;
     private bool _keepSidebarToggleVisible;
 
@@ -419,7 +430,7 @@ public partial class LauncherMainWindow
     {
         if (sender is not Button { Tag: string value } || Clipboard is not { } clipboard)
             return;
-        try { await clipboard.SetTextAsync(value); Report(L("复制", "Copy"), value); }
+        try { await clipboard.SetTextAsync(value); }
         catch (Exception ex) { Report(L("复制失败", "Copy failed"), ex.Message); }
     }
 
@@ -716,8 +727,28 @@ public partial class LauncherMainWindow
         {
             CloseInstanceDrawers();
             SetUnreadNotifications(0);
+            ToastCard.IsVisible = false;
+            _toastTimer?.Stop();
         }
         NotificationPanel.IsVisible = opening;
+    }
+
+    private void OnClearNotifications(object? sender, RoutedEventArgs e)
+    {
+        _notifications.Clear();
+        SetUnreadNotifications(0);
+    }
+
+    private void OnDismissToast(object? sender, RoutedEventArgs e)
+    {
+        ToastCard.IsVisible = false;
+        _toastTimer?.Stop();
+    }
+
+    private void OnToastTimerTick(object? sender, EventArgs e)
+    {
+        ToastCard.IsVisible = false;
+        _toastTimer?.Stop();
     }
 
     private void SetUnreadNotifications(int count)
@@ -728,25 +759,82 @@ public partial class LauncherMainWindow
         AutomationProperties.SetHelpText(NotificationsButton, count > 0 ? L($"{count} 条未读通知", $"{count} unread notifications") : null);
     }
 
-    public void Report(string category, string message)
+    public void Report(string category, string message, bool isError = false, bool showToast = true)
     {
-        _notifications.Insert(0, $"{DateTime.Now:HH:mm:ss}  {category}\n{message}");
-        if (!NotificationPanel.IsVisible) SetUnreadNotifications(_unreadNotifications + 1);
+        isError |= IsErrorCategory(category);
+        var now = DateTime.Now;
+        for (var index = 0; index < _notifications.Count; index++)
+        {
+            var existing = _notifications[index];
+            if (now - existing.Timestamp > TimeSpan.FromMinutes(1) || existing.IsError != isError ||
+                !string.Equals(existing.Category, category, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(existing.Message, message, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            _notifications.RemoveAt(index);
+            _notifications.Insert(0, existing with { Timestamp = now, RepeatCount = existing.RepeatCount + 1 });
+            return;
+        }
+
+        _notifications.Insert(0, new NotificationEntry(category, message, now, 1, isError));
+        while (_notifications.Count > 50)
+            _notifications.RemoveAt(_notifications.Count - 1);
+
+        if (!NotificationPanel.IsVisible)
+        {
+            SetUnreadNotifications(_unreadNotifications + 1);
+            if (showToast)
+                ShowToast(category, message, isError ? ToastSeverity.Error : ToastSeverity.Information);
+        }
     }
 
-    private async Task RunAction(string name, Func<Task> action, object? key = null)
+    private static bool IsErrorCategory(string category) =>
+        category.Contains("错误", StringComparison.OrdinalIgnoreCase) ||
+        category.Contains("失败", StringComparison.OrdinalIgnoreCase) ||
+        category.Contains("无法", StringComparison.OrdinalIgnoreCase) ||
+        category.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+        category.Contains("failed", StringComparison.OrdinalIgnoreCase);
+
+    private void ShowToast(string category, string message, ToastSeverity severity)
+    {
+        if (NotificationPanel.IsVisible)
+            return;
+
+        ToastTitle.Text = category;
+        ToastMessage.Text = message;
+        ToastIcon.Kind = severity switch
+        {
+            ToastSeverity.Success => LucideIconKind.CircleCheck,
+            ToastSeverity.Error => LucideIconKind.CircleX,
+            _ => LucideIconKind.Info
+        };
+        ToastIcon.Foreground = new SolidColorBrush(Color.Parse(severity switch
+        {
+            ToastSeverity.Success => "#70D68B",
+            ToastSeverity.Error => "#FF7777",
+            _ => "#80A9FF"
+        }));
+        ToastCard.IsVisible = true;
+        _toastTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        _toastTimer.Tick -= OnToastTimerTick;
+        _toastTimer.Tick += OnToastTimerTick;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    private async Task RunAction(string name, Func<Task> action, object? key = null, bool showSuccessToast = true)
     {
         key ??= name;
         if (!_activeTasks.Add(key)) return;
-        Report("任务开始", name);
         try
         {
             await action();
-            Report("任务完成", name);
+            if (showSuccessToast)
+                Report(L("操作已完成", "Completed"), name);
         }
         catch (Exception ex)
         {
-            Report("错误", $"{name}：{ex.Message}");
+            Report("错误", $"{name}：{ex.Message}", isError: true);
             if (TroubleshootPage.IsEffectivelyVisible) MaintenanceResult.Text = ex.Message;
         }
         finally { _activeTasks.Remove(key); }
@@ -756,7 +844,11 @@ public partial class LauncherMainWindow
     {
         if (output.Line.Contains("[Error]", StringComparison.OrdinalIgnoreCase) ||
             output.Line.Contains("[Fatal]", StringComparison.OrdinalIgnoreCase))
-            Dispatcher.UIThread.Post(() => Report(output.ProfileName, output.Line));
+            Dispatcher.UIThread.Post(() => Report(
+                output.ProfileName,
+                L("服务端日志检测到错误，请查看终端。", "Server log reported an error. Check the terminal."),
+                isError: true,
+                showToast: false));
     }
 
     private void RefreshVersions()
@@ -1190,7 +1282,7 @@ public partial class LauncherMainWindow
     }
 
     private async void OnCompressBackups(object? sender, RoutedEventArgs e) =>
-        await RunAction("压缩已有备份", async () => Report("存档", $"已压缩 {await Task.Run(() => _saves.CompressExistingBackupsAsync())} 个备份"));
+        await RunAction("压缩已有备份", async () => Report("存档", $"已压缩 {await Task.Run(() => _saves.CompressExistingBackupsAsync())} 个备份"), showSuccessToast: false);
 
     private async void OnCheckUpdates(object? sender, RoutedEventArgs e) => await CheckUpdatesAsync(true);
     private Task CheckUpdatesAsync(bool prerelease) => RunAction("检查软件更新", async () => {
@@ -1206,7 +1298,7 @@ public partial class LauncherMainWindow
             UpdateMessage.Text = ex.Message;
             throw;
         }
-    });
+    }, showSuccessToast: false);
 
     private static void OpenPath(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     private void OnProjectHome(object? sender, RoutedEventArgs e) => OpenPath("https://github.com/vscn-studio/LauncherGo");
