@@ -29,8 +29,8 @@
                     <SolidColorBrush x:Key="NavActiveBrush" Color="#111111" />
                     <SolidColorBrush x:Key="NavPressedBrush" Color="#222222" />
                     <SolidColorBrush x:Key="NavDisabledBrush" Color="#8A8A8A" />
-                    <SolidColorBrush x:Key="DropdownHoverBrush" Color="#F1F2F4" />
-                    <SolidColorBrush x:Key="DropdownSelectedBrush" Color="#DDEBFF" />
+                    <SolidColorBrush x:Key="DropdownHoverBrush" Color="#142955D1" />
+                    <SolidColorBrush x:Key="DropdownSelectedBrush" Color="#232955D1" />
                     <SolidColorBrush x:Key="DropdownSelectedTextBrush" Color="#0F2D62" />
                     <SolidColorBrush x:Key="DownloadActionTextBrush" Color="#111111" />
                     <SolidColorBrush x:Key="DownloadedBadgeBrush" Color="#E7F5F1" />
@@ -49,8 +49,8 @@
                     <SolidColorBrush x:Key="NavActiveBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="NavPressedBrush" Color="#CFCFCF" />
                     <SolidColorBrush x:Key="NavDisabledBrush" Color="#7A7A7A" />
-                    <SolidColorBrush x:Key="DropdownHoverBrush" Color="#1B1B1B" />
-                    <SolidColorBrush x:Key="DropdownSelectedBrush" Color="#3C3C3C" />
+                    <SolidColorBrush x:Key="DropdownHoverBrush" Color="#142955D1" />
+                    <SolidColorBrush x:Key="DropdownSelectedBrush" Color="#232955D1" />
                     <SolidColorBrush x:Key="DropdownSelectedTextBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="DownloadActionTextBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="DownloadedBadgeBrush" Color="#173B36" />

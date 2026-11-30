@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -12,6 +13,7 @@ using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Controls;
 using LauncherGo.Ui;
+using Lucide.Avalonia;
 
 namespace LauncherGo.Ui.Views;
 
@@ -64,6 +66,8 @@ public partial class LauncherMainWindow : Window
         _modUpdates = modUpdates;
 
         InitializeComponent();
+        TrackFlyoutArrow(ProfileColumnsButton, ProfileColumnsChevronRight, ProfileColumnsChevronDown);
+        TrackFlyoutArrow(ImportModsButton, ImportModsChevronRight, ImportModsChevronDown);
         AppLogFolderButton.Tag = AppLogDirectory;
         ApplyLanguage();
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
@@ -77,6 +81,25 @@ public partial class LauncherMainWindow : Window
         Opened += OnWindowOpened;
         Closed += OnWindowClosed;
         Closing += OnWindowClosing;
+    }
+
+    private static void TrackFlyoutArrow(Button button, LucideIcon closedArrow, LucideIcon openArrow)
+    {
+        if (button.Flyout is not FlyoutBase flyout)
+            return;
+
+        void UpdateArrow()
+        {
+            closedArrow.IsVisible = !flyout.IsOpen;
+            openArrow.IsVisible = flyout.IsOpen;
+        }
+
+        flyout.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == FlyoutBase.IsOpenProperty)
+                UpdateArrow();
+        };
+        UpdateArrow();
     }
 
     public void RequestExit()

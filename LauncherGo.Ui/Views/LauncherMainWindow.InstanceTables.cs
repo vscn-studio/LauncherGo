@@ -383,7 +383,7 @@ public partial class LauncherMainWindow
             var sql = DetailButton(LucideIconKind.Terminal, L("存档 SQL 工具", "Save SQL tool"), null);
             var directory = Path.GetDirectoryName(entry.FullPath) ?? profile.SaveDirectory;
             AddDetailRow(table, check, entry.FileName, entry.SizeBytes, entry.CreatedAtUtc,
-                entry.LastWriteTimeUtc, DirectoryCell(directory, directory), Actions(delete, activate, sql));
+                entry.LastWriteTimeUtc, DirectoryCell(directory, directory), Actions(delete, sql, activate));
         }
         if (expansion.Message != null) AddTableMessage(table, expansion.Message);
         selection.UpdateHeader();

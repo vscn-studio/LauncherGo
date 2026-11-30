@@ -82,10 +82,10 @@
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover">
-                <Setter Property="Background" Value="#EAF0FF" />
+                <Setter Property="Background" Value="#142955D1" />
             </Style>
             <Style Selector="^:pressed">
-                <Setter Property="Background" Value="#DCE6FF" />
+                <Setter Property="Background" Value="#232955D1" />
             </Style>
         </ControlTheme>
         <ControlTheme x:Key="FlatStatusActionButton" TargetType="Button">
@@ -204,10 +204,19 @@
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
         <Style Selector="Button.sort:pointerover"><Setter Property="Foreground" Value="#2955D1" /></Style>
-        <Style Selector="Button.sort:pointerover"><Setter Property="Background" Value="#EAF0FF" /></Style>
-        <Style Selector="Button.sort:pressed"><Setter Property="Background" Value="#DCE6FF" /></Style>
+        <Style Selector="Button.sort:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
+        <Style Selector="Button.sort:pressed"><Setter Property="Background" Value="#232955D1" /></Style>
         <Style Selector="Button.sort LucideIcon"><Setter Property="Foreground" Value="#8792A2" /></Style>
         <Style Selector="Button.sort:pointerover LucideIcon"><Setter Property="Foreground" Value="#2955D1" /></Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#2955D1" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+        <Style Selector="Button.primary:pointerover"><Setter Property="Background" Value="#234BB8" /></Style>
+        <Style Selector="Button.primary:pressed"><Setter Property="Background" Value="#1D3F9C" /></Style>
         <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
         <Style Selector="Border.instanceDrawer">
             <Setter Property="Width" Value="560" /><Setter Property="HorizontalAlignment" Value="Right" /><Setter Property="Padding" Value="22,18" />
@@ -292,7 +301,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Classes="heading" Text="{DynamicResource ShellInstances}" VerticalAlignment="Center" />
                                 <TextBox x:Name="ProfileSearch" Grid.Column="1" PlaceholderText="{DynamicResource ShellSearchInstances}" TextChanged="OnProfileSearch" />
-                                <Button x:Name="ProfileColumnsButton" Grid.Column="2" Classes="dropdown" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}">
+                                <Button x:Name="ProfileColumnsButton" Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}">
                                     <Button.Flyout>
                                         <MenuFlyout OverlayDismissEventPassThrough="True">
                                             <MenuItem Header="{DynamicResource ShellMultiSelect}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
@@ -305,9 +314,15 @@
                                             <MenuItem Header="{DynamicResource ShellActions}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
                                         </MenuFlyout>
                                     </Button.Flyout>
-                                    <LucideIcon Kind="Columns3" Size="16" />
+                                    <Grid Width="32" Height="32">
+                                        <LucideIcon Kind="Columns3" Size="14" HorizontalAlignment="Left" Margin="2,0,0,0" />
+                                        <LucideIcon x:Name="ProfileColumnsChevronRight" Kind="ChevronRight" Size="10" HorizontalAlignment="Right" Margin="0,0,1,0" />
+                                        <LucideIcon x:Name="ProfileColumnsChevronDown" Kind="ChevronDown" Size="10" HorizontalAlignment="Right" Margin="0,0,1,0" IsVisible="False" />
+                                    </Grid>
                                 </Button>
-                                <Button Grid.Column="4" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
+                                <Border Grid.Column="4" CornerRadius="4" BoxShadow="0 2 6 0 #402955D1">
+                                    <Button Classes="primary" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
+                                </Border>
                             </Grid>
                             <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
                                 <Grid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,48,48,48,48,48,48,48" RowDefinitions="32">
@@ -401,14 +416,18 @@
                             <Grid x:Name="InstanceModsPage" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
                                     <TextBox x:Name="ModSearch" Width="220" HorizontalAlignment="Left" PlaceholderText="{DynamicResource ShellSearchMods}" TextChanged="OnModSearch" />
-                                    <Button Grid.Column="1" Classes="dropdown" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportMods}">
+                                    <Button x:Name="ImportModsButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportMods}">
                                         <Button.Flyout>
                                             <MenuFlyout OverlayDismissEventPassThrough="True">
                                                 <MenuItem Header="{DynamicResource ShellImportModZip}" Click="OnImportModZips" />
                                                 <MenuItem Header="{DynamicResource ShellImportModFolder}" Click="OnImportModFolders" />
                                             </MenuFlyout>
                                         </Button.Flyout>
-                                        <LucideIcon Kind="Import" Size="16" />
+                                        <Grid Width="32" Height="32">
+                                            <LucideIcon Kind="Import" Size="14" HorizontalAlignment="Left" Margin="2,0,0,0" />
+                                            <LucideIcon x:Name="ImportModsChevronRight" Kind="ChevronRight" Size="10" HorizontalAlignment="Right" Margin="0,0,1,0" />
+                                            <LucideIcon x:Name="ImportModsChevronDown" Kind="ChevronDown" Size="10" HorizontalAlignment="Right" Margin="0,0,1,0" IsVisible="False" />
+                                        </Grid>
                                     </Button>
                                     <Button Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellCheckVersions}" Click="OnCheckModVersions"><LucideIcon Kind="ListChecks" Size="16" /></Button>
                                     <Button Grid.Column="3" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnRefreshMods"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
@@ -536,7 +555,9 @@
                             <Button Content="{DynamicResource ShellImportServerDirectory}" HorizontalAlignment="Left" Click="OnImportProfileClick" />
                         </StackPanel>
                     </ScrollViewer>
-                    <Button Grid.Row="2" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
+                    <Border Grid.Row="2" CornerRadius="4" BoxShadow="0 2 6 0 #402955D1">
+                        <Button Classes="primary" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
+                    </Border>
                 </Grid>
             </Border>
             <Border x:Name="TerminalOverlay" Classes="instanceDrawer" IsVisible="False" Grid.ColumnSpan="2">

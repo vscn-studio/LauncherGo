@@ -28,16 +28,16 @@
     </Application.Resources>
     <Application.Styles>
         <semi:SemiTheme Locale="zh-CN" />
-        <Style Selector="ComboBox, Button.dropdown">
+        <Style Selector="ComboBox">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxDefaultBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
-        <Style Selector="ComboBox:not(:disabled):pointerover, Button.dropdown:not(:disabled):pointerover">
+        <Style Selector="ComboBox:not(:disabled):pointerover">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxPointeroverBorderBrush}" />
         </Style>
-        <Style Selector="ComboBox:focus-within, ComboBox:dropdownopen, ComboBox:pressed, Button.dropdown:focus, Button.dropdown:flyout-open, Button.dropdown:pressed">
+        <Style Selector="ComboBox:focus-within, ComboBox:dropdownopen, ComboBox:pressed">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxFocusBorderBrush}" />
             <Setter Property="BorderThickness" Value="2" />
@@ -52,8 +52,27 @@
         </Style>
         <Style Selector="MenuFlyoutPresenter">
             <Setter Property="Background" Value="{DynamicResource SemiColorBackground0}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxDefaultBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="4" />
+        </Style>
+        <Style Selector="MenuItem">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="MenuItem:pointerover">
+            <Setter Property="Background" Value="#142955D1" />
+        </Style>
+        <Style Selector="MenuItem:checked">
+            <Setter Property="Background" Value="#232955D1" />
+        </Style>
+        <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#142955D1" />
+        </Style>
+        <Style Selector="ComboBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="#232955D1" />
         </Style>
         <Style Selector="NumericUpDown:pointerover /template/ TextBox#PART_TextBox /template/ Border#PART_ContentPresenterBorder">
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxPointeroverBorderBrush}" />
