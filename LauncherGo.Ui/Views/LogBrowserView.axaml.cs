@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -11,6 +12,7 @@ using Avalonia.VisualTree;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Abstractions.Services.I18n;
 using LauncherGo.Domains.Models;
+using LauncherGo.Ui.Controls;
 using Lucide.Avalonia;
 
 namespace LauncherGo.Ui.Views;
@@ -26,6 +28,8 @@ public partial class LogBrowserView : UserControl
     private readonly List<LogTableRow> _rows = [];
     private readonly DataGridCollectionView _view;
     private IReadOnlyList<InstanceProfile> _profiles = [];
+    private IPointer? _pointer;
+    private bool _refreshPending;
     private bool _reading, _earlier, _follow = true, _updatingFilters;
     private string _query = "", _readError = "", _searchError = "";
     private Regex? _regex;
@@ -48,6 +52,7 @@ public partial class LogBrowserView : UserControl
         _view.Filter = Matches;
         _view.SortDescriptions.Add(DataGridSortDescription.FromPath(TimeSortPath));
         Table.ItemsSource = _view;
+        Table.AddHandler(PointerPressedEvent, (_, e) => _pointer = e.Pointer, RoutingStrategies.Tunnel);
         _timer.Tick += async (_, _) => await ReadAsync();
         var menu = new MenuFlyout();
         menu.Opening += (_, _) => PopulateColumnsMenu();
@@ -120,20 +125,32 @@ public partial class LogBrowserView : UserControl
             if (_closed.IsCancellationRequested) return;
             _readError = string.Join(Environment.NewLine, result.Errors.Distinct());
             Earlier.IsVisible = result.HasEarlier;
-            if (result.Changes.Count == 0) { ShowFeedback(); return; }
-            var anchor = !_follow ? FirstVisibleRow() : null;
             foreach (var change in result.Changes) Apply(change);
+            _refreshPending |= result.Changes.Count > 0;
+            // Refresh recycles the text controls. Keep collecting changes while the reader selects or copies.
+            if (!_refreshPending || IsSelectingText()) { ShowFeedback(); return; }
+            var anchor = !_follow ? FirstVisibleRow() : null;
             _rows.Clear();
             foreach (var rows in _files.Values) _rows.AddRange(rows);
             _updatingFilters = true;
             UpdateFileFilter();
             _updatingFilters = false;
             RefreshView();
+            _refreshPending = false;
             if (anchor != null && _view.Contains(anchor)) Table.ScrollIntoView(anchor, null);
         }
         catch (OperationCanceledException) when (_closed.IsCancellationRequested) { }
         catch (Exception ex) { _readError = ex.Message; ShowFeedback(); }
         finally { _reading = false; }
+    }
+
+    private bool IsSelectingText()
+    {
+        if (_pointer?.Captured is Visual captured && Table.IsVisualAncestorOf(captured)) return true;
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Visual focused ||
+            !Table.IsVisualAncestorOf(focused)) return false;
+        return focused is SelectableTextBlock { CanCopy: true } ||
+               focused.FindAncestorOfType<LogTextEditor>() is { SelectionLength: > 0 };
     }
 
     private void Apply(LogFileChange change)
@@ -258,7 +275,9 @@ public partial class LogBrowserView : UserControl
     private void ScrollToLatest()
     {
         var latest = _view.Cast<LogTableRow>().MaxBy(r => (r.Entry.Timestamp, r.Entry.Offset));
-        if (latest != null) Table.ScrollIntoView(latest, null);
+        if (latest == null) return;
+        Table.UpdateLayout();
+        Table.ScrollIntoView(latest, null);
     }
 
     private void OnExpand(object? sender, RoutedEventArgs e)

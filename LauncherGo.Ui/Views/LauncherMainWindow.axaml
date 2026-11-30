@@ -5,7 +5,6 @@
     xmlns:controls="using:LauncherGo.Ui.Controls"
     xmlns:views="using:LauncherGo.Ui.Views"
     xmlns:model="using:LauncherGo.Domains.Models"
-    xmlns:avaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
     Width="1180"
     Height="760"
     MinWidth="860"
@@ -751,7 +750,7 @@
                         <Button DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenLogFolderClick"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
                         <TextBlock x:Name="LogPathText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </DockPanel>
-                    <avaloniaEdit:TextEditor x:Name="LogViewer" Grid.Row="2" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" IsReadOnly="True" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                    <controls:LogTextEditor x:Name="LogViewer" Grid.Row="2" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
                     <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <ComboBox x:Name="QuickCommandList" Width="130" PlaceholderText="{DynamicResource ShellQuickCommands}" SelectionChanged="OnQuickCommand" />
                         <TextBox Grid.Column="1" x:Name="CommandInput" PlaceholderText="{DynamicResource ShellServerCommand}" KeyDown="OnCommandKeyDown" />

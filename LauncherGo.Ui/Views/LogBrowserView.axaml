@@ -1,7 +1,7 @@
 <UserControl x:Class="LauncherGo.Ui.Views.LogBrowserView"
              xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="using:LauncherGo.Ui.Views" xmlns:controls="using:LauncherGo.Ui.Controls"
-             xmlns:semi="https://irihi.tech/semi" xmlns:edit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit">
+             xmlns:semi="https://irihi.tech/semi">
     <UserControl.Resources>
         <DataTemplate x:Key="LogSortHeader" x:DataType="x:String">
             <ContentControl x:Name="ColumnHeader" Theme="{DynamicResource ProfileHeaderCell}">
@@ -49,8 +49,9 @@
         </Style>
         <Style Selector="DataGridCell /template/ Border#KeyboardFocus"><Setter Property="IsVisible" Value="False" /></Style>
         <Style Selector="DataGrid:focus-visible DataGridCell:current /template/ Border#KeyboardFocus"><Setter Property="IsVisible" Value="True" /></Style>
-        <Style Selector="DataGridCell TextBlock">
+        <Style Selector="DataGridCell SelectableTextBlock">
             <Setter Property="Margin" Value="0" /><Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="{Binding $parent[DataGrid].FontSize}" />
             <Setter Property="TextWrapping" Value="NoWrap" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Setter Property="MaxLines" Value="1" />
         </Style>
@@ -87,15 +88,15 @@
                     </DataGridTemplateColumn.Header>
                     <DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="views:LogTableRow"><CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Marked, Mode=TwoWay}" Click="OnMarked" AutomationProperties.Name="{DynamicResource ShellMultiSelect}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="{DynamicResource LogTime}" Width="192" Binding="{Binding TimeText}" SortMemberPath="Entry.Timestamp" />
-                <DataGridTextColumn Header="{DynamicResource LogLevel}" Width="96" Binding="{Binding Entry.Level}" SortMemberPath="Entry.Level" />
-                <DataGridTextColumn Header="{DynamicResource LogSource}" Width="110" Binding="{Binding Entry.Source}" SortMemberPath="Entry.Source" />
-                <DataGridTextColumn Header="{DynamicResource LogCategory}" Width="136" IsVisible="False" Binding="{Binding Entry.Category}" SortMemberPath="Entry.Category" />
-                <DataGridTextColumn Header="{DynamicResource LogObject}" Width="128" IsVisible="False" Binding="{Binding Entry.Object}" SortMemberPath="Entry.Object" />
-                <DataGridTextColumn Header="EventId" Width="100" IsVisible="False" Binding="{Binding Entry.EventId}" SortMemberPath="Entry.EventId" />
-                <DataGridTextColumn Header="{DynamicResource LogMessage}" Width="*" MinWidth="100" Binding="{Binding Preview}" SortMemberPath="Entry.Message" FontFamily="{DynamicResource ConsoleFont}" />
-                <DataGridTextColumn Header="{DynamicResource LogException}" Width="180" IsVisible="False" Binding="{Binding Entry.Exception}" SortMemberPath="Entry.Exception" FontFamily="{DynamicResource ConsoleFont}" />
-                <DataGridTextColumn Header="{DynamicResource LogRaw}" Width="220" IsVisible="False" Binding="{Binding Entry.RawMessage}" SortMemberPath="Entry.RawMessage" FontFamily="{DynamicResource ConsoleFont}" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogTime}" Width="192" Binding="{Binding TimeText}" SortMemberPath="Entry.Timestamp" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogLevel}" Width="96" Binding="{Binding Entry.Level}" SortMemberPath="Entry.Level" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogSource}" Width="110" Binding="{Binding Entry.Source}" SortMemberPath="Entry.Source" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogCategory}" Width="136" IsVisible="False" Binding="{Binding Entry.Category}" SortMemberPath="Entry.Category" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogObject}" Width="128" IsVisible="False" Binding="{Binding Entry.Object}" SortMemberPath="Entry.Object" />
+                <controls:SelectableLogColumn Header="EventId" Width="100" IsVisible="False" Binding="{Binding Entry.EventId}" SortMemberPath="Entry.EventId" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogMessage}" Width="*" MinWidth="100" Binding="{Binding Preview}" SortMemberPath="Entry.Message" FontFamily="{DynamicResource ConsoleFont}" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogException}" Width="180" IsVisible="False" Binding="{Binding Entry.Exception}" SortMemberPath="Entry.Exception" FontFamily="{DynamicResource ConsoleFont}" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogRaw}" Width="220" IsVisible="False" Binding="{Binding Entry.RawMessage}" SortMemberPath="Entry.RawMessage" FontFamily="{DynamicResource ConsoleFont}" />
                 <DataGridTemplateColumn Width="80" CanUserSort="False">
                     <DataGridTemplateColumn.Header>
                         <ContentControl Theme="{DynamicResource ProfileHeaderCell}">
@@ -127,9 +128,9 @@
                                 <SelectableTextBlock Text="{Binding Entry.EventId, StringFormat='EventId = {0}'}" IsVisible="{Binding !!Entry.EventId}" />
                             </WrapPanel>
                             <SelectableTextBlock Text="{Binding Entry.FilePath}" Foreground="{DynamicResource SemiColorText2}" TextWrapping="Wrap" />
-                            <edit:TextEditor Document="{Binding ExceptionDocument, Mode=OneWay}" IsVisible="{Binding !!Entry.Exception}"
-                                             IsReadOnly="True" WordWrap="True" MinHeight="40" MaxHeight="165" FontFamily="{DynamicResource ConsoleFont}"
-                                             FontSize="12" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource LogException}" />
+                            <controls:LogTextEditor Document="{Binding ExceptionDocument, Mode=OneWay}" IsVisible="{Binding !!Entry.Exception}"
+                                                    WordWrap="True" MinHeight="40" MaxHeight="165" FontFamily="{DynamicResource ConsoleFont}"
+                                                    FontSize="12" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource LogException}" />
                         </StackPanel>
                     </ScrollViewer>
                 </DataTemplate>

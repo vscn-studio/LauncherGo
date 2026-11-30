@@ -330,19 +330,7 @@ public partial class LauncherMainWindow : Window
         });
     }
 
-    private void AppendLog(string line)
-    {
-        var document = LogViewer.Document;
-        document.Insert(document.TextLength, line + Environment.NewLine);
-        while (document.LineCount > 1200)
-        {
-            var firstLine = document.GetLineByNumber(1);
-            var nextLine = document.GetLineByNumber(2);
-            document.Remove(firstLine.Offset, nextLine.Offset - firstLine.Offset);
-        }
-        LogViewer.CaretOffset = document.TextLength;
-        LogViewer.TextArea.Caret.BringCaretToView();
-    }
+    private void AppendLog(string line) => LogViewer.AppendLine(line);
 
     private void OnOpenLogFolderClick(object? sender, RoutedEventArgs e)
     {
