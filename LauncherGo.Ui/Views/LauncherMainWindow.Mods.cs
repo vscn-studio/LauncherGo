@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -45,14 +46,15 @@ public partial class LauncherMainWindow
             {
                 var imported = await Task.Run(() => _mods.ImportModsAsync(page.Profile, paths));
                 if (imported.Count == 0) throw new InvalidDataException(L("所选文件没有可导入的模组。", "No importable mods in the selected files."));
-                page.VersionLabels.Clear();
+                page.VersionChecks.Clear();
             });
         });
     }
 
     private void RenderMods(InstancePage page)
     {
-        var table = CreateDetailTable(page.ModLayout, (L("名称", "Name"), 160), (L("模组 ID", "Mod ID"), 124),
+        var selection = new TableSelection(page.SelectedMods, L("选择全部模组", "Select all mods"));
+        var table = CreateDetailTable(page.ModLayout, (selection.Header, 40), (L("名称", "Name"), 160), (L("模组 ID", "Mod ID"), 124),
             (L("版本", "Version"), 110), (L("添加于", "Added"), 138), (L("更新于", "Updated"), 138),
             (L("大小", "Size"), 82), (L("端", "Side"), 86), (L("依赖", "Dependencies"), 132),
             (L("问题", "Issues"), 148), (L("操作", "Actions"), 178));
@@ -69,7 +71,7 @@ public partial class LauncherMainWindow
                 await ChangeInstancePage(page, async () =>
                 {
                     var result = await _modUpdates.CheckAsync(mod, page.Lifetime.Token);
-                    page.VersionLabels[(mod.FilePath, mod.Version)] = VersionLabel(mod, result);
+                    page.VersionChecks[(mod.FilePath, mod.Version)] = result;
                     if (result.IsUpdateAvailable)
                         await _mods.UpdateModAsync(page.Profile, mod, result.DownloadUrl, expectedVersion: result.LatestVersion);
                 });
@@ -78,11 +80,17 @@ public partial class LauncherMainWindow
             enabled.IsEnabled = hasId;
             enabled.Click += async (_, _) => await RunAction(L("切换模组", "Toggle mod") + " · " + mod.Name,
                 () => ChangeInstancePage(page, () => _mods.SetModEnabledAsync(page.Profile, mod.ModId, mod.Version, enabled.IsChecked == true)), enabled);
-            var version = page.VersionLabels.GetValueOrDefault((mod.FilePath, mod.Version), mod.Version);
-            AddDetailRow(table, mod.Name, mod.ModId, version, mod.AddedAt, mod.UpdatedAt,
-                mod.SizeBytes, ModSide(mod), mod.DependenciesText, ModIssues(mod),
+            var name = CopyCell(CreateProfileText(mod.Name), L("复制模组名称", "Copy mod name"));
+            var id = CopyCell(CreateProfileText(mod.ModId), L("复制模组 ID", "Copy mod ID"));
+            var issues = CreateProfileText(ModIssues(mod));
+            bool hasIssues = mod.Status == "InvalidMetadata" || mod.DependencyIssues.Count > 0;
+            issues.Classes.Set("modIssue", hasIssues);
+            var problemCell = hasIssues ? (Control)CopyCell(issues, L("复制问题", "Copy issues")) : issues;
+            AddDetailRow(table, selection.Add(mod.FilePath, mod.Name), name, id, ModVersionCell(page, mod), mod.AddedAt, mod.UpdatedAt,
+                mod.SizeBytes, ModSide(mod), mod.DependenciesText, problemCell,
                 Actions(edit, delete, update, enabled));
         }
+        selection.UpdateHeader();
         if (table.RowDefinitions.Count == 1)
             AddTableMessage(table, query.Length == 0 ? L("暂无模组", "No installed mods") : L("没有匹配的模组", "No matching mods"));
         ModTableHost.Content = table;
@@ -96,8 +104,20 @@ public partial class LauncherMainWindow
     private string ModIssues(ModEntry mod) => mod.Status == "InvalidMetadata"
         ? L("清单无效", "Invalid manifest") : mod.IssuesText;
 
-    private string VersionLabel(ModEntry mod, ModUpdateCheckResult result) => result.IsUpdateAvailable
-        ? $"{mod.Version} → {result.LatestVersion}" : mod.Version + L("（最新）", " (current)");
+    private TextBlock ModVersionCell(InstancePage page, ModEntry mod)
+    {
+        var text = CreateProfileText(mod.Version);
+        text.Tag = mod.Version;
+        if (!page.VersionChecks.TryGetValue((mod.FilePath, mod.Version), out var result)) return text;
+        if (result is { IsUpdateAvailable: true })
+        {
+            text.Text = null;
+            text.Inlines!.Add(new Run(mod.Version + " → "));
+            text.Inlines.Add(new Run(result.LatestVersion) { Classes = { "modUpdate" } });
+        }
+        else text.Text += result == null ? L("（检查失败）", " (check failed)") : L("（最新）", " (current)");
+        return text;
+    }
 
     private async void OnCheckModVersions(object? sender, RoutedEventArgs e)
     {
@@ -111,13 +131,13 @@ public partial class LauncherMainWindow
                 {
                     var result = await _modUpdates.CheckAsync(mod, token);
                     if (_instancePage != page) return;
-                    page.VersionLabels[(mod.FilePath, mod.Version)] = VersionLabel(mod, result);
+                    page.VersionChecks[(mod.FilePath, mod.Version)] = result;
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
                 catch (Exception ex)
                 {
                     if (_instancePage != page) return;
-                    page.VersionLabels[(mod.FilePath, mod.Version)] = mod.Version + L("（检查失败）", " (check failed)");
+                    page.VersionChecks[(mod.FilePath, mod.Version)] = null;
                     Report(mod.Name, ex.Message);
                 }
             }
@@ -131,6 +151,7 @@ public partial class LauncherMainWindow
         CloseInstanceDrawers();
         using var load = CancellationTokenSource.CreateLinkedTokenSource(page.Lifetime.Token);
         _detailLoad = load;
+        NotificationPanel.IsVisible = false;
         ModDetailOverlay.IsVisible = true;
         ModDetailTitle.Text = mod.Name;
         ModManifest.Text = mod.MetadataJson.Length == 0 ? L("清单不可用", "Manifest unavailable") : mod.MetadataJson;
@@ -140,14 +161,16 @@ public partial class LauncherMainWindow
             L("大小", "Size") + "  " + (mod.SizeBytes is { } size ? FileSizeLabel(size) : "—"),
             L("依赖", "Dependencies") + "  " + mod.DependenciesText,
             L("问题", "Issues") + "  " + ModIssues(mod),
-            mod.IsDisabled ? L("已停用", "Disabled") : L("已启用", "Enabled"), mod.FilePath);
+            mod.IsDisabled ? L("已停用", "Disabled") : L("已启用", "Enabled"));
+        ModInstallPath.Text = mod.FilePath;
+        ModFolderButton.Tag = Directory.Exists(mod.FilePath) ? mod.FilePath : Path.GetDirectoryName(mod.FilePath);
         var configs = CreateDetailTable(new DetailLayout(), (L("名称", "Name"), 145), (L("模组 ID", "Mod ID"), 100),
             (L("版本", "Version"), 74), (L("路径", "Path"), 204), (L("操作", "Actions"), 64));
         foreach (var path in mod.ConfigFiles)
         {
             var edit = DetailButton(LucideIconKind.Pencil, L("编辑配置文件", "Edit configuration file"),
                 () => new ModConfigEditorWindow(path, _localization.CurrentCulture.TwoLetterISOLanguageName == "zh").ShowDialog(this));
-            AddDetailRow(configs, Path.GetFileName(path), mod.ModId, mod.Version, path, edit);
+            AddDetailRow(configs, Path.GetFileName(path), mod.ModId, mod.Version, DirectoryCell(path, Path.GetDirectoryName(path)), edit);
         }
         if (mod.ConfigFiles.Count == 0) AddTableMessage(configs, L("暂无配置文件", "No configuration files"));
         ModConfigTableHost.Content = configs;

@@ -160,7 +160,7 @@ public partial class LauncherMainWindow
         return table;
     }
 
-    private static void AddDetailRow(Grid table, params object?[] values)
+    private static Border[] AddDetailRow(Grid table, params object?[] values)
     {
         var row = table.RowDefinitions.Count;
         table.RowDefinitions.Add(new RowDefinition(GridLength.Auto) { MinHeight = 40 });
@@ -171,14 +171,15 @@ public partial class LauncherMainWindow
             var content = value as Control ?? CreateProfileText(value switch {
                 DateTimeOffset date => DateLabel(date), long size => FileSizeLabel(size), _ => value?.ToString() ?? "—"
             });
-            var cell = cells[column] = new Border { Child = content, Tag = value as IComparable, Classes = { "instanceRow" } };
+            var cell = cells[column] = new Border { Child = content, Tag = value is Control c ? c.Tag : value as IComparable, Classes = { "instanceRow" } };
             cell.Classes.Set("first", column == 0);
-            if (column == 0 && content is not CheckBox) cell.Padding = new Thickness(8, 0);
+            cell.Classes.Set("inlineAction", content is DockPanel);
+            if (column == 0 && content is not (CheckBox or DockPanel)) cell.Padding = new Thickness(8, 0);
             Grid.SetColumn(cell, column);
             Grid.SetRow(cell, row);
             table.Children.Add(cell);
         }
-        if (table is not DetailGrid dataTable) return;
+        if (table is not DetailGrid dataTable) return cells;
         dataTable.Rows.Add(cells);
         if (values[0] is CheckBox check)
         {
@@ -186,15 +187,85 @@ public partial class LauncherMainWindow
             check.IsCheckedChanged += (_, _) => Paint();
             Paint();
         }
+        return cells;
+    }
+
+    private Button TableIconButton(LucideIconKind icon, string label)
+    {
+        var button = new Button { Theme = (ControlTheme)Resources["RoundStatusIconButton"]!,
+            Content = new LucideIcon { Kind = icon, Size = 16 } };
+        AutomationProperties.SetName(button, label);
+        return button;
     }
 
     private Button DetailButton(LucideIconKind icon, string label, Func<Task>? action)
     {
-        var button = new Button { Theme = (ControlTheme)Resources["RoundStatusIconButton"]!,
-            Content = new LucideIcon { Kind = icon, Size = 16 }, IsEnabled = action != null };
-        AutomationProperties.SetName(button, label);
+        var button = TableIconButton(icon, label);
+        button.IsEnabled = action != null;
         if (action != null) button.Click += async (_, _) => await RunAction(label, action, button);
         return button;
+    }
+
+    private DockPanel CopyCell(TextBlock text, string label)
+    {
+        var copy = TableIconButton(LucideIconKind.Copy, label);
+        copy.Tag = text.Text;
+        copy.Click += OnCopyValue;
+        return CreateTextWithButton(text, copy);
+    }
+
+    private DockPanel DirectoryCell(string path, string? directory, double opacity = 1)
+    {
+        var open = TableIconButton(LucideIconKind.FolderOpen, L("打开目录", "Open folder"));
+        open.Tag = directory;
+        open.Click += OnOpenDirectory;
+        return CreateTextWithButton(CreateProfileText(path, opacity), open);
+    }
+
+    private sealed class TableSelection
+    {
+        private readonly HashSet<string> _selected;
+        private readonly List<(string Key, CheckBox Box)> _rows = [];
+        public CheckBox Header { get; } = NewCheckBox();
+
+        public TableSelection(HashSet<string> selected, string label)
+        {
+            _selected = selected;
+            AutomationProperties.SetName(Header, label);
+            Header.Click += (_, _) =>
+            {
+                bool select = _rows.Any(row => !_selected.Contains(row.Key));
+                foreach (var (key, box) in _rows)
+                {
+                    if (select) _selected.Add(key); else _selected.Remove(key);
+                    box.IsChecked = select;
+                }
+                UpdateHeader();
+            };
+        }
+
+        private static CheckBox NewCheckBox() => new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+
+        public CheckBox Add(string key, string label)
+        {
+            var box = NewCheckBox();
+            box.IsChecked = _selected.Contains(key);
+            AutomationProperties.SetName(box, label);
+            _rows.Add((key, box));
+            box.Click += (_, _) =>
+            {
+                if (box.IsChecked == true) _selected.Add(key); else _selected.Remove(key);
+                UpdateHeader();
+            };
+            return box;
+        }
+
+        public void UpdateHeader()
+        {
+            int selected = _rows.Count(row => _selected.Contains(row.Key));
+            Header.IsEnabled = _rows.Count != 0;
+            Header.IsChecked = selected == 0 ? false : selected == _rows.Count ? true : null;
+        }
     }
 
     private static ToggleSwitch DetailSwitch(bool value, string label)
@@ -278,22 +349,12 @@ public partial class LauncherMainWindow
 
     private void AddSaveExpansion(InstanceProfile profile, SaveExpansion expansion)
     {
-        var all = new CheckBox { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(all, L("选择全部存档", "Select all saves"));
-        var table = CreateDetailTable(expansion.Layout, (all, 40), (L("名称","Name"), 154), (L("大小","Size"), 78),
+        var selection = new TableSelection(expansion.Selected, L("选择全部存档", "Select all saves"));
+        var table = CreateDetailTable(expansion.Layout, (selection.Header, 40), (L("名称","Name"), 154), (L("大小","Size"), 78),
             (L("创建于","Created"), 136), (L("更新于","Updated"), 136), (L("目录","Directory"), 208), (L("操作","Actions"), 145));
-        var boxes = new List<CheckBox>();
         foreach (var entry in expansion.Entries)
         {
-            var check = new CheckBox { IsChecked = expansion.Selected.Contains(entry.FullPath),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            boxes.Add(check);
-            AutomationProperties.SetName(check, entry.FileName);
-            check.Click += (_, _) =>
-            {
-                if (check.IsChecked == true) expansion.Selected.Add(entry.FullPath); else expansion.Selected.Remove(entry.FullPath);
-                all.IsChecked = expansion.Selected.Count == expansion.Entries.Count;
-            };
+            var check = selection.Add(entry.FullPath, entry.FileName);
             var active = string.Equals(string.IsNullOrWhiteSpace(profile.ActiveSaveFile)
                 ? Path.Combine(profile.SaveDirectory, "default.vcdbs") : profile.ActiveSaveFile, entry.FullPath, StringComparison.OrdinalIgnoreCase);
             var activate = DetailSwitch(active, L("启用存档", "Activate save"));
@@ -320,18 +381,12 @@ public partial class LauncherMainWindow
                 await _saves.DeleteSavesAsync(profile, [entry.FullPath]);
             }));
             var sql = DetailButton(LucideIconKind.Terminal, L("存档 SQL 工具", "Save SQL tool"), null);
+            var directory = Path.GetDirectoryName(entry.FullPath) ?? profile.SaveDirectory;
             AddDetailRow(table, check, entry.FileName, entry.SizeBytes, entry.CreatedAtUtc,
-                entry.LastWriteTimeUtc, Path.GetDirectoryName(entry.FullPath) ?? "", Actions(delete, activate, sql));
+                entry.LastWriteTimeUtc, DirectoryCell(directory, directory), Actions(delete, activate, sql));
         }
         if (expansion.Message != null) AddTableMessage(table, expansion.Message);
-        all.IsEnabled = boxes.Count > 0;
-        all.IsChecked = boxes.Count > 0 && expansion.Selected.Count == boxes.Count;
-        all.Click += (_, _) =>
-        {
-            expansion.Selected.Clear();
-            if (all.IsChecked == true) expansion.Selected.UnionWith(expansion.Entries.Select(e => e.FullPath));
-            foreach (var box in boxes) box.IsChecked = all.IsChecked;
-        };
+        selection.UpdateHeader();
         var viewer = new ScrollViewer { Content = table, Margin = new Thickness(16, 4, 0, 8), MaxHeight = 300,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Classes = { "profileRowControl" } };
         Grid.SetRow(viewer, ProfilesTable.RowDefinitions.Count);

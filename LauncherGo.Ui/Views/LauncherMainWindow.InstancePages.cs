@@ -14,7 +14,8 @@ public partial class LauncherMainWindow
         public bool Writing { get; set; }
         public IReadOnlyList<ModEntry> Mods { get; set; } = [];
         public DetailLayout ModLayout { get; } = new();
-        public Dictionary<(string File, string Version), string> VersionLabels { get; } = [];
+        public HashSet<string> SelectedMods { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<(string File, string Version), ModUpdateCheckResult?> VersionChecks { get; } = [];
     }
 
     private InstancePage? _instancePage;
@@ -40,7 +41,9 @@ public partial class LauncherMainWindow
         InstanceModsPage.IsEnabled = InstanceConfigPage.IsEnabled = ModDetailOverlay.IsEnabled = true;
         SaveConfigButton.IsEnabled = false;
         ModSearch.Clear();
+        ConfigSearch.Clear();
         ConfigPathText.Text = Path.Combine(profile.DirectoryPath, "serverconfig.json");
+        ConfigFolderButton.Tag = profile.DirectoryPath;
         await ReadInstancePage(page);
     }
 
@@ -75,6 +78,7 @@ public partial class LauncherMainWindow
                     var mods = await Task.Run(() => _mods.GetModsAsync(page.Profile, token), token);
                     if (_instancePage != page || request != page.ReadNumber) return;
                     page.Mods = mods;
+                    page.SelectedMods.IntersectWith(mods.Select(m => m.FilePath));
                     RenderMods(page);
                 }
                 else

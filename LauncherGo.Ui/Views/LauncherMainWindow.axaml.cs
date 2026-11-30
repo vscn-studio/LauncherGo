@@ -64,6 +64,7 @@ public partial class LauncherMainWindow : Window
         _modUpdates = modUpdates;
 
         InitializeComponent();
+        AppLogFolderButton.Tag = AppLogDirectory;
         ApplyLanguage();
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, ReleaseSidebarToggleOnPointerMove, RoutingStrategies.Tunnel);
@@ -125,6 +126,7 @@ public partial class LauncherMainWindow : Window
         ThemeComboBox.SelectedIndex = (int)preferences.ThemeMode;
         CloseToTrayCheckBox.IsChecked = preferences.CloseToTrayOnExit;
         WorkspacePathText.Text = $"工作区：{preferences.WorkspaceRoot}";
+        WorkspaceFolderButton.Tag = preferences.WorkspaceRoot;
         _savingPreferences = false;
 
         RefreshVersions();
@@ -394,6 +396,7 @@ public partial class LauncherMainWindow : Window
         preferences.WorkspaceRoot = folders[0].TryGetLocalPath()!;
         _preferencesService.Save(preferences);
         WorkspacePathText.Text = $"工作区：{preferences.WorkspaceRoot}";
+        WorkspaceFolderButton.Tag = preferences.WorkspaceRoot;
         RefreshVersions();
         _selectedProfile = null;
         RefreshProfiles();

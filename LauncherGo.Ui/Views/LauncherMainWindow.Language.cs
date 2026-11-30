@@ -11,6 +11,10 @@ public partial class LauncherMainWindow
     {
         Resources["ShellTerminal"] = _localization.Resolve("终端", "Terminal");
         Resources["ShellSearchMods"] = _localization.Resolve("搜索模组名称或 ID", "Search by mod name or ID");
+        Resources["ShellSearchInstances"] = L("搜索实例", "Search instances");
+        Resources["ShellSearchConfig"] = L("搜索配置项", "Search settings");
+        Resources["ShellColumns"] = L("列", "Columns");
+        Resources["ShellMultiSelect"] = L("多选", "Selection");
         Resources["ShellImportMods"] = _localization.Resolve("导入模组", "Import mods");
         Resources["ShellImportModZip"] = _localization.Resolve("ZIP 文件", "ZIP files");
         Resources["ShellImportModFolder"] = _localization.Resolve("模组文件夹", "Mod folders");

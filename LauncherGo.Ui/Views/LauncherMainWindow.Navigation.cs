@@ -24,6 +24,7 @@ public partial class LauncherMainWindow
     private readonly IInstanceSaveService _saves;
     private readonly ILauncherUpdateService _updates;
     private readonly ObservableCollection<string> _notifications = [];
+    private int _unreadNotifications;
     private readonly HashSet<object> _activeTasks = [];
     private readonly ObservableCollection<ConsoleLogFilterRule> _filterDrafts = [];
     private readonly Dictionary<string, string> _serverOperations = new(StringComparer.OrdinalIgnoreCase);
@@ -40,6 +41,8 @@ public partial class LauncherMainWindow
     // Name, actions, version, size, creation time, ID, directory.
     private static readonly int[] ProfileColumnPriority = [1, 7, 3, 4, 5, 2, 6];
     private readonly double[] _preferredProfileWidths = new double[8];
+    private readonly HashSet<int> _hiddenProfileColumns = [];
+    private readonly double[] _lastVisibleProfileWidths = new double[8];
     private double[]? _manualProfileWidths;
     private bool _keepSidebarToggleVisible;
 
@@ -90,6 +93,7 @@ public partial class LauncherMainWindow
         RefreshVersions();
         InstanceDirectoryTextBox.Clear();
         UpdateCreatePathPreview();
+        NotificationPanel.IsVisible = false;
         InstanceCreateOverlay.IsVisible = true;
     }
 
@@ -123,13 +127,25 @@ public partial class LauncherMainWindow
             ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
     }
 
+    private void OnProfileSearch(object? sender, TextChangedEventArgs e) => RenderProfileRows();
+
+    private void OnProfileColumnClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item || ProfileColumnsButton.Flyout is not MenuFlyout menu) return;
+        var index = menu.Items.IndexOf(item);
+        if (index < 0) return;
+        if (item.IsChecked) _hiddenProfileColumns.Remove(index);
+        else _hiddenProfileColumns.Add(index);
+        RenderProfileRows();
+    }
+
     private void OnProfileColumnDragDelta(object? sender, VectorEventArgs e)
     {
         if (sender is not Thumb handle)
             return;
         var index = Grid.GetColumn(handle);
         var column = ProfilesTable.ColumnDefinitions[index];
-        _manualProfileWidths ??= ProfilesTable.ColumnDefinitions.Select(c => c.ActualWidth).ToArray();
+        _manualProfileWidths ??= (double[])_lastVisibleProfileWidths.Clone();
         _manualProfileWidths[index] = Math.Max(MinProfileColumnWidth, column.ActualWidth + e.Vector.X);
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
     }
@@ -140,7 +156,7 @@ public partial class LauncherMainWindow
         Array.Clear(_preferredProfileWidths);
         foreach (var cell in ProfilesTable.Children)
         {
-            if (cell is Thumb || cell is ScrollViewer) continue;
+            if (!cell.IsVisible || cell is Thumb or ScrollViewer) continue;
             cell.Measure(Size.Infinity);
             var column = Grid.GetColumn(cell);
             _preferredProfileWidths[column] = Math.Max(_preferredProfileWidths[column], Math.Ceiling(cell.DesiredSize.Width));
@@ -150,27 +166,32 @@ public partial class LauncherMainWindow
     private void ResizeProfilesTable(double viewportWidth)
     {
         if (viewportWidth <= 0) return;
-        double[] widths;
+        var visible = Enumerable.Range(0, ProfilesTable.ColumnDefinitions.Count)
+            .Where(i => !_hiddenProfileColumns.Contains(i)).ToArray();
+        var widths = new double[_preferredProfileWidths.Length];
         if (_manualProfileWidths is { } manual)
         {
-            widths = (double[])manual.Clone();
-            widths[^1] += Math.Max(0, viewportWidth - widths.Sum());
+            foreach (var i in visible) widths[i] = Math.Max(i == 0 ? 40 : MinProfileColumnWidth, manual[i]);
+            if (visible.Length > 0) widths[visible[^1]] += Math.Max(0, viewportWidth - widths.Sum());
         }
         else
         {
-            widths = Enumerable.Repeat(MinProfileColumnWidth, _preferredProfileWidths.Length).ToArray();
-            widths[0] = 40;
+            foreach (var i in visible) widths[i] = i == 0 ? 40 : MinProfileColumnWidth;
             var remaining = Math.Max(0, viewportWidth - widths.Sum());
             foreach (var index in ProfileColumnPriority)
             {
+                if (_hiddenProfileColumns.Contains(index)) continue;
                 var extra = Math.Clamp(_preferredProfileWidths[index] - widths[index], 0, remaining);
                 widths[index] += extra;
                 remaining -= extra;
             }
-            widths[6] += remaining;
+            if (visible.Length > 0) widths[_hiddenProfileColumns.Contains(6) ? visible[^1] : 6] += remaining;
         }
         for (var index = 0; index < widths.Length; index++)
+        {
             ProfilesTable.ColumnDefinitions[index].Width = new GridLength(widths[index]);
+            if (widths[index] > 0) _lastVisibleProfileWidths[index] = widths[index];
+        }
         ProfilesTable.Width = widths.Sum();
     }
 
@@ -181,7 +202,7 @@ public partial class LauncherMainWindow
         for (Visual? target = source; target != null && target != ProfilesTable; target = target.GetVisualParent())
         {
             if (target is CheckBox) return;
-            if (target is Border { Tag: string id } cell && cell.Classes.Contains("instanceRow"))
+            if (target is Border { Tag: string id } cell && cell.Classes.Contains("profileRowControl"))
             {
                 _selectedProfileIds.Clear();
                 _selectedProfileIds.Add(id);
@@ -198,7 +219,9 @@ public partial class LauncherMainWindow
         foreach (var cell in ProfilesTable.Children.OfType<Border>())
             if (cell.Child is CheckBox checkBox)
                 checkBox.IsChecked = checkBox.Tag is InstanceProfile profile && _selectedProfileIds.Contains(profile.Id);
-        SelectAllProfiles.IsChecked = _profiles.Count > 0 && _selectedProfileIds.Count == _profiles.Count;
+        var visible = FilteredProfiles().ToArray();
+        SelectAllProfiles.IsEnabled = visible.Length > 0;
+        SelectAllProfiles.IsChecked = visible.Length > 0 && visible.All(p => _selectedProfileIds.Contains(p.Id));
     }
 
     private void UpdateProfileSortButtons()
@@ -227,12 +250,11 @@ public partial class LauncherMainWindow
 
     private void OnToggleAllProfiles(object? sender, RoutedEventArgs e)
     {
-        _selectedProfileIds.Clear();
+        var ids = FilteredProfiles().Select(p => p.Id);
         if (SelectAllProfiles.IsChecked == true)
-            foreach (var profile in _profiles)
-                _selectedProfileIds.Add(profile.Id);
+            _selectedProfileIds.UnionWith(ids);
         else
-            _selectedProfileIds.Clear();
+            _selectedProfileIds.ExceptWith(ids);
         UpdateProfileRowSelection();
     }
 
@@ -282,21 +304,12 @@ public partial class LauncherMainWindow
             select.Click += OnProfileRowSelectionChanged;
             AddProfileCell(select, profile, 0, rowIndex);
 
-            var copyName = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Copy, "ShellCopyInstanceName");
-            copyName.Tag = profile.Name;
-            copyName.Click += OnCopyProfileValue;
-            AddProfileCell(CreateProfileTextWithButton(profile.Name, copyName), profile, 1, rowIndex);
-
-            var copyId = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Copy, "ShellCopyInstanceId");
-            copyId.Tag = profile.Id;
-            copyId.Click += OnCopyProfileValue;
-            AddProfileCell(CreateProfileTextWithButton(profile.Id, copyId), profile, 2, rowIndex);
+            AddProfileCell(CopyCell(CreateProfileText(profile.Name), (string)Resources["ShellCopyInstanceName"]!), profile, 1, rowIndex);
+            AddProfileCell(CopyCell(CreateProfileText(profile.Id), (string)Resources["ShellCopyInstanceId"]!), profile, 2, rowIndex);
             AddProfileCell(profile.Version, profile, 3, rowIndex);
             AddProfileCell(GetProfileSizeText(profile), profile, 4, rowIndex);
             AddProfileCell(profile.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), profile, 5, rowIndex);
-            var openPath = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellOpenFolder");
-            openPath.Click += OnOpenProfileDirectory;
-            AddProfileCell(CreateProfileTextWithButton(profile.DirectoryPath, openPath, 0.72), profile, 6, rowIndex);
+            AddProfileCell(DirectoryCell(profile.DirectoryPath, profile.DirectoryPath, 0.72), profile, 6, rowIndex);
             var actions = new StackPanel
             {
                 Orientation = Avalonia.Layout.Orientation.Horizontal,
@@ -316,6 +329,16 @@ public partial class LauncherMainWindow
             if (_expandedSaves.TryGetValue(profile.Id, out var expansion))
                 AddSaveExpansion(profile, expansion);
         }
+        int first = Enumerable.Range(0, ProfilesTable.ColumnDefinitions.Count).FirstOrDefault(i => !_hiddenProfileColumns.Contains(i), -1);
+        foreach (var child in ProfilesTable.Children.Where(c => c is not ScrollViewer))
+        {
+            int column = Grid.GetColumn(child);
+            child.IsVisible = !_hiddenProfileColumns.Contains(column);
+            child.Classes.Set("leading", column == first);
+        }
+        ProfilesTable.IsVisible = first >= 0;
+        ProfileListMessage.Text = first < 0 ? L("未选择显示列", "No columns selected") : L("没有匹配的实例", "No matching instances");
+        ProfileListMessage.IsVisible = first < 0 || (ProfilesTable.RowDefinitions.Count == 1 && !string.IsNullOrWhiteSpace(ProfileSearch.Text));
         MeasureProfileColumns();
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
         UpdateProfileRowSelection();
@@ -331,10 +354,9 @@ public partial class LauncherMainWindow
         Opacity = opacity
     };
 
-    private static DockPanel CreateProfileTextWithButton(string value, Button button, double opacity = 1)
+    private static DockPanel CreateTextWithButton(TextBlock text, Button button)
     {
-        var panel = new DockPanel { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
-        var text = CreateProfileText(value, opacity);
+        var panel = new DockPanel { Tag = text.Text, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         text.Margin = new Thickness(8, 0, 0, 0);
         button.ClearValue(WidthProperty);
         button.ClearValue(HeightProperty);
@@ -366,31 +388,46 @@ public partial class LauncherMainWindow
 
     private IEnumerable<InstanceProfile> GetSortedProfiles()
     {
+        var profiles = FilteredProfiles();
         IOrderedEnumerable<InstanceProfile> sorted = _profileSortColumn switch
         {
-            "Name" => _profiles.OrderBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase),
-            "Id" => _profiles.OrderBy(profile => profile.Id, StringComparer.OrdinalIgnoreCase),
-            "Version" => _profiles.OrderBy(profile => profile.Version, StringComparer.OrdinalIgnoreCase),
-            "Size" => _profiles.OrderBy(profile => _profileSizes.GetValueOrDefault(profile.Id)),
-            "Path" => _profiles.OrderBy(profile => profile.DirectoryPath, StringComparer.OrdinalIgnoreCase),
-            "Status" => _profiles.OrderBy(profile => _serverProcessService.GetCurrentStatus(profile.Id).IsRunning),
-            _ => _profiles.OrderBy(profile => profile.CreatedAtUtc)
+            "Name" => profiles.OrderBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase),
+            "Id" => profiles.OrderBy(profile => profile.Id, StringComparer.OrdinalIgnoreCase),
+            "Version" => profiles.OrderBy(profile => profile.Version, StringComparer.OrdinalIgnoreCase),
+            "Size" => profiles.OrderBy(profile => _profileSizes.GetValueOrDefault(profile.Id)),
+            "Path" => profiles.OrderBy(profile => profile.DirectoryPath, StringComparer.OrdinalIgnoreCase),
+            "Status" => profiles.OrderBy(profile => _serverProcessService.GetCurrentStatus(profile.Id).IsRunning),
+            _ => profiles.OrderBy(profile => profile.CreatedAtUtc)
         };
         return _profileSortDescending ? sorted.Reverse() : sorted;
     }
 
-    private async void OnCopyProfileValue(object? sender, RoutedEventArgs e)
+    private IEnumerable<InstanceProfile> FilteredProfiles()
+    {
+        var query = ProfileSearch.Text?.Trim();
+        if (string.IsNullOrEmpty(query)) return _profiles;
+        return _profiles.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || p.Id.Contains(query, StringComparison.OrdinalIgnoreCase) || p.Version.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || p.DirectoryPath.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async void OnCopyValue(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string value } || Clipboard is not { } clipboard)
             return;
-        await clipboard.SetTextAsync(value);
-        Report("实例", $"已复制：{value}");
+        try { await clipboard.SetTextAsync(value); Report(L("复制", "Copy"), value); }
+        catch (Exception ex) { Report(L("复制失败", "Copy failed"), ex.Message); }
     }
 
-    private void OnOpenProfileDirectory(object? sender, RoutedEventArgs e)
+    private async void OnOpenDirectory(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: InstanceProfile profile })
-            OpenPath(profile.DirectoryPath);
+        if (sender is not Button { Tag: string path } || string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            if (!await Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path)))
+                Report(L("无法打开目录", "Could not open folder"), path);
+        }
+        catch (Exception ex) { Report(L("无法打开目录", "Could not open folder"), ex.Message); }
     }
 
     private void AddProfileAction(StackPanel panel, InstanceProfile profile, string action, Lucide.Avalonia.LucideIconKind icon, string resource)
@@ -489,7 +526,10 @@ public partial class LauncherMainWindow
         ProfilesListBox.SelectedItem = profile;
         switch (command)
         {
-            case "Console": TerminalOverlay.IsVisible = true; break;
+            case "Console":
+                NotificationPanel.IsVisible = false;
+                TerminalOverlay.IsVisible = true;
+                break;
             case "ToggleServer": OnLaunchClick(sender, e); break;
             case "Mods": await OpenInstancePage(profile, true); break;
             case "Configuration": await OpenInstancePage(profile, false); break;
@@ -518,12 +558,29 @@ public partial class LauncherMainWindow
         Workspace.IsVisible = true;
     }
 
-    private void OnNotificationsClick(object? sender, RoutedEventArgs e) =>
-        NotificationPanel.IsVisible = !NotificationPanel.IsVisible;
+    private void OnNotificationsClick(object? sender, RoutedEventArgs e)
+    {
+        bool opening = !NotificationPanel.IsVisible;
+        if (opening)
+        {
+            CloseInstanceDrawers();
+            SetUnreadNotifications(0);
+        }
+        NotificationPanel.IsVisible = opening;
+    }
+
+    private void SetUnreadNotifications(int count)
+    {
+        _unreadNotifications = count;
+        UnreadBadge.IsVisible = count > 0;
+        UnreadCountText.Text = count.ToString(_localization.CurrentCulture);
+        AutomationProperties.SetHelpText(NotificationsButton, count > 0 ? L($"{count} 条未读通知", $"{count} unread notifications") : null);
+    }
 
     public void Report(string category, string message)
     {
         _notifications.Insert(0, $"{DateTime.Now:HH:mm:ss}  {category}\n{message}");
+        if (!NotificationPanel.IsVisible) SetUnreadNotifications(_unreadNotifications + 1);
     }
 
     private async Task RunAction(string name, Func<Task> action, object? key = null)
