@@ -353,10 +353,13 @@
                             <ListBox x:Name="ProfilesListBox" IsVisible="False" SelectionChanged="OnProfileSelectionChanged" />
                         </Grid>
                         <Grid x:Name="InstanceContentPage" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12">
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Button Theme="{StaticResource FlatStatusActionButton}" Content="{DynamicResource ShellInstances}" Click="OnCloseInstanceContent" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="32" VerticalAlignment="Center">
+                                <HyperlinkButton Click="OnCloseInstanceContent" VerticalAlignment="Center" FontWeight="Normal"
+                                                 AutomationProperties.Name="{DynamicResource ShellInstances}">
+                                    <TextBlock Text="{DynamicResource ShellInstances}" TextDecorations="Underline" />
+                                </HyperlinkButton>
                                 <TextBlock Text="/" VerticalAlignment="Center" /><TextBlock x:Name="InstanceContentTitle" VerticalAlignment="Center" />
-                                <TextBlock Text="/" VerticalAlignment="Center" /><TextBlock x:Name="InstanceSectionTitle" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                <TextBlock Text="/" VerticalAlignment="Center" /><TextBlock x:Name="InstanceSectionTitle" VerticalAlignment="Center" FontWeight="Normal" />
                             </StackPanel>
                             <Grid x:Name="InstanceModsPage" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
