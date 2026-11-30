@@ -75,6 +75,7 @@
                 <ControlTemplate>
                     <ContentPresenter Content="{TemplateBinding Content}"
                                       Background="{TemplateBinding Background}"
+                                      BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                       CornerRadius="{TemplateBinding CornerRadius}"
                                       HorizontalContentAlignment="Center"
                                       VerticalContentAlignment="Center" />
@@ -291,9 +292,9 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Classes="heading" Text="{DynamicResource ShellInstances}" VerticalAlignment="Center" />
                                 <TextBox x:Name="ProfileSearch" Grid.Column="1" PlaceholderText="{DynamicResource ShellSearchInstances}" TextChanged="OnProfileSearch" />
-                                <Button x:Name="ProfileColumnsButton" Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}">
+                                <Button x:Name="ProfileColumnsButton" Grid.Column="2" Classes="dropdown" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}">
                                     <Button.Flyout>
-                                        <MenuFlyout>
+                                        <MenuFlyout OverlayDismissEventPassThrough="True">
                                             <MenuItem Header="{DynamicResource ShellMultiSelect}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
                                             <MenuItem Header="{DynamicResource ShellInstanceName}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
                                             <MenuItem Header="{DynamicResource ShellInstanceId}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
@@ -400,9 +401,9 @@
                             <Grid x:Name="InstanceModsPage" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
                                     <TextBox x:Name="ModSearch" Width="220" HorizontalAlignment="Left" PlaceholderText="{DynamicResource ShellSearchMods}" TextChanged="OnModSearch" />
-                                    <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportMods}">
+                                    <Button Grid.Column="1" Classes="dropdown" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportMods}">
                                         <Button.Flyout>
-                                            <MenuFlyout>
+                                            <MenuFlyout OverlayDismissEventPassThrough="True">
                                                 <MenuItem Header="{DynamicResource ShellImportModZip}" Click="OnImportModZips" />
                                                 <MenuItem Header="{DynamicResource ShellImportModFolder}" Click="OnImportModFolders" />
                                             </MenuFlyout>

@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -45,10 +46,14 @@ public partial class App : Application
     {
         if (window.FocusManager?.GetFocusedElement() is not Visual focused || e.Source is not Visual target)
             return;
-        Visual? field = focused.FindAncestorOfType<NumericUpDown>(includeSelf: true)
+        Visual? field = focused.FindLogicalAncestorOfType<ComboBox>(includeSelf: true)
+            ?? (Visual?)focused.FindAncestorOfType<ComboBox>(includeSelf: true)
+            ?? (Visual?)focused.FindAncestorOfType<NumericUpDown>(includeSelf: true)
             ?? (Visual?)focused.FindAncestorOfType<TextBox>(includeSelf: true)
             ?? focused.FindAncestorOfType<TextEditor>(includeSelf: true);
-        if (field != null && field != target && !field.IsVisualAncestorOf(target))
+        if (field == null && focused.FindLogicalAncestorOfType<Button>(includeSelf: true) is { Flyout: MenuFlyout } trigger)
+            field = trigger;
+        if (field != null && field != target && !field.IsVisualAncestorOf(target) && !field.IsLogicalAncestorOf(target))
             window.FocusManager.Focus(null);
     }
 

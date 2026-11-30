@@ -22,10 +22,39 @@
             <SolidColorBrush x:Key="TextBoxPointeroverBorderBrush">Black</SolidColorBrush>
             <SolidColorBrush x:Key="TextBoxFocusBorderBrush">#2955D1</SolidColorBrush>
             <Thickness x:Key="TextBoxBorderThickness">1</Thickness>
+            <StaticResource x:Key="ComboBoxSelectorDisabledBackground" ResourceKey="TextBoxDisabledBackground" />
+            <StaticResource x:Key="ComboBoxSelectorDisabledBorderBrush" ResourceKey="TextBoxDefaultBorderBrush" />
         </ResourceDictionary>
     </Application.Resources>
     <Application.Styles>
         <semi:SemiTheme Locale="zh-CN" />
+        <Style Selector="ComboBox, Button.dropdown">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxDefaultBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="ComboBox:not(:disabled):pointerover, Button.dropdown:not(:disabled):pointerover">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxPointeroverBorderBrush}" />
+        </Style>
+        <Style Selector="ComboBox:focus-within, ComboBox:dropdownopen, ComboBox:pressed, Button.dropdown:focus, Button.dropdown:flyout-open, Button.dropdown:pressed">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxFocusBorderBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="ComboBox /template/ Popup#PART_Popup">
+            <Setter Property="OverlayDismissEventPassThrough" Value="True" />
+        </Style>
+        <Style Selector="ComboBox:dropdownopen /template/ Border#PopupBorder">
+            <Setter Property="Background" Value="{DynamicResource SemiColorBackground0}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxDefaultBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="MenuFlyoutPresenter">
+            <Setter Property="Background" Value="{DynamicResource SemiColorBackground0}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxDefaultBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
         <Style Selector="NumericUpDown:pointerover /template/ TextBox#PART_TextBox /template/ Border#PART_ContentPresenterBorder">
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxPointeroverBorderBrush}" />
         </Style>
