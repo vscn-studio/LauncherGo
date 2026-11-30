@@ -50,7 +50,7 @@ public static class ButtonToolTips
         ToolTip.SetTip(button, tip.Trim());
         ToolTip.SetPlacement(button, PlacementMode.Top);
         ToolTip.SetShowDelay(button, 450);
-        ToolTip.SetVerticalOffset(button, 2);
+        ToolTip.SetVerticalOffset(button, -6);
         button.Classes.Add(GeneratedClass);
     }
 
