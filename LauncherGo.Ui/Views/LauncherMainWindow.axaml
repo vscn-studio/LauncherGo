@@ -370,20 +370,20 @@
                           PointerEntered="OnSidebarPointerEntered" PointerExited="OnSidebarPointerExited">
                         <Border x:Name="Sidebar" Width="258" Background="{DynamicResource SidebarBrush}" BorderBrush="Transparent" BorderThickness="0" Padding="8,18">
                             <StackPanel>
-                                <Button x:Name="InstancesNav" Classes="nav active" AutomationProperties.Name="{DynamicResource ShellInstances}" Click="OnNavigate">
+                                <Button x:Name="InstancesNav" Classes="nav sidebarTooltip active" AutomationProperties.Name="{DynamicResource ShellInstances}" Click="OnNavigate">
                                     <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Server" Size="18" Foreground="#171717" /><TextBlock x:Name="InstancesLabel" Text="{DynamicResource ShellInstances}" Foreground="#171717" /></StackPanel>
                                 </Button>
-                                <Button x:Name="VersionsNav" Classes="nav" AutomationProperties.Name="{DynamicResource ShellVersions}" Click="OnNavigate">
+                                <Button x:Name="VersionsNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellVersions}" Click="OnNavigate">
                                     <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Package" Size="18" Foreground="#171717" /><TextBlock x:Name="VersionsLabel" Text="{DynamicResource ShellVersions}" Foreground="#171717" /></StackPanel>
                                 </Button>
-                                <Button x:Name="LogsNav" Classes="nav" AutomationProperties.Name="{DynamicResource ShellLogs}" Click="OnNavigate">
+                                <Button x:Name="LogsNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellLogs}" Click="OnNavigate">
                                     <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="ScrollText" Size="18" Foreground="#171717" /><TextBlock x:Name="LogsLabel" Text="{DynamicResource ShellLogs}" Foreground="#171717" /></StackPanel>
                                 </Button>
                             </StackPanel>
                         </Border>
                         <Grid x:Name="SidebarToggleSurface" Width="36" Height="36" VerticalAlignment="Top" Grid.ColumnSpan="2" HorizontalAlignment="Right" Margin="0,40,0,0" IsVisible="False">
                             <Border Background="White" BorderBrush="#D8DEE8" BorderThickness="1" CornerRadius="18" BoxShadow="0 2 8 0 #30000000" />
-                            <Button x:Name="ToggleSidebar" Theme="{StaticResource RoundStatusIconButton}" Width="36" Height="36" CornerRadius="18"
+                            <Button x:Name="ToggleSidebar" Classes="sidebarTooltip" Theme="{StaticResource RoundStatusIconButton}" Width="36" Height="36" CornerRadius="18"
                                     AutomationProperties.Name="{DynamicResource ShellCollapseSidebar}" Click="OnToggleSidebar">
                                 <LucideIcon x:Name="SidebarToggleIcon" Kind="PanelLeftClose" Size="16" Foreground="#2955D1" />
                             </Button>

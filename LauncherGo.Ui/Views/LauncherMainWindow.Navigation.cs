@@ -16,6 +16,7 @@ using Lucide.Avalonia;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
+using LauncherGo.Ui.Controls;
 
 namespace LauncherGo.Ui.Views;
 
@@ -82,6 +83,11 @@ public partial class LauncherMainWindow
         InstancesLabel.IsVisible = VersionsLabel.IsVisible = LogsLabel.IsVisible = !_sidebarCollapsed;
         SidebarToggleIcon.Kind = _sidebarCollapsed ? Lucide.Avalonia.LucideIconKind.PanelLeftOpen : Lucide.Avalonia.LucideIconKind.PanelLeftClose;
         AutomationProperties.SetName(ToggleSidebar, (string?)Resources[_sidebarCollapsed ? "ShellExpandSidebar" : "ShellCollapseSidebar"]);
+        foreach (var button in new[] { InstancesNav, VersionsNav, LogsNav, ToggleSidebar })
+        {
+            button.Classes.Set("sidebarCollapsed", _sidebarCollapsed);
+            ButtonToolTips.Refresh(button);
+        }
     }
 
     private void OnNavigate(object? sender, RoutedEventArgs e)
@@ -1005,6 +1011,39 @@ public partial class LauncherMainWindow
         var memory = statuses.Where(status => status.IsRunning).Sum(status => status.MemoryBytes);
         var cpu = statuses.Where(status => status.IsRunning).Sum(status => status.CpuPercent);
         ResourceStatus.Text = $"RAM {FormatBytes(memory)}   CPU {cpu:F2}%   {disk}";
+        var resourceDetails = new List<string>
+        {
+            _localization.Resolve($"运行服务器：{running}", $"Running servers: {running}"),
+            _localization.Resolve($"内存：{FormatBytes(memory)}", $"RAM: {FormatBytes(memory)}"),
+            _localization.Resolve($"处理器：{cpu:F2}%", $"CPU: {cpu:F2}%"),
+            disk
+        };
+        foreach (var status in statuses.Where(status => status.IsRunning))
+        {
+            var profileName = _profiles.FirstOrDefault(profile =>
+                string.Equals(profile.Id, status.ProfileId, StringComparison.OrdinalIgnoreCase))?.Name
+                ?? status.ProfileId
+                ?? _localization.Resolve("未知实例", "Unknown instance");
+            resourceDetails.Add($"{profileName}: RAM {FormatBytes(status.MemoryBytes)}, CPU {status.CpuPercent:F2}%, " +
+                _localization.Resolve($"玩家 {status.OnlinePlayers}", $"players {status.OnlinePlayers}"));
+        }
+        ButtonToolTips.SetCustomTip(ResourceStatus, string.Join(Environment.NewLine, resourceDetails));
+        UpdateVersionTooltip();
+    }
+
+    private void UpdateVersionTooltip()
+    {
+        var current = _updates.CurrentVersion;
+        var latest = _availableUpdate?.LatestVersion;
+        var tip = latest is { Length: > 0 } && _availableUpdate is { IsUpdateAvailable: true }
+            ? _localization.Resolve($"当前版本：{current}\n可更新至：{latest}",
+                $"Current version: {current}\nAvailable update: {latest}")
+            : latest is { Length: > 0 }
+                ? _localization.Resolve($"当前版本：{current}\n最新版本：{latest}",
+                    $"Current version: {current}\nLatest version: {latest}")
+                : _localization.Resolve($"当前版本：{current}\n点击检查更新",
+                    $"Current version: {current}\nClick to check for updates");
+        ButtonToolTips.SetCustomTip(UpdateVersionButton, tip);
     }
 
     private static string FormatBytes(long bytes)
@@ -1078,6 +1117,7 @@ public partial class LauncherMainWindow
             }
         }
 
+        UpdateVersionTooltip();
         ShowUpdateDetails(update);
     }
 
@@ -1288,6 +1328,7 @@ public partial class LauncherMainWindow
             var result = await _updates.CheckLatestAsync(_preferencesService.Load().GitHubProxy, prerelease);
             _availableUpdate = result;
             UpdateMessage.Text = result.IsUpdateAvailable ? $"可更新至 {result.LatestVersion}" : "当前已是最新版本";
+            UpdateVersionTooltip();
             Report("软件更新", UpdateMessage.Text);
         }
         catch (Exception ex)

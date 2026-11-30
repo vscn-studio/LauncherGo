@@ -31,26 +31,57 @@ public static class ButtonToolTips
         });
     }
 
+    public static void Refresh(Button button) => Update(button);
+
+    public static void SetCustomTip(Control control, string? tip, PlacementMode placement = PlacementMode.Top)
+    {
+        ToolTip.SetTip(control, tip);
+        if (string.IsNullOrWhiteSpace(tip))
+            return;
+
+        ToolTip.SetPlacement(control, placement);
+        ToolTip.SetShowDelay(control, 120);
+        ToolTip.SetBetweenShowDelay(control, 800);
+        if (placement == PlacementMode.Right)
+        {
+            ToolTip.SetHorizontalOffset(control, 8);
+            ToolTip.SetVerticalOffset(control, 0);
+        }
+        else
+        {
+            ToolTip.SetVerticalOffset(control, -6);
+        }
+    }
+
     private static void Update(Button button)
     {
-        if (button.Classes.Contains("noTooltip") || ContainsCloseIcon(button))
+        bool sidebarTooltip = button.Classes.Contains("sidebarTooltip");
+        if (button.Classes.Contains("noTooltip") || ContainsCloseIcon(button) ||
+            (sidebarTooltip && !button.Classes.Contains("sidebarCollapsed")))
         {
-            ToolTip.SetTip(button, null);
+            if (button.Classes.Contains(GeneratedClass))
+                SetCustomTip(button, null);
             button.Classes.Remove(GeneratedClass);
             return;
         }
 
         if (ToolTip.GetTip(button) is not null && !button.Classes.Contains(GeneratedClass)) return;
 
+        var contentLabel = GetContentLabel(button);
         var tip = AutomationProperties.GetName(button);
         if (string.IsNullOrWhiteSpace(tip))
-            tip = GetSortLabel(button) ?? GetContentLabel(button) ?? GetIconLabel(button) ?? GetButtonName(button);
+            tip = GetSortLabel(button) ?? contentLabel ?? GetIconLabel(button) ?? GetButtonName(button);
         if (string.IsNullOrWhiteSpace(tip)) return;
 
-        ToolTip.SetTip(button, tip.Trim());
-        ToolTip.SetPlacement(button, PlacementMode.Top);
-        ToolTip.SetShowDelay(button, 450);
-        ToolTip.SetVerticalOffset(button, -6);
+        if (!sidebarTooltip && contentLabel is not null &&
+            string.Equals(contentLabel.Trim(), tip.Trim(), StringComparison.Ordinal))
+        {
+            SetCustomTip(button, null);
+            button.Classes.Remove(GeneratedClass);
+            return;
+        }
+
+        SetCustomTip(button, tip.Trim(), sidebarTooltip ? PlacementMode.Right : PlacementMode.Top);
         button.Classes.Add(GeneratedClass);
     }
 
