@@ -24,8 +24,7 @@ public static class ButtonToolTips
         AutomationProperties.NameProperty.Changed.AddClassHandler<Button, string?>((button, _) => Update(button));
         TextBlock.TextProperty.Changed.AddClassHandler<TextBlock, string?>((text, _) =>
         {
-            var button = text.FindAncestorOfType<Button>()
-                ?? text.FindAncestorOfType<DockPanel>()?.Children.OfType<Button>().FirstOrDefault();
+            var button = text.FindAncestorOfType<Button>();
             if (button?.Classes.Contains(GeneratedClass) == true)
                 Update(button);
         });
@@ -56,7 +55,9 @@ public static class ButtonToolTips
     private static void Update(Button button)
     {
         bool sidebarTooltip = button.Classes.Contains("sidebarTooltip");
-        if (button.Classes.Contains("noTooltip") || ContainsCloseIcon(button) ||
+        var icon = button.Content as LucideIcon ?? button.GetVisualDescendants().OfType<LucideIcon>().FirstOrDefault();
+        if (button is CheckBox || button.Classes.Contains("noTooltip") || button.Classes.Contains("sort") ||
+            icon?.Kind is LucideIconKind.X or LucideIconKind.Copy or LucideIconKind.Trash ||
             (sidebarTooltip && !button.Classes.Contains("sidebarCollapsed")))
         {
             if (button.Classes.Contains(GeneratedClass))
@@ -70,7 +71,7 @@ public static class ButtonToolTips
         var contentLabel = GetContentLabel(button);
         var tip = AutomationProperties.GetName(button);
         if (string.IsNullOrWhiteSpace(tip))
-            tip = GetSortLabel(button) ?? contentLabel ?? GetIconLabel(button) ?? GetButtonName(button);
+            tip = contentLabel ?? GetIconLabel(icon) ?? GetButtonName(button);
         if (string.IsNullOrWhiteSpace(tip)) return;
 
         if (!sidebarTooltip && contentLabel is not null &&
@@ -85,21 +86,6 @@ public static class ButtonToolTips
         button.Classes.Add(GeneratedClass);
     }
 
-    private static bool ContainsCloseIcon(Button button) =>
-        button.Content is LucideIcon { Kind: LucideIconKind.X } ||
-        button.GetVisualDescendants().OfType<LucideIcon>().Any(icon => icon.Kind == LucideIconKind.X);
-
-    private static string? GetSortLabel(Button button)
-    {
-        if (!button.Classes.Contains("sort") || button.FindAncestorOfType<DockPanel>() is not { } panel)
-            return null;
-        var label = panel.Children.OfType<TextBlock>().Select(text => text.Text?.Trim())
-            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
-        if (label is null) return null;
-        var language = ServiceLocator.GetRequiredService<ILocalizationService>();
-        return language.Resolve($"按{label}排序", $"Sort by {label}");
-    }
-
     private static string? GetContentLabel(Button button)
     {
         if (button.Content is string text) return text;
@@ -111,30 +97,23 @@ public static class ButtonToolTips
             .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
     }
 
-    private static string? GetIconLabel(Button button)
+    private static string? GetIconLabel(LucideIcon? icon)
     {
-        var icon = (button.Content as LucideIcon) ??
-            button.GetVisualDescendants().OfType<LucideIcon>().FirstOrDefault();
         if (icon is null) return null;
 
         var language = ServiceLocator.GetRequiredService<ILocalizationService>();
         var labels = icon.Kind switch
         {
-            LucideIconKind.PanelLeftClose => ("收起侧栏", "Collapse sidebar"),
-            LucideIconKind.PanelLeftOpen => ("展开侧栏", "Expand sidebar"),
             LucideIconKind.Columns3 => ("显示列", "Show columns"),
             LucideIconKind.ListFilter => ("筛选", "Filter"),
-            LucideIconKind.Copy => ("复制", "Copy"),
             LucideIconKind.FolderOpen => ("打开目录", "Open folder"),
             LucideIconKind.RefreshCw => ("刷新", "Refresh"),
             LucideIconKind.ListChecks => ("检查版本", "Check versions"),
             LucideIconKind.Import => ("导入", "Import"),
             LucideIconKind.Save => ("保存", "Save"),
             LucideIconKind.Pencil => ("编辑", "Edit"),
-            LucideIconKind.Trash => ("删除", "Delete"),
             LucideIconKind.Download => ("下载", "Download"),
             LucideIconKind.Replace => ("替换", "Replace"),
-            LucideIconKind.ArrowUp or LucideIconKind.ArrowDown => ("排序", "Sort"),
             LucideIconKind.Play => ("启动服务器", "Start server"),
             LucideIconKind.Power => ("切换服务器状态", "Toggle server"),
             LucideIconKind.ArrowDownToLine => ("跟随最新日志", "Follow latest logs"),

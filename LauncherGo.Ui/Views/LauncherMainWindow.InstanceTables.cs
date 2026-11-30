@@ -218,6 +218,7 @@ public partial class LauncherMainWindow
     private DockPanel DirectoryCell(string path, string? directory, double opacity = 1)
     {
         var open = TableIconButton(LucideIconKind.FolderOpen, L("打开目录", "Open folder"));
+        open.Classes.Add("noTooltip");
         open.Tag = directory;
         open.Click += OnOpenDirectory;
         return CreateTextWithButton(CreateProfileText(path, opacity), open);

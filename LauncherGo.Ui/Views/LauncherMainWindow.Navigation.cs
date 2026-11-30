@@ -83,7 +83,7 @@ public partial class LauncherMainWindow
         InstancesLabel.IsVisible = VersionsLabel.IsVisible = LogsLabel.IsVisible = !_sidebarCollapsed;
         SidebarToggleIcon.Kind = _sidebarCollapsed ? Lucide.Avalonia.LucideIconKind.PanelLeftOpen : Lucide.Avalonia.LucideIconKind.PanelLeftClose;
         AutomationProperties.SetName(ToggleSidebar, (string?)Resources[_sidebarCollapsed ? "ShellExpandSidebar" : "ShellCollapseSidebar"]);
-        foreach (var button in new[] { InstancesNav, VersionsNav, LogsNav, ToggleSidebar })
+        foreach (var button in new[] { InstancesNav, VersionsNav, LogsNav })
         {
             button.Classes.Set("sidebarCollapsed", _sidebarCollapsed);
             ButtonToolTips.Refresh(button);
@@ -956,8 +956,8 @@ public partial class LauncherMainWindow
 
     private void OnStatusTimer(object? sender, EventArgs e)
     {
-        var statuses = _serverProcessService.GetCurrentStatuses();
-        var running = statuses.Count(status => status.IsRunning);
+        var runningServers = _serverProcessService.GetCurrentStatuses().Where(status => status.IsRunning).ToArray();
+        var running = runningServers.Length;
         var starting = _serverOperations.Count(pair => pair.Value == "starting");
         var restarting = _serverOperations.Count(pair => pair.Value == "restarting");
         var stopping = _serverOperations.Count(pair => pair.Value == "stopping");
@@ -1002,33 +1002,85 @@ public partial class LauncherMainWindow
                 running > 0 || starting > 0 || restarting > 0 ? "停止所有服务器" : "启动所有服务器",
                 running > 0 || starting > 0 || restarting > 0 ? "Stop all servers" : "Start all servers"));
 
-        var workspace = _preferencesService.Load().WorkspaceRoot;
-        var driveRoot = Path.GetPathRoot(Path.GetFullPath(workspace));
-        var drive = driveRoot is null ? null : DriveInfo.GetDrives().FirstOrDefault(item =>
-            item.IsReady && string.Equals(item.RootDirectory.FullName, driveRoot, StringComparison.OrdinalIgnoreCase));
-        var disk = drive is null ? "Disk --" :
-            $"Disk: {FormatBytes(drive.TotalSize - drive.AvailableFreeSpace)} used (limit {FormatBytes(drive.TotalSize)})";
-        var memory = statuses.Where(status => status.IsRunning).Sum(status => status.MemoryBytes);
-        var cpu = statuses.Where(status => status.IsRunning).Sum(status => status.CpuPercent);
-        ResourceStatus.Text = $"RAM {FormatBytes(memory)}   CPU {cpu:F2}%   {disk}";
-        var resourceDetails = new List<string>
+        UpdateProcessResourceStatus(runningServers);
+        UpdateDiskStatus(_preferencesService.Load().WorkspaceRoot);
+        UpdateVersionTooltip();
+    }
+
+    private void UpdateProcessResourceStatus(IReadOnlyList<ServerRuntimeStatus> runningServers)
+    {
+        var memory = runningServers.Sum(status => status.MemoryBytes);
+        var cpu = runningServers.Sum(status => status.CpuPercent);
+        var processors = Environment.ProcessorCount;
+        RamStatus.Text = $"RAM {FormatBytes(memory)}";
+        CpuStatus.Text = $"CPU {cpu:F2}%";
+
+        var instances = L($"运行中的实例：{runningServers.Count}", $"Running instances: {runningServers.Count}");
+        var memoryDetails = new List<string>
         {
-            _localization.Resolve($"运行服务器：{running}", $"Running servers: {running}"),
-            _localization.Resolve($"内存：{FormatBytes(memory)}", $"RAM: {FormatBytes(memory)}"),
-            _localization.Resolve($"处理器：{cpu:F2}%", $"CPU: {cpu:F2}%"),
-            disk
+            L("服务器内存（工作集）", "Server RAM (working set)"),
+            L($"合计：{FileSizeLabel(memory)}（{memory:N0} 字节）", $"Total: {FileSizeLabel(memory)} ({memory:N0} bytes)"),
+            instances
         };
-        foreach (var status in statuses.Where(status => status.IsRunning))
+        var cpuDetails = new List<string>
+        {
+            L($"服务器 CPU 总使用率：{cpu:F2}%", $"Total server CPU usage: {cpu:F2}%"),
+            L($"可用逻辑处理器：{processors}", $"Available logical processors: {processors}"),
+            L($"折合占用：{cpu * processors / 100:F2} 个逻辑处理器", $"Equivalent processors in use: {cpu * processors / 100:F2}"),
+            instances
+        };
+        foreach (var status in runningServers)
         {
             var profileName = _profiles.FirstOrDefault(profile =>
                 string.Equals(profile.Id, status.ProfileId, StringComparison.OrdinalIgnoreCase))?.Name
-                ?? status.ProfileId
-                ?? _localization.Resolve("未知实例", "Unknown instance");
-            resourceDetails.Add($"{profileName}: RAM {FormatBytes(status.MemoryBytes)}, CPU {status.CpuPercent:F2}%, " +
-                _localization.Resolve($"玩家 {status.OnlinePlayers}", $"players {status.OnlinePlayers}"));
+                ?? status.ProfileId ?? L("未知实例", "Unknown instance");
+            var process = status.ProcessId is { } pid ? $"{profileName} (PID {pid})" : profileName;
+            memoryDetails.Add($"{process} · {FileSizeLabel(status.MemoryBytes)}");
+            var players = L($"在线玩家 {status.OnlinePlayers}", $"Players online: {status.OnlinePlayers}");
+            cpuDetails.Add($"{process} · {status.CpuPercent:F2}% · {players}");
         }
-        ButtonToolTips.SetCustomTip(ResourceStatus, string.Join(Environment.NewLine, resourceDetails));
-        UpdateVersionTooltip();
+        ButtonToolTips.SetCustomTip(RamStatus, string.Join(Environment.NewLine, memoryDetails));
+        ButtonToolTips.SetCustomTip(CpuStatus, string.Join(Environment.NewLine, cpuDetails));
+    }
+
+    private void UpdateDiskStatus(string workspace)
+    {
+        var location = L($"工作区：{workspace}", $"Workspace: {workspace}");
+        try
+        {
+            var path = Path.GetFullPath(workspace);
+            var drive = new DriveInfo(path);
+            if (!OperatingSystem.IsWindows())
+            {
+                var directory = path.TrimEnd('/') + "/";
+                drive = DriveInfo.GetDrives()
+                    .Where(mount => directory.StartsWith(mount.Name.TrimEnd('/') + "/", StringComparison.Ordinal))
+                    .MaxBy(mount => mount.Name.Length) ?? drive;
+            }
+            var capacity = drive.TotalSize;
+            var free = drive.TotalFreeSpace;
+            var available = drive.AvailableFreeSpace;
+            var used = capacity - free;
+            var usedPercent = capacity > 0 ? $" ({(double)used / capacity:P1})" : string.Empty;
+            var details = new List<string>
+            {
+                location,
+                L($"所在卷：{drive.Name} ({drive.DriveFormat})", $"Volume: {drive.Name} ({drive.DriveFormat})"),
+                L($"总容量：{FormatBytes(capacity)}", $"Capacity: {FormatBytes(capacity)}"),
+                L($"已用：{FormatBytes(used)}{usedPercent}", $"Used: {FormatBytes(used)}{usedPercent}"),
+                L($"当前用户可用：{FormatBytes(available)}", $"Available to this user: {FormatBytes(available)}")
+            };
+            if (available != free)
+                details.Add(L($"卷上剩余：{FormatBytes(free)}", $"Free on volume: {FormatBytes(free)}"));
+            DiskStatus.Text = $"Disk: {FormatBytes(used)} used (limit {FormatBytes(capacity)})";
+            ButtonToolTips.SetCustomTip(DiskStatus, string.Join(Environment.NewLine, details));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            DiskStatus.Text = "Disk --";
+            ButtonToolTips.SetCustomTip(DiskStatus, location + Environment.NewLine +
+                L("无法读取磁盘信息", "Disk information is unavailable"));
+        }
     }
 
     private void UpdateVersionTooltip()

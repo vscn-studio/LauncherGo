@@ -32,17 +32,19 @@
                 <Setter Property="Opacity" Value="0" />
                 <Setter Property="Template">
                     <ControlTemplate>
-                        <Grid RowDefinitions="Auto,6">
-                            <Border Grid.Row="0" Background="{TemplateBinding Background}"
+                        <DockPanel>
+                            <Path Name="TipArrow" DockPanel.Dock="Bottom" Data="M 0,0 L 12,0 L 6,6 Z"
+                                  Fill="{TemplateBinding Background}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border Background="{TemplateBinding Background}"
                                     CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
-                                <ContentPresenter Content="{TemplateBinding Content}"
-                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                  MaxWidth="280" TextBlock.Foreground="{TemplateBinding Foreground}"
-                                                  TextBlock.FontSize="{TemplateBinding FontSize}" TextBlock.TextWrapping="Wrap" />
+                                <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <ContentPresenter Content="{TemplateBinding Content}"
+                                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                      MaxWidth="280" TextBlock.Foreground="{TemplateBinding Foreground}"
+                                                      TextBlock.FontSize="{TemplateBinding FontSize}" TextBlock.TextWrapping="Wrap" />
+                                </ScrollViewer>
                             </Border>
-                            <Path Grid.Row="1" Data="M 0,0 L 12,0 L 6,6 Z"
-                                  Fill="{TemplateBinding Background}" HorizontalAlignment="Center" />
-                        </Grid>
+                        </DockPanel>
                     </ControlTemplate>
                 </Setter>
                 <Style Selector="^:open"><Setter Property="Opacity" Value="1" /></Style>
@@ -62,6 +64,10 @@
     </Application.Resources>
     <Application.Styles>
         <semi:SemiTheme Locale="zh-CN" />
+        <Style Selector="Popup[Placement=Right] > ToolTip /template/ Path#TipArrow">
+            <Setter Property="DockPanel.Dock" Value="Left" />
+            <Setter Property="Data" Value="M 6,0 L 6,12 L 0,6 Z" />
+        </Style>
         <Style Selector="ComboBox">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxDefaultBorderBrush}" />

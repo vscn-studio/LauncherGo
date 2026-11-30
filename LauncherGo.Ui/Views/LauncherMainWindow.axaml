@@ -383,7 +383,7 @@
                         </Border>
                         <Grid x:Name="SidebarToggleSurface" Width="36" Height="36" VerticalAlignment="Top" Grid.ColumnSpan="2" HorizontalAlignment="Right" Margin="0,40,0,0" IsVisible="False">
                             <Border Background="White" BorderBrush="#D8DEE8" BorderThickness="1" CornerRadius="18" BoxShadow="0 2 8 0 #30000000" />
-                            <Button x:Name="ToggleSidebar" Classes="sidebarTooltip" Theme="{StaticResource RoundStatusIconButton}" Width="36" Height="36" CornerRadius="18"
+                            <Button x:Name="ToggleSidebar" Classes="noTooltip" Theme="{StaticResource RoundStatusIconButton}" Width="36" Height="36" CornerRadius="18"
                                     AutomationProperties.Name="{DynamicResource ShellCollapseSidebar}" Click="OnToggleSidebar">
                                 <LucideIcon x:Name="SidebarToggleIcon" Kind="PanelLeftClose" Size="16" Foreground="#2955D1" />
                             </Button>
@@ -420,11 +420,11 @@
                             <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
                                 <Grid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,48,48,48,48,48,48,48" RowDefinitions="32">
                                     <ContentControl Theme="{StaticResource ProfileHeaderCell}" Classes="first">
-                                        <CheckBox x:Name="SelectAllProfiles" VerticalAlignment="Center" Click="OnToggleAllProfiles" />
+                                        <CheckBox x:Name="SelectAllProfiles" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource ShellMultiSelect}" Click="OnToggleAllProfiles" />
                                     </ContentControl>
                                     <ContentControl Grid.Column="1" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
-                                            <Button x:Name="SortNameButton" DockPanel.Dock="Right" Classes="sort" Tag="Name"
+                                            <Button x:Name="SortNameButton" DockPanel.Dock="Right" Classes="sort" Tag="Name" AutomationProperties.Name="{DynamicResource ShellInstanceName}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
                                                 <LucideIcon x:Name="SortNameIcon" Kind="ArrowDown" Size="16" />
                                             </Button>
@@ -434,7 +434,7 @@
                                     <Thumb Grid.Column="1" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
                                     <ContentControl Grid.Column="2" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
-                                            <Button x:Name="SortIdButton" DockPanel.Dock="Right" Classes="sort" Tag="Id"
+                                            <Button x:Name="SortIdButton" DockPanel.Dock="Right" Classes="sort" Tag="Id" AutomationProperties.Name="{DynamicResource ShellInstanceId}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
                                                 <LucideIcon x:Name="SortIdIcon" Kind="ArrowDown" Size="16" />
                                             </Button>
@@ -444,7 +444,7 @@
                                     <Thumb Grid.Column="2" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
                                     <ContentControl Grid.Column="3" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
-                                            <Button x:Name="SortVersionButton" DockPanel.Dock="Right" Classes="sort" Tag="Version"
+                                            <Button x:Name="SortVersionButton" DockPanel.Dock="Right" Classes="sort" Tag="Version" AutomationProperties.Name="{DynamicResource ShellVersion}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
                                                 <LucideIcon x:Name="SortVersionIcon" Kind="ArrowDown" Size="16" />
                                             </Button>
@@ -454,7 +454,7 @@
                                     <Thumb Grid.Column="3" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
                                     <ContentControl Grid.Column="4" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
-                                            <Button x:Name="SortSizeButton" DockPanel.Dock="Right" Classes="sort" Tag="Size"
+                                            <Button x:Name="SortSizeButton" DockPanel.Dock="Right" Classes="sort" Tag="Size" AutomationProperties.Name="{DynamicResource ShellSize}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
                                                 <LucideIcon x:Name="SortSizeIcon" Kind="ArrowDown" Size="16" />
                                             </Button>
@@ -464,7 +464,7 @@
                                     <Thumb Grid.Column="4" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
                                     <ContentControl Grid.Column="5" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
-                                            <Button x:Name="SortCreatedButton" DockPanel.Dock="Right" Classes="sort" Tag="CreatedAt"
+                                            <Button x:Name="SortCreatedButton" DockPanel.Dock="Right" Classes="sort" Tag="CreatedAt" AutomationProperties.Name="{DynamicResource ShellCreatedAt}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
                                                 <LucideIcon x:Name="SortCreatedIcon" Kind="ArrowDown" Size="16" />
                                             </Button>
@@ -474,7 +474,7 @@
                                     <Thumb Grid.Column="5" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
                                     <ContentControl Grid.Column="6" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
-                                            <Button x:Name="SortPathButton" DockPanel.Dock="Right" Classes="sort" Tag="Path"
+                                            <Button x:Name="SortPathButton" DockPanel.Dock="Right" Classes="sort" Tag="Path" AutomationProperties.Name="{DynamicResource ShellDirectory}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
                                                 <LucideIcon x:Name="SortPathIcon" Kind="ArrowDown" Size="16" />
                                             </Button>
@@ -484,7 +484,7 @@
                                     <Thumb Grid.Column="6" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
                                     <ContentControl Grid.Column="7" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
-                                            <Button x:Name="SortStatusButton" DockPanel.Dock="Right" Classes="sort" Tag="Status"
+                                            <Button x:Name="SortStatusButton" DockPanel.Dock="Right" Classes="sort" Tag="Status" AutomationProperties.Name="{DynamicResource ShellActions}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
                                                 <LucideIcon x:Name="SortStatusIcon" Kind="ArrowDown" Size="16" />
                                             </Button>
@@ -531,7 +531,7 @@
                                     </Grid.ColumnDefinitions>
                                     <controls:SearchTextBox x:Name="ConfigSearch" PlaceholderText="{DynamicResource ShellSearchConfig}" TextChanged="OnConfigSearch" />
                                     <DockPanel Grid.Column="1" HorizontalAlignment="Left">
-                                        <Button x:Name="ConfigFolderButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
+                                        <Button x:Name="ConfigFolderButton" DockPanel.Dock="Right" Classes="noTooltip" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
                                         <TextBlock x:Name="ConfigPathText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <Button Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnReloadConfig"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
@@ -589,7 +589,7 @@
                                     <TextBlock Classes="settingsSectionTitle" Text="{DynamicResource ShellServer}" />
                                     <StackPanel Spacing="8">
                                         <DockPanel HorizontalAlignment="Stretch">
-                                            <Button x:Name="WorkspaceFolderButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
+                                            <Button x:Name="WorkspaceFolderButton" DockPanel.Dock="Right" Classes="noTooltip" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
                                             <TextBlock x:Name="WorkspacePathText" TextWrapping="Wrap" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <Button Content="{DynamicResource ShellChangeWorkspace}" HorizontalAlignment="Left" Click="OnWorkspaceBrowseClick" />
@@ -771,7 +771,7 @@
                         <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseTerminal"><LucideIcon Kind="X" Size="16" /></Button>
                     </Grid>
                     <DockPanel Grid.Row="1" HorizontalAlignment="Left">
-                        <Button DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenLogFolderClick"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
+                        <Button DockPanel.Dock="Right" Classes="noTooltip" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenLogFolderClick"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
                         <TextBlock x:Name="LogPathText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </DockPanel>
                     <controls:LogTextEditor x:Name="LogViewer" Grid.Row="2" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
@@ -794,7 +794,7 @@
                                 <SelectableTextBlock x:Name="ModDetailInfo" Grid.Column="1" TextWrapping="Wrap" />
                             </Grid>
                             <DockPanel HorizontalAlignment="Left">
-                                <Button x:Name="ModFolderButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
+                                <Button x:Name="ModFolderButton" DockPanel.Dock="Right" Classes="noTooltip" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
                                 <SelectableTextBlock x:Name="ModInstallPath" TextWrapping="Wrap" VerticalAlignment="Center" />
                             </DockPanel>
                             <Expander Header="modinfo.json"><SelectableTextBlock x:Name="ModManifest" TextWrapping="Wrap" FontFamily="{DynamicResource ConsoleFont}" /></Expander>
@@ -857,8 +857,12 @@
                         <LucideIcon x:Name="GlobalServerIcon" Kind="Play" Size="15" />
                     </Button>
                 </Grid>
-                <TextBlock x:Name="ResourceStatus" Grid.Column="1" Margin="12,0" VerticalAlignment="Center" FontSize="11"
-                           Text="RAM --  CPU --  Disk --" TextTrimming="CharacterEllipsis" />
+                <Grid Grid.Column="1" Margin="12,0" VerticalAlignment="Center" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                    <TextBlock x:Name="RamStatus" FontSize="11" Text="RAM --" />
+                    <TextBlock x:Name="CpuStatus" Grid.Column="1" FontSize="11" Text="CPU --" />
+                    <TextBlock x:Name="DiskStatus" Grid.Column="2" HorizontalAlignment="Left" FontSize="11"
+                               Text="Disk --" TextTrimming="CharacterEllipsis" />
+                </Grid>
                 <Button x:Name="UpdateVersionButton" Grid.Column="2" Margin="4,0,12,0"
                         Theme="{StaticResource FlatStatusActionButton}" Click="OnShowUpdate">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
