@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -16,6 +17,7 @@ namespace LauncherGo.Ui.Views;
 
 public partial class LogBrowserView : UserControl
 {
+    private const string TimeSortPath = "Entry.Timestamp";
     private readonly ILocalizationService _language = ServiceLocator.GetRequiredService<ILocalizationService>();
     private readonly ILogBrowserSession _session = ServiceLocator.GetRequiredService<ILogBrowserSession>();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -32,8 +34,19 @@ public partial class LogBrowserView : UserControl
     {
         _view = new DataGridCollectionView(_rows);
         InitializeComponent();
+        var headerTemplate = (IDataTemplate)Resources["LogSortHeader"]!;
+        foreach (var column in Table.Columns.OfType<DataGridTextColumn>())
+        {
+            column.HeaderTemplate = new FuncDataTemplate<object>((label, _) =>
+            {
+                var header = (ContentControl)headerTemplate.Build(label)!;
+                header.Tag = column;
+                header.Classes.Set("defaultSort", column.SortMemberPath == TimeSortPath);
+                return header;
+            });
+        }
         _view.Filter = Matches;
-        _view.SortDescriptions.Add(DataGridSortDescription.FromPath("Entry.Timestamp"));
+        _view.SortDescriptions.Add(DataGridSortDescription.FromPath(TimeSortPath));
         Table.ItemsSource = _view;
         _timer.Tick += async (_, _) => await ReadAsync();
         var menu = new MenuFlyout();
@@ -43,6 +56,15 @@ public partial class LogBrowserView : UserControl
     }
 
     private string L(string chinese, string english) => _language.Resolve(chinese, english);
+
+    private void OnSortColumn(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: DataGridColumn column })
+        {
+            column.Sort();
+            e.Handled = true;
+        }
+    }
 
     internal void ApplyLanguage()
     {

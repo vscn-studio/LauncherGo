@@ -237,7 +237,7 @@
             <Setter Property="Padding" Value="8,0" />
             <Setter Property="ClipToBounds" Value="True" />
         </Style>
-        <Style Selector="Border.instanceRow.first">
+        <Style Selector="Border.instanceRow.first, DataGridCell.first /template/ Border.instanceRow">
             <Setter Property="BorderThickness" Value="1,0,1,1" />
             <Setter Property="Padding" Value="0" />
         </Style>
@@ -253,7 +253,7 @@
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
         <Style Selector="Border.instanceRow:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
-        <Style Selector="Border.instanceRow.selected"><Setter Property="Background" Value="#232955D1" /></Style>
+        <Style Selector="Border.instanceRow.selected, DataGridRow:selected DataGridCell /template/ Border.instanceRow"><Setter Property="Background" Value="#232955D1" /></Style>
         <Style Selector="Grid#ProfilesTable > ContentControl.leading"><Setter Property="BorderThickness" Value="1" /></Style>
         <Style Selector="Grid#ProfilesTable > Border.instanceRow.leading"><Setter Property="BorderThickness" Value="1,0,1,1" /></Style>
         <Style Selector="Run.modUpdate"><Setter Property="Foreground" Value="{DynamicResource SemiColorSuccess}" /><Setter Property="FontWeight" Value="Bold" /></Style>
