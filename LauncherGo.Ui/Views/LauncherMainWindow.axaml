@@ -205,6 +205,45 @@
                 </ControlTemplate>
             </Setter>
         </ControlTheme>
+        <ControlTheme x:Key="DrawerSplitter" TargetType="GridSplitter">
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="ResizeDirection" Value="Columns" />
+            <Setter Property="ResizeBehavior" Value="PreviousAndCurrent" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="ShowsPreview" Value="False" />
+            <Setter Property="Cursor" Value="SizeWestEast" />
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border Name="ResizeLine" Width="2" HorizontalAlignment="Left" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#ResizeLine, ^:pressed /template/ Border#ResizeLine, ^:focus-visible /template/ Border#ResizeLine">
+                <Setter Property="Background" Value="{DynamicResource SemiColorPrimary}" />
+            </Style>
+        </ControlTheme>
+        <ControlTheme x:Key="{x:Type controls:RightDrawer}" TargetType="controls:RightDrawer">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid x:Name="DrawerLayout">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="{Binding #DrawerLayout.((controls:RightDrawer)TemplatedParent).DrawerWidth, Mode=TwoWay}"
+                                              MinWidth="320" MaxWidth="{Binding #DrawerLayout.Bounds.Width}" />
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Content="{TemplateBinding Content}"
+                                          Padding="22,18" Background="{DynamicResource UpdateOverlayBrush}"
+                                          BorderBrush="#30808080" BorderThickness="1,0,0,0"
+                                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                        <GridSplitter Grid.Column="1" Theme="{StaticResource DrawerSplitter}"
+                                      AutomationProperties.Name="{DynamicResource ShellResizeDrawer}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
             </ResourceDictionary>
     </Window.Resources>
     <Window.Styles>
@@ -295,11 +334,6 @@
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
-        <Style Selector="Border.instanceDrawer">
-            <Setter Property="Width" Value="560" /><Setter Property="HorizontalAlignment" Value="Right" /><Setter Property="Padding" Value="22,18" />
-            <Setter Property="Background" Value="{DynamicResource UpdateOverlayBrush}" /><Setter Property="BorderBrush" Value="#30808080" />
-            <Setter Property="BorderThickness" Value="1,0,0,0" /><Setter Property="ZIndex" Value="2" />
-        </Style>
     </Window.Styles>
     <Grid RowDefinitions="64,*,32">
         <Border Grid.Row="0" Padding="20,0,10,0" Background="#2955d1">
@@ -706,9 +740,13 @@
                     </ScrollViewer>
                 </Grid>
             </Border>
-            <Border x:Name="InstanceCreateOverlay" Grid.ColumnSpan="2" Width="500" HorizontalAlignment="Right" Padding="22,18"
-                    IsVisible="False" Background="{DynamicResource UpdateOverlayBrush}" BorderBrush="#30808080"
-                    BorderThickness="1,0,0,0" ZIndex="2">
+        </Grid>
+        <Grid Grid.Row="1" ZIndex="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" MinWidth="{Binding #Sidebar.Width}" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <controls:RightDrawer x:Name="InstanceCreateOverlay" Grid.Column="1" DrawerWidth="500" IsVisible="False">
                 <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="heading" FontSize="18" Text="{DynamicResource ShellCreateInstance}" />
@@ -739,8 +777,8 @@
                         <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
                     </Border>
                 </Grid>
-            </Border>
-            <Border x:Name="TerminalOverlay" Classes="instanceDrawer" IsVisible="False" Grid.ColumnSpan="2">
+            </controls:RightDrawer>
+            <controls:RightDrawer x:Name="TerminalOverlay" Grid.Column="1" IsVisible="False">
                 <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{DynamicResource ShellTerminal}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -756,8 +794,8 @@
                         <TextBox Grid.Column="1" x:Name="CommandInput" PlaceholderText="{DynamicResource ShellServerCommand}" KeyDown="OnCommandKeyDown" />
                     </Grid>
                 </Grid>
-            </Border>
-            <Border x:Name="ModDetailOverlay" Classes="instanceDrawer" Width="650" IsVisible="False" Grid.ColumnSpan="2">
+            </controls:RightDrawer>
+            <controls:RightDrawer x:Name="ModDetailOverlay" Grid.Column="1" DrawerWidth="650" IsVisible="False">
                 <Grid RowDefinitions="Auto,*" RowSpacing="12">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock x:Name="ModDetailTitle" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -782,10 +820,8 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-            </Border>
-            <Border x:Name="UpdateOverlay" Grid.ColumnSpan="2" Width="560" HorizontalAlignment="Right" Padding="22,18"
-                    IsVisible="False" Background="{DynamicResource UpdateOverlayBrush}" BorderBrush="#30808080"
-                    BorderThickness="1,0,0,0" ZIndex="2">
+            </controls:RightDrawer>
+            <controls:RightDrawer x:Name="UpdateOverlay" Grid.Column="1" IsVisible="False">
                 <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Spacing="4"><TextBlock x:Name="UpdateTitle" Classes="heading" Text="软件更新" />
@@ -807,7 +843,7 @@
                         <Button x:Name="InstallUpdateButton" Grid.Column="1" Content="安装并重启" Click="OnInstallUpdate" />
                     </Grid>
                 </Grid>
-            </Border>
+            </controls:RightDrawer>
         </Grid>
         <Border x:Name="ToastCard" Grid.Row="1" Width="380" Margin="16" Padding="16,14" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 IsVisible="False" ZIndex="20" CornerRadius="8" Background="{DynamicResource ToastSurface}" BorderBrush="{DynamicResource ToastBorder}" BorderThickness="1" BoxShadow="0 4 16 0 #28000000">
