@@ -334,8 +334,8 @@
                     </StackPanel>
                 </Border>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="0">
-                    <Button Theme="{StaticResource CaptionButton}" Classes="captionTool" Margin="0,0,6,0" AutomationProperties.Name="{DynamicResource ShellTroubleshooting}" Click="OnTroubleshootClick"><LucideIcon Kind="Wrench" Size="17" Foreground="White" /></Button>
-                    <Button x:Name="NotificationsButton" Theme="{StaticResource CaptionButton}" Classes="captionTool" Margin="0,0,6,0" AutomationProperties.Name="{DynamicResource ShellNotifications}" Click="OnNotificationsClick">
+                    <Button Theme="{StaticResource CaptionButton}" Classes="captionTool noTooltip" Margin="0,0,6,0" AutomationProperties.Name="{DynamicResource ShellTroubleshooting}" Click="OnTroubleshootClick"><LucideIcon Kind="Wrench" Size="17" Foreground="White" /></Button>
+                    <Button x:Name="NotificationsButton" Theme="{StaticResource CaptionButton}" Classes="captionTool noTooltip" Margin="0,0,6,0" AutomationProperties.Name="{DynamicResource ShellNotifications}" Click="OnNotificationsClick">
                         <Grid Width="32" Height="32">
                             <LucideIcon Kind="Bell" Size="17" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Border x:Name="UnreadBadge" IsVisible="False" IsHitTestVisible="False" Width="16" Height="16"
@@ -346,17 +346,17 @@
                             </Border>
                         </Grid>
                     </Button>
-                    <Button Theme="{StaticResource CaptionButton}" Classes="captionTool" Margin="0,0,6,0" AutomationProperties.Name="{DynamicResource ShellSettings}" Click="OnSettingsClick"><LucideIcon Kind="Settings" Size="17" Foreground="White" /></Button>
-                    <Button Theme="{StaticResource CaptionButton}" Margin="8,0,0,0" AutomationProperties.Name="{DynamicResource ShellMinimize}" Click="OnMinimizeClick">
+                    <Button Theme="{StaticResource CaptionButton}" Classes="captionTool noTooltip" Margin="0,0,6,0" AutomationProperties.Name="{DynamicResource ShellSettings}" Click="OnSettingsClick"><LucideIcon Kind="Settings" Size="17" Foreground="White" /></Button>
+                    <Button Theme="{StaticResource CaptionButton}" Classes="noTooltip" Margin="8,0,0,0" AutomationProperties.Name="{DynamicResource ShellMinimize}" Click="OnMinimizeClick">
                         <LucideIcon Kind="Minus" Size="16" StrokeWidth="1.8" Foreground="White" />
                     </Button>
-                    <Button Theme="{StaticResource CaptionButton}" AutomationProperties.Name="{DynamicResource ShellMaximizeOrRestore}" Click="OnMaximizeRestoreClick">
+                    <Button Theme="{StaticResource CaptionButton}" Classes="noTooltip" AutomationProperties.Name="{DynamicResource ShellMaximizeOrRestore}" Click="OnMaximizeRestoreClick">
                         <Grid Width="16" Height="16">
                             <LucideIcon x:Name="MaximizeIcon" Kind="Square" Size="16" StrokeWidth="1.8" Foreground="White" />
                             <LucideIcon x:Name="RestoreIcon" Kind="Copy" Size="16" StrokeWidth="1.8" Foreground="White" IsVisible="False" />
                         </Grid>
                     </Button>
-                    <Button Theme="{StaticResource CaptionButton}" Classes="close" AutomationProperties.Name="{DynamicResource ShellClose}" Click="OnCloseTitleBarClick">
+                    <Button Theme="{StaticResource CaptionButton}" Classes="close noTooltip" AutomationProperties.Name="{DynamicResource ShellClose}" Click="OnCloseTitleBarClick">
                         <LucideIcon Kind="X" Size="16" StrokeWidth="1.8" Foreground="White" />
                     </Button>
                 </StackPanel>

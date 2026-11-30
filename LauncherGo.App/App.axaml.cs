@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using AvaloniaEdit;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Abstractions.Services.I18n;
+using LauncherGo.Ui.Controls;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Ui;
 using LauncherGo.Ui.Views;
@@ -39,6 +40,7 @@ public partial class App : Application
     {
         DataContext = this;
         AvaloniaXamlLoader.Load(this);
+        ButtonToolTips.Initialize();
         TemplatedControl.TemplateAppliedEvent.AddClassHandler<ComboBox>((_, e) =>
         {
             // Semi binds the popup's minimum width locally, overriding the content-sized dropdown style.

@@ -21,6 +21,32 @@
                     <SolidColorBrush x:Key="ComboBoxPopupBorderBrush">#45484F</SolidColorBrush>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+            <SolidColorBrush x:Key="LauncherToolTipSurface" Color="#D9363940" />
+            <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip">
+                <Setter Property="Background" Value="{StaticResource LauncherToolTipSurface}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="Padding" Value="8,5" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Opacity" Value="0" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid RowDefinitions="Auto,6">
+                            <Border Grid.Row="0" Background="{TemplateBinding Background}"
+                                    CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  MaxWidth="280" TextBlock.Foreground="{TemplateBinding Foreground}"
+                                                  TextBlock.FontSize="{TemplateBinding FontSize}" TextBlock.TextWrapping="Wrap" />
+                            </Border>
+                            <Path Grid.Row="1" Data="M 0,0 L 12,0 L 6,6 Z"
+                                  Fill="{TemplateBinding Background}" HorizontalAlignment="Center" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:open"><Setter Property="Opacity" Value="1" /></Style>
+            </ControlTheme>
             <FontFamily x:Key="LauncherUiFont">avares://LauncherGo.Ui/Assets/Fonts#Inter, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN</FontFamily>
             <SolidColorBrush x:Key="TextBoxDefaultBackground">Transparent</SolidColorBrush>
             <SolidColorBrush x:Key="TextBoxPointeroverBackground">Transparent</SolidColorBrush>
@@ -120,9 +146,11 @@
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxFocusBorderBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
+        <Style Selector="Button:not(.noTooltip)">
+            <Setter Property="ToolTip.ServiceEnabled" Value="True" />
+        </Style>
         <Style Selector=":is(Window)">
             <Setter Property="FontFamily" Value="{StaticResource LauncherUiFont}" />
-            <Setter Property="ToolTip.ServiceEnabled" Value="False" />
         </Style>
         <Style Selector=":is(Button), TabItem">
             <Setter Property="FontFamily" Value="{StaticResource LauncherUiFont}" />

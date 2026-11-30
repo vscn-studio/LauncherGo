@@ -992,7 +992,9 @@ public partial class LauncherMainWindow
             ? Lucide.Avalonia.LucideIconKind.Square
             : Lucide.Avalonia.LucideIconKind.Play;
         AutomationProperties.SetName(GlobalServerToggle,
-            running > 0 || starting > 0 || restarting > 0 ? "停止所有服务器" : "启动所有服务器");
+            _localization.Resolve(
+                running > 0 || starting > 0 || restarting > 0 ? "停止所有服务器" : "启动所有服务器",
+                running > 0 || starting > 0 || restarting > 0 ? "Stop all servers" : "Start all servers"));
 
         var workspace = _preferencesService.Load().WorkspaceRoot;
         var driveRoot = Path.GetPathRoot(Path.GetFullPath(workspace));
