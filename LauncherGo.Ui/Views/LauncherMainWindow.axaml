@@ -314,11 +314,7 @@
                                             <MenuItem Header="{DynamicResource ShellActions}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
                                         </MenuFlyout>
                                     </Button.Flyout>
-                                    <Grid Width="32" Height="32">
-                                        <LucideIcon Kind="Columns3" Size="14" HorizontalAlignment="Left" Margin="2,0,0,0" />
-                                        <LucideIcon x:Name="ProfileColumnsChevronRight" Kind="ChevronRight" Size="10" HorizontalAlignment="Right" Margin="0,0,1,0" />
-                                        <LucideIcon x:Name="ProfileColumnsChevronDown" Kind="ChevronDown" Size="10" HorizontalAlignment="Right" Margin="0,0,1,0" IsVisible="False" />
-                                    </Grid>
+                                    <LucideIcon Kind="Columns3" Size="16" />
                                 </Button>
                                 <Border Grid.Column="4" CornerRadius="4" BoxShadow="0 2 6 0 #402955D1">
                                     <Button Classes="primary" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
@@ -423,11 +419,7 @@
                                                 <MenuItem Header="{DynamicResource ShellImportModFolder}" Click="OnImportModFolders" />
                                             </MenuFlyout>
                                         </Button.Flyout>
-                                        <Grid Width="32" Height="32">
-                                            <LucideIcon Kind="Import" Size="14" HorizontalAlignment="Left" Margin="2,0,0,0" />
-                                            <LucideIcon x:Name="ImportModsChevronRight" Kind="ChevronRight" Size="10" HorizontalAlignment="Right" Margin="0,0,1,0" />
-                                            <LucideIcon x:Name="ImportModsChevronDown" Kind="ChevronDown" Size="10" HorizontalAlignment="Right" Margin="0,0,1,0" IsVisible="False" />
-                                        </Grid>
+                                        <LucideIcon Kind="Import" Size="16" />
                                     </Button>
                                     <Button Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellCheckVersions}" Click="OnCheckModVersions"><LucideIcon Kind="ListChecks" Size="16" /></Button>
                                     <Button Grid.Column="3" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnRefreshMods"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
