@@ -544,15 +544,73 @@ public partial class LauncherMainWindow
     private void OnSettingsClick(object? sender, RoutedEventArgs e) => OpenUtility(true);
     private void OnTroubleshootClick(object? sender, RoutedEventArgs e) => OpenUtility(false);
 
+    private void OnSettingsCategoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.IsVisible)
+            SelectSettingsCategory(button);
+    }
+
+    private void OnSettingsSearch(object? sender, TextChangedEventArgs e) => FilterSettingsCategories();
+
+    private void FilterSettingsCategories()
+    {
+        var query = SettingsSearch.Text?.Trim() ?? string.Empty;
+        var categories = SettingsCategoryItems.Children.OfType<Button>().ToArray();
+        foreach (var category in categories)
+        {
+            var terms = (category.Tag as string)?.Split('|') ?? [];
+            category.IsVisible = query.Length == 0 || terms.Any(term => term.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var selected = categories.FirstOrDefault(category => category.IsVisible && category.Classes.Contains("active"))
+            ?? categories.FirstOrDefault(category => category.IsVisible);
+        SettingsNavigationEmpty.IsVisible = selected == null;
+        if (selected == null)
+        {
+            ServerSettingsContent.IsVisible = false;
+            AppearanceSettingsContent.IsVisible = false;
+            NetworkSettingsContent.IsVisible = false;
+            AboutSettingsContent.IsVisible = false;
+            SettingsContentEmpty.IsVisible = true;
+            return;
+        }
+
+        SelectSettingsCategory(selected);
+    }
+
+    private void SelectSettingsCategory(Button selected)
+    {
+        var category = (selected.Tag as string)?.Split('|').FirstOrDefault();
+        ServerSettingsContent.IsVisible = category == "server";
+        AppearanceSettingsContent.IsVisible = category == "appearance";
+        NetworkSettingsContent.IsVisible = category == "network";
+        AboutSettingsContent.IsVisible = category == "about";
+        SettingsContentEmpty.IsVisible = false;
+        foreach (var button in SettingsCategoryItems.Children.OfType<Button>())
+            button.Classes.Set("active", ReferenceEquals(button, selected));
+    }
+
+    private void RefreshSettingsSearchText()
+    {
+        SettingsSearch.PlaceholderText = L("搜索设置", "Search settings");
+        SettingsNavigationEmpty.Text = L("没有匹配的分类", "No matching categories");
+        SettingsContentEmpty.Text = L("没有匹配的设置", "No matching settings");
+    }
+
     private void OpenUtility(bool settings)
     {
         CloseInstanceDrawers();
-        if (settings && !SettingsTabs.IsEffectivelyVisible) LoadSettings();
+        if (settings && !SettingsLayout.IsEffectivelyVisible) LoadSettings();
         Workspace.IsVisible = false;
         NotificationPanel.IsVisible = false;
         UtilityPage.IsVisible = true;
-        SettingsTabs.IsVisible = settings;
+        SettingsLayout.IsVisible = settings;
         TroubleshootPage.IsVisible = !settings;
+        if (settings)
+        {
+            RefreshSettingsSearchText();
+            FilterSettingsCategories();
+        }
         UtilityTitle.Text = (string?)Resources[settings ? "ShellSettings" : "ShellTroubleshooting"];
         UpdateStatus();
     }

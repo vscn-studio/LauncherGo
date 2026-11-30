@@ -145,7 +145,8 @@ public partial class LauncherMainWindow
                 BuildConfigForm(page, form.Data);
             }
         }
-        UtilityTitle.Text = SettingsTabs.IsVisible ? (string?)Resources["ShellSettings"] : (string?)Resources["ShellTroubleshooting"];
+        RefreshSettingsSearchText();
+        UtilityTitle.Text = SettingsLayout.IsVisible ? (string?)Resources["ShellSettings"] : (string?)Resources["ShellTroubleshooting"];
         UpdateStatus();
     }
 }
