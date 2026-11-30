@@ -597,6 +597,94 @@ public partial class LauncherMainWindow
         SettingsContentEmpty.Text = L("没有匹配的设置", "No matching settings");
     }
 
+    private void ShowSettingsCategory(string categoryId)
+    {
+        SettingsSearch.Clear();
+        var button = SettingsCategoryItems.Children.OfType<Button>()
+            .FirstOrDefault(item => string.Equals((item.Tag as string)?.Split('|').FirstOrDefault(), categoryId, StringComparison.Ordinal));
+        if (button != null)
+            SelectSettingsCategory(button);
+    }
+
+    private void OnCancelSettings(object? sender, RoutedEventArgs e)
+    {
+        LoadSettings();
+        UpdateMessage.Text = string.Empty;
+        OnCloseUtility(sender, e);
+    }
+
+    private void OnApplySettings(object? sender, RoutedEventArgs e)
+    {
+        if (!Uri.TryCreate(CatalogUrl.Text?.Trim(), UriKind.Absolute, out var catalogUrl) ||
+            catalogUrl.Scheme is not ("http" or "https"))
+        {
+            ShowSettingsCategory("network");
+            UpdateMessage.Text = L("请输入有效的 HTTP 或 HTTPS 目录地址。", "Enter a valid HTTP or HTTPS catalog URL.");
+            CatalogUrl.Focus();
+            return;
+        }
+
+        try
+        {
+            var prefs = _preferencesService.Load();
+            if (OperatingSystem.IsWindows())
+            {
+                var startup = WindowsStartup.IsChecked == true;
+                if (prefs.StartWithWindows != startup)
+                {
+                    using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")
+                        ?? throw new InvalidOperationException(L("无法打开 Windows 启动项。", "Could not open Windows startup settings."));
+                    if (startup)
+                    {
+                        var exe = Environment.ProcessPath ?? throw new InvalidOperationException(L("找不到启动器路径。", "Launcher path not found."));
+                        var command = $"\"{exe}\"";
+                        if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+                            command += $" \"{Path.GetFullPath(Environment.GetCommandLineArgs()[0])}\"";
+                        key.SetValue("LauncherGo", command);
+                    }
+                    else
+                    {
+                        key.DeleteValue("LauncherGo", throwOnMissingValue: false);
+                    }
+                    prefs.StartWithWindows = startup;
+                }
+            }
+
+            prefs.CloseToTrayOnExit = CloseToTrayCheckBox.IsChecked == true;
+            prefs.StartHiddenOnLaunch = StartHidden.IsChecked == true;
+            prefs.AutoRestartServerAfterCrash = AutoRestart.IsChecked == true;
+            prefs.AutoStartServerOnLaunch = AutoLaunch.IsChecked == true;
+            prefs.AutoStartServerProfileIds = StartupProfiles.SelectedItems!.OfType<InstanceProfile>().Select(p => p.Id).ToList();
+            prefs.AutoStartServerProfileId = prefs.AutoStartServerProfileIds.FirstOrDefault() ?? string.Empty;
+            prefs.QuickCommands = (QuickCommands.Text ?? string.Empty)
+                .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+            prefs.SaveCompression.Enabled = CompressSaves.IsChecked == true;
+            prefs.SaveCompression.CompressionLevel = (int)(CompressionLevel.Value ?? 3);
+            prefs.SaveCompression.CompressionPath = CompressionPath.Text?.Trim() ?? string.Empty;
+            prefs.SaveCompression.UpdateMode = (SaveCompressionUpdateMode)Math.Max(0, CompressionMode.SelectedIndex);
+            prefs.SaveCompression.DeleteSourceFiles = DeleteCompressedSource.IsChecked == true;
+            prefs.ConsoleLogFilters = ConsoleLogFilterRuleRules.NormalizeMany(_filterDrafts);
+            prefs.ServerDownloadCatalogUrl = catalogUrl.AbsoluteUri;
+            if (ProxyChoice.SelectedItem is GitHubProxyKind proxy)
+                prefs.GitHubProxy = proxy;
+            prefs.AutoCheckUpdates = AutoCheck.IsChecked == true;
+            prefs.EnableChunkedDownloads = Chunked.IsChecked == true;
+            prefs.DownloadChunkCount = (int)(ChunkCount.Value ?? 4);
+            prefs.DownloadThreadCount = (int)(ThreadCount.Value ?? 4);
+
+            _preferencesService.Save(prefs);
+            _logFilters = prefs.ConsoleLogFilters;
+            QuickCommandList.ItemsSource = prefs.QuickCommands;
+            UpdateMessage.Text = L("设置已应用", "Settings applied");
+            Report(L("设置", "Settings"), UpdateMessage.Text);
+        }
+        catch (Exception ex)
+        {
+            UpdateMessage.Text = L("应用设置失败", "Could not apply settings") + Environment.NewLine + ex.Message;
+            Report(L("设置应用失败", "Settings apply failed"), ex.Message);
+        }
+    }
+
     private void OpenUtility(bool settings)
     {
         CloseInstanceDrawers();
@@ -710,6 +798,7 @@ public partial class LauncherMainWindow
     {
         var prefs = _preferencesService.Load();
         WindowsStartup.IsVisible = OperatingSystem.IsWindows();
+        CloseToTrayCheckBox.IsChecked = prefs.CloseToTrayOnExit;
         WindowsStartup.IsChecked = prefs.StartWithWindows;
         StartHidden.IsChecked = prefs.StartHiddenOnLaunch;
         AutoLaunch.IsChecked = prefs.AutoStartServerOnLaunch;
@@ -749,42 +838,6 @@ public partial class LauncherMainWindow
         CommandInput.Text = command;
         QuickCommandList.SelectedIndex = -1;
         CommandInput.Focus();
-    }
-
-    private void OnSaveServerSettings(object? sender, RoutedEventArgs e)
-    {
-        var prefs = _preferencesService.Load();
-        var startup = WindowsStartup.IsChecked == true;
-        if (OperatingSystem.IsWindows() && prefs.StartWithWindows != startup)
-        {
-            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-            if (startup)
-            {
-                var exe = Environment.ProcessPath ?? throw new InvalidOperationException("找不到启动器路径。");
-                var command = $"\"{exe}\"";
-                if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-                    command += $" \"{Path.GetFullPath(Environment.GetCommandLineArgs()[0])}\"";
-                key.SetValue("LauncherGo", command);
-            }
-            else key.DeleteValue("LauncherGo", throwOnMissingValue: false);
-            prefs.StartWithWindows = startup;
-        }
-        prefs.StartHiddenOnLaunch = StartHidden.IsChecked == true;
-        prefs.AutoRestartServerAfterCrash = AutoRestart.IsChecked == true;
-        prefs.AutoStartServerOnLaunch = AutoLaunch.IsChecked == true;
-        prefs.AutoStartServerProfileIds = StartupProfiles.SelectedItems!.OfType<InstanceProfile>().Select(p => p.Id).ToList();
-        prefs.AutoStartServerProfileId = prefs.AutoStartServerProfileIds.FirstOrDefault() ?? "";
-        prefs.QuickCommands = (QuickCommands.Text ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
-        prefs.SaveCompression.Enabled = CompressSaves.IsChecked == true;
-        prefs.SaveCompression.CompressionLevel = (int)(CompressionLevel.Value ?? 3);
-        prefs.SaveCompression.CompressionPath = CompressionPath.Text?.Trim() ?? "";
-        prefs.SaveCompression.UpdateMode = (SaveCompressionUpdateMode)CompressionMode.SelectedIndex;
-        prefs.SaveCompression.DeleteSourceFiles = DeleteCompressedSource.IsChecked == true;
-        prefs.ConsoleLogFilters = ConsoleLogFilterRuleRules.NormalizeMany(_filterDrafts);
-        _preferencesService.Save(prefs);
-        _logFilters = prefs.ConsoleLogFilters;
-        QuickCommandList.ItemsSource = prefs.QuickCommands;
-        Report("设置", "服务器设置已保存");
     }
 
     private void OnAddFilter(object? sender, RoutedEventArgs e)
@@ -1138,25 +1191,6 @@ public partial class LauncherMainWindow
 
     private async void OnCompressBackups(object? sender, RoutedEventArgs e) =>
         await RunAction("压缩已有备份", async () => Report("存档", $"已压缩 {await Task.Run(() => _saves.CompressExistingBackupsAsync())} 个备份"));
-
-    private void OnSaveNetwork(object? sender, RoutedEventArgs e)
-    {
-        if (!Uri.TryCreate(CatalogUrl.Text?.Trim(), UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
-        {
-            UpdateMessage.Text = "请输入有效的 HTTP 或 HTTPS 目录地址。";
-            return;
-        }
-        var prefs = _preferencesService.Load();
-        prefs.ServerDownloadCatalogUrl = url.AbsoluteUri;
-        prefs.GitHubProxy = (GitHubProxyKind)ProxyChoice.SelectedItem!;
-        prefs.AutoCheckUpdates = AutoCheck.IsChecked == true;
-        prefs.EnableChunkedDownloads = Chunked.IsChecked == true;
-        prefs.DownloadChunkCount = (int)(ChunkCount.Value ?? 4);
-        prefs.DownloadThreadCount = (int)(ThreadCount.Value ?? 4);
-        _preferencesService.Save(prefs);
-        UpdateMessage.Text = "网络设置已保存";
-        Report("设置", UpdateMessage.Text);
-    }
 
     private async void OnCheckUpdates(object? sender, RoutedEventArgs e) => await CheckUpdatesAsync(true);
     private Task CheckUpdatesAsync(bool prerelease) => RunAction("检查软件更新", async () => {

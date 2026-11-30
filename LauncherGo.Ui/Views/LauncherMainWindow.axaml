@@ -520,8 +520,8 @@
                 </Grid>
                 <Grid x:Name="UtilityPage" IsVisible="False" Margin="24,18" RowDefinitions="Auto,*" RowSpacing="18">
                     <Grid ColumnDefinitions="*,Auto"><TextBlock x:Name="UtilityTitle" Classes="heading" /><Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseUtility"><LucideIcon Kind="X" Size="16" /></Button></Grid>
-                    <Grid x:Name="SettingsLayout" Grid.Row="1" ColumnDefinitions="236,*" IsVisible="False">
-                        <Border Grid.Column="0" Padding="12">
+                    <Grid x:Name="SettingsLayout" Grid.Row="1" ColumnDefinitions="236,*" RowDefinitions="*,48" IsVisible="False">
+                        <Border Grid.Row="0" Grid.Column="0" Padding="12">
                             <Grid RowDefinitions="Auto,*">
                                 <Grid>
                                     <TextBox x:Name="SettingsSearch" Padding="34,0,8,0" TextChanged="OnSettingsSearch" />
@@ -546,7 +546,7 @@
                                 </Grid>
                             </Grid>
                         </Border>
-                        <Grid x:Name="SettingsContentGrid" Grid.Column="1" Margin="24,4,0,0">
+                        <Grid x:Name="SettingsContentGrid" Grid.Row="0" Grid.Column="1" Margin="24,4,0,0">
                             <ScrollViewer x:Name="ServerSettingsContent" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                                 <StackPanel Spacing="18" Margin="4,4,16,16" MaxWidth="1000" HorizontalAlignment="Stretch">
                                     <TextBlock Classes="settingsSectionTitle" Text="{DynamicResource ShellServer}" />
@@ -558,7 +558,7 @@
                                         <Button Content="{DynamicResource ShellChangeWorkspace}" HorizontalAlignment="Left" Click="OnWorkspaceBrowseClick" />
                                     </StackPanel>
                                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="8">
-                                        <CheckBox x:Name="CloseToTrayCheckBox" Content="{DynamicResource ShellMinimizeToTrayOnClose}" IsCheckedChanged="OnCloseToTrayChanged" />
+                                        <CheckBox x:Name="CloseToTrayCheckBox" Content="{DynamicResource ShellMinimizeToTrayOnClose}" />
                                         <CheckBox x:Name="WindowsStartup" Grid.Column="1" Content="{DynamicResource ShellStartWithWindows}" />
                                         <CheckBox x:Name="StartHidden" Grid.Row="1" Content="{DynamicResource ShellStartInTray}" />
                                         <CheckBox x:Name="AutoRestart" Grid.Row="1" Grid.Column="1" Content="{DynamicResource ShellRestartServerAfterACrash}" />
@@ -590,7 +590,6 @@
                                             <TextBox x:Name="FilterPattern" Width="180" PlaceholderText="{DynamicResource ShellPattern}" /><Button Content="{DynamicResource ShellAddRule}" Click="OnAddFilter" /><Button Content="{DynamicResource ShellRemoveRule}" Click="OnRemoveFilter" /></WrapPanel>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button Content="{DynamicResource ShellSaveServerSettings}" Click="OnSaveServerSettings" />
                                         <Button Content="{DynamicResource ShellCompressExistingBackups}" Click="OnCompressBackups" />
                                     </StackPanel>
                                 </StackPanel>
@@ -626,7 +625,6 @@
                                         <StackPanel Grid.Row="2" Spacing="6"><TextBlock Text="{DynamicResource ShellSegmentCount}" /><NumericUpDown x:Name="ChunkCount" Minimum="1" Maximum="32" /></StackPanel>
                                         <StackPanel Grid.Row="2" Grid.Column="1" Spacing="6"><TextBlock Text="{DynamicResource ShellDownloadThreads}" /><NumericUpDown x:Name="ThreadCount" Minimum="1" Maximum="32" /></StackPanel>
                                         <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
-                                            <Button Content="{DynamicResource ShellSaveNetworkSettings}" Click="OnSaveNetwork" />
                                             <Button Content="{DynamicResource ShellCheckForUpdatesIncludingPrereleases}" Click="OnCheckUpdates" />
                                         </StackPanel>
                                         <TextBlock x:Name="UpdateMessage" Grid.Row="4" Grid.ColumnSpan="2" TextWrapping="Wrap" />
@@ -644,6 +642,13 @@
                             </ScrollViewer>
                             <TextBlock x:Name="SettingsContentEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" />
                         </Grid>
+                        <Border Grid.Row="1" Grid.ColumnSpan="2" Padding="16,0" Background="{DynamicResource UpdateOverlayBrush}"
+                                BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="0,1,0,0">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <Button Grid.Column="1" MinWidth="92" Height="32" VerticalAlignment="Center" Content="{DynamicResource ShellCancel}" Click="OnCancelSettings" />
+                                <Button Grid.Column="2" MinWidth="92" VerticalAlignment="Center" Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellApply}" Click="OnApplySettings" />
+                            </Grid>
+                        </Border>
                     </Grid>
                     <StackPanel x:Name="TroubleshootPage" Grid.Row="1" HorizontalAlignment="Left" Spacing="12">
                         <TextBlock x:Name="TroubleTarget" /><Button x:Name="RestartServer" Content="{DynamicResource ShellRestartServer}" Click="OnRestartServer" />

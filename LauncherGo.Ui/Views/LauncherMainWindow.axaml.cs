@@ -373,15 +373,6 @@ public partial class LauncherMainWindow : Window
         }
     }
 
-    private void OnCloseToTrayChanged(object? sender, RoutedEventArgs e)
-    {
-        if (_savingPreferences)
-            return;
-        var preferences = _preferencesService.Load();
-        preferences.CloseToTrayOnExit = CloseToTrayCheckBox.IsChecked == true;
-        _preferencesService.Save(preferences);
-    }
-
     private async void OnWorkspaceBrowseClick(object? sender, RoutedEventArgs e)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions

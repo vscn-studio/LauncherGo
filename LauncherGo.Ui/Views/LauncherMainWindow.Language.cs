@@ -24,6 +24,8 @@ public partial class LauncherMainWindow
         Resources["ShellTroubleshooting"] = _localization.Resolve("故障排查", "Troubleshooting");
         Resources["ShellNotifications"] = _localization.Resolve("通知", "Notifications");
         Resources["ShellSettings"] = _localization.Resolve("设置", "Settings");
+        Resources["ShellCancel"] = _localization.Resolve("取消", "Cancel");
+        Resources["ShellApply"] = _localization.Resolve("应用", "Apply");
         Resources["ShellMinimize"] = _localization.Resolve("最小化", "Minimize");
         Resources["ShellMaximizeOrRestore"] = _localization.Resolve("最大化或还原", "Maximize or restore");
         Resources["ShellClose"] = _localization.Resolve("关闭", "Close");
