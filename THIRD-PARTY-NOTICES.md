@@ -28,6 +28,7 @@ LauncherGo.slnx package --include-transitive` and local `.nuspec` metadata.
 | Component | Version | License metadata found | Source / license |
 | --- | --- | --- | --- |
 | Avalonia | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Controls.DataGrid | 12.0.0 | MIT | https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid |
 | Avalonia.Desktop | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
 | Avalonia.FreeDesktop | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
 | Avalonia.FreeDesktop.AtSpi | 12.2.0 | MIT | https://github.com/AvaloniaUI/Avalonia |
@@ -53,6 +54,7 @@ LauncherGo.slnx package --include-transitive` and local `.nuspec` metadata.
 | System.ServiceModel.Primitives | 10.0.652802 | MIT | https://github.com/dotnet/wcf |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | https://github.com/tmds/Tmds.DBus |
 | Semi.Avalonia | 12.1.0.2 | MIT | https://github.com/irihitech/Semi.Avalonia |
+| Semi.Avalonia.DataGrid | 12.0.0 | MIT | https://github.com/irihitech/Semi.Avalonia |
 | Lucide.Avalonia | 0.2.32 | MIT; embedded Lucide icon paths are ISC with Feather-derived MIT icons | https://github.com/dme-compunet/Lucide.Avalonia |
 | Serilog, Serilog.Enrichers.Thread, Serilog.Extensions.Logging, Serilog.Sinks.File | 4.0.0-10.0.0 | Apache-2.0 | https://github.com/serilog |
 | protobuf-net and protobuf-net.Core | 3.2.56 | Apache-2.0 | https://github.com/protobuf-net/protobuf-net |

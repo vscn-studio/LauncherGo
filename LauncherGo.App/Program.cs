@@ -21,7 +21,7 @@ namespace LauncherGo.App;
 internal static class Program
 {
     private const string LogOutputTemplate =
-        "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff} {Level:u3}] [{ThreadName}-{ThreadId}] [{SourceContext}] {Message:lj}{NewLine}{Exception}";
+        "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff} {Level:u3}] [{ThreadName}-{ThreadId}] [{SourceContext}] [EventId={EventId:j}] {Message:lj}{NewLine}{Exception}";
 
     [STAThread]
     public static void Main(string[] args)

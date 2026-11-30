@@ -84,7 +84,7 @@ public partial class LauncherMainWindow
         AutomationProperties.SetName(ToggleSidebar, (string?)Resources[_sidebarCollapsed ? "ShellExpandSidebar" : "ShellCollapseSidebar"]);
     }
 
-    private async void OnNavigate(object? sender, RoutedEventArgs e)
+    private void OnNavigate(object? sender, RoutedEventArgs e)
     {
         CloseInstanceDrawers();
         LeaveInstancePage();
@@ -99,7 +99,8 @@ public partial class LauncherMainWindow
             _ = LoadServerPackageCatalogAsync();
             RefreshVersions();
         }
-        if (LogsPage.IsVisible) await RefreshAppLogs();
+        if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());
+        else LogsPage.Stop();
     }
 
     private void OnShowCreateInstance(object? sender, RoutedEventArgs e)
@@ -808,12 +809,6 @@ public partial class LauncherMainWindow
             ToastSeverity.Error => LucideIconKind.CircleX,
             _ => LucideIconKind.Info
         };
-        ToastIcon.Foreground = new SolidColorBrush(Color.Parse(severity switch
-        {
-            ToastSeverity.Success => "#70D68B",
-            ToastSeverity.Error => "#FF7777",
-            _ => "#80A9FF"
-        }));
         ToastCard.IsVisible = true;
         _toastTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
         _toastTimer.Tick -= OnToastTimerTick;
@@ -1341,37 +1336,4 @@ public partial class LauncherMainWindow
             RefreshVersions();
         });
 
-    private static string AppLogDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LauncherGo", "logs");
-    private async void OnRefreshAppLogs(object? sender, RoutedEventArgs e) => await RefreshAppLogs();
-    private async Task RefreshAppLogs()
-    {
-        try
-        {
-            var current = AppLogFiles.SelectedItem as string;
-            var files = Directory.Exists(AppLogDirectory) ? Directory.GetFiles(AppLogDirectory, "LauncherGo-*.log").Select(Path.GetFileName).OrderDescending().ToArray() : [];
-            AppLogFiles.ItemsSource = files;
-            AppLogFiles.SelectedItem = files.Contains(current) ? current : files.FirstOrDefault();
-            await ReadAppLog();
-        }
-        catch (Exception ex) { Report("日志", ex.Message); }
-    }
-
-    private async void OnAppLogSelected(object? sender, SelectionChangedEventArgs e) => await ReadAppLog();
-    private async Task ReadAppLog()
-    {
-        if (AppLogFiles.SelectedItem is not string name) { AppLogViewer.Text = ""; return; }
-        try
-        {
-            using var stream = new FileStream(Path.Combine(AppLogDirectory, name), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream);
-            if (stream.Length > 256 * 1024)
-            {
-                stream.Seek(-256 * 1024, SeekOrigin.End);
-                await reader.ReadLineAsync();
-            }
-            var text = await reader.ReadToEndAsync();
-            if (Equals(AppLogFiles.SelectedItem, name)) AppLogViewer.Text = text;
-        }
-        catch (Exception ex) { Report("日志", ex.Message); }
-    }
 }

@@ -1,4 +1,5 @@
 using LauncherGo.Abstractions.Services;
+using LauncherGo.Services.Logging;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LauncherGo.Services.Extensions;
@@ -11,6 +12,7 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IInstanceProfileService, InstanceProfileService>();
         services.AddSingleton<IInstanceServerConfigService, InstanceServerConfigService>();
         services.AddSingleton<ILogTailService, LogTailService>();
+        services.AddTransient<ILogBrowserSession, LogBrowserSession>();
         services.AddSingleton<IServerPackageService, ServerPackageService>();
         services.AddSingleton<IInstanceSaveService, InstanceSaveService>();
         services.AddSingleton<IInstanceModService, InstanceModService>();

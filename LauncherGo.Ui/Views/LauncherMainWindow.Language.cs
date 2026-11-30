@@ -12,6 +12,7 @@ public partial class LauncherMainWindow
         Resources["ShellTerminal"] = _localization.Resolve("终端", "Terminal");
         Resources["ShellSearchMods"] = _localization.Resolve("搜索模组名称或 ID", "Search by mod name or ID");
         Resources["ShellSearchInstances"] = L("搜索实例", "Search instances");
+        Resources["ShellSearchVersions"] = L("搜索服务端版本", "Search server packages");
         Resources["ShellSearchConfig"] = L("搜索配置项", "Search settings");
         Resources["ShellColumns"] = L("列", "Columns");
         Resources["ShellMultiSelect"] = L("多选", "Selection");
@@ -75,8 +76,6 @@ public partial class LauncherMainWindow
         Resources["ShellEditJSON"] = _localization.Resolve("编辑原始 JSON", "Edit raw JSON");
         Resources["ShellSaveConfiguration"] = _localization.Resolve("保存配置", "Save configuration");
         Resources["ShellImportServerPackage"] = _localization.Resolve("导入服务端", "Import server package");
-        Resources["ShellLauncherLogs"] = _localization.Resolve("启动器日志", "Launcher logs");
-        Resources["ShellSelectLogFile"] = _localization.Resolve("选择日志文件", "Select log file");
         Resources["ShellCollapseSidebar"] = _localization.Resolve("收起侧栏", "Collapse sidebar");
         Resources["ShellUpdateVersion"] = _localization.Resolve("更新版本", "Update version");
         Resources["ShellClosePage"] = _localization.Resolve("关闭页面", "Close page");
@@ -139,6 +138,7 @@ public partial class LauncherMainWindow
         preferences.Language = code;
         _preferencesService.Save(preferences);
         ApplyLanguage();
+        LogsPage.ApplyLanguage();
         RenderProfileRows();
         if (_instancePage is { } page)
         {

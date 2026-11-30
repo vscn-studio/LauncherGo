@@ -1,0 +1,109 @@
+using LauncherGo.Abstractions.Services;
+using LauncherGo.Domains.Models;
+using LauncherGo.Services.Paths;
+
+namespace LauncherGo.Services.Logging;
+
+internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSession
+{
+    private static readonly string[] ServerFiles = ["server-audit.log", "server-build.log", "server-chat.log",
+        "server-debug.log", "server-main.log", "server-worldgen.log"];
+    private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private readonly Dictionary<string, LogFileCursor> _files = new(PathComparer);
+
+    public LogReadResult Read(IReadOnlyList<InstanceProfile> profiles, bool loadEarlier, CancellationToken cancellationToken)
+    {
+        var changes = new List<LogFileChange>();
+        var errors = new List<string>();
+        var seen = new HashSet<string>(PathComparer);
+
+        void ReadFile(LogFileSource file)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!seen.Add(file.Path)) return;
+            try
+            {
+                if (!_files.TryGetValue(file.Path, out var cursor)) _files[file.Path] = cursor = new();
+                if (cursor.Read(file, loadEarlier, cancellationToken) is { } change) changes.Add(change);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add(ex.Message);
+            }
+        }
+
+        try
+        {
+            if (Directory.Exists(LauncherPathHelper.LogDirectory))
+                foreach (var path in Directory.EnumerateFiles(LauncherPathHelper.LogDirectory, "LauncherGo-*.log"))
+                    ReadFile(new(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            errors.Add(ex.Message);
+            foreach (var path in _files.Keys.Where(p => Path.GetDirectoryName(p) == LauncherPathHelper.LogDirectory)) seen.Add(path);
+        }
+        foreach (var profile in profiles)
+        {
+            var directory = tail.GetLogDirectory(profile);
+            foreach (var name in ServerFiles) ReadFile(new(Path.Combine(directory, name), profile.Name));
+        }
+        foreach (var path in _files.Keys.Where(p => !seen.Contains(p)).ToArray())
+        {
+            _files.Remove(path);
+            changes.Add(new(path, 0, []));
+        }
+        return new(changes, _files.Values.Any(c => c.HasEarlier), errors);
+    }
+}
+
+internal sealed class LogFileCursor
+{
+    internal const int HistoryPageBytes = 128 * 1024;
+    private long _start, _length = -1, _lastRecord;
+    private DateTime _written, _created;
+    private byte[] _anchor = [];
+    public bool HasEarlier => _start > 0;
+
+    public LogFileChange? Read(LogFileSource file, bool earlier, CancellationToken token)
+    {
+        var info = new FileInfo(file.Path);
+        if (!info.Exists)
+        {
+            if (_length < 0) return null;
+            _length = -1;
+            _start = 0;
+            return new(file.Path, 0, []);
+        }
+        var written = info.LastWriteTimeUtc;
+        var created = info.CreationTimeUtc;
+        if (info.Length == _length && written == _written && created == _created && !(earlier && HasEarlier)) return null;
+
+        using var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var end = stream.Length;
+        bool reset = _length < 0 || end < _length || created != _created
+            || (end == _length && written != _written) || !AnchorMatches(stream);
+        bool paging = !reset && earlier && HasEarlier;
+        var start = reset ? Math.Max(0, end - HistoryPageBytes) : paging ? Math.Max(0, _start - HistoryPageBytes) : _lastRecord;
+        var entries = LogFileParser.Read(stream, file, start, end, token);
+        // Re-read just the last event on append: its final line or stack trace may span two polls.
+        stream.Position = Math.Max(0, end - 64);
+        var anchor = new byte[end - stream.Position];
+        stream.ReadExactly(anchor);
+        if (reset || paging) _start = start;
+        _lastRecord = entries.Count > 0 ? entries[^1].Offset : start;
+        _length = end;
+        _written = written;
+        _created = created;
+        _anchor = anchor;
+        return new(file.Path, reset || paging ? 0 : start, entries);
+    }
+
+    private bool AnchorMatches(Stream stream)
+    {
+        stream.Position = _length - _anchor.Length;
+        Span<byte> bytes = stackalloc byte[_anchor.Length];
+        stream.ReadExactly(bytes);
+        return bytes.SequenceEqual(_anchor);
+    }
+}

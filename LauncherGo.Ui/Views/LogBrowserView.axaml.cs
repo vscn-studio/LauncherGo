@@ -1,0 +1,308 @@
+using System.ComponentModel;
+using System.Text.RegularExpressions;
+using Avalonia;
+using Avalonia.Collections;
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using LauncherGo.Abstractions.Services;
+using LauncherGo.Abstractions.Services.I18n;
+using LauncherGo.Domains.Models;
+using Lucide.Avalonia;
+
+namespace LauncherGo.Ui.Views;
+
+public partial class LogBrowserView : UserControl
+{
+    private readonly ILocalizationService _language = ServiceLocator.GetRequiredService<ILocalizationService>();
+    private readonly ILogBrowserSession _session = ServiceLocator.GetRequiredService<ILogBrowserSession>();
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly CancellationTokenSource _closed = new();
+    private readonly Dictionary<string, List<LogTableRow>> _files = [];
+    private readonly List<LogTableRow> _rows = [];
+    private readonly DataGridCollectionView _view;
+    private IReadOnlyList<InstanceProfile> _profiles = [];
+    private bool _reading, _earlier, _follow = true, _updatingFilters;
+    private string _query = "", _readError = "", _searchError = "";
+    private Regex? _regex;
+
+    public LogBrowserView()
+    {
+        _view = new DataGridCollectionView(_rows);
+        InitializeComponent();
+        _view.Filter = Matches;
+        _view.SortDescriptions.Add(DataGridSortDescription.FromPath("Entry.Timestamp"));
+        Table.ItemsSource = _view;
+        _timer.Tick += async (_, _) => await ReadAsync();
+        var menu = new MenuFlyout();
+        menu.Opening += (_, _) => PopulateColumnsMenu();
+        ColumnsButton.Flyout = menu;
+        ApplyLanguage();
+    }
+
+    private string L(string chinese, string english) => _language.Resolve(chinese, english);
+
+    internal void ApplyLanguage()
+    {
+        Resources["LogSearch"] = L("搜索日志（支持 /正则表达式/）", "Search logs (supports /regex/)");
+        Resources["LogFilters"] = L("筛选日志", "Filter logs");
+        Resources["LogCopySelected"] = L("复制勾选的原始日志", "Copy checked raw entries");
+        Resources["LogCopyRaw"] = L("复制原始日志", "Copy raw entry");
+        Resources["LogFollow"] = L("跟随最新日志", "Follow latest entry");
+        Resources["LogEarlier"] = L("加载更早日志", "Load earlier entries");
+        Resources["LogDetails"] = L("展开或收起详情", "Expand or collapse details");
+        Resources["LogTime"] = L("时间", "Timestamp");
+        Resources["LogLevel"] = L("级别", "Level");
+        Resources["LogSource"] = L("来源", "Source");
+        Resources["LogCategory"] = L("模块", "Category");
+        Resources["LogObject"] = L("关联对象", "Object");
+        Resources["LogMessage"] = L("消息", "Message");
+        Resources["LogException"] = L("异常", "Exception");
+        Resources["LogRaw"] = L("原始内容", "Raw message");
+        Resources["LogFile"] = L("日志文件", "Log file");
+        _updatingFilters = true;
+        ResetOptions(LevelFilter, L("全部级别", "All levels"), Enum.GetNames<LogSeverity>());
+        ResetOptions(SourceFilter, L("全部来源", "All sources"), ["LauncherGo", "Vintage Story"]);
+        UpdateFileFilter();
+        _updatingFilters = false;
+        RefreshView();
+    }
+
+    internal void Start(IReadOnlyList<InstanceProfile> profiles)
+    {
+        _profiles = profiles;
+        _timer.Start();
+        _ = ReadAsync();
+    }
+
+    internal void Stop() => _timer.Stop();
+
+    internal void Close()
+    {
+        Stop();
+        _closed.Cancel();
+    }
+
+    private async Task ReadAsync()
+    {
+        if (_reading || !IsEffectivelyVisible || _closed.IsCancellationRequested) return;
+        _reading = true;
+        bool earlier = _earlier;
+        _earlier = false;
+        var profiles = _profiles;
+        try
+        {
+            var result = await Task.Run(() => _session.Read(profiles, earlier, _closed.Token), _closed.Token);
+            if (_closed.IsCancellationRequested) return;
+            _readError = string.Join(Environment.NewLine, result.Errors.Distinct());
+            Earlier.IsVisible = result.HasEarlier;
+            if (result.Changes.Count == 0) { ShowFeedback(); return; }
+            var anchor = !_follow ? FirstVisibleRow() : null;
+            foreach (var change in result.Changes) Apply(change);
+            _rows.Clear();
+            foreach (var rows in _files.Values) _rows.AddRange(rows);
+            _updatingFilters = true;
+            UpdateFileFilter();
+            _updatingFilters = false;
+            RefreshView();
+            if (anchor != null && _view.Contains(anchor)) Table.ScrollIntoView(anchor, null);
+        }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested) { }
+        catch (Exception ex) { _readError = ex.Message; ShowFeedback(); }
+        finally { _reading = false; }
+    }
+
+    private void Apply(LogFileChange change)
+    {
+        if (!_files.TryGetValue(change.FilePath, out var rows)) _files[change.FilePath] = rows = [];
+        int start = rows.Count;
+        while (start > 0 && rows[start - 1].Entry.Offset >= change.ReplaceFrom) start--;
+        var previous = rows.Skip(start).ToDictionary(r => r.Entry.Offset);
+        rows.RemoveRange(start, rows.Count - start);
+        foreach (var entry in change.Entries)
+        {
+            previous.TryGetValue(entry.Offset, out var row);
+            rows.Add(row?.Entry == entry ? row : new LogTableRow(entry)
+            {
+                Expanded = row?.Expanded == true && row.Entry.Timestamp == entry.Timestamp,
+                Marked = row?.Marked == true && row.Entry.Timestamp == entry.Timestamp
+            });
+        }
+        if (rows.Count == 0) _files.Remove(change.FilePath);
+    }
+
+    private LogTableRow? FirstVisibleRow() => Table.GetVisualDescendants().OfType<DataGridRow>()
+        .Where(row => row.TranslatePoint(default, Table)?.Y >= 0)
+        .MinBy(row => row.TranslatePoint(default, Table)?.Y)?.DataContext as LogTableRow;
+
+    private void PopulateColumnsMenu()
+    {
+        var menu = (MenuFlyout)ColumnsButton.Flyout!;
+        menu.Items.Clear();
+        foreach (var column in Table.Columns.OfType<DataGridTextColumn>())
+        {
+            var item = new MenuItem { Header = column.Header, ToggleType = MenuItemToggleType.CheckBox,
+                IsChecked = column.IsVisible, StaysOpenOnClick = true };
+            item.Click += (_, _) => column.IsVisible = item.IsChecked;
+            menu.Items.Add(item);
+        }
+    }
+
+    private void UpdateFileFilter() => ResetOptions(FileFilter, L("全部文件", "All files"),
+        _files.Keys.Select(p => Path.GetFileName(p)).Distinct().Order(StringComparer.OrdinalIgnoreCase));
+
+    private static void ResetOptions(ComboBox combo, string all, IEnumerable<string> options)
+    {
+        var items = options.Prepend(all).ToArray();
+        if (combo.ItemsSource is string[] old && old.SequenceEqual(items)) return;
+        var selected = combo.SelectedIndex > 0 ? combo.SelectedItem as string : null;
+        combo.ItemsSource = items;
+        combo.SelectedIndex = Math.Max(0, Array.IndexOf(items, selected));
+    }
+
+    private void OnFilters(object? sender, RoutedEventArgs e)
+    {
+        Filters.IsVisible = !Filters.IsVisible;
+        FiltersButton.Classes.Set("engaged", Filters.IsVisible || LevelFilter.SelectedIndex > 0 ||
+            SourceFilter.SelectedIndex > 0 || FileFilter.SelectedIndex > 0);
+    }
+
+    private void OnFilterChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_updatingFilters) RefreshView();
+    }
+
+    private void OnSearch(object? sender, TextChangedEventArgs e)
+    {
+        _query = Search.Text?.Trim() ?? "";
+        _regex = null;
+        _searchError = "";
+        if (_query.Length >= 2 && _query[0] == '/' && _query[^1] == '/')
+        {
+            try { _regex = new Regex(_query[1..^1], RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50)); }
+            catch (ArgumentException ex) { _searchError = L("正则表达式无效", "Invalid regex") + " · " + ex.Message; }
+        }
+        RefreshView();
+    }
+
+    private bool Matches(object obj)
+    {
+        var row = (LogTableRow)obj;
+        var entry = row.Entry;
+        if (_searchError.Length > 0 || (LevelFilter.SelectedIndex > 0 && !Equals(LevelFilter.SelectedItem, entry.Level.ToString()))
+            || (SourceFilter.SelectedIndex > 0 && !Equals(SourceFilter.SelectedItem, entry.Source))
+            || (FileFilter.SelectedIndex > 0 && !Equals(FileFilter.SelectedItem, Path.GetFileName(entry.FilePath)))) return false;
+        if (_query.Length == 0) return true;
+        try { return _regex?.IsMatch(row.SearchText) ?? row.SearchText.Contains(_query, StringComparison.OrdinalIgnoreCase); }
+        catch (RegexMatchTimeoutException) { _searchError = L("正则搜索超时", "Regex search timed out"); return false; }
+    }
+
+    private void RefreshView()
+    {
+        _view.Refresh();
+        UpdateMarks();
+        ShowFeedback();
+        if (_follow && IsEffectivelyVisible) ScrollToLatest();
+    }
+
+    private void ShowFeedback()
+    {
+        Feedback.Text = _searchError.Length > 0 ? _searchError : _readError.Length > 0 ? _readError :
+            _view.IsEmpty ? L("没有匹配的日志", "No matching entries") : null;
+        Feedback.IsVisible = !string.IsNullOrEmpty(Feedback.Text);
+    }
+
+    private void OnEarlier(object? sender, RoutedEventArgs e)
+    {
+        SetFollow(false);
+        _earlier = true;
+        _ = ReadAsync();
+    }
+
+    private void OnFollow(object? sender, RoutedEventArgs e)
+    {
+        SetFollow(!_follow);
+        if (_follow) ScrollToLatest();
+    }
+
+    private void SetFollow(bool follow)
+    {
+        _follow = follow;
+        FollowButton.Classes.Set("engaged", follow);
+    }
+
+    private void ScrollToLatest()
+    {
+        var latest = _view.Cast<LogTableRow>().MaxBy(r => (r.Entry.Timestamp, r.Entry.Offset));
+        if (latest != null) Table.ScrollIntoView(latest, null);
+    }
+
+    private void OnExpand(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: LogTableRow item } button ||
+            button.FindAncestorOfType<DataGridRow>() is not { } row) return;
+        if (!item.Expanded) SetFollow(false);
+        item.Expanded = !item.Expanded;
+        row.AreDetailsVisible = item.Expanded;
+    }
+
+    private void OnLoadingRow(object? sender, DataGridRowEventArgs e) =>
+        e.Row.AreDetailsVisible = e.Row.DataContext is LogTableRow { Expanded: true };
+
+    private void OnMarkAll(object? sender, RoutedEventArgs e)
+    {
+        bool mark = _view.Cast<LogTableRow>().Any(row => !row.Marked);
+        foreach (LogTableRow row in _view) row.Marked = mark;
+        UpdateMarks();
+    }
+
+    private void OnMarked(object? sender, RoutedEventArgs e) => UpdateMarks();
+
+    private void UpdateMarks()
+    {
+        var count = _view.Cast<LogTableRow>().Count(r => r.Marked);
+        MarkAll.IsChecked = count == 0 ? false : count == _view.Count ? true : null;
+        MarkAll.IsEnabled = !_view.IsEmpty;
+        CopyMarked.IsEnabled = count > 0;
+    }
+
+    private async void OnCopyRaw(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: LogTableRow row }) await Copy(row.Entry.RawMessage);
+    }
+
+    private async void OnCopyMarked(object? sender, RoutedEventArgs e) =>
+        await Copy(string.Join(Environment.NewLine, _view.Cast<LogTableRow>().Where(r => r.Marked).Select(r => r.Entry.RawMessage)));
+
+    private async Task Copy(string text)
+    {
+        try { if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text); }
+        catch (Exception ex) { _readError = ex.Message; ShowFeedback(); }
+    }
+}
+
+public sealed class LogTableRow(LogEntry entry) : INotifyPropertyChanged
+{
+    public LogEntry Entry => entry;
+    public AvaloniaEdit.Document.TextDocument? ExceptionDocument => entry.Exception is { } text ? new(text) : null;
+    public string TimeText => entry.Timestamp?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "";
+    public string Preview => entry.Message.Split('\n', 2)[0].TrimEnd('\r');
+    private string? _searchText;
+    public string SearchText => _searchText ??= string.Join('\n', TimeText, entry.Level, entry.Source, entry.Category,
+        entry.Object, entry.EventId, Path.GetFileName(entry.FilePath), entry.RawMessage);
+    private bool _expanded, _marked;
+    public bool Expanded
+    {
+        get => _expanded;
+        set { _expanded = value; PropertyChanged?.Invoke(this, new(nameof(Chevron))); }
+    }
+    public LucideIconKind Chevron => Expanded ? LucideIconKind.ChevronUp : LucideIconKind.ChevronDown;
+    public bool Marked
+    {
+        get => _marked;
+        set { if (value == _marked) return; _marked = value; PropertyChanged?.Invoke(this, new(nameof(Marked))); }
+    }
+    public event PropertyChangedEventHandler? PropertyChanged;
+}

@@ -34,6 +34,8 @@ public partial class LauncherMainWindow
     private int _serverPackageRefreshRequest;
     private bool _serverCatalogLoaded;
     private bool _serverCatalogLoading;
+    private readonly DetailLayout _versionTableLayout = new();
+    private IReadOnlyList<ServerPackageRow> _versionRows = [];
 
     private async Task RefreshServerPackageTableAsync()
     {
@@ -49,12 +51,14 @@ public partial class LauncherMainWindow
             if (request != Volatile.Read(ref _serverPackageRefreshRequest))
                 return;
 
-            RenderServerPackageTable(CreateServerPackageRows(localPackages));
+            _versionRows = CreateServerPackageRows(localPackages);
+            RenderServerPackageTable();
         }
         catch (Exception ex)
         {
             Report("版本列表加载失败", ex.Message);
-            RenderServerPackageTable([]);
+            _versionRows = [];
+            RenderServerPackageTable();
         }
         finally
         {
@@ -164,10 +168,17 @@ public partial class LauncherMainWindow
             .ToArray();
     }
 
-    private void RenderServerPackageTable(IReadOnlyList<ServerPackageRow> rows)
+    private void OnVersionSearch(object? sender, TextChangedEventArgs e) => RenderServerPackageTable();
+
+    private void RenderServerPackageTable()
     {
-        var layout = new DetailLayout();
-        var table = CreateDetailTable(layout,
+        var query = VersionSearch.Text?.Trim() ?? "";
+        var rows = _versionRows.Where(row => row.FileName.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || GetServerPackageDisplayName(row.FileName).Contains(query, StringComparison.OrdinalIgnoreCase)
+            || row.Version.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || row.Platform.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || row.Md5.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var table = CreateDetailTable(_versionTableLayout,
             (L("名称", "Name"), 260),
             (L("版本", "Version"), 104),
             (L("大小", "Size"), 92),
@@ -223,10 +234,10 @@ public partial class LauncherMainWindow
                 Actions(packageAction));
         }
 
-        if (rows.Count == 0)
+        if (rows.Length == 0)
             AddTableMessage(table, _serverCatalogLoading
                 ? L("正在获取服务端列表…", "Loading server packages…")
-                : L("暂无服务端包", "No server packages"));
+                : query.Length > 0 ? L("没有匹配的服务端包", "No matching packages") : L("暂无服务端包", "No server packages"));
 
         ServerPackagesTableHost.Content = table;
     }

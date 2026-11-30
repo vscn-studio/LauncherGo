@@ -3,6 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:LauncherGo.Ui.Controls"
+    xmlns:views="using:LauncherGo.Ui.Views"
     xmlns:model="using:LauncherGo.Domains.Models"
     xmlns:avaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
     Width="1180"
@@ -25,6 +26,10 @@
                 <SolidColorBrush x:Key="NotificationCardBrush">#F0F1F3</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationTextBrush">#202124</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationMutedBrush">#737985</SolidColorBrush>
+                <SolidColorBrush x:Key="ToastSurface">#FFFFFF</SolidColorBrush>
+                <SolidColorBrush x:Key="ToastBorder">#CDD1D8</SolidColorBrush>
+                <SolidColorBrush x:Key="ToastHover">#10172030</SolidColorBrush>
+                <SolidColorBrush x:Key="ToastPressed">#20172030</SolidColorBrush>
             </ResourceDictionary>
             <ResourceDictionary x:Key="Dark">
                 <SolidColorBrush x:Key="SidebarBrush">#28292C</SolidColorBrush>
@@ -33,6 +38,10 @@
                 <SolidColorBrush x:Key="NotificationCardBrush">#303136</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationTextBrush">#F2F2F3</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationMutedBrush">#B4B7BF</SolidColorBrush>
+                <SolidColorBrush x:Key="ToastSurface">#26272B</SolidColorBrush>
+                <SolidColorBrush x:Key="ToastBorder">#505258</SolidColorBrush>
+                <SolidColorBrush x:Key="ToastHover">#3B3C41</SolidColorBrush>
+                <SolidColorBrush x:Key="ToastPressed">#4B4C52</SolidColorBrush>
             </ResourceDictionary>
         </ResourceDictionary.ThemeDictionaries>
         <FontFamily x:Key="ConsoleFont">avares://LauncherGo.Ui/Assets/Fonts#JetBrains Mono, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN</FontFamily>
@@ -143,6 +152,8 @@
         </ControlTheme>
         <ControlTheme x:Key="FlatStatusActionButton" TargetType="Button">
             <Setter Property="Height" Value="32" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="Padding" Value="8,2" />
             <Setter Property="Foreground" Value="#2955D1" />
             <Setter Property="FontWeight" Value="Normal" />
@@ -209,8 +220,11 @@
         </Style>
         <Style Selector="Button.nav.active"><Setter Property="Background" Value="#232955D1" /></Style>
         <Style Selector="Button.nav:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
-        <Style Selector="Button.toastClose:pointerover"><Setter Property="Background" Value="#3B3C41" /></Style>
-        <Style Selector="Button.toastClose:pressed"><Setter Property="Background" Value="#4B4C52" /></Style>
+        <Style Selector="Button.toastClose:pointerover"><Setter Property="Background" Value="{DynamicResource ToastHover}" /></Style>
+        <Style Selector="Button.toastClose:pressed"><Setter Property="Background" Value="{DynamicResource ToastPressed}" /></Style>
+        <Style Selector="LucideIcon#ToastIcon"><Setter Property="Foreground" Value="{DynamicResource SemiColorPrimary}" /></Style>
+        <Style Selector="LucideIcon#ToastIcon[Kind=CircleX]"><Setter Property="Foreground" Value="{DynamicResource SemiColorDanger}" /></Style>
+        <Style Selector="LucideIcon#ToastIcon[Kind=CircleCheck]"><Setter Property="Foreground" Value="{DynamicResource SemiColorSuccess}" /></Style>
         <Style Selector="Button.settingsNav"><Setter Property="Padding" Value="10,0" /><Setter Property="Margin" Value="0" /></Style>
         <Style Selector="TextBlock.settingsSectionTitle">
             <Setter Property="FontSize" Value="18" />
@@ -357,15 +371,15 @@
                         </Grid>
                     </Grid>
                     <Grid Grid.Column="1" Margin="24,18">
-                        <Grid x:Name="InstancesPage" RowDefinitions="Auto,*" RowSpacing="12">
-                            <Grid ColumnSpacing="8">
+                        <Grid x:Name="InstancesPage" RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                            <TextBlock Classes="heading" Text="{DynamicResource ShellInstances}" />
+                            <Grid Grid.Row="1" ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="4*" MaxWidth="168" />
-                                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="4*" MaxWidth="200" /><ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Classes="heading" Text="{DynamicResource ShellInstances}" VerticalAlignment="Center" />
-                                <TextBox x:Name="ProfileSearch" Grid.Column="1" PlaceholderText="{DynamicResource ShellSearchInstances}" TextChanged="OnProfileSearch" />
-                                <Button x:Name="ProfileColumnsButton" Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}">
+                                <controls:SearchTextBox x:Name="ProfileSearch" PlaceholderText="{DynamicResource ShellSearchInstances}" TextChanged="OnProfileSearch" />
+                                <Button x:Name="ProfileColumnsButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}">
                                     <Button.Flyout>
                                         <MenuFlyout OverlayDismissEventPassThrough="True">
                                             <MenuItem Header="{DynamicResource ShellMultiSelect}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
@@ -380,11 +394,11 @@
                                     </Button.Flyout>
                                     <LucideIcon Kind="Columns3" Size="16" />
                                 </Button>
-                                <Border Grid.Column="4" Background="#2955D1" BorderBrush="#2955D1" BorderThickness="0" CornerRadius="4" BoxShadow="0 2 6 0 #402955D1">
+                                <Border Grid.Column="3" VerticalAlignment="Center" Background="#2955D1" CornerRadius="4" BoxShadow="0 2 6 0 #402955D1">
                                     <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
                                 </Border>
                             </Grid>
-                            <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
+                            <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
                                 <Grid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,48,48,48,48,48,48,48" RowDefinitions="32">
                                     <ContentControl Theme="{StaticResource ProfileHeaderCell}" Classes="first">
                                         <CheckBox x:Name="SelectAllProfiles" VerticalAlignment="Center" Click="OnToggleAllProfiles" />
@@ -460,7 +474,7 @@
                                     </ContentControl>
                                 </Grid>
                             </ScrollViewer>
-                            <TextBlock x:Name="ProfileListMessage" Grid.Row="1" VerticalAlignment="Top" HorizontalAlignment="Left"
+                            <TextBlock x:Name="ProfileListMessage" Grid.Row="2" VerticalAlignment="Top" HorizontalAlignment="Left"
                                        Margin="8,40,0,0" Opacity="0.72" IsVisible="False" />
                             <ListBox x:Name="ProfilesListBox" IsVisible="False" SelectionChanged="OnProfileSelectionChanged" />
                         </Grid>
@@ -475,7 +489,7 @@
                             </StackPanel>
                             <Grid x:Name="InstanceModsPage" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
-                                    <TextBox x:Name="ModSearch" Width="220" HorizontalAlignment="Left" PlaceholderText="{DynamicResource ShellSearchMods}" TextChanged="OnModSearch" />
+                                    <controls:SearchTextBox x:Name="ModSearch" Width="220" HorizontalAlignment="Left" PlaceholderText="{DynamicResource ShellSearchMods}" TextChanged="OnModSearch" />
                                     <Button x:Name="ImportModsButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportMods}">
                                         <Button.Flyout>
                                             <MenuFlyout OverlayDismissEventPassThrough="True">
@@ -496,7 +510,7 @@
                                         <ColumnDefinition Width="2*" MaxWidth="190" /><ColumnDefinition Width="3*" />
                                         <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="ConfigSearch" PlaceholderText="{DynamicResource ShellSearchConfig}" TextChanged="OnConfigSearch" />
+                                    <controls:SearchTextBox x:Name="ConfigSearch" PlaceholderText="{DynamicResource ShellSearchConfig}" TextChanged="OnConfigSearch" />
                                     <DockPanel Grid.Column="1" HorizontalAlignment="Left">
                                         <Button x:Name="ConfigFolderButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
                                         <TextBlock x:Name="ConfigPathText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -509,23 +523,20 @@
                                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ConfigFormHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" /></ScrollViewer>
                             </Grid>
                         </Grid>
-                        <Grid x:Name="VersionsPage" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Classes="heading" Text="{DynamicResource ShellVersions}" VerticalAlignment="Center" />
+                        <Grid x:Name="VersionsPage" IsVisible="False" RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                            <TextBlock Classes="heading" Text="{DynamicResource ShellVersions}" />
+                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <controls:SearchTextBox x:Name="VersionSearch" Width="200" HorizontalAlignment="Left" PlaceholderText="{DynamicResource ShellSearchVersions}" TextChanged="OnVersionSearch" />
                                 <Button x:Name="ImportServerPackageButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}"
                                         AutomationProperties.Name="{DynamicResource ShellImportServerPackage}" Click="OnImportPackage">
                                     <LucideIcon Kind="Import" Size="16" />
                                 </Button>
                             </Grid>
-                            <ScrollViewer x:Name="ServerPackagesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer x:Name="ServerPackagesScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                                 <ContentControl x:Name="ServerPackagesTableHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" />
                             </ScrollViewer>
                         </Grid>
-                        <Grid x:Name="LogsPage" IsVisible="False" RowDefinitions="Auto,Auto,*" RowSpacing="10">
-                            <TextBlock Classes="heading" Text="{DynamicResource ShellLauncherLogs}" />
-                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"><ComboBox x:Name="AppLogFiles" PlaceholderText="{DynamicResource ShellSelectLogFile}" SelectionChanged="OnAppLogSelected" /><Button x:Name="AppLogFolderButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button><Button Grid.Column="2" Content="{DynamicResource ShellRefresh}" Click="OnRefreshAppLogs" /></Grid>
-                            <avaloniaEdit:TextEditor Grid.Row="2" x:Name="AppLogViewer" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" IsReadOnly="True" ShowLineNumbers="False" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
-                        </Grid>
+                        <views:LogBrowserView x:Name="LogsPage" IsVisible="False" />
                     </Grid>
                 </Grid>
                 <Grid x:Name="UtilityPage" IsVisible="False" Margin="24,18" RowDefinitions="Auto,*" RowSpacing="18">
@@ -533,10 +544,7 @@
                     <Grid x:Name="SettingsLayout" Grid.Row="1" ColumnDefinitions="236,*" RowDefinitions="*,48" IsVisible="False">
                         <Border Grid.Row="0" Grid.Column="0" Padding="12">
                             <Grid RowDefinitions="Auto,*">
-                                <Grid>
-                                    <TextBox x:Name="SettingsSearch" Padding="34,0,8,0" TextChanged="OnSettingsSearch" />
-                                    <LucideIcon Kind="Search" Size="16" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="#8792A2" IsHitTestVisible="False" />
-                                </Grid>
+                                <controls:SearchTextBox x:Name="SettingsSearch" TextChanged="OnSettingsSearch" />
                                 <Grid Grid.Row="1" Margin="0,12,0,0">
                                     <StackPanel x:Name="SettingsCategoryItems">
                                         <Button Classes="nav settingsNav active" Tag="server|服务器|服务端|启动|工作区|压缩|日志|过滤|server|startup|workspace|compression|logs|filters" Click="OnSettingsCategoryClick">
@@ -803,15 +811,15 @@
             </Border>
         </Grid>
         <Border x:Name="ToastCard" Grid.Row="1" Width="380" Margin="16" Padding="16,14" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                IsVisible="False" ZIndex="20" CornerRadius="8" Background="#26272B" BoxShadow="0 6 22 0 #50000000">
+                IsVisible="False" ZIndex="20" CornerRadius="8" Background="{DynamicResource ToastSurface}" BorderBrush="{DynamicResource ToastBorder}" BorderThickness="1" BoxShadow="0 4 16 0 #28000000">
             <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="5">
-                <LucideIcon x:Name="ToastIcon" Grid.RowSpan="2" Kind="Info" Size="20" Foreground="#80A9FF" VerticalAlignment="Top" />
-                <TextBlock x:Name="ToastTitle" Grid.Column="1" Foreground="#F5F5F6" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <LucideIcon x:Name="ToastIcon" Grid.RowSpan="2" Kind="Info" Size="20" VerticalAlignment="Top" />
+                <TextBlock x:Name="ToastTitle" Grid.Column="1" Foreground="{DynamicResource NotificationTextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 <Button Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" Width="28" Height="28" CornerRadius="14" Classes="toastClose"
                         AutomationProperties.Name="{DynamicResource ShellDismissNotification}" Click="OnDismissToast">
-                    <LucideIcon Kind="X" Size="15" Foreground="#D1D2D6" />
+                    <LucideIcon Kind="X" Size="15" Foreground="{DynamicResource NotificationMutedBrush}" />
                 </Button>
-                <TextBlock x:Name="ToastMessage" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Foreground="#D1D2D6" TextWrapping="Wrap" MaxHeight="66" />
+                <TextBlock x:Name="ToastMessage" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Foreground="{DynamicResource NotificationTextBrush}" TextWrapping="Wrap" MaxHeight="66" />
             </Grid>
         </Border>
         <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="Transparent" BorderThickness="0">
