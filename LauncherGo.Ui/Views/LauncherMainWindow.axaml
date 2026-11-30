@@ -202,6 +202,10 @@
         <Style Selector="Button.nav.active"><Setter Property="Background" Value="#232955D1" /></Style>
         <Style Selector="Button.nav:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
         <Style Selector="Button.settingsNav"><Setter Property="Padding" Value="10,0" /><Setter Property="Margin" Value="0" /></Style>
+        <Style Selector="TextBlock.settingsSectionTitle">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
         <Style Selector="Border.instanceRow">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource SemiColorBorder}" />
@@ -517,9 +521,12 @@
                 <Grid x:Name="UtilityPage" IsVisible="False" Margin="24,18" RowDefinitions="Auto,*" RowSpacing="18">
                     <Grid ColumnDefinitions="*,Auto"><TextBlock x:Name="UtilityTitle" Classes="heading" /><Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseUtility"><LucideIcon Kind="X" Size="16" /></Button></Grid>
                     <Grid x:Name="SettingsLayout" Grid.Row="1" ColumnDefinitions="236,*" IsVisible="False">
-                        <Border Grid.Column="0" Padding="12" Background="{DynamicResource SidebarBrush}">
+                        <Border Grid.Column="0" Padding="12">
                             <Grid RowDefinitions="Auto,*">
-                                <TextBox x:Name="SettingsSearch" TextChanged="OnSettingsSearch" />
+                                <Grid>
+                                    <TextBox x:Name="SettingsSearch" Padding="34,0,8,0" TextChanged="OnSettingsSearch" />
+                                    <LucideIcon Kind="Search" Size="16" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="#8792A2" IsHitTestVisible="False" />
+                                </Grid>
                                 <Grid Grid.Row="1" Margin="0,12,0,0">
                                     <StackPanel x:Name="SettingsCategoryItems">
                                         <Button Classes="nav settingsNav active" Tag="server|服务器|服务端|启动|工作区|压缩|日志|过滤|server|startup|workspace|compression|logs|filters" Click="OnSettingsCategoryClick">
@@ -542,6 +549,7 @@
                         <Grid x:Name="SettingsContentGrid" Grid.Column="1" Margin="24,4,0,0">
                             <ScrollViewer x:Name="ServerSettingsContent" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                                 <StackPanel Spacing="18" Margin="4,4,16,16" MaxWidth="1000" HorizontalAlignment="Stretch">
+                                    <TextBlock Classes="settingsSectionTitle" Text="{DynamicResource ShellServer}" />
                                     <StackPanel Spacing="8">
                                         <DockPanel HorizontalAlignment="Stretch">
                                             <Button x:Name="WorkspaceFolderButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
@@ -588,9 +596,10 @@
                                 </StackPanel>
                             </ScrollViewer>
                             <ScrollViewer x:Name="AppearanceSettingsContent" IsVisible="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                <Grid Margin="4,12" MaxWidth="760" HorizontalAlignment="Left" ColumnDefinitions="170,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="14">
-                                    <TextBlock Text="{DynamicResource ShellLanguage}" VerticalAlignment="Center" />
-                                    <ComboBox x:Name="LanguageChoice" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnLanguageChanged">
+                                <Grid Margin="4,12" MaxWidth="760" HorizontalAlignment="Left" ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="14">
+                                    <TextBlock Classes="settingsSectionTitle" Grid.ColumnSpan="2" Text="{DynamicResource ShellAppearance}" />
+                                    <TextBlock Grid.Row="1" Text="{DynamicResource ShellLanguage}" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="LanguageChoice" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnLanguageChanged">
                                         <ComboBoxItem Tag="zh-CN" Content="简体中文" />
                                         <ComboBoxItem Tag="en-US" Content="English" />
                                         <ComboBoxItem Tag="de-DE" Content="Deutsch" />
@@ -600,14 +609,15 @@
                                         <ComboBoxItem Tag="pt-BR" Content="Português (Brasil)" />
                                         <ComboBoxItem Tag="ru-RU" Content="Русский" />
                                     </ComboBox>
-                                    <TextBlock Grid.Row="1" Text="{DynamicResource ShellTheme}" VerticalAlignment="Center" />
-                                    <ComboBox x:Name="ThemeComboBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnThemeSelectionChanged">
+                                    <TextBlock Grid.Row="2" Text="{DynamicResource ShellTheme}" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="ThemeComboBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnThemeSelectionChanged">
                                         <ComboBoxItem Content="{DynamicResource ShellFollowSystem}" /><ComboBoxItem Content="{DynamicResource ShellLight}" /><ComboBoxItem Content="{DynamicResource ShellDark}" />
                                     </ComboBox>
                                 </Grid>
                             </ScrollViewer>
                             <ScrollViewer x:Name="NetworkSettingsContent" IsVisible="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                                 <StackPanel Margin="4,4,16,16" MaxWidth="1000" HorizontalAlignment="Stretch" Spacing="16">
+                                    <TextBlock Classes="settingsSectionTitle" Text="{DynamicResource ShellNetwork}" />
                                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="8">
                                         <StackPanel Spacing="6"><TextBlock Text="{DynamicResource ShellServerCatalogURL}" FontWeight="SemiBold" /><TextBox x:Name="CatalogUrl" /></StackPanel>
                                         <StackPanel Grid.Column="1" Spacing="6"><TextBlock Text="{DynamicResource ShellGitHubProxy}" FontWeight="SemiBold" /><ComboBox x:Name="ProxyChoice" HorizontalAlignment="Stretch" /></StackPanel>
@@ -625,6 +635,7 @@
                             </ScrollViewer>
                             <ScrollViewer x:Name="AboutSettingsContent" IsVisible="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                                 <StackPanel Margin="4,12" Spacing="10" MaxWidth="720" HorizontalAlignment="Left">
+                                    <TextBlock Classes="settingsSectionTitle" Text="{DynamicResource ShellAbout}" />
                                     <TextBlock Text="LauncherGo" FontSize="20" FontWeight="SemiBold" />
                                     <TextBlock Text="{DynamicResource LauncherVersion}" />
                                     <TextBlock Text="{DynamicResource ShellVintageStoryServerLauncher}" />
