@@ -87,6 +87,49 @@
             <Style Selector="^:pressed">
                 <Setter Property="Background" Value="#232955D1" />
             </Style>
+            <Style Selector="^.danger">
+                <Setter Property="Foreground" Value="#C62828" />
+            </Style>
+            <Style Selector="^.danger:pointerover">
+                <Setter Property="Background" Value="#FFF1F0" />
+            </Style>
+            <Style Selector="^.danger:pressed">
+                <Setter Property="Background" Value="#FEE4E2" />
+            </Style>
+        </ControlTheme>
+        <ControlTheme x:Key="PrimaryActionButton" TargetType="Button">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Background" Value="#2955D1" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      Padding="{TemplateBinding Padding}"
+                                      Background="{TemplateBinding Background}"
+                                      BorderBrush="{TemplateBinding BorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}"
+                                      CornerRadius="{TemplateBinding CornerRadius}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="#234BB8" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+            </Style>
+            <Style Selector="^:pressed">
+                <Setter Property="Background" Value="#1D3F9C" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+            </Style>
         </ControlTheme>
         <ControlTheme x:Key="FlatStatusActionButton" TargetType="Button">
             <Setter Property="Height" Value="32" />
@@ -208,15 +251,7 @@
         <Style Selector="Button.sort:pressed"><Setter Property="Background" Value="#232955D1" /></Style>
         <Style Selector="Button.sort LucideIcon"><Setter Property="Foreground" Value="#8792A2" /></Style>
         <Style Selector="Button.sort:pointerover LucideIcon"><Setter Property="Foreground" Value="#2955D1" /></Style>
-        <Style Selector="Button.primary">
-            <Setter Property="Background" Value="#2955D1" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontWeight" Value="Normal" />
-        </Style>
-        <Style Selector="Button.primary:pointerover"><Setter Property="Background" Value="#234BB8" /></Style>
-        <Style Selector="Button.primary:pressed"><Setter Property="Background" Value="#1D3F9C" /></Style>
+        <Style Selector="Button.danger LucideIcon"><Setter Property="Foreground" Value="#C62828" /></Style>
         <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
         <Style Selector="Border.instanceDrawer">
             <Setter Property="Width" Value="560" /><Setter Property="HorizontalAlignment" Value="Right" /><Setter Property="Padding" Value="22,18" />
@@ -317,7 +352,7 @@
                                     <LucideIcon Kind="Columns3" Size="16" />
                                 </Button>
                                 <Border Grid.Column="4" CornerRadius="4" BoxShadow="0 2 6 0 #402955D1">
-                                    <Button Classes="primary" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
+                                    <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
                                 </Border>
                             </Grid>
                             <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
@@ -553,7 +588,7 @@
                         </StackPanel>
                     </ScrollViewer>
                     <Border Grid.Row="2" CornerRadius="4" BoxShadow="0 2 6 0 #402955D1">
-                        <Button Classes="primary" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
+                        <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
                     </Border>
                 </Grid>
             </Border>

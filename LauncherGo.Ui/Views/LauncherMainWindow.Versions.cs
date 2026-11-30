@@ -77,6 +77,9 @@ public partial class LauncherMainWindow
             var match = ServerPackageFilePattern.Match(fileName);
             if (!match.Success)
                 continue;
+            var platform = match.Groups["platform"].Value;
+            if (OperatingSystem.IsWindows() && platform.StartsWith("linux", StringComparison.OrdinalIgnoreCase))
+                continue;
 
             var info = new FileInfo(path);
             currentFiles.Add(path);
@@ -92,7 +95,7 @@ public partial class LauncherMainWindow
             packages.Add(new LocalServerPackage(
                 fileName,
                 match.Groups["version"].Value,
-                FormatServerPlatform(match.Groups["platform"].Value),
+                FormatServerPlatform(platform),
                 info.Length,
                 cached.Md5));
         }
@@ -112,16 +115,25 @@ public partial class LauncherMainWindow
         foreach (var entry in _serverCatalogEntries)
         {
             if (entry.FileName.IndexOfAny(['/', '\\']) >= 0 ||
-                !string.Equals(Path.GetFileName(entry.FileName), entry.FileName, StringComparison.Ordinal) ||
-                !ServerPackageFilePattern.IsMatch(entry.FileName) ||
-                !remoteFileNames.Add(entry.FileName))
+                !string.Equals(Path.GetFileName(entry.FileName), entry.FileName, StringComparison.Ordinal))
+                continue;
+
+            var match = ServerPackageFilePattern.Match(entry.FileName);
+            if (!match.Success)
+                continue;
+
+            var platform = match.Groups["platform"].Value;
+            if (OperatingSystem.IsWindows() && platform.StartsWith("linux", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (!remoteFileNames.Add(entry.FileName))
                 continue;
 
             localByName.TryGetValue(entry.FileName, out var local);
             rows.Add(new ServerPackageRow(
                 entry.FileName,
                 entry.Version,
-                FormatServerPlatform(ServerPackageFilePattern.Match(entry.FileName).Groups["platform"].Value),
+                FormatServerPlatform(platform),
                 local?.SizeBytes ?? entry.FileSizeBytes,
                 entry.FileSize,
                 local?.Md5 ?? entry.Md5,
@@ -156,12 +168,13 @@ public partial class LauncherMainWindow
     {
         var layout = new DetailLayout();
         var table = CreateDetailTable(layout,
-            (L("名称", "Name"), 220),
+            (L("名称", "Name"), 260),
             (L("版本", "Version"), 104),
             (L("大小", "Size"), 92),
-            ("MD5", 240),
+            ("MD5", 220),
             (L("平台", "Platform"), 116),
-            (L("操作", "Actions"), 108));
+            (L("目录", "Directory"), 320),
+            (L("操作", "Actions"), 64));
         var serverDirectory = _preferencesService.Load().ServerDirectory;
 
         foreach (var row in rows)
@@ -171,32 +184,43 @@ public partial class LauncherMainWindow
                 : row.SizeLabel);
             size.Tag = row.SizeBytes ?? -1L;
 
-            var md5 = CreateProfileText(string.IsNullOrWhiteSpace(row.Md5) ? "—" : row.Md5);
-            md5.Tag = row.Md5;
-            md5.FontFamily = (FontFamily)Resources["ConsoleFont"]!;
-            md5.FontSize = 11;
+            var displayName = GetServerPackageDisplayName(row.FileName);
+            var name = CopyCell(CreateProfileText(displayName), L("复制名称", "Copy name"));
 
-            var download = TableIconButton(LucideIconKind.Download, L("下载服务端", "Download server package"));
-            if (row.DownloadEntry is { } entry)
-                download.Click += async (_, _) => await DownloadServerPackageAsync(entry);
+            var md5Text = CreateProfileText(string.IsNullOrWhiteSpace(row.Md5) ? "—" : row.Md5);
+            md5Text.Tag = row.Md5;
+            md5Text.FontFamily = (FontFamily)Resources["ConsoleFont"]!;
+            md5Text.FontSize = 11;
+            var md5 = CopyCell(md5Text, L("复制 MD5", "Copy MD5"));
+
+            Control packageAction;
+            if (row.IsDownloaded)
+            {
+                packageAction = DetailButton(LucideIconKind.Trash, L("删除服务端包", "Delete server package"),
+                    () => DeleteServerPackageAsync(row.FileName));
+            }
             else
-                download.IsEnabled = false;
+            {
+                var download = TableIconButton(LucideIconKind.Download, L("下载服务端", "Download server package"));
+                if (row.DownloadEntry is { } entry)
+                    download.Click += async (_, _) => await DownloadServerPackageAsync(entry);
+                else
+                    download.IsEnabled = false;
+                packageAction = download;
+            }
 
-            var delete = DetailButton(LucideIconKind.Trash, L("删除服务端包", "Delete server package"),
-                row.IsDownloaded ? () => DeleteServerPackageAsync(row.FileName) : null);
-
-            var openDirectory = TableIconButton(LucideIconKind.FolderOpen, L("打开下载目录", "Open package folder"));
-            openDirectory.Tag = serverDirectory;
-            openDirectory.IsEnabled = row.IsDownloaded;
-            openDirectory.Click += OnOpenDirectory;
+            Control directory = row.IsDownloaded
+                ? DirectoryCell(serverDirectory, serverDirectory)
+                : CreateProfileText("—", 0.6);
 
             AddDetailRow(table,
-                GetServerPackageDisplayName(row.FileName),
+                name,
                 row.Version,
                 size,
                 md5,
                 row.Platform,
-                Actions(download, delete, openDirectory));
+                directory,
+                Actions(packageAction));
         }
 
         if (rows.Count == 0)

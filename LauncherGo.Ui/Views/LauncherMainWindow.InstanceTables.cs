@@ -194,6 +194,7 @@ public partial class LauncherMainWindow
     {
         var button = new Button { Theme = (ControlTheme)Resources["RoundStatusIconButton"]!,
             Content = new LucideIcon { Kind = icon, Size = 16 } };
+        button.Classes.Set("danger", icon == LucideIconKind.Trash);
         AutomationProperties.SetName(button, label);
         return button;
     }

@@ -452,6 +452,7 @@ public partial class LauncherMainWindow
             Tag = profile,
             [AutomationProperties.NameProperty] = (string?)Resources[resource]
         };
+        button.Classes.Set("danger", icon == Lucide.Avalonia.LucideIconKind.Trash);
         button.Content = new Lucide.Avalonia.LucideIcon { Kind = icon, Size = 16 };
         return button;
     }
