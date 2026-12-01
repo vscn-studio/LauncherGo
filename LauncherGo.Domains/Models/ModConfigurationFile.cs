@@ -1,7 +1,7 @@
 namespace LauncherGo.Domains.Models;
 
 public sealed record ModConfigurationFile(string FullPath, string RelativePath, DateTimeOffset Created, DateTimeOffset Modified,
-    ModEntry? Owner, string? TemplatePath)
+    ModEntry? Owner)
 {
     public string Name => Path.GetFileName(FullPath);
     public string Directory => Path.GetDirectoryName(FullPath)!;

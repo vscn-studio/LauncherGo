@@ -20,6 +20,10 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://LauncherGo.Ui/Controls/WindowResources.axaml" />
             </ResourceDictionary.MergedDictionaries>
+            <Bitmap x:Key="rule:worldgen">avares://LauncherGo.Ui/Assets/WorldSettings/worldgen.png</Bitmap>
+            <Bitmap x:Key="rule:survivalchallenges">avares://LauncherGo.Ui/Assets/WorldSettings/survivalchallenges.png</Bitmap>
+            <Bitmap x:Key="rule:temporalstability">avares://LauncherGo.Ui/Assets/WorldSettings/temporalstability.png</Bitmap>
+            <Bitmap x:Key="rule:multiplayer">avares://LauncherGo.Ui/Assets/WorldSettings/multiplayer.png</Bitmap>
         <ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary x:Key="Default">
                 <SolidColorBrush x:Key="TableHeaderBackground">#F3F4F5</SolidColorBrush>

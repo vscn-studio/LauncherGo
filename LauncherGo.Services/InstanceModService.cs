@@ -860,9 +860,13 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
             var firstPart = candidateName.Split(['-', '_', '.', ' '], 2)[0];
             if (NormalizeConfigToken(firstPart).Equals(token, StringComparison.OrdinalIgnoreCase))
                 return true;
-            if (normalizedCandidate.StartsWith(token, StringComparison.OrdinalIgnoreCase) &&
-                normalizedCandidate[token.Length..].ToLowerInvariant() is "config" or "settings" or "clientconfig" or "serverconfig")
-                return true;
+            if (!normalizedCandidate.StartsWith(token, StringComparison.OrdinalIgnoreCase)) continue;
+            var suffix = normalizedCandidate.AsSpan(token.Length);
+            int end = suffix.Length;
+            while (end > 0 && char.IsAsciiDigit(suffix[end - 1])) end--;
+            if (end < suffix.Length && end > 0 && suffix[end - 1] is 'v' or 'V') end--;
+            if (suffix[..end].ToString().ToLowerInvariant() is "" or "config" or "settings" or "client" or "server"
+                or "clientconfig" or "serverconfig" or "clientsettings" or "serversettings") return true;
         }
 
         return false;

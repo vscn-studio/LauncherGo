@@ -1,11 +1,8 @@
 using System.Text;
-using System.Text.Json;
-using System.Xml;
-using System.Xml.Linq;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using AvaloniaEdit;
 using LauncherGo.Abstractions.Services.I18n;
 using LauncherGo.Ui.Controls;
@@ -20,12 +17,19 @@ public partial class ModConfigEditorWindow : Window
     private bool _saving;
     private bool _confirmingClose;
     private bool _discardConfirmed;
+    private readonly ConfigDiagnosticMarker _marker;
+    private readonly DispatcherTimer _validation = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private int _revision;
+    private readonly string _extension = "";
     private readonly Func<string, Task>? _saveContent;
     public bool WasSaved { get; private set; }
 
     public ModConfigEditorWindow()
     {
         InitializeComponent();
+        _marker = new ConfigDiagnosticMarker(Editor);
+        _validation.Tick += CheckAfterEdit;
+        Closed += (_, _) => { _validation.Stop(); _revision++; };
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         Editor.PropertyChanged += (_, e) =>
@@ -40,21 +44,31 @@ public partial class ModConfigEditorWindow : Window
         : this()
     {
         _filePath = Path.GetFullPath(filePath);
+        _extension = Path.GetExtension(_filePath).ToLowerInvariant();
         _isChinese = isChinese;
         _saveContent = saveContent;
 
-        FilePathText.Text = _filePath;
+        FilePathText.Text = Path.GetDirectoryName(_filePath);
+        ButtonToolTips.SetCustomTip(FileLocation, _filePath);
         Resources["ShellClose"] = T("关闭", "Close");
         Resources["ShellMoveLogSearch"] = T("移动搜索栏", "Move search bar");
-        AutomationProperties.SetName(FindButton, T("查找", "Find"));
-        AutomationProperties.SetName(SaveButton, T("保存", "Save"));
-        ConfigSyntaxColorizer.Install(Editor, Path.GetExtension(_filePath));
+        CloseButton.Content = T("关闭", "Close");
+        SaveButton.Content = T("保存", "Save");
+        ConfigSyntaxColorizer.Install(Editor, _extension);
         LoadFile();
     }
 
-    private void OnFindClick(object? sender, RoutedEventArgs e) => OpenSearch();
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
-    private void OpenSearch() => ApplicationCommands.Find.Execute(null, Editor.TextArea);
+    private void OnFooterPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
+    }
+
+    private void OnResizePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginResizeDrag(WindowEdge.SouthEast, e);
+    }
 
     private async void OnShortcut(object? sender, KeyEventArgs e)
     {
@@ -62,7 +76,7 @@ public partial class ModConfigEditorWindow : Window
         if (e.Key == Key.F)
         {
             e.Handled = true;
-            OpenSearch();
+            ApplicationCommands.Find.Execute(null, Editor.TextArea);
         }
         else if (e.Key == Key.S)
         {
@@ -73,7 +87,21 @@ public partial class ModConfigEditorWindow : Window
 
     private void OnEditorTextChanged(object? sender, EventArgs e)
     {
-        if (StatusTextBlock != null) StatusTextBlock.IsVisible = false;
+        if (_marker == null) return;
+        _revision++;
+        _marker.Show(null, null);
+        ProblemPanel.IsVisible = false;
+        _validation.Stop();
+        if (ConfigDiagnostic.Supports(_extension)) _validation.Start();
+    }
+
+    private async void CheckAfterEdit(object? sender, EventArgs e)
+    {
+        _validation.Stop();
+        var revision = _revision;
+        var snapshot = Editor.Text;
+        var problem = await Task.Run(() => ConfigDiagnostic.Parse(snapshot, _extension));
+        if (_revision == revision) PresentProblem(problem, false);
     }
 
     private async void OnSaveClick(object? sender, RoutedEventArgs e) => await SaveAsync();
@@ -82,7 +110,13 @@ public partial class ModConfigEditorWindow : Window
     {
         if (_saving || Editor.IsReadOnly || !Editor.IsModified || string.IsNullOrEmpty(_filePath)) return;
         var content = Editor.Text;
-        if (!ValidateEditorContent(content)) return;
+        _validation.Stop();
+        _revision++;
+        if (ConfigDiagnostic.Parse(content, _extension) is { } problem)
+        {
+            PresentProblem(problem, true);
+            return;
+        }
         try
         {
             _saving = true;
@@ -92,7 +126,7 @@ public partial class ModConfigEditorWindow : Window
             else await _saveContent(content);
             WasSaved = true;
             Editor.IsModified = false;
-            StatusTextBlock.IsVisible = false;
+            ProblemPanel.IsVisible = false;
         }
         catch (Exception ex)
         {
@@ -129,6 +163,7 @@ public partial class ModConfigEditorWindow : Window
             _encoding = DetectTextEncoding(_filePath);
             Editor.Text = File.ReadAllText(_filePath, _encoding);
             Editor.IsModified = false;
+            if (ConfigDiagnostic.Supports(_extension)) _validation.Start();
         }
         catch (Exception ex)
         {
@@ -138,117 +173,37 @@ public partial class ModConfigEditorWindow : Window
         UpdateDocumentState();
     }
 
-    private bool ValidateEditorContent(string content)
+    private void PresentProblem(ConfigDiagnostic? problem, bool navigate)
     {
-        var extension = Path.GetExtension(_filePath).ToLowerInvariant();
-
-        try
+        if (problem == null)
         {
-            switch (extension)
-            {
-                case ".json":
-                case ".jsonc":
-                {
-                    using var document = JsonDocument.Parse(content, new JsonDocumentOptions
-                    {
-                        AllowTrailingCommas = extension == ".jsonc",
-                        CommentHandling = extension == ".jsonc" ? JsonCommentHandling.Skip : JsonCommentHandling.Disallow
-                    });
-                    break;
-                }
-                case ".xml":
-                    XDocument.Parse(content, LoadOptions.PreserveWhitespace);
-                    break;
-            }
-            return true;
-        }
-        catch (JsonException ex)
-        {
-            var line = checked((int)Math.Max(0, ex.LineNumber ?? 0)) + 1;
-            var column = GetJsonColumn(content, line, ex.BytePositionInLine ?? 0);
-            ReportSyntaxError("JSON", line, column);
-            return false;
-        }
-        catch (XmlException ex)
-        {
-            ReportSyntaxError("XML", Math.Max(1, ex.LineNumber), Math.Max(1, ex.LinePosition));
-            return false;
-        }
-    }
-
-    private void ReportSyntaxError(string format, int line, int column)
-    {
-        ShowError(T($"{format} 语法错误：第 {line} 行，第 {column} 列。", $"{format} syntax error at line {line}, column {column}."));
-        FocusErrorLocation(line, column);
-    }
-
-    private void FocusErrorLocation(int line, int column)
-    {
-        if (Editor.Document is null)
-        {
+            _marker.Show(null, null);
+            ProblemPanel.IsVisible = false;
             return;
         }
 
-        line = Math.Clamp(line, 1, Editor.Document.LineCount);
-        var documentLine = Editor.Document.GetLineByNumber(line);
-        var offsetInLine = Math.Clamp(column - 1, 0, documentLine.Length);
-        var offset = documentLine.Offset + offsetInLine;
-        var length = offset < Editor.Document.TextLength ? 1 : 0;
-
-        Editor.Select(offset, length);
-        Editor.CaretOffset = offset;
-        Editor.Focus();
-        Editor.ScrollTo(line, offsetInLine + 1);
-    }
-
-    private static int GetJsonColumn(string content, int oneBasedLine, long bytePosition)
-    {
-        var lineStart = 0;
-        for (var line = 1; line < oneBasedLine && lineStart < content.Length; line++)
-        {
-            var lineEnd = content.IndexOf('\n', lineStart);
-            lineStart = lineEnd < 0 ? content.Length : lineEnd + 1;
-        }
-
-        var lineEndOffset = content.IndexOfAny(['\r', '\n'], lineStart);
-        if (lineEndOffset < 0)
-        {
-            lineEndOffset = content.Length;
-        }
-
-        var targetBytePosition = Math.Max(0, bytePosition);
-        var offset = lineStart;
-        var consumedBytes = 0L;
-        while (offset < lineEndOffset && consumedBytes < targetBytePosition)
-        {
-            var characterLength = char.IsHighSurrogate(content[offset]) &&
-                                  offset + 1 < lineEndOffset &&
-                                  char.IsLowSurrogate(content[offset + 1])
-                ? 2
-                : 1;
-            var characterBytes = Encoding.UTF8.GetByteCount(content.AsSpan(offset, characterLength));
-            if (consumedBytes + characterBytes > targetBytePosition)
-            {
-                break;
-            }
-
-            consumedBytes += characterBytes;
-            offset += characterLength;
-        }
-
-        return offset - lineStart + 1;
+        var location = Editor.Document.GetLocation(problem.Offset);
+        var message = T($"{problem.Format} · 第 {location.Line} 行，第 {location.Column} 列", $"{problem.Format} · Line {location.Line}, column {location.Column}")
+            + Environment.NewLine + problem.Reason;
+        _marker.Show(problem, message);
+        ShowError(message);
+        if (!navigate) return;
+        Editor.TextArea.Focus();
+        Editor.Select(problem.Offset, problem.Length);
+        Editor.ScrollTo(location.Line, location.Column);
     }
 
     private void ShowError(string message)
     {
         StatusTextBlock.Text = message;
-        StatusTextBlock.IsVisible = true;
+        ProblemPanel.IsVisible = true;
     }
 
     private void UpdateDocumentState()
     {
         var name = string.IsNullOrWhiteSpace(_filePath) ? T("模组配置", "Mod Configuration") : Path.GetFileName(_filePath);
         Title = (Editor.IsModified ? "* " : "") + name;
+        FileNameText.Text = Title;
         SaveButton.IsEnabled = Editor.IsModified && !Editor.IsReadOnly && !_saving;
     }
 

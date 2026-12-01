@@ -1,8 +1,9 @@
 <Window x:Class="LauncherGo.Ui.Views.ModConfigEditorWindow"
         xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:LauncherGo.Ui.Controls"
-        Width="880" Height="600" MinWidth="420" MinHeight="280"
-        WindowStartupLocation="CenterOwner" Background="{DynamicResource ToastSurface}"
+        Width="880" Height="600" MinWidth="420" MinHeight="280" CanResize="True"
+        WindowStartupLocation="CenterOwner" WindowDecorations="None" ShowInTaskbar="False"
+        TransparencyLevelHint="Transparent" Background="Transparent"
         Icon="avares://LauncherGo.Ui/Assets/app-icon.ico">
     <Window.Resources>
         <ResourceDictionary>
@@ -13,17 +14,36 @@
     </Window.Resources>
     <Window.Styles>
         <StyleInclude Source="avares://LauncherGo.Ui/Controls/LogSearchPanel.axaml" />
+        <Style Selector="Button#SaveButton:disabled">
+            <Setter Property="Background" Value="{DynamicResource SemiColorFill0}" />
+            <Setter Property="Foreground" Value="{DynamicResource SemiColorText2}" />
+        </Style>
     </Window.Styles>
-    <Grid Margin="18,12" RowDefinitions="Auto,*,Auto" RowSpacing="8">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
-            <LucideIcon Kind="FileCode" Size="18" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}" />
-            <SelectableTextBlock x:Name="FilePathText" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <Button x:Name="FindButton" Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" Click="OnFindClick"><LucideIcon Kind="Search" Size="16" /></Button>
-            <Button x:Name="SaveButton" Grid.Column="3" Theme="{StaticResource RoundStatusIconButton}" Click="OnSaveClick" IsEnabled="False"><LucideIcon Kind="Save" Size="16" /></Button>
-        </Grid>
-        <controls:SearchableTextEditor x:Name="Editor" Grid.Row="1" ShowLineNumbers="True" Padding="8,6"
-            FontFamily="{StaticResource ConsoleFont}" FontSize="13" Foreground="{DynamicResource SemiColorText0}" LineNumbersForeground="{DynamicResource LogTraceBrush}"
-            HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" TextChanged="OnEditorTextChanged" />
-        <TextBlock x:Name="StatusTextBlock" Grid.Row="2" Foreground="{DynamicResource LogErrorBrush}" TextWrapping="Wrap" IsVisible="False" />
-    </Grid>
+    <Panel>
+        <Border Margin="12" Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ToastBorder}"
+                Background="{DynamicResource ToastSurface}" BoxShadow="0 4 16 0 #28000000">
+            <Grid RowDefinitions="*,Auto,Auto">
+                <controls:SearchableTextEditor x:Name="Editor" ShowLineNumbers="True" Padding="4,6"
+                    FontFamily="{StaticResource ConsoleFont}" FontSize="13" Foreground="{DynamicResource SemiColorText0}"
+                    LineNumbersForeground="{DynamicResource LogTraceBrush}" HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto" TextChanged="OnEditorTextChanged" />
+                <DockPanel x:Name="ProblemPanel" Grid.Row="1" Margin="4,8,4,0" IsVisible="False">
+                    <LucideIcon Kind="CircleX" Foreground="{DynamicResource LogErrorBrush}" Size="16" Margin="0,0,6,0" VerticalAlignment="Top" />
+                    <SelectableTextBlock x:Name="StatusTextBlock" Foreground="{DynamicResource LogErrorBrush}" TextWrapping="Wrap" />
+                </DockPanel>
+                <Grid Grid.Row="2" Margin="2,10,0,0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <DockPanel x:Name="FileLocation" Background="Transparent" PointerPressed="OnFooterPointerPressed">
+                        <LucideIcon Kind="FileCode" Size="16" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}" />
+                        <TextBlock x:Name="FileNameText" MaxWidth="200" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="FilePathText" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <Button x:Name="CloseButton" Grid.Column="1" Click="OnCloseClick" Height="32" MinWidth="64" CornerRadius="6" HorizontalContentAlignment="Center" />
+                    <Button x:Name="SaveButton" Grid.Column="2" Click="OnSaveClick" Theme="{StaticResource PrimaryActionButton}"
+                            MinWidth="64" CornerRadius="6" IsEnabled="False" />
+                </Grid>
+            </Grid>
+        </Border>
+        <Border Width="14" Height="14" Margin="0,0,8,8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizePressed" />
+    </Panel>
 </Window>

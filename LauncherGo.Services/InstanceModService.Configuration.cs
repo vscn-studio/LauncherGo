@@ -1,4 +1,7 @@
 using System.IO.Compression;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using LauncherGo.Domains.Models;
 
 namespace LauncherGo.Services;
@@ -16,64 +19,121 @@ public partial class InstanceModService
         {
             var root = ConfigRoot(profile);
             if (!Directory.Exists(root)) return [];
+            var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            var files = new DirectoryInfo(root).EnumerateFiles("*", walk).Where(f => IsConfigurationFile(f.Name))
+                .ToDictionary(f => Path.GetRelativePath(root, f.FullName).Replace('\\', '/'), StringComparer.Ordinal);
+            if (files.Count == 0) return [];
             var modsRoot = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
             var mods = Directory.Exists(modsRoot)
                 ? ReadInstalledMods(modsRoot, [], root, token).Where(m => m.Status != "InvalidMetadata").ToArray() : [];
-            var templates = new Dictionary<string, List<(ModEntry Mod, string Entry)>>(StringComparer.OrdinalIgnoreCase);
+            var paths = files.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var packaged = new Dictionary<string, HashSet<ModEntry>>(StringComparer.OrdinalIgnoreCase);
+            var referenced = new Dictionary<string, HashSet<ModEntry>>(StringComparer.OrdinalIgnoreCase);
             foreach (var mod in mods)
-                foreach (var (relative, entry) in ConfigurationTemplates(mod))
-                {
-                    if (!templates.TryGetValue(relative, out var matches)) templates[relative] = matches = [];
-                    matches.Add((mod, entry));
-                }
-            var rows = new List<ModConfigurationFile>();
-            var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-            foreach (var path in Directory.EnumerateFiles(root, "*", walk).Where(IsConfigurationFile))
             {
                 token.ThrowIfCancellationRequested();
-                var info = new FileInfo(path);
-                var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
-                var candidates = templates.GetValueOrDefault(relative);
-                var template = candidates is { Count: 1 } ? candidates[0] : default;
-                var owner = template.Mod;
-                if (owner == null && candidates == null)
+                void Record(Dictionary<string, HashSet<ModEntry>> index, string candidate)
                 {
-                    var component = relative.Split('/')[0];
-                    var exact = mods.Where(m => NormalizeConfigToken(Path.GetFileNameWithoutExtension(component))
-                        .Equals(NormalizeConfigToken(m.ModId), StringComparison.OrdinalIgnoreCase)).ToArray();
-                    var matches = exact.Length > 0 ? exact : mods.Where(m => IsModConfigMatch(component, m.ModId) ||
-                        IsModConfigMatch(component, m.Name)).ToArray();
-                    if (matches.Length == 1) owner = matches[0];
+                    if (!paths.Contains(candidate)) return;
+                    if (!index.TryGetValue(candidate, out var owners)) index[candidate] = owners = [];
+                    owners.Add(mod);
                 }
-                rows.Add(new(path, relative, info.CreationTimeUtc, info.LastWriteTimeUtc, owner, template.Entry));
+                try
+                {
+                    ReadConfigPaths(mod.FilePath, path => Record(packaged, path), path => Record(referenced, path), token);
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    // A concurrently removed or unreadable package should not hide the instance's files.
+                }
+            }
+            var rows = new List<ModConfigurationFile>(files.Count);
+            foreach (var (relative, info) in files)
+            {
+                token.ThrowIfCancellationRequested();
+                var component = relative.Split('/')[0];
+                var stem = NormalizeConfigToken(Path.GetFileNameWithoutExtension(component));
+                var exact = mods.Where(m => stem.Equals(NormalizeConfigToken(m.ModId), StringComparison.OrdinalIgnoreCase) ||
+                    stem.Equals(NormalizeConfigToken(m.Name), StringComparison.OrdinalIgnoreCase));
+                IEnumerable<ModEntry> candidates = packaged.TryGetValue(relative, out var packagedOwners) ? packagedOwners :
+                    exact.Any() ? exact :
+                    referenced.TryGetValue(relative, out var referencedOwners) ? referencedOwners :
+                    mods.Where(m => IsModConfigMatch(component, m.ModId) || IsModConfigMatch(component, m.Name));
+                var owners = candidates.Take(2).ToArray();
+                rows.Add(new(info.FullName, relative, info.CreationTimeUtc, info.LastWriteTimeUtc, owners.Length == 1 ? owners[0] : null));
             }
             return rows.OrderBy(r => r.Owner?.Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(r => r.RelativePath, StringComparer.OrdinalIgnoreCase).ToArray();
         }, token);
 
-    // Only the package's ModConfig tree mirrors runtime files. Assets and ConfigLib schemas have different formats.
-    private static IEnumerable<(string Relative, string Entry)> ConfigurationTemplates(ModEntry mod)
+    private static void ReadConfigPaths(string package, Action<string> packaged, Action<string> referenced, CancellationToken token)
     {
-        if (Directory.Exists(mod.FilePath))
+        const long maxAssemblyBytes = 32 * 1024 * 1024;
+        if (Directory.Exists(package))
         {
-            var dir = Directory.EnumerateDirectories(mod.FilePath).FirstOrDefault(d => Path.GetFileName(d).Equals("ModConfig", StringComparison.OrdinalIgnoreCase));
-            if (dir == null || File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint)) yield break;
+            var root = new DirectoryInfo(package);
             var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-            foreach (var path in Directory.EnumerateFiles(dir, "*", walk).Where(IsConfigurationFile))
-                yield return (Path.GetRelativePath(dir, path).Replace('\\', '/'), Path.GetRelativePath(mod.FilePath, path));
-            yield break;
+            foreach (var file in root.EnumerateFiles("*", walk))
+            {
+                token.ThrowIfCancellationRequested();
+                var relative = Path.GetRelativePath(package, file.FullName).Replace('\\', '/');
+                if (relative.StartsWith("ModConfig/", StringComparison.OrdinalIgnoreCase)) packaged(relative[10..]);
+                else if (file.Extension.Equals(".dll", StringComparison.OrdinalIgnoreCase) && file.Length <= maxAssemblyBytes)
+                {
+                    using var stream = file.OpenRead();
+                    ReadConfigLiterals(stream, referenced, token);
+                }
+            }
+            return;
         }
-        using var zip = ZipFile.OpenRead(mod.FilePath);
+        using var zip = ZipFile.OpenRead(package);
         var manifest = zip.Entries.Where(e => e.Name.Equals("modinfo.json", StringComparison.OrdinalIgnoreCase)).MinBy(e => e.FullName.Length);
-        if (manifest == null) yield break;
-        var prefix = manifest.FullName[..^manifest.Name.Length] + "ModConfig/";
-        foreach (var item in zip.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && IsConfigurationFile(e.Name)))
-            yield return (item.FullName[prefix.Length..], item.FullName);
+        if (manifest == null) return;
+        var rootPrefix = manifest.FullName[..^manifest.Name.Length];
+        foreach (var entry in zip.Entries)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!entry.FullName.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+            var relative = entry.FullName[rootPrefix.Length..];
+            if (relative.StartsWith("ModConfig/", StringComparison.OrdinalIgnoreCase)) packaged(relative[10..]);
+            else if (entry.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && entry.Length <= maxAssemblyBytes)
+            {
+                using var source = entry.Open();
+                using var buffer = new MemoryStream((int)entry.Length);
+                source.CopyTo(buffer);
+                buffer.Position = 0;
+                ReadConfigLiterals(buffer, referenced, token);
+            }
+        }
     }
 
-    private static string CheckedFile(string root, string path)
+    // Inspect string literals of game assemblies without loading mod code or treating bundled libraries as owners.
+    private static void ReadConfigLiterals(Stream stream, Action<string> record, CancellationToken token)
     {
-        var full = Path.GetFullPath(path);
+        try
+        {
+            using var pe = new PEReader(stream, PEStreamOptions.PrefetchMetadata);
+            if (!pe.HasMetadata) return;
+            var metadata = pe.GetMetadataReader();
+            if (!metadata.AssemblyReferences.Any(h => metadata.GetString(metadata.GetAssemblyReference(h).Name)
+                    .Equals("VintagestoryAPI", StringComparison.OrdinalIgnoreCase))) return;
+            for (var h = metadata.GetNextHandle(default(UserStringHandle)); !h.IsNil; h = metadata.GetNextHandle(h))
+            {
+                token.ThrowIfCancellationRequested();
+                var value = metadata.GetUserString(h);
+                if (value.Length is 0 or > 1024 || !IsConfigurationFile(value)) continue;
+                var path = value.Replace('\\', '/');
+                record(path.StartsWith("ModConfig/", StringComparison.OrdinalIgnoreCase) ? path[10..] : path);
+            }
+        }
+        catch (BadImageFormatException) { } // Native or incomplete DLL.
+    }
+
+    public Task DeleteConfigurationFileAsync(InstanceProfile profile, ModConfigurationFile file, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var root = ConfigRoot(profile);
+        var full = Path.GetFullPath(file.FullPath);
         var relative = Path.GetRelativePath(root, full);
         if (Path.IsPathRooted(relative) || relative.Split(Path.DirectorySeparatorChar).Contains("..") || !IsConfigurationFile(full))
             throw new IOException("配置文件路径超出指定目录。");
@@ -84,40 +144,7 @@ public partial class InstanceModService
             if (File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint))
                 throw new IOException($"配置文件路径已变更 · {current}");
         }
-        return full;
-    }
-
-    public Task DeleteConfigurationFileAsync(InstanceProfile profile, ModConfigurationFile file, CancellationToken token = default)
-    {
-        token.ThrowIfCancellationRequested();
-        File.Delete(CheckedFile(ConfigRoot(profile), file.FullPath));
+        File.Delete(full);
         return Task.CompletedTask;
-    }
-
-    public async Task RestoreConfigurationFileAsync(InstanceProfile profile, ModConfigurationFile file, CancellationToken token = default)
-    {
-        var target = CheckedFile(ConfigRoot(profile), file.FullPath);
-        var rows = await GetConfigurationFilesAsync(profile, token).ConfigureAwait(false);
-        var current = rows.FirstOrDefault(r => r.FullPath == target);
-        if (current?.Owner == null || current.Owner.FilePath != file.Owner?.FilePath || current.TemplatePath != file.TemplatePath)
-            throw new IOException("配置来源已变更，请刷新列表后重试。");
-        if (current.TemplatePath == null)
-        {
-            await DeleteConfigurationFileAsync(profile, current, token);
-            return;
-        }
-        var package = current.Owner.FilePath;
-        using var zip = Directory.Exists(package) ? null : ZipFile.OpenRead(package);
-        using var input = zip == null ? File.OpenRead(CheckedFile(package, Path.Combine(package, current.TemplatePath))) :
-            zip.GetEntry(current.TemplatePath)?.Open() ?? throw new IOException("找不到模组的默认配置。");
-        var temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                await input.CopyToAsync(output, token).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            File.Move(temp, CheckedFile(ConfigRoot(profile), target), true);
-        }
-        finally { File.Delete(temp); }
     }
 }

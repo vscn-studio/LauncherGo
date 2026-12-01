@@ -1,4 +1,8 @@
 using System.IO.Compression;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using LauncherGo.Services;
@@ -8,10 +12,48 @@ namespace LauncherGo.Tests;
 
 public sealed class InstanceModServiceTests
 {
+    [Fact]
+    public async Task GameAssemblyReferencesIdentifyLegacyNamesButSharedNamesStayAmbiguous()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-config-references-");
+        try
+        {
+            var config = root.CreateSubdirectory("ModConfig");
+            foreach (var file in new[] { "historical.json", "both.json", "library.json" })
+                await File.WriteAllTextAsync(Path.Combine(config.FullName, file), "{}");
+            foreach (var id in new[] { "first", "second" })
+            {
+                var package = root.CreateSubdirectory("Mods/" + id);
+                await File.WriteAllTextAsync(Path.Combine(package.FullName, "modinfo.json"), $$"""{"modid":"{{id}}"}""");
+                WriteAssembly(Path.Combine(package.FullName, "mod.dll"), "VintagestoryAPI",
+                    id == "first" ? ["ModConfig/historical.json", "both.json"] : ["both.json"]);
+                WriteAssembly(Path.Combine(package.FullName, "library.dll"), "System.Runtime", ["library.json"]);
+            }
+            var files = await new InstanceModService(new StubServerConfigService()).GetConfigurationFilesAsync(new() { DirectoryPath = root.FullName });
+            Assert.Equal("first", files.Single(f => f.Name == "historical.json").Owner?.ModId);
+            Assert.Null(files.Single(f => f.Name == "both.json").Owner);
+            Assert.Null(files.Single(f => f.Name == "library.json").Owner);
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    private static void WriteAssembly(string path, string reference, string[] literals)
+    {
+        var metadata = new MetadataBuilder();
+        var name = metadata.GetOrAddString(Path.GetFileNameWithoutExtension(path));
+        metadata.AddModule(0, name, metadata.GetOrAddGuid(Guid.NewGuid()), default, default);
+        metadata.AddAssembly(name, new Version(1, 0), default, default, 0, AssemblyHashAlgorithm.None);
+        metadata.AddAssemblyReference(metadata.GetOrAddString(reference), new Version(1, 0), default, default, 0, default);
+        foreach (var literal in literals) metadata.GetOrAddUserString(literal);
+        var image = new BlobBuilder();
+        new ManagedPEBuilder(new PEHeaderBuilder(), new MetadataRootBuilder(metadata), new BlobBuilder()).Serialize(image);
+        File.WriteAllBytes(path, image.ToArray());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task RestoreConfigurationFileUsesTheInstalledTemplate(bool zipped)
+    public async Task PackagedConfigPathIdentifiesOwnerWithoutChangingTheFile(bool zipped)
     {
         var root = Directory.CreateTempSubdirectory("launchergo-mod-defaults-");
         try
@@ -30,14 +72,13 @@ public sealed class InstanceModServiceTests
             var file = Assert.Single(await service.GetConfigurationFilesAsync(profile));
             Assert.Equal("Server Kit", file.Owner?.Name);
             Assert.Equal("limits.jsonc", file.Name);
-            await service.RestoreConfigurationFileAsync(profile, file);
-            Assert.Equal(await File.ReadAllBytesAsync(template), await File.ReadAllBytesAsync(active));
+            Assert.Equal("edited", await File.ReadAllTextAsync(active));
         }
         finally { root.Delete(recursive: true); }
     }
 
     [Fact]
-    public async Task GeneratedDefaultsRequireAnIdentifiableOwnerAndIgnoreConfigLibSchemas()
+    public async Task VersionedAndSideSpecificNamesMatchAndUnrelatedFilesRemainUnassigned()
     {
         var root = Directory.CreateTempSubdirectory("launchergo-generated-config-");
         try
@@ -48,20 +89,21 @@ public sealed class InstanceModServiceTests
             var schema = Path.Combine(mod.CreateSubdirectory("assets/kit/config").FullName, "kit.json");
             await File.WriteAllTextAsync(schema, """{"settings":[]}""");
             var dir = root.CreateSubdirectory("ModConfig");
-            var generated = Path.Combine(dir.FullName, "kit.json");
+            var generated = Path.Combine(dir.FullName, "kitConfigV3.json");
+            var client = Path.Combine(dir.FullName, "kitClient.json");
             var unknown = Path.Combine(dir.FullName, "unrelated.ini");
             await File.WriteAllTextAsync(generated, "{}");
+            await File.WriteAllTextAsync(client, "{}");
             await File.WriteAllTextAsync(unknown, "keep=true");
 
             var service = new InstanceModService(new StubServerConfigService());
             var files = await service.GetConfigurationFilesAsync(profile);
             var owned = Assert.Single(files, f => f.FullPath == generated);
             var unidentified = Assert.Single(files, f => f.FullPath == unknown);
-            Assert.Null(owned.TemplatePath);
+            Assert.Equal("kit", owned.Owner?.ModId);
+            Assert.Equal("kit", Assert.Single(files, f => f.FullPath == client).Owner?.ModId);
             Assert.Null(unidentified.Owner);
-            await Assert.ThrowsAsync<IOException>(() => service.RestoreConfigurationFileAsync(profile, unidentified));
-            await service.RestoreConfigurationFileAsync(profile, owned);
-            Assert.False(File.Exists(generated));
+            Assert.True(File.Exists(generated));
             Assert.True(File.Exists(schema));
             Assert.Equal("keep=true", await File.ReadAllTextAsync(unknown));
             await service.DeleteConfigurationFileAsync(profile, unidentified);
