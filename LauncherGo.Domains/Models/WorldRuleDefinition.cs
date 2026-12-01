@@ -20,6 +20,8 @@ public sealed record WorldRuleDefinition
     public string Category { get; init; } = "world";
     public string CategoryZh { get; init; } = "世界规则";
     public string CategoryEn { get; init; } = "World rules";
+    public string? SourceModId { get; init; }
+    public string? SourceModName { get; init; }
     public bool OnlyDuringWorldCreate { get; init; }
     public decimal? Minimum { get; init; }
     public decimal? Maximum { get; init; }

@@ -39,13 +39,15 @@ public partial class LauncherMainWindow
         }
     }
 
-    private sealed record ConfigSection(string Key, string Title, Grid Table, Button Navigation)
+    private sealed record ConfigSection(string Key, string[] Names, Grid Table, Button Navigation)
     {
+        public string Title => Names[0];
         public List<(string Terms, Border[] Cells)> Fields { get; } = [];
 
-        public void Filter(string query)
+        public void Filter(string query, string categoryQuery)
         {
-            bool sectionMatches = Title.Contains(query, StringComparison.OrdinalIgnoreCase);
+            bool sectionMatches = Names.Any(name => name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                || Names.Contains(categoryQuery, StringComparer.OrdinalIgnoreCase);
             bool any = false;
             foreach (var (terms, cells) in Fields)
             {
@@ -86,7 +88,7 @@ public partial class LauncherMainWindow
         Border lastInfo = null!;
         Grid table = null!;
         ConfigCategoryItems.Children.Clear();
-        void Section(string key, string label, LucideIconKind icon)
+        void Section(string key, string label, LucideIconKind icon, params string[] aliases)
         {
             table = CreateDetailTable((L("配置项", "Setting"), 190), (L("值", "Value"), 350));
             table.ColumnDefinitions[1].Width = GridLength.Star;
@@ -100,12 +102,13 @@ public partial class LauncherMainWindow
             button.Click += (_, _) =>
             {
                 page.ConfigCategory = key;
+                page.ConfigCategoryChosenForSearch = true;
                 form.Filter(ConfigSearch.Text?.Trim() ?? "");
             };
             ConfigCategoryItems.Children.Add(button);
-            sections.Add(new ConfigSection(key, label, table, button));
+            sections.Add(new ConfigSection(key, [label, .. aliases], table, button));
         }
-        void Field(string key, string label, Control input, Action collect, bool creationOnly = false, string? help = null)
+        void Field(string key, string label, Control input, Action collect, bool creationOnly = false, string? help = null, string? searchNames = null)
         {
             AutomationProperties.SetName(input, label);
             input.VerticalAlignment = VerticalAlignment.Center;
@@ -121,7 +124,7 @@ public partial class LauncherMainWindow
             ButtonToolTips.SetCustomTip(info, help);
             AutomationProperties.SetHelpText(input, help);
             var cells = AddDetailRow(table, caption, input);
-            sections[^1].Fields.Add((string.Join('\n', label, key, help), cells));
+            sections[^1].Fields.Add((string.Join('\n', label, key, help, searchNames), cells));
             if (creationOnly) form.CreationFields.Add(input);
             form.Collect.Add(() => { if (input.IsEnabled) collect(); });
         }
@@ -222,12 +225,13 @@ public partial class LauncherMainWindow
             "This save already exists. Generation settings are locked. These rules apply to new worlds. Use /worldconfig in the terminal to change supported rules in this world.") };
         groups.Children.Insert(0, notice);
 
-        foreach (var category in data.Options.Rules.GroupBy(r => r.Definition.Category, StringComparer.OrdinalIgnoreCase))
+        foreach (var category in data.Options.GetRuleCategories())
         {
-            var group = category.First().Definition;
-            Section("rule:" + group.Category, L(group.CategoryZh, group.CategoryEn), LucideIconKind.SlidersHorizontal);
+            var group = category.Rules[0].Definition;
+            Section("rule:" + group.Category, L(group.CategoryZh, group.CategoryEn),
+                category.IsModCategory ? LucideIconKind.Puzzle : LucideIconKind.SlidersHorizontal, category.SearchNames);
             worldTables.Add(table);
-            foreach (var rule in category)
+            foreach (var rule in category.Rules)
             {
                 var d = rule.Definition;
                 var value = editedRules?.GetValueOrDefault(d.Key) ?? rule.Value ?? d.DefaultValue ?? "";
@@ -241,7 +245,7 @@ public partial class LauncherMainWindow
                         var current = read();
                         if (current != initial || applied != null || editedRules?.ContainsKey(d.Key) == true)
                             form.ChangedRules.Add(new WorldRuleValue { Definition = d, Value = current });
-                    }, d.OnlyDuringWorldCreate, WorldRuleHelp(d));
+                    }, d.OnlyDuringWorldCreate, WorldRuleHelp(d), string.Join('\n', d.LabelZh, d.LabelEn, d.SourceModName, d.SourceModId));
                     presetFields.Add(preset =>
                     {
                         var next = preset?.Defaults?[d.Key] is JsonValue presetValue ? presetValue.ToString() : d.DefaultValue;
@@ -336,9 +340,12 @@ public partial class LauncherMainWindow
             page.ConfigCategory = sections[0].Key;
         form.Filter = query =>
         {
-            foreach (var section in sections) section.Filter(query);
-            var selected = sections.FirstOrDefault(s => s.Navigation.IsVisible && s.Key == page.ConfigCategory)
-                ?? sections.FirstOrDefault(s => s.Navigation.IsVisible);
+            bool useExactMatch = query.Length > 0 && !page.ConfigCategoryChosenForSearch;
+            var categoryQuery = query.Length > 2 && query.EndsWith("模组", StringComparison.Ordinal) ? query[..^2].TrimEnd() : query;
+            foreach (var section in sections) section.Filter(query, categoryQuery);
+            var visible = sections.Where(s => s.Navigation.IsVisible).ToArray();
+            var selected = useExactMatch ? visible.FirstOrDefault(s => s.Names.Contains(categoryQuery, StringComparer.OrdinalIgnoreCase)) : null;
+            selected ??= visible.FirstOrDefault(s => s.Key == page.ConfigCategory) ?? visible.FirstOrDefault();
             foreach (var section in sections)
             {
                 section.Table.IsVisible = section == selected;
@@ -355,8 +362,11 @@ public partial class LauncherMainWindow
         ConfigFormHost.Content = groups;
     }
 
-    private void OnConfigSearch(object? sender, TextChangedEventArgs e) =>
+    private void OnConfigSearch(object? sender, TextChangedEventArgs e)
+    {
+        if (_instancePage is { } page) page.ConfigCategoryChosenForSearch = false;
         _configForm?.Filter(ConfigSearch.Text?.Trim() ?? "");
+    }
 
     private static void SelectConfigValue(ComboBox input, string value)
     {

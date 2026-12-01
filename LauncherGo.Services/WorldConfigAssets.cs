@@ -9,7 +9,7 @@ namespace LauncherGo.Services;
 internal sealed partial class WorldConfigAssets
 {
     private static readonly JsonNodeOptions IgnoreCase = new() { PropertyNameCaseInsensitive = true };
-    public List<(string Mod, JsonObject Config)> Definitions { get; } = [];
+    public List<(string Mod, string Name, JsonObject Config)> Definitions { get; } = [];
     public Dictionary<string, string> English { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> Chinese { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<string> Errors { get; } = [];
@@ -74,7 +74,7 @@ internal sealed partial class WorldConfigAssets
                              WorldConfigAssembly.Read(path) is { } assembly && !IsDisabled(assembly.Id, assembly.Version))
                     {
                         using var reader = new StringReader(assembly.Json);
-                        assets.Definitions.Add((assembly.Id, ReadObject(reader)));
+                        assets.Definitions.Add((assembly.Id, assembly.Name, ReadObject(reader)));
                     }
                 });
             }
@@ -110,7 +110,7 @@ internal sealed partial class WorldConfigAssets
                 {
                     if (string.Equals(info["side"]?.ToString(), "client", StringComparison.OrdinalIgnoreCase)) return;
                     using var reader = new StreamReader(stream);
-                    Definitions.Add((id, ReadObject(reader)));
+                    Definitions.Add((id, info["name"]?.ToString() ?? id, ReadObject(reader)));
                 }
                 else AddLanguage(name, stream);
             });

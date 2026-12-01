@@ -5,8 +5,30 @@ namespace LauncherGo.Domains.Models;
 public sealed record WorldPlayStyle(string Code, string LabelZh, string LabelEn, string WorldType,
     decimal ListOrder, JsonObject? Defaults = null, string? DescriptionZh = null, string? DescriptionEn = null);
 
+public sealed record WorldRuleCategory(IReadOnlyList<WorldRuleValue> Rules, bool IsModCategory, string[] SearchNames);
+
 public sealed record WorldConfigurationOptions(IReadOnlyList<WorldRuleValue> Rules, IReadOnlyList<WorldPlayStyle> PlayStyles)
 {
+    public IEnumerable<WorldRuleCategory> GetRuleCategories()
+    {
+        var categories = new List<WorldRuleCategory>();
+        foreach (var group in Rules.GroupBy(r => r.Definition.Category, StringComparer.OrdinalIgnoreCase))
+        {
+            var first = group.First().Definition;
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                { first.Category, first.CategoryZh, first.CategoryEn, "worldconfig-category-" + first.Category };
+            bool fromMods = group.All(r => r.Definition.SourceModId is not (null or "game" or "creative" or "survival"));
+            // A mod name identifies the entire category only when it owns every rule in it.
+            if (fromMods && group.All(r => string.Equals(r.Definition.SourceModId, first.SourceModId, StringComparison.OrdinalIgnoreCase)))
+            {
+                names.Add(first.SourceModId!);
+                if (!string.IsNullOrWhiteSpace(first.SourceModName)) names.Add(first.SourceModName);
+            }
+            categories.Add(new(group.ToArray(), fromMods, names.ToArray()));
+        }
+        return categories.OrderByDescending(c => c.IsModCategory);
+    }
+
     public IReadOnlyList<string> ReadErrors { get; init; } = [];
     public static IReadOnlyList<WorldPlayStyle> VanillaPlayStyles { get; } =
     [

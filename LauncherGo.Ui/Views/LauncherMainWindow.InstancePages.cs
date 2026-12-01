@@ -16,6 +16,7 @@ public partial class LauncherMainWindow
         public int ReadNumber { get; set; }
         public bool Writing { get; set; }
         public string? ConfigCategory { get; set; }
+        public bool ConfigCategoryChosenForSearch { get; set; }
         public bool RestoreSidebarOnLeave { get; set; }
         public IReadOnlyList<ModEntry> Mods { get; set; } = [];
         public IReadOnlyList<SaveFileEntry> Saves { get; set; } = [];

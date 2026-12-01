@@ -26,16 +26,17 @@ public sealed partial class InstanceServerConfigService
         var catalog = WorldRuleCatalog.DefaultRules.ToDictionary(r => r.Key, StringComparer.OrdinalIgnoreCase);
         string En(string key, string fallback) => assets.English.GetValueOrDefault(key, fallback);
         string Zh(string key, string fallback) => assets.Chinese.GetValueOrDefault(key, fallback);
-        (string Zh, string En) Category(string code)
+        (string Zh, string En) Category(string code, string? modName = null)
         {
             var fallback = code switch
             {
                 "gamemode" => ("游戏模式", "Game mode"), "spawnndeath" => ("玩家生成和死亡", "Player spawning and death"),
                 "survivalchallenges" => ("生存挑战", "Survival challenges"), "temporalstability" => ("时空稳态", "Temporal stability"),
-                "worldgen" => ("世界生成", "World generation"), "multiplayer" => ("多人游戏", "Multiplayer"), _ => (code, code)
+                "worldgen" => ("世界生成", "World generation"), "multiplayer" => ("多人游戏", "Multiplayer"), _ => (code, modName ?? code)
             };
             string key = "worldconfig-category-" + code;
-            return (Zh(key, fallback.Item1 == code ? En(key, code) : fallback.Item1), En(key, fallback.Item2));
+            var en = En(key, fallback.Item2);
+            return (Zh(key, fallback.Item1 == code ? en : fallback.Item1), en);
         }
         bool NeedsFallback(string id) => !assets.Disabled.Contains(id) &&
             !assets.Definitions.Any(d => d.Mod.Equals(id, StringComparison.OrdinalIgnoreCase));
@@ -57,14 +58,14 @@ public sealed partial class InstanceServerConfigService
                         "storyStructuresDistScaling" or "globalTemperature" or "globalPrecipitation" or "globalForestation" };
             }
         }
-        foreach (var (mod, config) in assets.Definitions)
+        foreach (var (mod, modName, config) in assets.Definitions)
         {
             token.ThrowIfCancellationRequested();
             foreach (var item in (config["worldConfigAttributes"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 if (item["code"]?.ToString() is not { Length: > 0 } key) continue;
                 var category = item["category"]?.ToString() ?? mod;
-                var names = Category(category);
+                var names = Category(category, category.Equals(mod, StringComparison.OrdinalIgnoreCase) ? modName : null);
                 var labelKey = "worldattribute-" + key;
                 var original = catalog.GetValueOrDefault(key);
                 var en = En(labelKey, original?.LabelEn ?? key);
@@ -82,6 +83,7 @@ public sealed partial class InstanceServerConfigService
                 {
                     Key = key, LabelEn = en, LabelZh = Zh(labelKey, original?.LabelZh ?? en), Type = type,
                     Category = category, CategoryEn = names.En, CategoryZh = names.Zh,
+                    SourceModId = mod, SourceModName = modName,
                     DescriptionZh = Plain(Zh(labelKey + "-desc", desc)), DescriptionEn = Plain(desc),
                     Choices = values, ChoiceNames = optionNames.Select(n => En($"worldconfig-{key}-{n}", n)).ToArray(),
                     ChoiceNamesZh = optionNames.Select(n => Zh($"worldconfig-{key}-{n}", En($"worldconfig-{key}-{n}", n))).ToArray(),

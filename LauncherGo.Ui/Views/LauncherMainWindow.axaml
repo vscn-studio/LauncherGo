@@ -575,7 +575,7 @@
                                     <Button Grid.Column="3" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellEditJSON}" Click="OnEditRawConfig"><LucideIcon Kind="Braces" Size="16" /></Button>
                                     <Button x:Name="SaveConfigButton" Grid.Column="4" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellSaveConfiguration}" Click="OnSaveConfigClick"><LucideIcon Kind="Save" Size="16" /></Button>
                                 </Grid>
-                                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
                                     <StackPanel x:Name="ConfigCategoryItems" AutomationProperties.Name="{DynamicResource ShellConfigCategory}" />
                                 </ScrollViewer>
                                 <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*">

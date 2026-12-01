@@ -115,7 +115,7 @@ public sealed class InstanceServerConfigTests : IDisposable
         }
         using (var zip = ZipFile.Open(Path.Combine(mods, "tides.zip"), ZipArchiveMode.Create))
         {
-            PackageFile(zip, "modinfo.json", """{"modid":"tides","version":"1"}""");
+            PackageFile(zip, "modinfo.json", """{"modid":"tides","name":"Realistic Tides","version":"1"}""");
             PackageFile(zip, "assets/tides/lang/en.json", """
                 {"game:worldattribute-tide":"Tide","worldattribute-tide-desc":"Height<br>in blocks",
                  "worldconfig-category-sea":"Sea","worldconfig-mode-rough":"Rough"}
@@ -127,6 +127,7 @@ public sealed class InstanceServerConfigTests : IDisposable
                     {"code":"tide","category":"sea","dataType":"DoubleRange","min":0,"max":2,"step":0.25,"default":"0.5","onlyDuringWorldCreate":true},
                     {"code":"mode","category":"sea","dataType":"DropDown","values":["high"],"names":["rough"],"default":"high"},
                     {"code":"storms","category":"sea","dataType":"Bool","default":false},
+                    {"code":"tideDamage","category":"spawnndeath","dataType":"Bool","default":false},
                   ],
                   "playStyles":[{"code":"storm","langCode":"sea","listOrder":1.5,"worldType":"ocean","worldConfig":{"tide":1.25,"storms":true}}]}
                 """);
@@ -146,6 +147,17 @@ public sealed class InstanceServerConfigTests : IDisposable
         var tide = rules["tide"].Definition;
         Assert.Equal("潮高", tide.LabelZh);
         Assert.Equal("海洋", tide.CategoryZh);
+        Assert.Equal(("tides", "Realistic Tides"), (tide.SourceModId, tide.SourceModName));
+        var categories = options.GetRuleCategories().ToList();
+        var sea = Assert.Single(categories, c => c.Rules.Any(r => r.Definition.Key == "tide"));
+        Assert.True(sea.IsModCategory);
+        foreach (var alias in new[] { "worldconfig-category-sea", "sea", "海洋", "Sea", "tides", "Realistic Tides" })
+            Assert.Contains(alias, sea.SearchNames, StringComparer.OrdinalIgnoreCase);
+        var shared = Assert.Single(categories, c => c.Rules.Any(r => r.Definition.Key == "tideDamage"));
+        Assert.False(shared.IsModCategory);
+        Assert.True(categories.IndexOf(sea) < categories.IndexOf(shared));
+        Assert.DoesNotContain("Realistic Tides", shared.SearchNames);
+        Assert.Equal("tides", rules["tideDamage"].Definition.SourceModId);
         Assert.Equal("Height\nin blocks", tide.DescriptionZh);
         Assert.Equal((0m, 2m, 0.25m), (tide.Minimum, tide.Maximum, tide.Step));
         Assert.True(tide.OnlyDuringWorldCreate);
