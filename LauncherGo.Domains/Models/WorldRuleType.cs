@@ -8,5 +8,6 @@ public enum WorldRuleType
     Text,
     Number,
     Boolean,
-    Choice
+    Choice,
+    Decimal
 }

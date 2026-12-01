@@ -16,6 +16,7 @@ public partial class LauncherMainWindow
         Resources["ShellSearchInstances"] = L("搜索实例", "Search instances");
         Resources["ShellSearchVersions"] = L("搜索服务端版本", "Search server packages");
         Resources["ShellSearchConfig"] = L("搜索配置项", "Search settings");
+        Resources["ShellConfigCategory"] = L("配置分类", "Configuration category");
         Resources["ShellColumns"] = L("列", "Columns");
         Resources["ShellMultiSelect"] = L("多选", "Selection");
         Resources["ShellImportMods"] = _localization.Resolve("导入模组", "Import mods");
@@ -41,6 +42,7 @@ public partial class LauncherMainWindow
         Resources["ShellManageInstances"] = _localization.Resolve("管理实例", "Manage instances");
         Resources["ShellInstanceName"] = _localization.Resolve("名称", "Name");
         Resources["ShellInstanceId"] = _localization.Resolve("实例 ID", "Instance ID");
+        Resources["ShellPort"] = L("端口", "Port");
         Resources["ShellCreatedAt"] = _localization.Resolve("创建于", "Created");
         Resources["ShellCopyInstanceName"] = _localization.Resolve("复制实例名称", "Copy instance name");
         Resources["ShellCopyInstanceId"] = _localization.Resolve("复制实例 ID", "Copy instance ID");

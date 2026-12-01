@@ -41,11 +41,13 @@ public partial class LauncherMainWindow
     private string _profileSortColumn = "CreatedAt";
     private bool _profileSortDescending = true;
     private const double MinProfileColumnWidth = 48;
-    // Name, actions, version, size, creation time, ID, directory.
-    private static readonly int[] ProfileColumnPriority = [1, 7, 3, 4, 5, 2, 6];
-    private readonly double[] _preferredProfileWidths = new double[8];
+    // Name, actions, port, version, size, creation time, ID, directory.
+    private static readonly int[] ProfileColumnPriority = [1, 8, 2, 4, 5, 6, 3, 7];
+    private readonly double[] _preferredProfileWidths = new double[9];
     private readonly HashSet<int> _hiddenProfileColumns = [];
-    private readonly double[] _lastVisibleProfileWidths = new double[8];
+    private readonly double[] _lastVisibleProfileWidths = new double[9];
+    private readonly Dictionary<string, int?> _profilePorts = new(StringComparer.OrdinalIgnoreCase);
+    private int _portReadNumber;
 
     private enum ToastSeverity { Information, Success, Error }
 
@@ -107,6 +109,7 @@ public partial class LauncherMainWindow
         }
         if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());
         else LogsPage.Stop();
+        if (InstancesPage.IsVisible) _ = RefreshProfilePorts();
     }
 
     private void OnShowCreateInstance(object? sender, RoutedEventArgs e)
@@ -126,6 +129,7 @@ public partial class LauncherMainWindow
         LeaveInstancePage();
         InstanceContentPage.IsVisible = false;
         InstancesPage.IsVisible = true;
+        _ = RefreshProfilePorts();
     }
 
     private void OnProfileSortClick(object? sender, RoutedEventArgs e)
@@ -207,7 +211,7 @@ public partial class LauncherMainWindow
                 widths[index] += extra;
                 remaining -= extra;
             }
-            if (visible.Length > 0) widths[_hiddenProfileColumns.Contains(6) ? visible[^1] : 6] += remaining;
+            if (visible.Length > 0) widths[_hiddenProfileColumns.Contains(7) ? visible[^1] : 7] += remaining;
         }
         for (var index = 0; index < widths.Length; index++)
         {
@@ -251,6 +255,7 @@ public partial class LauncherMainWindow
         var buttons = new (string Column, Button Button, Lucide.Avalonia.LucideIcon Icon)[]
         {
             ("Name", SortNameButton, SortNameIcon),
+            ("Port", SortPortButton, SortPortIcon),
             ("Id", SortIdButton, SortIdIcon),
             ("Version", SortVersionButton, SortVersionIcon),
             ("Size", SortSizeButton, SortSizeIcon),
@@ -327,11 +332,12 @@ public partial class LauncherMainWindow
             AddProfileCell(select, profile, 0, rowIndex);
 
             AddProfileCell(CopyCell(CreateProfileText(profile.Name), (string)Resources["ShellCopyInstanceName"]!), profile, 1, rowIndex);
-            AddProfileCell(CopyCell(CreateProfileText(profile.Id), (string)Resources["ShellCopyInstanceId"]!), profile, 2, rowIndex);
-            AddProfileCell(profile.Version, profile, 3, rowIndex);
-            AddProfileCell(GetProfileSizeText(profile), profile, 4, rowIndex);
-            AddProfileCell(profile.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), profile, 5, rowIndex);
-            AddProfileCell(DirectoryCell(profile.DirectoryPath, profile.DirectoryPath, 0.72), profile, 6, rowIndex);
+            AddProfileCell(_profilePorts.TryGetValue(profile.Id, out var port) ? port?.ToString() ?? "—" : "…", profile, 2, rowIndex);
+            AddProfileCell(CopyCell(CreateProfileText(profile.Id), (string)Resources["ShellCopyInstanceId"]!), profile, 3, rowIndex);
+            AddProfileCell(profile.Version, profile, 4, rowIndex);
+            AddProfileCell(GetProfileSizeText(profile), profile, 5, rowIndex);
+            AddProfileCell(profile.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), profile, 6, rowIndex);
+            AddProfileCell(DirectoryCell(profile.DirectoryPath, profile.DirectoryPath, 0.72), profile, 7, rowIndex);
             var actions = new StackPanel
             {
                 Orientation = Avalonia.Layout.Orientation.Horizontal,
@@ -347,7 +353,7 @@ public partial class LauncherMainWindow
             var delete = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Trash, "ShellRemoveInstance");
             delete.Click += OnDeleteProfileRow;
             actions.Children.Add(delete);
-            AddProfileCell(actions, profile, 7, rowIndex);
+            AddProfileCell(actions, profile, 8, rowIndex);
             if (_expandedSaves.TryGetValue(profile.Id, out var expansion))
                 AddSaveExpansion(profile, expansion);
         }
@@ -365,7 +371,10 @@ public partial class LauncherMainWindow
         ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
         UpdateProfileRowSelection();
         if (updateSizes)
+        {
+            _ = RefreshProfilePorts();
             _ = UpdateProfileSizesAsync(_profiles.ToArray());
+        }
     }
 
     private static TextBlock CreateProfileText(string value, double opacity = 1) => new()
@@ -414,6 +423,7 @@ public partial class LauncherMainWindow
         IOrderedEnumerable<InstanceProfile> sorted = _profileSortColumn switch
         {
             "Name" => profiles.OrderBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase),
+            "Port" => profiles.OrderBy(profile => _profilePorts.GetValueOrDefault(profile.Id)),
             "Id" => profiles.OrderBy(profile => profile.Id, StringComparer.OrdinalIgnoreCase),
             "Version" => profiles.OrderBy(profile => profile.Version, StringComparer.OrdinalIgnoreCase),
             "Size" => profiles.OrderBy(profile => _profileSizes.GetValueOrDefault(profile.Id)),
@@ -429,6 +439,7 @@ public partial class LauncherMainWindow
         var query = ProfileSearch.Text?.Trim();
         if (string.IsNullOrEmpty(query)) return _profiles;
         return _profiles.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || _profilePorts.GetValueOrDefault(p.Id)?.ToString().Contains(query, StringComparison.Ordinal) == true
             || p.Id.Contains(query, StringComparison.OrdinalIgnoreCase) || p.Version.Contains(query, StringComparison.OrdinalIgnoreCase)
             || p.DirectoryPath.Contains(query, StringComparison.OrdinalIgnoreCase));
     }
@@ -479,6 +490,24 @@ public partial class LauncherMainWindow
         _profileSizes.TryGetValue(profile.Id, out var size) ? FormatBytes(size) : "…";
 
     private readonly Dictionary<string, long> _profileSizes = new(StringComparer.OrdinalIgnoreCase);
+
+    private async Task RefreshProfilePorts()
+    {
+        int request = ++_portReadNumber;
+        var profiles = _profiles.ToArray();
+        var ports = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in profiles)
+        {
+            if (request != _portReadNumber) return;
+            try { ports[profile.Id] = await _configService.LoadPortAsync(profile); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or ArgumentException)
+            { ports[profile.Id] = null; }
+        }
+        if (request != _portReadNumber) return;
+        _profilePorts.Clear();
+        foreach (var pair in ports) _profilePorts.Add(pair.Key, pair.Value);
+        RenderProfileRows();
+    }
 
     private async Task UpdateProfileSizesAsync(IReadOnlyCollection<InstanceProfile> profiles)
     {

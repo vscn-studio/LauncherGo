@@ -7,12 +7,15 @@ using LauncherGo.Services.Paths;
 
 namespace LauncherGo.Services;
 
-public sealed class InstanceServerConfigService : IInstanceServerConfigService
+public sealed partial class InstanceServerConfigService(ILauncherPreferencesService? preferences = null) : IInstanceServerConfigService
 {
     private static readonly JsonSerializerOptions JsonWriteOptions = new()
     {
         WriteIndented = true
     };
+
+    public async Task<int> LoadPortAsync(InstanceProfile profile, CancellationToken cancellationToken = default) =>
+        ReadInt((await LoadRootAsync(profile, cancellationToken).ConfigureAwait(false))["Port"], 42420);
 
     public async Task<ServerCommonSettings> LoadServerSettingsAsync(
         InstanceProfile profile,
@@ -75,22 +78,8 @@ public sealed class InstanceServerConfigService : IInstanceServerConfigService
 
     public async Task<IReadOnlyList<WorldRuleValue>> LoadWorldRulesAsync(
         InstanceProfile profile,
-        CancellationToken cancellationToken = default)
-    {
-        var root = await LoadRootAsync(profile, cancellationToken);
-        var worldConfig = GetOrCreateObject(root, "WorldConfig");
-        var worldRules = GetOrCreateObject(worldConfig, "WorldConfiguration");
-
-        return WorldRuleCatalog.DefaultRules
-            .Select(rule => new WorldRuleValue
-            {
-                Definition = rule,
-                Value = ReadFlexibleString(worldRules[rule.Key])
-                        ?? ReadRuleFallbackValue(rule.Key, root, worldConfig)
-                        ?? rule.DefaultValue
-            })
-            .ToList();
-    }
+        CancellationToken cancellationToken = default) =>
+        (await LoadWorldOptionsAsync(profile, cancellationToken)).Rules;
 
     public async Task SaveSettingsAsync(
         InstanceProfile profile,
@@ -142,35 +131,34 @@ public sealed class InstanceServerConfigService : IInstanceServerConfigService
         root["WelcomeMessage"] = string.IsNullOrWhiteSpace(serverSettings.WelcomeMessage)
             ? string.Empty
             : serverSettings.WelcomeMessage;
-        root["ModPaths"] = BuildDefaultModPaths(profile);
+        root["ModPaths"] ??= BuildDefaultModPaths(profile);
 
         var worldConfig = GetOrCreateObject(root, "WorldConfig");
-        worldConfig["Seed"] = string.IsNullOrWhiteSpace(worldSettings.Seed) ? "123456789" : worldSettings.Seed.Trim();
         worldConfig["WorldName"] = string.IsNullOrWhiteSpace(worldSettings.WorldName) ? "A new world" : worldSettings.WorldName.Trim();
-        worldConfig["SaveFileLocation"] = string.IsNullOrWhiteSpace(worldSettings.SaveFileLocation)
+        var saveFile = string.IsNullOrWhiteSpace(worldSettings.SaveFileLocation)
             ? ResolveCurrentSaveFilePath(profile)
-            : Path.GetFullPath(worldSettings.SaveFileLocation.Trim());
-        worldConfig["PlayStyle"] = string.IsNullOrWhiteSpace(worldSettings.PlayStyle) ? "surviveandbuild" : worldSettings.PlayStyle.Trim();
-        worldConfig["WorldType"] = string.IsNullOrWhiteSpace(worldSettings.WorldType) ? "standard" : worldSettings.WorldType.Trim();
-        worldConfig["MapSizeY"] = Math.Clamp(worldSettings.WorldHeight ?? 256, 64, 2048);
-
+            : Path.GetFullPath(worldSettings.SaveFileLocation.Trim(), profile.DirectoryPath);
+        worldConfig["SaveFileLocation"] = saveFile;
+        bool generated = new FileInfo(saveFile) is { Exists: true, Length: > 0 };
         var worldRules = GetOrCreateObject(worldConfig, "WorldConfiguration");
-        // Keep metadata fields in WorldConfig rather than leaving stale
-        // lower-case export attributes behind after the form is saved.
-        worldRules.Remove("playstyle");
-        worldRules.Remove("worldtype");
-        if (worldSettings.WorldHeight.HasValue)
+        if (!generated)
         {
-            worldRules["worldHeight"] = Math.Clamp(worldSettings.WorldHeight.Value, 64, 2048);
+            worldConfig["Seed"] = string.IsNullOrWhiteSpace(worldSettings.Seed) ? "123456789" : worldSettings.Seed.Trim();
+            worldConfig["PlayStyle"] = string.IsNullOrWhiteSpace(worldSettings.PlayStyle) ? "surviveandbuild" : worldSettings.PlayStyle.Trim();
+            worldConfig["WorldType"] = string.IsNullOrWhiteSpace(worldSettings.WorldType) ? "standard" : worldSettings.WorldType.Trim();
+            worldConfig["MapSizeY"] = Math.Clamp(worldSettings.WorldHeight ?? 256, 64, 2048);
+            if (worldSettings.AppliedPreset?.Defaults is { } defaults)
+                foreach (var (key, value) in defaults) worldRules[key] = value?.DeepClone();
+            worldRules.Remove("playstyle");
+            worldRules.Remove("worldtype");
+            if (worldSettings.WorldHeight.HasValue)
+                worldRules["worldHeight"] = Math.Clamp(worldSettings.WorldHeight.Value, 64, 2048);
         }
 
         foreach (var rule in rules)
         {
-            var normalizedValue = rule.Value?.Trim();
-            if (string.IsNullOrWhiteSpace(normalizedValue))
-            {
-                continue;
-            }
+            if (rule.Value == null || generated && rule.Definition.OnlyDuringWorldCreate) continue;
+            var normalizedValue = rule.Value.Trim();
 
             if (rule.Definition.Key.Equals("worldWidth", StringComparison.OrdinalIgnoreCase) &&
                 int.TryParse(normalizedValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var worldWidth))
@@ -188,20 +176,14 @@ public sealed class InstanceServerConfigService : IInstanceServerConfigService
                 continue;
             }
 
-            if (rule.Definition.Type == WorldRuleType.Boolean &&
-                bool.TryParse(normalizedValue, out var boolValue))
+            worldRules[rule.Definition.Key] = rule.Definition.Type switch
             {
-                worldRules[rule.Definition.Key] = boolValue;
-            }
-            else if (rule.Definition.Type == WorldRuleType.Number &&
-                     int.TryParse(normalizedValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var intValue))
-            {
-                worldRules[rule.Definition.Key] = intValue;
-            }
-            else
-            {
-                worldRules[rule.Definition.Key] = normalizedValue;
-            }
+                WorldRuleType.Boolean when bool.TryParse(normalizedValue, out var value) => JsonValue.Create(value),
+                WorldRuleType.Number when long.TryParse(normalizedValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) => JsonValue.Create(value),
+                WorldRuleType.Decimal when decimal.TryParse(normalizedValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) => JsonValue.Create(value),
+                WorldRuleType.Text or WorldRuleType.Choice => JsonValue.Create(rule.Value),
+                _ => throw new InvalidDataException($"配置项 {rule.Definition.Key} 的值无效：{rule.Value}")
+            };
         }
 
         await SaveRootAsync(profile, root, cancellationToken);
@@ -215,10 +197,12 @@ public sealed class InstanceServerConfigService : IInstanceServerConfigService
         return root.ToJsonString(JsonWriteOptions);
     }
 
-    public async Task SaveRawJsonAsync(
+    public Task SaveRawJsonAsync(
         InstanceProfile profile,
         string json,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => SaveJsonAsync(profile, json, false, cancellationToken);
+
+    private async Task SaveJsonAsync(InstanceProfile profile, string json, bool importing, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -240,7 +224,8 @@ public sealed class InstanceServerConfigService : IInstanceServerConfigService
             throw new InvalidOperationException("配置根节点必须是 JSON 对象。");
         }
 
-        if (root["WorldConfig"] is not JsonObject)
+        if (importing && root["WorldConfig"] is not JsonObject && !root.ContainsKey("ServerName") &&
+            !root.ContainsKey("Port") && !root.ContainsKey("ModPaths"))
         {
             // The game also exports world settings as a flat object (the
             // worldConfigAttributes format). Merge that form into the
@@ -248,9 +233,11 @@ public sealed class InstanceServerConfigService : IInstanceServerConfigService
             // settings such as ports, passwords and mod paths.
             var currentRoot = await LoadRootAsync(profile, cancellationToken);
             root = MergeFlatWorldConfig(currentRoot, root);
+            root["ModPaths"] ??= BuildDefaultModPaths(profile);
+            GetOrCreateObject(root, "WorldConfig")["SaveFileLocation"] = ResolveCurrentSaveFilePath(profile);
         }
-
-        NormalizeImportedConfigPaths(profile, root);
+        else if (importing)
+            NormalizeImportedConfigPaths(profile, root);
         await SaveRootAsync(profile, root, cancellationToken);
     }
 
@@ -276,13 +263,12 @@ public sealed class InstanceServerConfigService : IInstanceServerConfigService
         }
 
         var rawJson = await File.ReadAllTextAsync(fullPath, cancellationToken);
-        await SaveRawJsonAsync(profile, rawJson, cancellationToken);
+        await SaveJsonAsync(profile, rawJson, true, cancellationToken);
     }
 
     private async Task<JsonObject> LoadRootAsync(InstanceProfile profile, CancellationToken cancellationToken)
     {
         var configPath = LauncherWorkspacePathHelper.ProfileConfigPath(profile);
-        Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
 
         if (!File.Exists(configPath))
         {

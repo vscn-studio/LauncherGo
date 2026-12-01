@@ -8,6 +8,9 @@ public interface IInstanceServerConfigService
         InstanceProfile profile,
         CancellationToken cancellationToken = default);
 
+    async Task<int> LoadPortAsync(InstanceProfile profile, CancellationToken cancellationToken = default) =>
+        (await LoadServerSettingsAsync(profile, cancellationToken)).Port;
+
     Task<WorldSettings> LoadWorldSettingsAsync(
         InstanceProfile profile,
         CancellationToken cancellationToken = default);
@@ -15,6 +18,9 @@ public interface IInstanceServerConfigService
     Task<IReadOnlyList<WorldRuleValue>> LoadWorldRulesAsync(
         InstanceProfile profile,
         CancellationToken cancellationToken = default);
+
+    async Task<WorldConfigurationOptions> LoadWorldOptionsAsync(InstanceProfile profile, CancellationToken cancellationToken = default) =>
+        new(await LoadWorldRulesAsync(profile, cancellationToken), WorldConfigurationOptions.VanillaPlayStyles);
 
     Task SaveSettingsAsync(
         InstanceProfile profile,

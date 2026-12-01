@@ -12,6 +12,7 @@ public partial class LauncherMainWindow
         public CancellationTokenSource Lifetime { get; } = new();
         public int ReadNumber { get; set; }
         public bool Writing { get; set; }
+        public string? ConfigCategory { get; set; }
         public IReadOnlyList<ModEntry> Mods { get; set; } = [];
         public DetailLayout ModLayout { get; } = new();
         public HashSet<string> SelectedMods { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -55,6 +56,7 @@ public partial class LauncherMainWindow
         page.Lifetime.Dispose();
         CloseModDetails();
         _configForm = null;
+        ConfigCategory.ItemsSource = null;
         ModTableHost.Content = ConfigFormHost.Content = null;
         InstanceContentPage.IsVisible = false;
         InstancesPage.IsVisible = true;

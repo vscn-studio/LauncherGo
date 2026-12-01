@@ -1,4 +1,6 @@
 using Avalonia;
+using System.Globalization;
+using System.Text.Json.Nodes;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -6,13 +8,15 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using LauncherGo.Domains.Models;
+using LauncherGo.Ui.Controls;
+using Lucide.Avalonia;
 
 namespace LauncherGo.Ui.Views;
 
 public partial class LauncherMainWindow
 {
     private sealed record ConfigData(ServerCommonSettings Server, WorldSettings World,
-        IReadOnlyList<WorldRuleValue> Rules, IReadOnlyList<SaveFileEntry> Saves);
+        WorldConfigurationOptions Options, IReadOnlyList<SaveFileEntry> Saves, IReadOnlyList<string> ModFiles);
 
     private sealed record ConfigChoice(string Value, string Label)
     {
@@ -22,6 +26,7 @@ public partial class LauncherMainWindow
     private sealed class ConfigForm(ConfigData data)
     {
         public ConfigData Data { get; } = data;
+        public List<WorldRuleValue> ChangedRules { get; } = [];
         public List<Action> Collect { get; } = [];
         public List<Control> CreationFields { get; } = [];
         public Action UpdateWorldLock { get; set; } = null!;
@@ -30,9 +35,10 @@ public partial class LauncherMainWindow
 
     private sealed class ConfigSection(string title, Grid table)
     {
+        public string Title => title;
         public List<(string Terms, Border[] Cells)> Fields { get; } = [];
 
-        public void Filter(string query)
+        public void Filter(string query, bool selected)
         {
             bool sectionMatches = title.Contains(query, StringComparison.OrdinalIgnoreCase);
             bool any = false;
@@ -44,24 +50,26 @@ public partial class LauncherMainWindow
                 foreach (var cell in cells) cell.IsVisible = show;
                 any |= show;
             }
-            table.IsVisible = any;
+            table.IsVisible = selected && any;
         }
     }
 
     private ConfigForm? _configForm;
-    private static readonly HashSet<string> CreationRuleKeys = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "startingClimate", "graceTimer", "worldClimate", "landcover", "oceanscale", "upheavelCommonness",
-        "geologicActivity", "landformScale", "worldWidth", "worldLength", "polarEquatorDistance",
-        "storyStructuresDistScaling", "globalTemperature", "globalPrecipitation", "globalForestation"
-    };
-
     private async Task<ConfigData> LoadConfigData(InstanceProfile profile, CancellationToken token)
     {
         var server = await _configService.LoadServerSettingsAsync(profile, token);
         var world = await _configService.LoadWorldSettingsAsync(profile, token);
-        var rules = await _configService.LoadWorldRulesAsync(profile, token);
-        return new ConfigData(server, world, rules, await _saves.GetSavesAsync(profile, token));
+        var options = await _configService.LoadWorldOptionsAsync(profile, token);
+        var files = await Task.Run(() =>
+        {
+            var root = Path.Combine(profile.DirectoryPath, "ModConfig");
+            if (!Directory.Exists(root)) return Array.Empty<string>();
+            var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            return Directory.EnumerateFiles(root, "*", walk).Where(path =>
+                Path.GetExtension(path).ToLowerInvariant() is ".json" or ".jsonc" or ".xml" or ".yaml" or ".yml" or ".toml" or ".cfg" or ".ini" or ".txt")
+                .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        }, token);
+        return new ConfigData(server, world, options, await _saves.GetSavesAsync(profile, token), files);
     }
 
     private void BuildConfigForm(InstancePage page, ConfigData data)
@@ -69,6 +77,8 @@ public partial class LauncherMainWindow
         var form = new ConfigForm(data);
         var groups = new StackPanel { Spacing = 10 };
         var sections = new List<ConfigSection>();
+        var presetFields = new List<Action<WorldPlayStyle?>>();
+        Border lastInfo = null!;
         Grid table = null!;
         void Section(string label)
         {
@@ -78,13 +88,23 @@ public partial class LauncherMainWindow
             groups.Children.Add(table);
             sections.Add(new ConfigSection(label, table));
         }
-        void Field(string key, string label, Control input, Action collect, bool creationOnly = false)
+        void Field(string key, string label, Control input, Action collect, bool creationOnly = false, string? help = null)
         {
             AutomationProperties.SetName(input, label);
             input.VerticalAlignment = VerticalAlignment.Center;
             input.Margin = new Thickness(0, 3);
-            var cells = AddDetailRow(table, label, input);
-            sections[^1].Fields.Add((label + "\n" + key, cells));
+            help ??= ServerSettingHelp(key);
+            var caption = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 0) };
+            var info = new Border { Background = Brushes.Transparent, Padding = new Thickness(4), VerticalAlignment = VerticalAlignment.Center,
+                Child = new LucideIcon { Kind = LucideIconKind.Info, Size = 14, Opacity = 0.7 } };
+            DockPanel.SetDock(info, Dock.Right);
+            caption.Children.Add(info);
+            caption.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+            lastInfo = info;
+            ButtonToolTips.SetCustomTip(info, help);
+            AutomationProperties.SetHelpText(input, help);
+            var cells = AddDetailRow(table, caption, input);
+            sections[^1].Fields.Add((string.Join('\n', label, key, help), cells));
             if (creationOnly) form.CreationFields.Add(input);
             form.Collect.Add(() => { if (input.IsEnabled) collect(); });
         }
@@ -106,12 +126,16 @@ public partial class LauncherMainWindow
             var input = DetailSwitch(value, label);
             Field(key, label, input, () => assign(input.IsChecked == true), creationOnly);
         }
-        ComboBox Choice(string key, string label, string value, IEnumerable<ConfigChoice> choices, Action<string> assign, bool creationOnly = false)
+        static ComboBox ChoiceInput(string value, IEnumerable<ConfigChoice> choices)
         {
             var items = choices.ToList();
             var current = items.Find(o => o.Value.Equals(value, StringComparison.OrdinalIgnoreCase));
             if (current == null) items.Add(current = new ConfigChoice(value, value));
-            var input = new ComboBox { ItemsSource = items, SelectedItem = current, HorizontalAlignment = HorizontalAlignment.Stretch };
+            return new ComboBox { ItemsSource = items, SelectedItem = current, HorizontalAlignment = HorizontalAlignment.Stretch };
+        }
+        ComboBox Choice(string key, string label, string value, IEnumerable<ConfigChoice> choices, Action<string> assign, bool creationOnly = false)
+        {
+            var input = ChoiceInput(value, choices);
             Field(key, label, input, () => assign(((ConfigChoice)input.SelectedItem!).Value), creationOnly);
             return input;
         }
@@ -162,51 +186,145 @@ public partial class LauncherMainWindow
 
         var w = data.World;
         Section(L("世界", "World"));
-        var worldTable = table;
+        var worldTables = new List<Grid> { table };
         var currentSave = string.IsNullOrWhiteSpace(w.SaveFileLocation) ? page.Profile.ActiveSaveFile : w.SaveFileLocation;
         var save = Choice(nameof(w.SaveFileLocation), L("存档文件", "Save file"), currentSave,
-            data.Saves.Select(f => new ConfigChoice(f.FullPath, f.FileName)), v => w.SaveFileLocation = v);
+            data.Saves.Select(f => new ConfigChoice(f.FullPath, f.FileName)), v => w.SaveFileLocation =
+                string.IsNullOrWhiteSpace(v) ? v : Path.GetFullPath(v, page.Profile.DirectoryPath));
         Text(nameof(w.WorldName), L("世界名称", "World name"), w.WorldName, v => w.WorldName = v);
         Text(nameof(w.Seed), L("种子", "Seed"), w.Seed, v => w.Seed = v, creationOnly: true);
-        Choice(nameof(w.PlayStyle), L("游玩风格", "Play style"), w.PlayStyle, [new("surviveandbuild", L("标准", "Standard")),
-            new("exploration", L("探索", "Exploration")), new("wildernesssurvival", L("荒野求生", "Wilderness survival")),
-            new("homosapiens", L("智人", "Homo sapiens")), new("creativebuilding", L("超平坦创造模式", "Creative building"))],
+        var playStyle = Choice(nameof(w.PlayStyle), L("游戏风格", "Play style"), w.PlayStyle,
+            data.Options.PlayStyles.Select(p => new ConfigChoice(p.Code, L(p.LabelZh, p.LabelEn))),
             v => w.PlayStyle = v, true);
-        Choice(nameof(w.WorldType), L("世界类型", "World type"), w.WorldType, [new("standard", L("标准地形", "Standard")),
+        var playStyleInfo = lastInfo;
+        var worldType = Choice(nameof(w.WorldType), L("世界类型", "World type"), w.WorldType, [new("standard", L("标准地形", "Standard")),
             new("superflat", L("超平坦", "Superflat"))], v => w.WorldType = v, true);
         Number(nameof(w.WorldHeight), L("世界高度", "World height"), w.WorldHeight ?? 256, 64, 2048, v => w.WorldHeight = v, true);
-        var notice = CreateProfileText(L("当前存档已生成世界，建档参数已锁定。", "World generation settings are locked for this existing save."), 0.72);
-        groups.Children.Add(notice);
+        var notice = new TextBlock { Opacity = 0.72, TextWrapping = TextWrapping.Wrap, Text = L(
+            "此存档已生成，建档参数已锁定。这里的世界规则用于新世界，现有世界的可调规则可在终端通过 /worldconfig 修改。",
+            "This save already exists. Generation settings are locked. These rules apply to new worlds. Use /worldconfig in the terminal to change supported rules in this world.") };
+        groups.Children.Insert(0, notice);
 
-        Section(L("世界规则", "World rules"));
-        foreach (var rule in data.Rules)
+        foreach (var category in data.Options.Rules.GroupBy(r => r.Definition.Category, StringComparer.OrdinalIgnoreCase))
         {
-            var d = rule.Definition;
-            var value = rule.Value ?? d.DefaultValue ?? "";
-            var label = L(d.LabelZh, d.LabelEn);
-            bool creationOnly = CreationRuleKeys.Contains(d.Key);
-            if (d.Type == WorldRuleType.Boolean)
-                Toggle(d.Key, label, bool.TryParse(value, out var on) && on, v => rule.Value = v ? "true" : "false", creationOnly);
-            else if (d.Type == WorldRuleType.Choice)
-                Choice(d.Key, label, value, d.Choices.Select((v, i) => new ConfigChoice(v, d.ChoiceNames.ElementAtOrDefault(i) ?? v)),
-                    v => rule.Value = v, creationOnly);
-            else if (d.Type == WorldRuleType.Number && int.TryParse(value, out var integer))
-                Number(d.Key, label, integer, int.MinValue, int.MaxValue, v => rule.Value = v.ToString(), creationOnly);
-            else Text(d.Key, label, value, v => rule.Value = v, creationOnly: creationOnly);
+            var group = category.First().Definition;
+            Section(L(group.CategoryZh, group.CategoryEn));
+            worldTables.Add(table);
+            foreach (var rule in category)
+            {
+                var d = rule.Definition;
+                var value = rule.Value ?? d.DefaultValue ?? "";
+                var label = L(d.LabelZh, d.LabelEn);
+                void RuleField(Control input, Func<string> read, Action<string> write)
+                {
+                    var initial = read();
+                    string? applied = null;
+                    Field(d.Key, label, input, () =>
+                    {
+                        var current = read();
+                        if (current != initial || applied != null)
+                            form.ChangedRules.Add(new WorldRuleValue { Definition = d, Value = current });
+                    }, d.OnlyDuringWorldCreate, WorldRuleHelp(d));
+                    presetFields.Add(preset =>
+                    {
+                        var next = preset?.Defaults?[d.Key] is JsonValue presetValue ? presetValue.ToString() : d.DefaultValue;
+                        if (preset == null) next = null;
+                        if (next != null) write(next);
+                        else if (applied != null && read() == applied) write(initial);
+                        applied = next != null ? read() : null;
+                    });
+                }
+                if (d.Type == WorldRuleType.Boolean)
+                {
+                    var input = DetailSwitch(bool.TryParse(value, out var on) && on, label);
+                    RuleField(input, () => input.IsChecked == true ? "true" : "false",
+                        v => input.IsChecked = bool.TryParse(v, out var enabled) && enabled);
+                }
+                else if (d.Type == WorldRuleType.Choice)
+                {
+                    var input = ChoiceInput(value, d.Choices.Select((v, i) => {
+                        var en = d.ChoiceNames.ElementAtOrDefault(i) ?? v;
+                        return new ConfigChoice(v, L(d.ChoiceNamesZh.ElementAtOrDefault(i) ?? en, en));
+                    }));
+                    RuleField(input, () => ((ConfigChoice)input.SelectedItem!).Value, v => SelectConfigValue(input, v));
+                }
+                else if (d.Type is WorldRuleType.Number or WorldRuleType.Decimal &&
+                         decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric))
+                {
+                    bool integral = d.Type == WorldRuleType.Number;
+                    var input = new NumericUpDown
+                    {
+                        Minimum = Math.Min(d.Minimum ?? (integral ? long.MinValue : decimal.MinValue), numeric),
+                        Maximum = Math.Max(d.Maximum ?? (integral ? long.MaxValue : decimal.MaxValue), numeric),
+                        Value = numeric, Increment = d.Step is > 0 ? d.Step.Value : integral ? 1 : 0.1m,
+                        FormatString = integral ? "0" : "0.############################"
+                    };
+                    RuleField(input, () => input.Value?.ToString(CultureInfo.InvariantCulture) ?? "",
+                        v => { if (decimal.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) input.Value = n; });
+                }
+                else
+                {
+                    var input = new TextBox { Text = value };
+                    RuleField(input, () => input.Text ?? "", v => input.Text = v);
+                }
+            }
+        }
+        void SetPreset(bool apply)
+        {
+            var preset = data.Options.PlayStyles.FirstOrDefault(p => p.Code == (playStyle.SelectedItem as ConfigChoice)?.Value);
+            var description = L(preset?.DescriptionZh ?? "", preset?.DescriptionEn ?? "");
+            var help = description.Length > 0 ? description : ServerSettingHelp(nameof(w.PlayStyle));
+            ButtonToolTips.SetCustomTip(playStyleInfo, help);
+            AutomationProperties.SetHelpText(playStyle, help);
+            if (!apply || !playStyle.IsEnabled) return;
+            w.AppliedPreset = preset;
+            if (preset != null) SelectConfigValue(worldType, preset.WorldType);
+            foreach (var applyPreset in presetFields) applyPreset(preset);
+        }
+        SetPreset(false);
+        playStyle.SelectionChanged += (_, _) => SetPreset(true);
+        if (data.ModFiles.Count > 0)
+        {
+            Section(L("模组配置文件", "Mod configuration files"));
+            foreach (var file in data.ModFiles)
+            {
+                var name = Path.GetRelativePath(Path.Combine(page.Profile.DirectoryPath, "ModConfig"), file);
+                var edit = DetailButton(LucideIconKind.Pencil, L("编辑配置文件", "Edit configuration file"),
+                    () => new ModConfigEditorWindow(file, _localization.CurrentCulture.TwoLetterISOLanguageName == "zh").ShowDialog(this));
+                var cells = AddDetailRow(table, name, edit);
+                sections[^1].Fields.Add((name, cells));
+            }
         }
         form.UpdateWorldLock = () =>
         {
             var path = (save.SelectedItem as ConfigChoice)?.Value;
-            bool generated = !string.IsNullOrEmpty(path) && new FileInfo(path) is { Exists: true, Length: > 0 };
-            notice.IsVisible = generated && worldTable.IsVisible;
+            bool generated = !string.IsNullOrEmpty(path) && new FileInfo(Path.GetFullPath(path, page.Profile.DirectoryPath)) is { Exists: true, Length: > 0 };
+            notice.IsVisible = generated && worldTables.Any(t => t.IsVisible);
             foreach (var field in form.CreationFields) field.IsEnabled = !generated;
+            if (generated && w.AppliedPreset != null)
+            {
+                w.AppliedPreset = null;
+                SelectConfigValue(playStyle, w.PlayStyle);
+                SelectConfigValue(worldType, w.WorldType);
+                foreach (var resetPreset in presetFields) resetPreset(null);
+            }
         };
         save.SelectionChanged += (_, _) => form.UpdateWorldLock();
         var noMatches = CreateProfileText(L("没有匹配的配置项", "No matching settings"), 0.72);
         groups.Children.Add(noMatches);
+        if (data.Options.ReadErrors.Count > 0)
+            groups.Children.Add(new Expander { Header = L("未能读取的模组配置", "Configuration sources that could not be read"),
+                Content = new SelectableTextBlock { Text = string.Join(Environment.NewLine, data.Options.ReadErrors), TextWrapping = TextWrapping.Wrap } });
+        var categories = sections.Select(section => section.Title).Distinct().ToList();
+        var selected = page.ConfigCategory;
+        _configForm = null;
+        ConfigCategory.ItemsSource = categories;
+        ConfigCategory.SelectedItem = categories.Contains(selected ?? "") ? selected : categories[0];
         form.Filter = query =>
         {
-            foreach (var section in sections) section.Filter(query);
+            ConfigCategory.IsEnabled = query.Length == 0;
+            foreach (var section in sections)
+                section.Filter(query, query.Length > 0 || Equals(section.Title, ConfigCategory.SelectedItem));
             noMatches.IsVisible = !groups.Children.OfType<Grid>().Any(g => g.IsVisible);
             form.UpdateWorldLock();
         };
@@ -217,6 +335,25 @@ public partial class LauncherMainWindow
 
     private void OnConfigSearch(object? sender, TextChangedEventArgs e) =>
         _configForm?.Filter(ConfigSearch.Text?.Trim() ?? "");
+
+    private static void SelectConfigValue(ComboBox input, string value)
+    {
+        if (input.ItemsSource is not List<ConfigChoice> items) return;
+        var item = items.FirstOrDefault(c => c.Value.Equals(value, StringComparison.OrdinalIgnoreCase));
+        if (item == null)
+        {
+            item = new ConfigChoice(value, value);
+            input.ItemsSource = items.Append(item).ToList();
+        }
+        input.SelectedItem = item;
+    }
+
+    private void OnConfigCategoryChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_instancePage is { } page) page.ConfigCategory = ConfigCategory.SelectedItem as string;
+        _configForm?.Filter(ConfigSearch.Text?.Trim() ?? "");
+        ConfigScroll?.ScrollToHome();
+    }
 
     private async void OnReloadConfig(object? sender, RoutedEventArgs e)
     {
@@ -254,9 +391,10 @@ public partial class LauncherMainWindow
         await RunAction(L("保存配置", "Save configuration") + " · " + page.Profile.Name, () => ChangeInstancePage(page, async () =>
         {
             form.UpdateWorldLock();
+            form.ChangedRules.Clear();
             foreach (var collect in form.Collect) collect();
             var data = form.Data;
-            await _configService.SaveSettingsAsync(page.Profile, data.Server, data.World, data.Rules);
+            await _configService.SaveSettingsAsync(page.Profile, data.Server, data.World, form.ChangedRules);
             if (!string.IsNullOrWhiteSpace(data.World.SaveFileLocation) &&
                 !string.Equals(page.Profile.ActiveSaveFile, data.World.SaveFileLocation, StringComparison.OrdinalIgnoreCase))
             {

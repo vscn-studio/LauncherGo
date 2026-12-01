@@ -426,6 +426,7 @@
                                         <MenuFlyout OverlayDismissEventPassThrough="True">
                                             <MenuItem Header="{DynamicResource ShellMultiSelect}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
                                             <MenuItem Header="{DynamicResource ShellInstanceName}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
+                                            <MenuItem Header="{DynamicResource ShellPort}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
                                             <MenuItem Header="{DynamicResource ShellInstanceId}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
                                             <MenuItem Header="{DynamicResource ShellVersion}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
                                             <MenuItem Header="{DynamicResource ShellSize}" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnProfileColumnClick" />
@@ -441,7 +442,7 @@
                                 </Border>
                             </Grid>
                             <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
-                                <Grid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,48,48,48,48,48,48,48" RowDefinitions="32">
+                                <Grid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,48,48,48,48,48,48,48,48" RowDefinitions="32">
                                     <ContentControl Theme="{StaticResource ProfileHeaderCell}" Classes="first">
                                         <CheckBox x:Name="SelectAllProfiles" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource ShellMultiSelect}" Click="OnToggleAllProfiles" />
                                     </ContentControl>
@@ -457,6 +458,16 @@
                                     <Thumb Grid.Column="1" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
                                     <ContentControl Grid.Column="2" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
+                                            <Button x:Name="SortPortButton" DockPanel.Dock="Right" Classes="sort" Tag="Port" AutomationProperties.Name="{DynamicResource ShellPort}"
+                                                    Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
+                                                <LucideIcon x:Name="SortPortIcon" Kind="ArrowDown" Size="16" />
+                                            </Button>
+                                            <TextBlock Text="{DynamicResource ShellPort}" />
+                                        </DockPanel>
+                                    </ContentControl>
+                                    <Thumb Grid.Column="2" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
+                                    <ContentControl Grid.Column="3" Theme="{StaticResource ProfileHeaderCell}">
+                                        <DockPanel HorizontalAlignment="Left">
                                             <Button x:Name="SortIdButton" DockPanel.Dock="Right" Classes="sort" Tag="Id" AutomationProperties.Name="{DynamicResource ShellInstanceId}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
                                                 <LucideIcon x:Name="SortIdIcon" Kind="ArrowDown" Size="16" />
@@ -464,8 +475,8 @@
                                             <TextBlock Text="{DynamicResource ShellInstanceId}" />
                                         </DockPanel>
                                     </ContentControl>
-                                    <Thumb Grid.Column="2" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
-                                    <ContentControl Grid.Column="3" Theme="{StaticResource ProfileHeaderCell}">
+                                    <Thumb Grid.Column="3" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
+                                    <ContentControl Grid.Column="4" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
                                             <Button x:Name="SortVersionButton" DockPanel.Dock="Right" Classes="sort" Tag="Version" AutomationProperties.Name="{DynamicResource ShellVersion}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
@@ -474,8 +485,8 @@
                                             <TextBlock Text="{DynamicResource ShellVersion}" />
                                         </DockPanel>
                                     </ContentControl>
-                                    <Thumb Grid.Column="3" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
-                                    <ContentControl Grid.Column="4" Theme="{StaticResource ProfileHeaderCell}">
+                                    <Thumb Grid.Column="4" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
+                                    <ContentControl Grid.Column="5" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
                                             <Button x:Name="SortSizeButton" DockPanel.Dock="Right" Classes="sort" Tag="Size" AutomationProperties.Name="{DynamicResource ShellSize}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
@@ -484,8 +495,8 @@
                                             <TextBlock Text="{DynamicResource ShellSize}" />
                                         </DockPanel>
                                     </ContentControl>
-                                    <Thumb Grid.Column="4" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
-                                    <ContentControl Grid.Column="5" Theme="{StaticResource ProfileHeaderCell}">
+                                    <Thumb Grid.Column="5" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
+                                    <ContentControl Grid.Column="6" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
                                             <Button x:Name="SortCreatedButton" DockPanel.Dock="Right" Classes="sort" Tag="CreatedAt" AutomationProperties.Name="{DynamicResource ShellCreatedAt}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
@@ -494,8 +505,8 @@
                                             <TextBlock Text="{DynamicResource ShellCreatedAt}" />
                                         </DockPanel>
                                     </ContentControl>
-                                    <Thumb Grid.Column="5" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
-                                    <ContentControl Grid.Column="6" Theme="{StaticResource ProfileHeaderCell}">
+                                    <Thumb Grid.Column="6" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
+                                    <ContentControl Grid.Column="7" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
                                             <Button x:Name="SortPathButton" DockPanel.Dock="Right" Classes="sort" Tag="Path" AutomationProperties.Name="{DynamicResource ShellDirectory}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
@@ -504,8 +515,8 @@
                                             <TextBlock Text="{DynamicResource ShellDirectory}" />
                                         </DockPanel>
                                     </ContentControl>
-                                    <Thumb Grid.Column="6" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
-                                    <ContentControl Grid.Column="7" Theme="{StaticResource ProfileHeaderCell}">
+                                    <Thumb Grid.Column="7" Theme="{StaticResource ProfileColumnSplitter}" DragDelta="OnProfileColumnDragDelta" />
+                                    <ContentControl Grid.Column="8" Theme="{StaticResource ProfileHeaderCell}">
                                         <DockPanel HorizontalAlignment="Left">
                                             <Button x:Name="SortStatusButton" DockPanel.Dock="Right" Classes="sort" Tag="Status" AutomationProperties.Name="{DynamicResource ShellActions}"
                                                     Theme="{StaticResource RoundStatusIconButton}" Click="OnProfileSortClick">
@@ -546,7 +557,7 @@
                                 </Grid>
                                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ModTableHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" /></ScrollViewer>
                             </Grid>
-                            <Grid x:Name="InstanceConfigPage" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8" IsVisible="False">
+                            <Grid x:Name="InstanceConfigPage" Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="False">
                                 <Grid ColumnSpacing="6">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="2*" MaxWidth="190" /><ColumnDefinition Width="3*" />
@@ -562,7 +573,9 @@
                                     <Button Grid.Column="4" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellEditJSON}" Click="OnEditRawConfig"><LucideIcon Kind="Braces" Size="16" /></Button>
                                     <Button x:Name="SaveConfigButton" Grid.Column="5" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellSaveConfiguration}" Click="OnSaveConfigClick"><LucideIcon Kind="Save" Size="16" /></Button>
                                 </Grid>
-                                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ConfigFormHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" /></ScrollViewer>
+                                <ComboBox x:Name="ConfigCategory" Grid.Row="1" MinWidth="190" HorizontalAlignment="Left"
+                                          AutomationProperties.Name="{DynamicResource ShellConfigCategory}" SelectionChanged="OnConfigCategoryChanged" />
+                                <ScrollViewer x:Name="ConfigScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled"><ContentControl x:Name="ConfigFormHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" /></ScrollViewer>
                             </Grid>
                         </Grid>
                         <Grid x:Name="VersionsPage" IsVisible="False" RowDefinitions="Auto,Auto,*" RowSpacing="12">

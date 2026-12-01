@@ -11,6 +11,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.7" />
     <PackageReference Include="Nerdbank.MessagePack" Version="1.3.29-beta" />
     <PackageReference Include="NetMQ" Version="4.0.4.2" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="protobuf-net" Version="3.2.56" />
     <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <PackageReference Include="System.Management" Version="10.0.8" />

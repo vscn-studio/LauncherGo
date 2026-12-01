@@ -929,7 +929,7 @@ internal sealed partial class SingleServerProcessController
         }
     }
 
-    private static void RepairLaunchModPaths(InstanceProfile profile)
+    internal static void RepairLaunchModPaths(InstanceProfile profile)
     {
         try
         {
@@ -948,19 +948,13 @@ internal sealed partial class SingleServerProcessController
                     return null;
                 }
 
-                if (root["ModPaths"] is JsonArray currentPaths &&
-                    currentPaths.Count == 2 &&
-                    string.Equals(currentPaths[0]?.GetValue<string>(), "Mods", StringComparison.Ordinal) &&
-                    string.Equals(currentPaths[1]?.GetValue<string>(), normalizedModsPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    return null;
-                }
-
-                root["ModPaths"] = new JsonArray
-                {
-                    "Mods",
-                    normalizedModsPath
-                };
+                var paths = root["ModPaths"] as JsonArray;
+                if (paths == null) root["ModPaths"] = paths = new JsonArray();
+                var configured = paths.Select(p => p?.ToString()).ToHashSet(
+                    OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                if (configured.Contains("Mods") && configured.Contains(normalizedModsPath)) return null;
+                if (!configured.Contains("Mods")) paths.Insert(0, "Mods");
+                if (!configured.Contains(normalizedModsPath)) paths.Add(normalizedModsPath);
 
                 return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
             });

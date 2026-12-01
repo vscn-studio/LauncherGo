@@ -13,6 +13,8 @@ public class WorldSettings
 
     public string PlayStyle { get; set; } = "surviveandbuild";
 
+    public WorldPlayStyle? AppliedPreset { get; set; }
+
     public string WorldType { get; set; } = "standard";
 
     public int? WorldHeight { get; set; } = 256;
