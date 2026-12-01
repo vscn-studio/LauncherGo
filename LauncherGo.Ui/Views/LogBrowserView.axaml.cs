@@ -54,9 +54,10 @@ public partial class LogBrowserView : UserControl
         Table.ItemsSource = _view;
         Table.AddHandler(PointerPressedEvent, (_, e) => _pointer = e.Pointer, RoutingStrategies.Tunnel);
         _timer.Tick += async (_, _) => await ReadAsync();
-        var menu = new MenuFlyout();
-        menu.Opening += (_, _) => PopulateColumnsMenu();
-        ColumnsButton.Flyout = menu;
+        TableColumnMenu.Attach(ColumnsButton, _language,
+            () => Table.Columns.OfType<DataGridTextColumn>().Select(c =>
+                new TableColumnOption(Table.Columns.IndexOf(c), c.Header?.ToString() ?? "", c.IsVisible)),
+            (indices, show) => { foreach (int i in indices) Table.Columns[i].IsVisible = show; });
         ApplyLanguage();
     }
 
@@ -91,7 +92,7 @@ public partial class LogBrowserView : UserControl
         Resources["LogFile"] = L("日志文件", "Log file");
         _updatingFilters = true;
         ResetOptions(LevelFilter, L("全部级别", "All levels"), Enum.GetNames<LogSeverity>());
-        ResetOptions(SourceFilter, L("全部来源", "All sources"), ["LauncherGo", "Vintage Story"]);
+        UpdateSourceFilter();
         UpdateFileFilter();
         _updatingFilters = false;
         RefreshView();
@@ -100,6 +101,10 @@ public partial class LogBrowserView : UserControl
     internal void Start(IReadOnlyList<InstanceProfile> profiles)
     {
         _profiles = profiles;
+        _updatingFilters = true;
+        UpdateSourceFilter();
+        _updatingFilters = false;
+        RefreshView();
         _timer.Start();
         _ = ReadAsync();
     }
@@ -176,17 +181,22 @@ public partial class LogBrowserView : UserControl
         .Where(row => row.TranslatePoint(default, Table)?.Y >= 0)
         .MinBy(row => row.TranslatePoint(default, Table)?.Y)?.DataContext as LogTableRow;
 
-    private void PopulateColumnsMenu()
+    private sealed record SourceChoice(string? InstanceId, string Label)
     {
-        var menu = (MenuFlyout)ColumnsButton.Flyout!;
-        menu.Items.Clear();
-        foreach (var column in Table.Columns.OfType<DataGridTextColumn>())
+        public override string ToString() => Label;
+    }
+
+    private void UpdateSourceFilter()
+    {
+        var old = SourceFilter.SelectedIndex > 0 ? SourceFilter.SelectedItem as SourceChoice : null;
+        var choices = new List<SourceChoice> { new(null, L("全部来源", "All sources")), new(null, L("软件 · LauncherGo", "Software · LauncherGo")) };
+        foreach (var group in _profiles.GroupBy(p => p.ToString(), StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
         {
-            var item = new MenuItem { Header = column.Header, ToggleType = MenuItemToggleType.CheckBox,
-                IsChecked = column.IsVisible, StaysOpenOnClick = true };
-            item.Click += (_, _) => column.IsVisible = item.IsChecked;
-            menu.Items.Add(item);
+            foreach (var profile in group)
+                choices.Add(new(profile.Id, group.Count() > 1 ? $"{profile} · {profile.Id}" : profile.ToString()));
         }
+        SourceFilter.ItemsSource = choices;
+        SourceFilter.SelectedItem = old == null ? choices[0] : choices.Skip(1).FirstOrDefault(s => s.InstanceId == old.InstanceId) ?? choices[0];
     }
 
     private void UpdateFileFilter() => ResetOptions(FileFilter, L("全部文件", "All files"),
@@ -231,7 +241,7 @@ public partial class LogBrowserView : UserControl
         var row = (LogTableRow)obj;
         var entry = row.Entry;
         if (_searchError.Length > 0 || (LevelFilter.SelectedIndex > 0 && !Equals(LevelFilter.SelectedItem, entry.Level.ToString()))
-            || (SourceFilter.SelectedIndex > 0 && !Equals(SourceFilter.SelectedItem, entry.Source))
+            || (SourceFilter.SelectedIndex > 0 && SourceFilter.SelectedItem is SourceChoice source && source.InstanceId != entry.InstanceId)
             || (FileFilter.SelectedIndex > 0 && !Equals(FileFilter.SelectedItem, Path.GetFileName(entry.FilePath)))) return false;
         if (_query.Length == 0) return true;
         try { return _regex?.IsMatch(row.SearchText) ?? row.SearchText.Contains(_query, StringComparison.OrdinalIgnoreCase); }

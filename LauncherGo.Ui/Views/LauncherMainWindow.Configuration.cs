@@ -52,11 +52,27 @@ public partial class LauncherMainWindow
 
     private sealed record ConfigSection(string Key, string[] Names, Grid Table, Button Navigation)
     {
+        private GridLength? _labelWidth;
         public string Title => Names[0];
         public List<(string Terms, Border[] Cells)> Fields { get; } = [];
 
-        public void Filter(string query, string categoryQuery)
+        public void Filter(string query, string categoryQuery, bool showValues)
         {
+            if (!showValues && _labelWidth == null)
+            {
+                _labelWidth = Table.ColumnDefinitions[0].Width;
+                Table.ColumnDefinitions[0].Width = GridLength.Star;
+            }
+            else if (showValues && _labelWidth is { } width)
+            {
+                Table.ColumnDefinitions[0].Width = width;
+                _labelWidth = null;
+            }
+            Table.ColumnDefinitions[1].MinWidth = showValues ? 150 : 0;
+            Table.ColumnDefinitions[1].MaxWidth = showValues ? double.PositiveInfinity : 0;
+            Table.ColumnDefinitions[1].Width = showValues ? GridLength.Star : new GridLength(0);
+            foreach (var header in Table.Children.TakeWhile(c => Grid.GetRow(c) == 0))
+                if (Grid.GetColumn(header) == 1 || header is Avalonia.Controls.Primitives.Thumb) header.IsVisible = showValues;
             bool sectionMatches = Names.Any(name => name.Contains(query, StringComparison.OrdinalIgnoreCase))
                 || Names.Contains(categoryQuery, StringComparer.OrdinalIgnoreCase);
             bool any = false;
@@ -65,7 +81,7 @@ public partial class LauncherMainWindow
                 bool show = sectionMatches || terms.Contains(query, StringComparison.OrdinalIgnoreCase);
                 var row = Table.RowDefinitions[Grid.GetRow(cells[0])];
                 row.MinHeight = show ? 40 : 0;
-                foreach (var cell in cells) cell.IsVisible = show;
+                foreach (var cell in cells) cell.IsVisible = show && (showValues || Grid.GetColumn(cell) == 0);
                 any |= show;
             }
             Navigation.IsVisible = any;
@@ -129,10 +145,7 @@ public partial class LauncherMainWindow
             table.ColumnDefinitions[1].MinWidth = 150;
             groups.Children.Add(table);
             var caption = new DockPanel();
-            Control glyph = source != null && data.Icons.TryGetValue(source, out var bitmap)
-                ? new Border { Width = 17, Height = 17, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(4),
-                    Background = new ImageBrush(bitmap) { Stretch = Stretch.Uniform } }
-                : new LucideIcon { Kind = icon, Size = 17 };
+            var glyph = ModGlyph(source == null ? null : data.Icons.GetValueOrDefault(source), icon);
             glyph.Margin = new Thickness(0, 0, 10, 0);
             caption.Children.Add(glyph);
             caption.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
@@ -381,7 +394,7 @@ public partial class LauncherMainWindow
         {
             bool useExactMatch = query.Length > 0 && !page.ConfigCategoryChosenForSearch;
             var categoryQuery = query.Length > 2 && query.EndsWith("模组", StringComparison.Ordinal) ? query[..^2].TrimEnd() : query;
-            foreach (var section in sections) section.Filter(query, categoryQuery);
+            foreach (var section in sections) section.Filter(query, categoryQuery, page.ShowConfigValues);
             var visible = sections.Where(s => s.Navigation.IsVisible).ToArray();
             var selected = useExactMatch ? visible.FirstOrDefault(s => s.Names.Contains(categoryQuery, StringComparer.OrdinalIgnoreCase)) : null;
             selected ??= visible.FirstOrDefault(s => s.Key == page.ConfigCategory) ?? visible.FirstOrDefault();

@@ -22,6 +22,8 @@ public sealed class LogTextEditor : TextEditor
     public LogTextEditor()
     {
         Classes.Add("logEditor");
+        TextArea.TextView.LineTransformers.Insert(0, new LogLevelColorizer());
+        ActualThemeVariantChanged += (_, _) => TextArea.TextView.Redraw();
         IsReadOnly = true;
         WordWrap = true;
         Options.AllowScrollBelowDocument = false;

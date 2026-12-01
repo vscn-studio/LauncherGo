@@ -18,13 +18,17 @@ internal sealed partial class LogLevelColorizer : DocumentColorizingTransformer
 
     protected override void ColorizeLine(DocumentLine line)
     {
-        var prefix = CurrentContext.Document.GetText(line.Offset, Math.Min(line.Length, 96));
+        var content = CurrentContext.Document.GetText(line);
+        var view = CurrentContext.TextView;
+        foreach (var (index, length, key) in LogSyntax.Highlights(content))
+            if (view.FindResource(view.ActualThemeVariant, key) is IBrush color)
+                ChangeLinePart(line.Offset + index, line.Offset + index + length, element => element.TextRunProperties.SetForegroundBrush(color));
+        var prefix = content.Length <= 96 ? content : content[..96];
         var match = LevelPrefix().Match(prefix);
         if (!match.Success) return;
 
         var label = match.Groups["level"];
         var severity = LogSeverityParser.FromLabel(label.Value);
-        var view = CurrentContext.TextView;
         if (severity == LogSeverity.Unknown ||
             view.FindResource(view.ActualThemeVariant, $"Log{severity}Brush") is not IBrush brush) return;
 

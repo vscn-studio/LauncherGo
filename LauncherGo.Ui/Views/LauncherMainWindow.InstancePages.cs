@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using LauncherGo.Domains.Models;
 
 namespace LauncherGo.Ui.Views;
@@ -17,8 +18,11 @@ public partial class LauncherMainWindow
         public bool Writing { get; set; }
         public string? ConfigCategory { get; set; }
         public bool ConfigCategoryChosenForSearch { get; set; }
+        public bool ShowConfigValues { get; set; } = true;
         public bool RestoreSidebarOnLeave { get; set; }
         public IReadOnlyList<ModEntry> Mods { get; set; } = [];
+        public Dictionary<string, Bitmap> ModIcons { get; set; } = [];
+        public bool CheckingVersions { get; set; }
         public IReadOnlyList<SaveFileEntry> Saves { get; set; } = [];
         public DetailLayout TableLayout { get; } = new();
         public HashSet<string> SelectedFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -46,6 +50,7 @@ public partial class LauncherMainWindow
         InstanceConfigPage.IsVisible = section == InstanceSection.Configuration;
         InstanceFilesPage.IsVisible = !InstanceConfigPage.IsVisible;
         ImportModsButton.IsVisible = CheckModVersionsButton.IsVisible = section == InstanceSection.Mods;
+        UpdateModCheckButton(page);
         ImportSaveButton.IsVisible = section == InstanceSection.Saves;
         if (section == InstanceSection.Configuration && !_sidebarCollapsed)
         {
@@ -91,6 +96,8 @@ public partial class LauncherMainWindow
         _instancePage = null;
         page.Lifetime.Cancel();
         page.Lifetime.Dispose();
+        foreach (var icon in page.ModIcons.Values) icon.Dispose();
+        page.ModIcons.Clear();
         CloseModDetails();
         if (page.RestoreSidebarOnLeave) SetSidebarCollapsed(false);
         SetConfigForm(null);
@@ -116,7 +123,14 @@ public partial class LauncherMainWindow
                 if (page.Section == InstanceSection.Mods)
                 {
                     var mods = await Task.Run(() => _mods.GetModsAsync(page.Profile, token), token);
-                    if (_instancePage != page || request != page.ReadNumber) return;
+                    var icons = await Task.Run(() => LoadModIcons(mods, token), token);
+                    if (_instancePage != page || request != page.ReadNumber)
+                    {
+                        foreach (var icon in icons.Values) icon.Dispose();
+                        return;
+                    }
+                    foreach (var icon in page.ModIcons.Values) icon.Dispose();
+                    page.ModIcons = icons;
                     page.Mods = mods;
                     page.SelectedFiles.IntersectWith(mods.Select(m => m.FilePath));
                     RenderMods(page);

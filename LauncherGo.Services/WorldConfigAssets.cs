@@ -78,7 +78,7 @@ internal sealed partial class WorldConfigAssets
                     {
                         using var reader = new StringReader(assembly.Json);
                         ModIconSource? icon = null;
-                        if (!string.IsNullOrWhiteSpace(assembly.IconPath) && RelativeIconPath(assembly.IconPath) is { } asset)
+                        if (!string.IsNullOrWhiteSpace(assembly.IconPath) && ModIconSource.RelativeAssetPath(assembly.IconPath) is { } asset)
                         {
                             var assetRoot = Path.Combine(install, "assets");
                             if (File.Exists(Path.Combine(assetRoot, asset))) icon = new(assetRoot, asset);
@@ -120,20 +120,12 @@ internal sealed partial class WorldConfigAssets
                 {
                     if (string.Equals(info["side"]?.ToString(), "client", StringComparison.OrdinalIgnoreCase)) return;
                     using var reader = new StreamReader(stream);
-                    var icon = RelativeIconPath(info["iconpath"]?.ToString()) is { } asset ? findIcon(asset) : null;
+                    var icon = ModIconSource.RelativeAssetPath(info["iconpath"]?.ToString()) is { } asset ? findIcon(asset) : null;
                     Definitions.Add((id, info["name"]?.ToString() ?? id, ReadObject(reader), icon));
                 }
                 else AddLanguage(name, stream);
             });
         }
-    }
-
-    private static string? RelativeIconPath(string? declared)
-    {
-        var path = string.IsNullOrWhiteSpace(declared) ? "modicon.png" : declared.Replace('\\', '/');
-        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var relative = string.Join('/', parts.Where(part => part != "."));
-        return path.StartsWith('/') || Path.IsPathRooted(relative) || parts.Contains("..") || relative.Length == 0 ? null : relative;
     }
 
     private static JsonObject ReadObject(TextReader text)

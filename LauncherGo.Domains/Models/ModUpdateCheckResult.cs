@@ -23,4 +23,7 @@ public sealed class ModUpdateCheckResult
     public IReadOnlyList<ModRelease> Releases { get; init; } = [];
 }
 
-public sealed record ModRelease(string FileName, string Version, string DownloadUrl, string Created);
+public sealed record ModRelease(string FileName, string Version, string DownloadUrl, string Created)
+{
+    public bool IsInstalledVersion { get; init; }
+}

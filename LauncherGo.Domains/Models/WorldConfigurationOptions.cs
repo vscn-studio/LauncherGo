@@ -5,7 +5,16 @@ namespace LauncherGo.Domains.Models;
 public sealed record WorldPlayStyle(string Code, string LabelZh, string LabelEn, string WorldType,
     decimal ListOrder, JsonObject? Defaults = null, string? DescriptionZh = null, string? DescriptionEn = null);
 
-public sealed record ModIconSource(string PackagePath, string AssetPath);
+public sealed record ModIconSource(string PackagePath, string AssetPath)
+{
+    public static string? RelativeAssetPath(string? declared)
+    {
+        var path = string.IsNullOrWhiteSpace(declared) ? "modicon.png" : declared.Replace('\\', '/');
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var relative = string.Join('/', parts.Where(part => part != "."));
+        return path.StartsWith('/') || Path.IsPathRooted(relative) || parts.Contains("..") || relative.Length == 0 ? null : relative;
+    }
+}
 
 public sealed record WorldRuleCategory(IReadOnlyList<WorldRuleValue> Rules, bool IsModCategory, string[] SearchNames)
 {

@@ -46,7 +46,7 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
         foreach (var profile in profiles)
         {
             var directory = tail.GetLogDirectory(profile);
-            foreach (var name in ServerFiles) ReadFile(new(Path.Combine(directory, name), profile.Name));
+            foreach (var name in ServerFiles) ReadFile(new(Path.Combine(directory, name), profile.ToString(), profile.Id));
         }
         foreach (var path in _files.Keys.Where(p => !seen.Contains(p)).ToArray())
         {
@@ -62,6 +62,7 @@ internal sealed class LogFileCursor
     internal const int HistoryPageBytes = 128 * 1024;
     private long _start, _length = -1, _lastRecord;
     private DateTime _written, _created;
+    private LogFileSource? _source;
     private byte[] _anchor = [];
     public bool HasEarlier => _start > 0;
 
@@ -77,14 +78,15 @@ internal sealed class LogFileCursor
         }
         var written = info.LastWriteTimeUtc;
         var created = info.CreationTimeUtc;
-        if (info.Length == _length && written == _written && created == _created && !(earlier && HasEarlier)) return null;
+        bool sourceChanged = _source != file;
+        if (!sourceChanged && info.Length == _length && written == _written && created == _created && !(earlier && HasEarlier)) return null;
 
         using var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var end = stream.Length;
         bool reset = _length < 0 || end < _length || created != _created
             || (end == _length && written != _written) || !AnchorMatches(stream);
         bool paging = !reset && earlier && HasEarlier;
-        var start = reset ? Math.Max(0, end - HistoryPageBytes) : paging ? Math.Max(0, _start - HistoryPageBytes) : _lastRecord;
+        var start = reset ? Math.Max(0, end - HistoryPageBytes) : paging ? Math.Max(0, _start - HistoryPageBytes) : sourceChanged ? _start : _lastRecord;
         var entries = LogFileParser.Read(stream, file, start, end, token);
         // Re-read just the last event on append: its final line or stack trace may span two polls.
         stream.Position = Math.Max(0, end - 64);
@@ -93,10 +95,11 @@ internal sealed class LogFileCursor
         if (reset || paging) _start = start;
         _lastRecord = entries.Count > 0 ? entries[^1].Offset : start;
         _length = end;
+        _source = file;
         _written = written;
         _created = created;
         _anchor = anchor;
-        return new(file.Path, reset || paging ? 0 : start, entries);
+        return new(file.Path, reset || paging || sourceChanged ? 0 : start, entries);
     }
 
     private bool AnchorMatches(Stream stream)

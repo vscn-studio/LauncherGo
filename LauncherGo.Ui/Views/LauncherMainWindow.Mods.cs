@@ -1,7 +1,10 @@
 using System.IO.Compression;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using LauncherGo.Abstractions.Services;
@@ -16,6 +19,31 @@ public partial class LauncherMainWindow
     private readonly IModUpdateService _modUpdates;
     private CancellationTokenSource? _detailLoad;
     private Bitmap? _detailBitmap;
+
+    private static Dictionary<string, Bitmap> LoadModIcons(IReadOnlyList<ModEntry> mods, CancellationToken token)
+    {
+        var icons = new Dictionary<string, Bitmap>();
+        try
+        {
+            foreach (var mod in mods)
+            {
+                token.ThrowIfCancellationRequested();
+                if (mod.IconAssetPath is { } path && ReadModIcon(mod.FilePath, 48, path) is { } bitmap)
+                    icons.Add(mod.FilePath, bitmap);
+            }
+            return icons;
+        }
+        catch
+        {
+            foreach (var bitmap in icons.Values) bitmap.Dispose();
+            throw;
+        }
+    }
+
+    private static Control ModGlyph(Bitmap? bitmap, LucideIconKind fallback)
+        => bitmap == null ? new LucideIcon { Kind = fallback, Size = 17 } :
+            new Border { Width = 17, Height = 17, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(4),
+                Background = new ImageBrush(bitmap) { Stretch = Stretch.Uniform } };
 
     private async void OnImportModZips(object? sender, RoutedEventArgs e) => await ImportMods(false);
     private async void OnImportModFolders(object? sender, RoutedEventArgs e) => await ImportMods(true);
@@ -56,21 +84,19 @@ public partial class LauncherMainWindow
             var edit = DetailButton(LucideIconKind.Pencil, L("编辑模组", "Edit mod"), () => OpenModDetails(page, mod));
             var delete = DetailButton(LucideIconKind.Trash, L("删除模组", "Delete mod"), () => ChangeInstancePage(page,
                 () => _mods.DeleteModsAsync(page.Profile, [mod])));
-            var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"), hasId ? async () =>
-            {
-                await ChangeInstancePage(page, async () =>
-                {
-                    var result = await _modUpdates.CheckAsync(mod, page.Lifetime.Token);
-                    page.VersionChecks[(mod.FilePath, mod.Version)] = result;
-                    if (result.IsUpdateAvailable)
-                        await _mods.UpdateModAsync(page.Profile, mod, result.DownloadUrl, expectedVersion: result.LatestVersion);
-                });
-            } : null);
+            var result = page.VersionChecks.GetValueOrDefault((mod.FilePath, mod.Version));
+            var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"),
+                result is { IsUpdateAvailable: true } && !string.IsNullOrWhiteSpace(result.LatestVersion) && !string.IsNullOrWhiteSpace(result.DownloadUrl)
+                    ? () => ChangeInstancePage(page, () => _mods.UpdateModAsync(page.Profile, mod, result.DownloadUrl, expectedVersion: result.LatestVersion))
+                    : null);
             var enabled = DetailSwitch(!mod.IsDisabled, L("启用模组", "Enable mod"));
             enabled.IsEnabled = hasId;
             enabled.Click += async (_, _) => await RunAction(L("切换模组", "Toggle mod") + " · " + mod.Name,
                 () => ChangeInstancePage(page, () => _mods.SetModEnabledAsync(page.Profile, mod.ModId, mod.Version, enabled.IsChecked == true)), enabled);
             var name = CopyCell(CreateProfileText(mod.Name), L("复制模组名称", "Copy mod name"));
+            var glyph = ModGlyph(page.ModIcons.GetValueOrDefault(mod.FilePath), LucideIconKind.Puzzle);
+            glyph.Margin = new Thickness(8, 0, 0, 0);
+            name.Children.Insert(1, glyph);
             var id = CopyCell(CreateProfileText(mod.ModId), L("复制模组 ID", "Copy mod ID"));
             var issues = CreateProfileText(ModIssues(mod));
             bool hasIssues = mod.Status == "InvalidMetadata" || mod.DependencyIssues.Count > 0;
@@ -105,34 +131,54 @@ public partial class LauncherMainWindow
             text.Inlines!.Add(new Run(mod.Version + " → "));
             text.Inlines.Add(new Run(result.LatestVersion) { Classes = { "modUpdate" } });
         }
-        else text.Text += result == null ? L("（检查失败）", " (check failed)") : L("（最新）", " (current)");
+        else text.Text += result == null ? L("（检查失败）", " (check failed)") :
+            string.IsNullOrWhiteSpace(result.LatestVersion) ? L("（暂无版本数据）", " (no release data)") : L("（最新）", " (current)");
         return text;
     }
 
     private async void OnCheckModVersions(object? sender, RoutedEventArgs e)
     {
-        if (_instancePage is not { Section: InstanceSection.Mods } page) return;
+        if (_instancePage is not { Section: InstanceSection.Mods, CheckingVersions: false } page) return;
         var token = page.Lifetime.Token;
-        await RunAction(L("检查模组版本", "Check mod versions") + " · " + page.Profile.Name, async () =>
+        var label = L("检查模组版本", "Check mod versions") + " · " + page.Profile.Name;
+        page.CheckingVersions = true;
+        UpdateModCheckButton(page);
+        try
         {
-            foreach (var mod in page.Mods.Where(m => !string.IsNullOrEmpty(m.ModId)))
+            await RunAction(label, async () =>
             {
-                try
+                foreach (var mod in page.Mods.Where(m => !string.IsNullOrEmpty(m.ModId)))
                 {
-                    var result = await _modUpdates.CheckAsync(mod, token);
-                    if (_instancePage != page) return;
-                    page.VersionChecks[(mod.FilePath, mod.Version)] = result;
+                    try
+                    {
+                        var result = await _modUpdates.CheckAsync(mod, token);
+                        if (_instancePage != page) return;
+                        page.VersionChecks[(mod.FilePath, mod.Version)] = result;
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+                    catch (Exception ex)
+                    {
+                        if (_instancePage != page) return;
+                        page.VersionChecks[(mod.FilePath, mod.Version)] = null;
+                        Report(mod.Name, ex.Message);
+                    }
                 }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-                catch (Exception ex)
-                {
-                    if (_instancePage != page) return;
-                    page.VersionChecks[(mod.FilePath, mod.Version)] = null;
-                    Report(mod.Name, ex.Message);
-                }
-            }
-            if (_instancePage == page) RenderMods(page);
-        }, page);
+                RenderMods(page);
+                Report(L("操作已完成", "Completed"), label);
+            }, page, showSuccessToast: false);
+        }
+        finally
+        {
+            page.CheckingVersions = false;
+            if (_instancePage == page) UpdateModCheckButton(page);
+        }
+    }
+
+    private void UpdateModCheckButton(InstancePage page)
+    {
+        CheckModVersionsButton.IsEnabled = !page.CheckingVersions;
+        ModCheckIcon.Kind = page.CheckingVersions ? LucideIconKind.LoaderCircle : LucideIconKind.ListChecks;
+        ModCheckIcon.Classes.Set("spinning", page.CheckingVersions);
     }
 
     private async Task OpenModDetails(InstancePage page, ModEntry mod)
@@ -171,16 +217,18 @@ public partial class LauncherMainWindow
         ModReleaseStatus.IsVisible = true;
         try
         {
-            var icon = await Task.Run(() => ReadModIcon(mod.FilePath, 112), load.Token);
+            var icon = mod.IconAssetPath is { } path ? await Task.Run(() => ReadModIcon(mod.FilePath, 112, path), load.Token) : null;
             if (load.IsCancellationRequested) { icon?.Dispose(); return; }
             _detailBitmap = icon;
             ModDetailIcon.Source = icon;
             ModFallbackIcon.IsVisible = icon == null;
             var result = await _modUpdates.CheckAsync(mod, load.Token);
             if (load.IsCancellationRequested) return;
+            page.VersionChecks[(mod.FilePath, mod.Version)] = result;
+            RenderMods(page);
             foreach (var release in result.Releases)
             {
-                bool available = !string.IsNullOrEmpty(release.DownloadUrl) &&
+                bool available = !release.IsInstalledVersion && !string.IsNullOrWhiteSpace(release.DownloadUrl) &&
                     !string.Equals(release.Version, mod.Version, StringComparison.OrdinalIgnoreCase);
                 var replace = DetailButton(LucideIconKind.Replace, L("替换版本", "Replace version"), available
                     ? () => ChangeInstancePage(page, () => _mods.UpdateModAsync(page.Profile, mod, release.DownloadUrl,
@@ -200,23 +248,17 @@ public partial class LauncherMainWindow
         finally { if (_detailLoad == load) _detailLoad = null; }
     }
 
-    private static Bitmap? ReadModIcon(string packagePath, int pixelWidth, string? assetPath = null)
+    private static Bitmap? ReadModIcon(string packagePath, int pixelWidth, string assetPath)
     {
         try
         {
             if (Directory.Exists(packagePath))
             {
-                using var file = File.OpenRead(Path.Combine(packagePath, assetPath ?? "modicon.png"));
+                using var file = File.OpenRead(Path.Combine(packagePath, assetPath));
                 return Bitmap.DecodeToWidth(file, pixelWidth);
             }
             using var zip = ZipFile.OpenRead(packagePath);
-            if (assetPath == null)
-            {
-                var manifest = zip.Entries.FirstOrDefault(e => e.Name.Equals("modinfo.json", StringComparison.OrdinalIgnoreCase));
-                if (manifest == null) return null;
-                assetPath = manifest.FullName[..^manifest.Name.Length] + "modicon.png";
-            }
-            var icon = zip.GetEntry(assetPath) ?? zip.Entries.FirstOrDefault(e => e.FullName.Equals(assetPath, StringComparison.OrdinalIgnoreCase));
+            var icon = zip.GetEntry(assetPath);
             if (icon == null) return null;
             using var stream = icon.Open();
             using var image = new MemoryStream();

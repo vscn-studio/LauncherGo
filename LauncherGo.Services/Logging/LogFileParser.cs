@@ -5,7 +5,7 @@ using LauncherGo.Domains.Models;
 
 namespace LauncherGo.Services.Logging;
 
-internal sealed record LogFileSource(string Path, string? Instance = null)
+internal sealed record LogFileSource(string Path, string? Instance = null, string? InstanceId = null)
 {
     public bool IsServer => Instance != null;
 }
@@ -62,10 +62,10 @@ internal static partial class LogFileParser
                 category = module.Success ? module.Groups["module"].Value : Path.GetFileNameWithoutExtension(file.Path);
             }
             var eventId = field("event") ?? EventField().Match(message).Groups["value"].Value;
-            entries.Add(new LogEntry(timestamp, LogSeverityParser.FromLabel(field("level")), file.IsServer ? "Vintage Story" : "LauncherGo",
+            entries.Add(new LogEntry(timestamp, LogSeverityParser.FromLabel(field("level")), file.Instance ?? "LauncherGo",
                 category,
                 obj.Success ? obj.Groups["value"].Value.TrimEnd('.') : file.Instance, string.IsNullOrEmpty(eventId) ? null : eventId,
-                message, stack, text, file.Path, offset));
+                message, stack, text, file.Path, offset) { InstanceId = file.InstanceId });
         }
 
         foreach (var line in ReadLines(stream, start, end, token))

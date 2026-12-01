@@ -14,6 +14,7 @@ public class ModEntry
     public required string Side { get; init; }
 
     public required string FilePath { get; init; }
+    public string? IconAssetPath { get; init; }
 
     public string ConfigPath { get; init; } = "-";
     public IReadOnlyList<string> ConfigFiles { get; init; } = [];

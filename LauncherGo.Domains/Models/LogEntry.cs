@@ -18,4 +18,7 @@ public static class LogSeverityParser
 
 public sealed record LogEntry(
     DateTime? Timestamp, LogSeverity Level, string Source, string? Category, string? Object,
-    string? EventId, string Message, string? Exception, string RawMessage, string FilePath, long Offset);
+    string? EventId, string Message, string? Exception, string RawMessage, string FilePath, long Offset)
+{
+    public string? InstanceId { get; init; }
+}

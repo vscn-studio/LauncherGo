@@ -161,16 +161,6 @@ public partial class LauncherMainWindow
 
     private void OnProfileSearch(object? sender, TextChangedEventArgs e) => RenderProfileRows();
 
-    private void OnProfileColumnClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem item || ProfileColumnsButton.Flyout is not MenuFlyout menu) return;
-        var index = menu.Items.IndexOf(item);
-        if (index < 0) return;
-        if (item.IsChecked) _hiddenProfileColumns.Remove(index);
-        else _hiddenProfileColumns.Add(index);
-        RenderProfileRows();
-    }
-
     private void OnProfileColumnDragDelta(object? sender, VectorEventArgs e)
     {
         if (sender is not Thumb handle)
@@ -1183,6 +1173,10 @@ public partial class LauncherMainWindow
     {
         if (_availableUpdate is not { } update)
         {
+            if (!UpdateVersionButton.IsEnabled) return;
+            UpdateVersionButton.IsEnabled = false;
+            UpdateVersionIcon.Kind = LucideIconKind.LoaderCircle;
+            UpdateVersionIcon.Classes.Add("spinning");
             try
             {
                 update = await _updates.CheckLatestAsync(_preferencesService.Load().GitHubProxy);
@@ -1203,6 +1197,12 @@ public partial class LauncherMainWindow
                         Body = $"无法获取最新版本信息。\n{ex.Message}"
                     }
                 };
+            }
+            finally
+            {
+                UpdateVersionButton.IsEnabled = true;
+                UpdateVersionIcon.Classes.Remove("spinning");
+                UpdateVersionIcon.Kind = LucideIconKind.Info;
             }
         }
 
@@ -1412,6 +1412,9 @@ public partial class LauncherMainWindow
 
     private async void OnCheckUpdates(object? sender, RoutedEventArgs e) => await CheckUpdatesAsync(true);
     private Task CheckUpdatesAsync(bool prerelease) => RunAction("检查软件更新", async () => {
+        SoftwareCheckButton.IsEnabled = false;
+        SoftwareCheckIcon.IsVisible = true;
+        SoftwareCheckIcon.Classes.Add("spinning");
         try
         {
             var result = await _updates.CheckLatestAsync(_preferencesService.Load().GitHubProxy, prerelease);
@@ -1424,6 +1427,12 @@ public partial class LauncherMainWindow
         {
             UpdateMessage.Text = ex.Message;
             throw;
+        }
+        finally
+        {
+            SoftwareCheckButton.IsEnabled = true;
+            SoftwareCheckIcon.IsVisible = false;
+            SoftwareCheckIcon.Classes.Remove("spinning");
         }
     }, showSuccessToast: false);
 

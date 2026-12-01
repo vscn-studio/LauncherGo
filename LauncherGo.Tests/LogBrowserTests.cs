@@ -18,9 +18,10 @@ public sealed class LogBrowserTests
     {
         var raw = $"6.8.2026 01:03:58.132 [{tag}] 示例消息";
         var path = $"server-{channel}.log";
-        var entry = Assert.Single(Parse(new(path, "测试实例"), raw));
+        var entry = Assert.Single(Parse(new(path, "测试实例", "profile-a"), raw));
         Assert.Equal(new DateTime(2026, 8, 6, 1, 3, 58, 132), entry.Timestamp);
-        Assert.Equal((level, "Vintage Story", $"server-{channel}", "测试实例", "示例消息", raw),
+        Assert.Equal("profile-a", entry.InstanceId);
+        Assert.Equal((level, "测试实例", $"server-{channel}", "测试实例", "示例消息", raw),
             (entry.Level, entry.Source, entry.Category, entry.Object, entry.Message, entry.RawMessage));
         Assert.Null(entry.EventId);
     }
@@ -79,6 +80,22 @@ public sealed class LogBrowserTests
             File.Delete(path);
             Assert.Empty(cursor.Read(source, false, default)!.Entries);
             Assert.Null(cursor.Read(source, false, default));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RenamingAnInstanceRefreshesSourceWithoutRequiringNewLogOutput()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "1.9.2026 01:00:00 [Event] ProfileId=other");
+            var cursor = new LogFileCursor();
+            var source = new LogFileSource(path, "old", "id-1");
+            cursor.Read(source, false, default);
+            var entry = Assert.Single(cursor.Read(source with { Instance = "renamed" }, false, default)!.Entries);
+            Assert.Equal(("renamed", "id-1", "other"), (entry.Source, entry.InstanceId, entry.Object));
         }
         finally { File.Delete(path); }
     }

@@ -73,7 +73,8 @@ public sealed class ModUpdateService : IModUpdateService
                 .OrderByDescending(r => GetString(r, "modversion"), Comparer<string>.Create(CompareVersions))
                 .ThenByDescending(r => ParseDate(GetString(r, "created")))
                 .Select(r => new ModRelease(GetString(r, "filename"), GetString(r, "modversion"),
-                    GetString(r, "mainfile"), FormatDate(GetString(r, "created")))).ToArray()
+                    GetString(r, "mainfile"), FormatDate(GetString(r, "created")))
+                    { IsInstalledVersion = CompareVersions(GetString(r, "modversion"), mod.Version) == 0 }).ToArray()
         };
     }
 

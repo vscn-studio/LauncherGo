@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using LauncherGo.Domains.Models;
+using LauncherGo.Ui.Controls;
 using Lucide.Avalonia;
 
 namespace LauncherGo.Ui.Views;
@@ -28,13 +29,17 @@ public partial class LauncherMainWindow
     private sealed class DetailLayout
     {
         public double[]? ManualWidths { get; set; }
+        public HashSet<int> Hidden { get; } = [];
         public int SortColumn { get; set; } = -1;
         public bool Descending { get; set; }
     }
 
-    private sealed class DetailGrid(DetailLayout layout) : Grid
+    private sealed class DetailGrid(DetailLayout layout) : TableGrid
     {
         public List<Border[]> Rows { get; } = [];
+        public bool ColumnVisible(int index) => !layout.Hidden.Contains(index);
+        public Func<IEnumerable<TableColumnOption>> ColumnOptions { get; set; } = null!;
+        public Action<IReadOnlyList<int>, bool> SetColumns { get; set; } = null!;
 
         public void SortRows()
         {
@@ -57,7 +62,7 @@ public partial class LauncherMainWindow
 
     private Grid CreateDetailTable(DetailLayout? layout, params (object Header, double Width)[] columns)
     {
-        var table = layout == null ? new Grid() : new DetailGrid(layout);
+        var table = layout == null ? new TableGrid() : new DetailGrid(layout);
         table.VerticalAlignment = VerticalAlignment.Top;
         table.Classes.Add("profileHeader");
         var arrows = new List<(int Index, Button Button, LucideIcon Icon)>();
@@ -66,12 +71,15 @@ public partial class LauncherMainWindow
         {
             if (layout == null || viewer is not { Viewport.Width: > 0 }) return;
             var viewport = viewer.Viewport.Width;
-            var widths = layout.ManualWidths?.ToArray() ?? columns.Select(c => c.Header is CheckBox ? 40d : MinProfileColumnWidth).ToArray();
+            var visible = Enumerable.Range(0, columns.Length).Where(i => !layout.Hidden.Contains(i)).ToArray();
+            var widths = new double[columns.Length];
+            foreach (int i in visible)
+                widths[i] = layout.ManualWidths?[i] ?? (columns[i].Header is CheckBox ? 40d : MinProfileColumnWidth);
             var free = Math.Max(0, viewport - widths.Sum());
             if (layout.ManualWidths == null)
             {
                 // Reserve the actions and name first, then distribute the rest among the data columns.
-                foreach (var i in Enumerable.Range(0, widths.Length).Prepend(widths.Length - 1).Distinct())
+                foreach (var i in visible.Prepend(visible[^1]).Distinct())
                 {
                     var add = Math.Clamp(columns[i].Width - widths[i], 0, free);
                     widths[i] += add;
@@ -139,7 +147,7 @@ public partial class LauncherMainWindow
             {
                 var target = Math.Max(MinProfileColumnWidth, column.ActualWidth + e.Vector.X);
                 if (layout == null) { column.Width = new GridLength(target); return; }
-                layout.ManualWidths ??= table.ColumnDefinitions.Select(c => c.ActualWidth).ToArray();
+                layout.ManualWidths ??= table.ColumnDefinitions.Select((c, i) => layout.Hidden.Contains(i) ? columns[i].Width : c.ActualWidth).ToArray();
                 layout.ManualWidths[index] = target;
                 Fit();
             };
@@ -148,17 +156,62 @@ public partial class LauncherMainWindow
         }
         if (table is DetailGrid dataTable)
         {
+            int name = columns[0].Header is CheckBox ? 1 : 0;
+            dataTable.ColumnOptions = () => Enumerable.Range(name + 1, columns.Length - name - 2)
+                .Select(i => new TableColumnOption(i, (string)columns[i].Header, !layout!.Hidden.Contains(i)));
+            void ShowCells()
+            {
+                foreach (var child in table.Children)
+                    if (Grid.GetColumnSpan(child) == 1) child.IsVisible = !layout!.Hidden.Contains(Grid.GetColumn(child));
+                Fit();
+            }
+            dataTable.SetColumns = (indices, show) =>
+            {
+                if (show) layout!.Hidden.ExceptWith(indices);
+                else layout!.Hidden.UnionWith(indices);
+                ShowCells();
+            };
             UpdateArrows();
             dataTable.Loaded += (_, _) =>
             {
                 viewer = dataTable.FindAncestorOfType<ScrollViewer>();
                 if (viewer != null) viewer.ScrollChanged += OnViewport;
-                Fit();
+                ShowCells();
                 dataTable.SortRows();
             };
             dataTable.Unloaded += (_, _) => { if (viewer != null) viewer.ScrollChanged -= OnViewport; viewer = null; };
         }
         return table;
+    }
+
+    private void InitializeColumnMenus()
+    {
+        string[] labels = ["ShellMultiSelect", "ShellInstanceName", "ShellPort", "ShellInstanceId", "ShellVersion",
+            "ShellSize", "ShellCreatedAt", "ShellDirectory", "ShellActions"];
+        TableColumnMenu.Attach(ProfileColumnsButton, _localization,
+            () => Enumerable.Range(2, labels.Length - 3).Select(i => new TableColumnOption(i,
+                (string)Resources[labels[i]]!, !_hiddenProfileColumns.Contains(i))),
+            (indices, show) =>
+            {
+                if (show) _hiddenProfileColumns.ExceptWith(indices);
+                else _hiddenProfileColumns.UnionWith(indices);
+                RenderProfileRows();
+            });
+        void Attach(Button button, ContentControl host) => TableColumnMenu.Attach(button, _localization,
+            () => (host.Content as DetailGrid)?.ColumnOptions() ?? [],
+            (indices, show) => (host.Content as DetailGrid)?.SetColumns(indices, show));
+        Attach(VersionColumnsButton, ServerPackagesTableHost);
+        Attach(InstanceFilesColumnsButton, InstanceFilesTableHost);
+        Attach(ModConfigColumnsButton, ModConfigTableHost);
+        Attach(ModReleaseColumnsButton, ReleaseTableHost);
+        TableColumnMenu.Attach(ConfigColumnsButton, _localization,
+            () => [new(1, L("值", "Value"), _instancePage?.ShowConfigValues == true)],
+            (_, show) =>
+            {
+                if (_instancePage is not { } page) return;
+                page.ShowConfigValues = show;
+                _configForm?.Filter(ConfigSearch.Text?.Trim() ?? "");
+            });
     }
 
     private static Border[] AddDetailRow(Grid table, params object?[] values)
@@ -173,6 +226,7 @@ public partial class LauncherMainWindow
                 DateTimeOffset date => DateLabel(date), long size => FileSizeLabel(size), _ => value?.ToString() ?? "—"
             });
             var cell = cells[column] = new Border { Child = content, Tag = value is Control c ? c.Tag : value as IComparable, Classes = { "instanceRow" } };
+            if (table is DetailGrid detail) cell.IsVisible = detail.ColumnVisible(column);
             cell.Classes.Set("first", column == 0);
             cell.Classes.Set("inlineAction", content is DockPanel);
             if (column == 0 && content is not (CheckBox or DockPanel)) cell.Padding = new Thickness(8, 0);

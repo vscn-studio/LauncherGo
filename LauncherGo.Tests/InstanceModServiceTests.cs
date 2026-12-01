@@ -52,6 +52,7 @@ public sealed class InstanceModServiceTests
                   "Type": "content",
                   "TextureSize": 32,
                   "Name": "Clayworks",
+                  "IconPath": "art/brand.png",
                   "Version": "0.6.0",
                   "Side": "Server",
                   "NetworkVersion": null,
@@ -62,11 +63,15 @@ public sealed class InstanceModServiceTests
                 }
                 """);
 
+            var art = Directory.CreateDirectory(Path.Combine(modDirectory.FullName, "art"));
+            await File.WriteAllBytesAsync(Path.Combine(art.FullName, "brand.png"), []);
+
             var service = new InstanceModService(new StubServerConfigService());
             var mods = await service.GetModsAsync(new InstanceProfile { DirectoryPath = directory.FullName });
 
             var mod = Assert.Single(mods);
             Assert.Equal("Clayworks", mod.Name);
+            Assert.Equal("art/brand.png", mod.IconAssetPath);
             Assert.Equal("clayworks", mod.ModId);
             Assert.Equal("0.6.0", mod.Version);
             Assert.Equal("Server", mod.Side);

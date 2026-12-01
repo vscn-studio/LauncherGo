@@ -85,6 +85,7 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
                 Version = mod.Version,
                 Side = mod.Side,
                 FilePath = mod.FilePath,
+                IconAssetPath = mod.IconAssetPath,
                 SizeBytes = size,
                 AddedAt = added,
                 UpdatedAt = updated,
@@ -256,6 +257,7 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
                 Version = downloadedMod.Version,
                 Side = downloadedMod.Side,
                 FilePath = destinationPath,
+                IconAssetPath = updateDirectory ? ReadModFromDirectory(destinationPath, disabledSet, modConfigPath).IconAssetPath : downloadedMod.IconAssetPath,
                 ConfigPath = downloadedMod.ConfigPath,
                 Status = downloadedMod.Status,
                 IsDisabled = installedMod.IsDisabled,
@@ -515,15 +517,17 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
         try
         {
             using var archive = ZipFile.OpenRead(zipPath);
-            var modInfo = archive.Entries.FirstOrDefault(entry =>
-                entry.FullName.EndsWith("modinfo.json", StringComparison.OrdinalIgnoreCase));
+            var modInfo = archive.Entries.Where(entry => entry.Name.Equals("modinfo.json", StringComparison.OrdinalIgnoreCase))
+                .MinBy(entry => entry.FullName.Length);
             if (modInfo is null)
                 return BuildFallbackEntry(zipPath, "InvalidMetadata", disabledSet, modConfigPath);
 
             using var stream = modInfo.Open();
             using var reader = new StreamReader(stream);
             var json = reader.ReadToEnd();
-            return BuildEntryFromModInfo(json, zipPath, disabledSet, modConfigPath);
+            var prefix = modInfo.FullName[..^modInfo.Name.Length];
+            return BuildEntryFromModInfo(json, zipPath, disabledSet, modConfigPath, path => archive.Entries
+                .FirstOrDefault(e => e.FullName.Equals(prefix + path, StringComparison.OrdinalIgnoreCase))?.FullName);
         }
         catch
         {
@@ -540,7 +544,8 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
                 return BuildFallbackEntry(directoryPath, "InvalidMetadata", disabledSet, modConfigPath);
 
             var json = File.ReadAllText(modInfoPath);
-            return BuildEntryFromModInfo(json, directoryPath, disabledSet, modConfigPath);
+            return BuildEntryFromModInfo(json, directoryPath, disabledSet, modConfigPath,
+                path => File.Exists(Path.Combine(directoryPath, path)) ? path : null);
         }
         catch
         {
@@ -552,7 +557,7 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
         string modInfoJson,
         string filePath,
         HashSet<string> disabledSet,
-        string modConfigPath)
+        string modConfigPath, Func<string, string?> findIcon)
     {
         // Vintage Story mods in the wild commonly contain a trailing comma or
         // comments. Be permissive for modinfo.json only; launcher-owned config
@@ -579,6 +584,7 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
             Version = version,
             Side = NormalizeModSide(side),
             FilePath = filePath,
+            IconAssetPath = ModIconSource.RelativeAssetPath(ReadMetadataString(GetMetadataProperty(node, "iconpath"))) is { } path ? findIcon(path) : null,
             ConfigPath = ResolveModConfigPath(modConfigPath, modId),
             Status = "OK",
             IsDisabled = disabled,

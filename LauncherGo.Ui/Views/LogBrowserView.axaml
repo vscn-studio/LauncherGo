@@ -126,7 +126,7 @@
                 <DataTemplate x:DataType="views:LogTableRow">
                     <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="14,8" Spacing="6">
-                            <SelectableTextBlock Text="{Binding Entry.Message}" TextWrapping="Wrap" FontFamily="{DynamicResource ConsoleFont}" />
+                            <controls:LogContentText Value="{Binding Entry.Message}" TextWrapping="Wrap" FontFamily="{DynamicResource ConsoleFont}" />
                             <WrapPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0" IsVisible="{Binding !!Entry.Category}">
                                     <TextBlock Text="{DynamicResource LogCategory}" Foreground="{DynamicResource SemiColorText2}" /><SelectableTextBlock Text="{Binding Entry.Category}" />
