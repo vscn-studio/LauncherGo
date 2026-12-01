@@ -1,21 +1,26 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using LauncherGo.Domains.Models;
 
 namespace LauncherGo.Ui.Views;
 
 public partial class LauncherMainWindow
 {
-    private sealed class InstancePage(InstanceProfile profile, bool showsMods)
+    private enum InstanceSection { Mods, Saves, Configuration }
+
+    private sealed class InstancePage(InstanceProfile profile, InstanceSection section)
     {
         public InstanceProfile Profile { get; } = profile;
-        public bool ShowsMods { get; } = showsMods;
+        public InstanceSection Section { get; } = section;
         public CancellationTokenSource Lifetime { get; } = new();
         public int ReadNumber { get; set; }
         public bool Writing { get; set; }
         public string? ConfigCategory { get; set; }
+        public bool RestoreSidebarOnLeave { get; set; }
         public IReadOnlyList<ModEntry> Mods { get; set; } = [];
-        public DetailLayout ModLayout { get; } = new();
-        public HashSet<string> SelectedMods { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public IReadOnlyList<SaveFileEntry> Saves { get; set; } = [];
+        public DetailLayout TableLayout { get; } = new();
+        public HashSet<string> SelectedFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<(string File, string Version), ModUpdateCheckResult?> VersionChecks { get; } = [];
     }
 
@@ -29,23 +34,54 @@ public partial class LauncherMainWindow
         return gate;
     }
 
-    private async Task OpenInstancePage(InstanceProfile profile, bool mods)
+    private async Task OpenInstancePage(InstanceProfile profile, InstanceSection section)
     {
         LeaveInstancePage();
-        var page = _instancePage = new InstancePage(profile, mods);
+        var page = _instancePage = new InstancePage(profile, section);
         InstanceContentTitle.Text = profile.Name;
-        InstanceSectionTitle.Text = (string?)Resources[mods ? "ShellMods" : "ShellConfiguration"];
+        UpdateInstancePageLabels(page);
         InstancesPage.IsVisible = false;
         InstanceContentPage.IsVisible = true;
-        InstanceModsPage.IsVisible = mods;
-        InstanceConfigPage.IsVisible = !mods;
-        InstanceModsPage.IsEnabled = InstanceConfigPage.IsEnabled = ModDetailOverlay.IsEnabled = true;
+        InstanceConfigPage.IsVisible = section == InstanceSection.Configuration;
+        InstanceFilesPage.IsVisible = !InstanceConfigPage.IsVisible;
+        ImportModsButton.IsVisible = CheckModVersionsButton.IsVisible = section == InstanceSection.Mods;
+        ImportSaveButton.IsVisible = section == InstanceSection.Saves;
+        if (section == InstanceSection.Configuration && !_sidebarCollapsed)
+        {
+            page.RestoreSidebarOnLeave = true;
+            SetSidebarCollapsed(true);
+        }
+        InstanceFilesPage.IsEnabled = InstanceConfigPage.IsEnabled = ModDetailOverlay.IsEnabled = true;
         SaveConfigButton.IsEnabled = false;
-        ModSearch.Clear();
+        InstanceFileSearch.Clear();
+        InstanceFilesScroll.ScrollToHome();
         ConfigSearch.Clear();
         ConfigPathText.Text = Path.Combine(profile.DirectoryPath, "serverconfig.json");
         ConfigFolderButton.Tag = profile.DirectoryPath;
         await ReadInstancePage(page);
+    }
+
+    private void UpdateInstancePageLabels(InstancePage page)
+    {
+        InstanceSectionTitle.Text = (string?)Resources["Shell" + page.Section];
+        InstanceFileSearch.PlaceholderText = (string?)Resources[page.Section == InstanceSection.Saves ? "ShellSearchSaves" : "ShellSearchMods"];
+    }
+
+    private void OnInstanceFileSearch(object? sender, TextChangedEventArgs e)
+    {
+        if (_instancePage is { } page && InstanceFilesTableHost.Content is Grid)
+            RenderInstanceFiles(page);
+    }
+
+    private void RenderInstanceFiles(InstancePage page)
+    {
+        if (page.Section == InstanceSection.Saves) RenderSaves(page);
+        else if (page.Section == InstanceSection.Mods) RenderMods(page);
+    }
+
+    private async void OnRefreshInstancePage(object? sender, RoutedEventArgs e)
+    {
+        if (_instancePage is { } page) await ReadInstancePage(page);
     }
 
     private void LeaveInstancePage()
@@ -55,9 +91,11 @@ public partial class LauncherMainWindow
         page.Lifetime.Cancel();
         page.Lifetime.Dispose();
         CloseModDetails();
+        if (page.RestoreSidebarOnLeave) SetSidebarCollapsed(false);
         _configForm = null;
-        ConfigCategory.ItemsSource = null;
-        ModTableHost.Content = ConfigFormHost.Content = null;
+        ConfigCategoryItems.Children.Clear();
+        ConfigSectionTitle.IsVisible = false;
+        InstanceFilesTableHost.Content = ConfigFormHost.Content = null;
         InstanceContentPage.IsVisible = false;
         InstancesPage.IsVisible = true;
     }
@@ -68,20 +106,28 @@ public partial class LauncherMainWindow
         var token = page.Lifetime.Token;
         int request = ++page.ReadNumber;
         var gate = InstanceGate(page.Profile);
-        var host = page.ShowsMods ? ModTableHost : ConfigFormHost;
+        var host = page.Section == InstanceSection.Configuration ? ConfigFormHost : InstanceFilesTableHost;
         if (host.Content == null) host.Content = CreateProfileText(L("加载中…", "Loading…"));
         try
         {
             await gate.WaitAsync(token);
             try
             {
-                if (page.ShowsMods)
+                if (page.Section == InstanceSection.Mods)
                 {
                     var mods = await Task.Run(() => _mods.GetModsAsync(page.Profile, token), token);
                     if (_instancePage != page || request != page.ReadNumber) return;
                     page.Mods = mods;
-                    page.SelectedMods.IntersectWith(mods.Select(m => m.FilePath));
+                    page.SelectedFiles.IntersectWith(mods.Select(m => m.FilePath));
                     RenderMods(page);
+                }
+                else if (page.Section == InstanceSection.Saves)
+                {
+                    var entries = await Task.Run(() => _saves.GetSavesAsync(page.Profile, token), token);
+                    if (_instancePage != page || request != page.ReadNumber) return;
+                    page.Saves = entries.Where(entry => entry.Exists).ToArray();
+                    page.SelectedFiles.IntersectWith(page.Saves.Select(entry => entry.FullPath));
+                    RenderSaves(page);
                 }
                 else
                 {
@@ -97,8 +143,12 @@ public partial class LauncherMainWindow
         {
             if (_instancePage != page || request != page.ReadNumber) return;
             host.Content = new TextBlock { Text = ex.Message, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-            if (!page.ShowsMods) _configForm = null;
-            else page.Mods = [];
+            if (page.Section == InstanceSection.Configuration)
+            {
+                _configForm = null;
+                ConfigCategoryItems.Children.Clear();
+                ConfigSectionTitle.IsVisible = false;
+            }
             Report(L("错误", "Error"), ex.Message);
         }
         finally
@@ -113,7 +163,7 @@ public partial class LauncherMainWindow
         var gate = InstanceGate(page.Profile);
         var token = page.Lifetime.Token;
         page.Writing = true;
-        InstanceModsPage.IsEnabled = InstanceConfigPage.IsEnabled = ModDetailOverlay.IsEnabled = false;
+        InstanceFilesPage.IsEnabled = InstanceConfigPage.IsEnabled = ModDetailOverlay.IsEnabled = false;
         bool changed = false;
         try
         {
@@ -132,10 +182,10 @@ public partial class LauncherMainWindow
             page.Writing = false;
             if (_instancePage == page)
             {
-                if (changed && page.ShowsMods) CloseModDetails();
+                if (changed && page.Section == InstanceSection.Mods) CloseModDetails();
                 if (changed || reloadOnFailure) await ReadInstancePage(page);
                 if (_instancePage == page)
-                    InstanceModsPage.IsEnabled = InstanceConfigPage.IsEnabled = ModDetailOverlay.IsEnabled = true;
+                    InstanceFilesPage.IsEnabled = InstanceConfigPage.IsEnabled = ModDetailOverlay.IsEnabled = true;
             }
         }
     }

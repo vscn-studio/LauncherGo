@@ -78,7 +78,13 @@ public partial class LauncherMainWindow
     private void OnToggleSidebar(object? sender, RoutedEventArgs e)
     {
         _keepSidebarToggleVisible = true;
-        _sidebarCollapsed = !_sidebarCollapsed;
+        if (_instancePage is { } page) page.RestoreSidebarOnLeave = false;
+        SetSidebarCollapsed(!_sidebarCollapsed);
+    }
+
+    private void SetSidebarCollapsed(bool collapsed)
+    {
+        _sidebarCollapsed = collapsed;
         Sidebar.Width = _sidebarCollapsed ? 60 : 258;
         ((Grid)GlobalServerPanel.Parent!).ColumnDefinitions[0].Width = new GridLength(_sidebarCollapsed ? 60 : 258);
         GlobalServerStatus.IsVisible = !_sidebarCollapsed;
@@ -345,8 +351,7 @@ public partial class LauncherMainWindow
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
             };
             AddProfileAction(actions, profile, "Console", Lucide.Avalonia.LucideIconKind.Terminal, "ShellConsole");
-            AddProfileAction(actions, profile, "Saves", _expandedSaves.ContainsKey(profile.Id)
-                ? Lucide.Avalonia.LucideIconKind.ChevronUp : Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellSaves");
+            AddProfileAction(actions, profile, "Saves", Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellSaves");
             AddProfileAction(actions, profile, "Mods", Lucide.Avalonia.LucideIconKind.Puzzle, "ShellMods");
             AddProfileAction(actions, profile, "Configuration", Lucide.Avalonia.LucideIconKind.Settings2, "ShellConfiguration");
             AddProfileAction(actions, profile, "ToggleServer", Lucide.Avalonia.LucideIconKind.Power, "ShellToggleServer");
@@ -354,11 +359,9 @@ public partial class LauncherMainWindow
             delete.Click += OnDeleteProfileRow;
             actions.Children.Add(delete);
             AddProfileCell(actions, profile, 8, rowIndex);
-            if (_expandedSaves.TryGetValue(profile.Id, out var expansion))
-                AddSaveExpansion(profile, expansion);
         }
         int first = Enumerable.Range(0, ProfilesTable.ColumnDefinitions.Count).FirstOrDefault(i => !_hiddenProfileColumns.Contains(i), -1);
-        foreach (var child in ProfilesTable.Children.Where(c => c is not ScrollViewer))
+        foreach (var child in ProfilesTable.Children)
         {
             int column = Grid.GetColumn(child);
             child.IsVisible = !_hiddenProfileColumns.Contains(column);
@@ -569,11 +572,6 @@ public partial class LauncherMainWindow
     {
         if (sender is not Button { Tag: ValueTuple<InstanceProfile, string> action }) return;
         var (profile, command) = action;
-        if (command == "Saves")
-        {
-            await ToggleSaveExpansion(profile);
-            return;
-        }
         CloseInstanceDrawers();
         ProfilesListBox.SelectedItem = profile;
         switch (command)
@@ -584,8 +582,9 @@ public partial class LauncherMainWindow
                 LogViewer.TextArea.Focus();
                 break;
             case "ToggleServer": OnLaunchClick(sender, e); break;
-            case "Mods": await OpenInstancePage(profile, true); break;
-            case "Configuration": await OpenInstancePage(profile, false); break;
+            case "Mods": await OpenInstancePage(profile, InstanceSection.Mods); break;
+            case "Saves": await OpenInstancePage(profile, InstanceSection.Saves); break;
+            case "Configuration": await OpenInstancePage(profile, InstanceSection.Configuration); break;
         }
     }
 

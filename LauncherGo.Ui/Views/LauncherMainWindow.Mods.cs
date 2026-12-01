@@ -17,22 +17,12 @@ public partial class LauncherMainWindow
     private CancellationTokenSource? _detailLoad;
     private Bitmap? _detailBitmap;
 
-    private void OnModSearch(object? sender, TextChangedEventArgs e)
-    {
-        if (_instancePage is { ShowsMods: true } page) RenderMods(page);
-    }
-
-    private async void OnRefreshMods(object? sender, RoutedEventArgs e)
-    {
-        if (_instancePage is { ShowsMods: true } page) await ReadInstancePage(page);
-    }
-
     private async void OnImportModZips(object? sender, RoutedEventArgs e) => await ImportMods(false);
     private async void OnImportModFolders(object? sender, RoutedEventArgs e) => await ImportMods(true);
 
     private async Task ImportMods(bool folders)
     {
-        if (_instancePage is not { ShowsMods: true } page) return;
+        if (_instancePage is not { Section: InstanceSection.Mods } page) return;
         var label = L("导入模组", "Import mods");
         await RunAction(label, async () =>
         {
@@ -53,12 +43,12 @@ public partial class LauncherMainWindow
 
     private void RenderMods(InstancePage page)
     {
-        var selection = new TableSelection(page.SelectedMods, L("选择全部模组", "Select all mods"));
-        var table = CreateDetailTable(page.ModLayout, (selection.Header, 40), (L("名称", "Name"), 160), (L("模组 ID", "Mod ID"), 124),
+        var selection = new TableSelection(page.SelectedFiles, L("选择全部模组", "Select all mods"));
+        var table = CreateDetailTable(page.TableLayout, (selection.Header, 40), (L("名称", "Name"), 160), (L("模组 ID", "Mod ID"), 124),
             (L("版本", "Version"), 110), (L("添加于", "Added"), 138), (L("更新于", "Updated"), 138),
             (L("大小", "Size"), 82), (L("端", "Side"), 86), (L("依赖", "Dependencies"), 132),
             (L("问题", "Issues"), 148), (L("操作", "Actions"), 178));
-        var query = ModSearch.Text?.Trim() ?? "";
+        var query = InstanceFileSearch.Text?.Trim() ?? "";
         foreach (var mod in page.Mods.Where(m => m.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                                               || m.ModId.Contains(query, StringComparison.OrdinalIgnoreCase)))
         {
@@ -93,7 +83,7 @@ public partial class LauncherMainWindow
         selection.UpdateHeader();
         if (table.RowDefinitions.Count == 1)
             AddTableMessage(table, query.Length == 0 ? L("暂无模组", "No installed mods") : L("没有匹配的模组", "No matching mods"));
-        ModTableHost.Content = table;
+        InstanceFilesTableHost.Content = table;
     }
 
     private string ModSide(ModEntry mod) => mod.Side switch
@@ -121,7 +111,7 @@ public partial class LauncherMainWindow
 
     private async void OnCheckModVersions(object? sender, RoutedEventArgs e)
     {
-        if (_instancePage is not { ShowsMods: true } page) return;
+        if (_instancePage is not { Section: InstanceSection.Mods } page) return;
         var token = page.Lifetime.Token;
         await RunAction(L("检查模组版本", "Check mod versions") + " · " + page.Profile.Name, async () =>
         {

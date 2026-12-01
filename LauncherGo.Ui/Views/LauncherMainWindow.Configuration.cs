@@ -31,26 +31,31 @@ public partial class LauncherMainWindow
         public List<Control> CreationFields { get; } = [];
         public Action UpdateWorldLock { get; set; } = null!;
         public Action<string> Filter { get; set; } = null!;
+
+        public void CollectValues()
+        {
+            ChangedRules.Clear();
+            foreach (var collect in Collect) collect();
+        }
     }
 
-    private sealed class ConfigSection(string title, Grid table)
+    private sealed record ConfigSection(string Key, string Title, Grid Table, Button Navigation)
     {
-        public string Title => title;
         public List<(string Terms, Border[] Cells)> Fields { get; } = [];
 
-        public void Filter(string query, bool selected)
+        public void Filter(string query)
         {
-            bool sectionMatches = title.Contains(query, StringComparison.OrdinalIgnoreCase);
+            bool sectionMatches = Title.Contains(query, StringComparison.OrdinalIgnoreCase);
             bool any = false;
             foreach (var (terms, cells) in Fields)
             {
                 bool show = sectionMatches || terms.Contains(query, StringComparison.OrdinalIgnoreCase);
-                var row = table.RowDefinitions[Grid.GetRow(cells[0])];
+                var row = Table.RowDefinitions[Grid.GetRow(cells[0])];
                 row.MinHeight = show ? 40 : 0;
                 foreach (var cell in cells) cell.IsVisible = show;
                 any |= show;
             }
-            table.IsVisible = selected && any;
+            Navigation.IsVisible = any;
         }
     }
 
@@ -72,7 +77,7 @@ public partial class LauncherMainWindow
         return new ConfigData(server, world, options, await _saves.GetSavesAsync(profile, token), files);
     }
 
-    private void BuildConfigForm(InstancePage page, ConfigData data)
+    private void BuildConfigForm(InstancePage page, ConfigData data, IReadOnlyDictionary<string, string?>? editedRules = null)
     {
         var form = new ConfigForm(data);
         var groups = new StackPanel { Spacing = 10 };
@@ -80,13 +85,25 @@ public partial class LauncherMainWindow
         var presetFields = new List<Action<WorldPlayStyle?>>();
         Border lastInfo = null!;
         Grid table = null!;
-        void Section(string label)
+        ConfigCategoryItems.Children.Clear();
+        void Section(string key, string label, LucideIconKind icon)
         {
-            table = CreateDetailTable((label, 218), (L("值", "Value"), 350));
+            table = CreateDetailTable((L("配置项", "Setting"), 190), (L("值", "Value"), 350));
             table.ColumnDefinitions[1].Width = GridLength.Star;
-            table.ColumnDefinitions[1].MinWidth = 210;
+            table.ColumnDefinitions[1].MinWidth = 150;
             groups.Children.Add(table);
-            sections.Add(new ConfigSection(label, table));
+            var caption = new DockPanel();
+            caption.Children.Add(new LucideIcon { Kind = icon, Size = 17, Margin = new Thickness(0, 0, 10, 0) });
+            caption.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            var button = new Button { Content = caption, Classes = { "nav", "settingsNav" } };
+            AutomationProperties.SetName(button, label);
+            button.Click += (_, _) =>
+            {
+                page.ConfigCategory = key;
+                form.Filter(ConfigSearch.Text?.Trim() ?? "");
+            };
+            ConfigCategoryItems.Children.Add(button);
+            sections.Add(new ConfigSection(key, label, table, button));
         }
         void Field(string key, string label, Control input, Action collect, bool creationOnly = false, string? help = null)
         {
@@ -141,7 +158,7 @@ public partial class LauncherMainWindow
         }
 
         var s = data.Server;
-        Section(L("基础信息", "Basic information"));
+        Section("basic", L("基础信息", "Basic information"), LucideIconKind.Server);
         Text(nameof(s.ServerName), L("服务器名称", "Server name"), s.ServerName, v => s.ServerName = v);
         var languages = "en ar be cs da de es-es fr hu is it ja ko nl no pl pt-br pt-pt ru sr zh-cn zh-tw".Split(' ');
         Choice(nameof(s.ServerLanguage), L("服务器语言", "Server language"), s.ServerLanguage, languages.Select(l => new ConfigChoice(l, l)), v => s.ServerLanguage = v);
@@ -157,7 +174,7 @@ public partial class LauncherMainWindow
         Text(nameof(s.ServerDescription), L("服务器描述", "Server description"), s.ServerDescription, v => s.ServerDescription = v, multiline: true);
         Text(nameof(s.WelcomeMessage), L("进服提示", "Welcome message"), s.WelcomeMessage, v => s.WelcomeMessage = v, multiline: true);
 
-        Section(L("网络与公开", "Network and visibility"));
+        Section("network", L("网络与公开", "Network and visibility"), LucideIconKind.Network);
         Text(nameof(s.Ip), "IP", s.Ip, v => s.Ip = v);
         Number(nameof(s.Port), L("端口", "Port"), s.Port, 1, 65535, v => s.Port = v);
         Number(nameof(s.MaxClients), L("最大玩家数", "Maximum players"), s.MaxClients, 1, 200, v => s.MaxClients = v);
@@ -166,7 +183,7 @@ public partial class LauncherMainWindow
         Toggle(nameof(s.AdvertiseServer), L("公开到服务器列表", "List server publicly"), s.AdvertiseServer, v => s.AdvertiseServer = v);
         Toggle(nameof(s.Upnp), L("启用 UPnP 自动端口映射", "UPnP port mapping"), s.Upnp, v => s.Upnp = v);
 
-        Section(L("安全与维护", "Security and maintenance"));
+        Section("security", L("安全与维护", "Security and maintenance"), LucideIconKind.Shield);
         Text(nameof(s.Password), L("加入密码", "Join password"), s.Password, v => s.Password = v, secret: true);
         Choice(nameof(s.WhitelistMode), L("白名单模式", "Whitelist mode"), s.WhitelistMode.ToString(),
             [new("0", L("默认", "Default")), new("1", L("关闭", "Off")), new("2", L("开启", "On"))], v => s.WhitelistMode = int.Parse(v));
@@ -185,7 +202,7 @@ public partial class LauncherMainWindow
         Text(nameof(s.StartupCommands), L("启动后执行命令", "Startup commands"), s.StartupCommands, v => s.StartupCommands = v, multiline: true);
 
         var w = data.World;
-        Section(L("世界", "World"));
+        Section("world", L("世界", "World"), LucideIconKind.Globe);
         var worldTables = new List<Grid> { table };
         var currentSave = string.IsNullOrWhiteSpace(w.SaveFileLocation) ? page.Profile.ActiveSaveFile : w.SaveFileLocation;
         var save = Choice(nameof(w.SaveFileLocation), L("存档文件", "Save file"), currentSave,
@@ -208,12 +225,12 @@ public partial class LauncherMainWindow
         foreach (var category in data.Options.Rules.GroupBy(r => r.Definition.Category, StringComparer.OrdinalIgnoreCase))
         {
             var group = category.First().Definition;
-            Section(L(group.CategoryZh, group.CategoryEn));
+            Section("rule:" + group.Category, L(group.CategoryZh, group.CategoryEn), LucideIconKind.SlidersHorizontal);
             worldTables.Add(table);
             foreach (var rule in category)
             {
                 var d = rule.Definition;
-                var value = rule.Value ?? d.DefaultValue ?? "";
+                var value = editedRules?.GetValueOrDefault(d.Key) ?? rule.Value ?? d.DefaultValue ?? "";
                 var label = L(d.LabelZh, d.LabelEn);
                 void RuleField(Control input, Func<string> read, Action<string> write)
                 {
@@ -222,7 +239,7 @@ public partial class LauncherMainWindow
                     Field(d.Key, label, input, () =>
                     {
                         var current = read();
-                        if (current != initial || applied != null)
+                        if (current != initial || applied != null || editedRules?.ContainsKey(d.Key) == true)
                             form.ChangedRules.Add(new WorldRuleValue { Definition = d, Value = current });
                     }, d.OnlyDuringWorldCreate, WorldRuleHelp(d));
                     presetFields.Add(preset =>
@@ -285,7 +302,7 @@ public partial class LauncherMainWindow
         playStyle.SelectionChanged += (_, _) => SetPreset(true);
         if (data.ModFiles.Count > 0)
         {
-            Section(L("模组配置文件", "Mod configuration files"));
+            Section("modfiles", L("模组配置文件", "Mod configuration files"), LucideIconKind.Files);
             foreach (var file in data.ModFiles)
             {
                 var name = Path.GetRelativePath(Path.Combine(page.Profile.DirectoryPath, "ModConfig"), file);
@@ -315,18 +332,23 @@ public partial class LauncherMainWindow
         if (data.Options.ReadErrors.Count > 0)
             groups.Children.Add(new Expander { Header = L("未能读取的模组配置", "Configuration sources that could not be read"),
                 Content = new SelectableTextBlock { Text = string.Join(Environment.NewLine, data.Options.ReadErrors), TextWrapping = TextWrapping.Wrap } });
-        var categories = sections.Select(section => section.Title).Distinct().ToList();
-        var selected = page.ConfigCategory;
-        _configForm = null;
-        ConfigCategory.ItemsSource = categories;
-        ConfigCategory.SelectedItem = categories.Contains(selected ?? "") ? selected : categories[0];
+        if (!sections.Any(section => section.Key == page.ConfigCategory))
+            page.ConfigCategory = sections[0].Key;
         form.Filter = query =>
         {
-            ConfigCategory.IsEnabled = query.Length == 0;
+            foreach (var section in sections) section.Filter(query);
+            var selected = sections.FirstOrDefault(s => s.Navigation.IsVisible && s.Key == page.ConfigCategory)
+                ?? sections.FirstOrDefault(s => s.Navigation.IsVisible);
             foreach (var section in sections)
-                section.Filter(query, query.Length > 0 || Equals(section.Title, ConfigCategory.SelectedItem));
-            noMatches.IsVisible = !groups.Children.OfType<Grid>().Any(g => g.IsVisible);
+            {
+                section.Table.IsVisible = section == selected;
+                section.Navigation.Classes.Set("active", section == selected);
+            }
+            ConfigSectionTitle.Text = selected?.Title;
+            ConfigSectionTitle.IsVisible = selected != null;
+            noMatches.IsVisible = selected == null;
             form.UpdateWorldLock();
+            ConfigScroll.ScrollToHome();
         };
         form.Filter(ConfigSearch.Text?.Trim() ?? "");
         _configForm = form;
@@ -348,21 +370,9 @@ public partial class LauncherMainWindow
         input.SelectedItem = item;
     }
 
-    private void OnConfigCategoryChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_instancePage is { } page) page.ConfigCategory = ConfigCategory.SelectedItem as string;
-        _configForm?.Filter(ConfigSearch.Text?.Trim() ?? "");
-        ConfigScroll?.ScrollToHome();
-    }
-
-    private async void OnReloadConfig(object? sender, RoutedEventArgs e)
-    {
-        if (_instancePage is { ShowsMods: false } page) await ReadInstancePage(page);
-    }
-
     private async void OnImportConfigClick(object? sender, RoutedEventArgs e)
     {
-        if (_instancePage is not { ShowsMods: false } page) return;
+        if (_instancePage is not { Section: InstanceSection.Configuration } page) return;
         var label = L("导入 JSON", "Import JSON");
         await RunAction(label, async () =>
         {
@@ -375,7 +385,7 @@ public partial class LauncherMainWindow
 
     private async void OnEditRawConfig(object? sender, RoutedEventArgs e)
     {
-        if (_instancePage is not { ShowsMods: false } page) return;
+        if (_instancePage is not { Section: InstanceSection.Configuration } page) return;
         await RunAction(L("编辑原始 JSON", "Edit raw JSON"), async () =>
         {
             var editor = new ModConfigEditorWindow(Path.Combine(page.Profile.DirectoryPath, "serverconfig.json"),
@@ -387,12 +397,11 @@ public partial class LauncherMainWindow
 
     private async void OnSaveConfigClick(object? sender, RoutedEventArgs e)
     {
-        if (_instancePage is not { ShowsMods: false } page || _configForm is not { } form) return;
+        if (_instancePage is not { Section: InstanceSection.Configuration } page || _configForm is not { } form) return;
         await RunAction(L("保存配置", "Save configuration") + " · " + page.Profile.Name, () => ChangeInstancePage(page, async () =>
         {
             form.UpdateWorldLock();
-            form.ChangedRules.Clear();
-            foreach (var collect in form.Collect) collect();
+            form.CollectValues();
             var data = form.Data;
             await _configService.SaveSettingsAsync(page.Profile, data.Server, data.World, form.ChangedRules);
             if (!string.IsNullOrWhiteSpace(data.World.SaveFileLocation) &&
@@ -402,8 +411,6 @@ public partial class LauncherMainWindow
                 page.Profile.SaveDirectory = Path.GetDirectoryName(data.World.SaveFileLocation) ?? page.Profile.SaveDirectory;
                 page.Profile.LastUpdatedUtc = DateTimeOffset.UtcNow;
                 _profileService.UpdateProfile(page.Profile);
-                if (_expandedSaves.TryGetValue(page.Profile.Id, out var expansion))
-                    await RefreshSaveExpansion(page.Profile, expansion);
             }
         }, reloadOnFailure: false));
     }

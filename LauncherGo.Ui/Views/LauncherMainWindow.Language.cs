@@ -17,6 +17,8 @@ public partial class LauncherMainWindow
         Resources["ShellSearchVersions"] = L("搜索服务端版本", "Search server packages");
         Resources["ShellSearchConfig"] = L("搜索配置项", "Search settings");
         Resources["ShellConfigCategory"] = L("配置分类", "Configuration category");
+        Resources["ShellSearchSaves"] = L("搜索存档", "Search saves");
+        Resources["ShellImportSave"] = L("导入存档", "Import save");
         Resources["ShellColumns"] = L("列", "Columns");
         Resources["ShellMultiSelect"] = L("多选", "Selection");
         Resources["ShellImportMods"] = _localization.Resolve("导入模组", "Import mods");
@@ -146,12 +148,15 @@ public partial class LauncherMainWindow
         RenderProfileRows();
         if (_instancePage is { } page)
         {
-            InstanceSectionTitle.Text = (string?)Resources[page.ShowsMods ? "ShellMods" : "ShellConfiguration"];
-            if (page.ShowsMods) RenderMods(page);
+            UpdateInstancePageLabels(page);
+            if (page.Section != InstanceSection.Configuration)
+            {
+                if (InstanceFilesTableHost.Content is Grid) RenderInstanceFiles(page);
+            }
             else if (_configForm is { } form)
             {
-                foreach (var collect in form.Collect) collect();
-                BuildConfigForm(page, form.Data);
+                form.CollectValues();
+                BuildConfigForm(page, form.Data, form.ChangedRules.ToDictionary(r => r.Definition.Key, r => r.Value));
             }
         }
         RefreshSettingsSearchText();

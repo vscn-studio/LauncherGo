@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using LauncherGo.Domains.Models;
@@ -295,83 +296,57 @@ public partial class LauncherMainWindow
         return panel;
     }
 
-    private sealed class SaveExpansion
+    private static bool IsActiveSave(InstanceProfile profile, string path)
     {
-        public IReadOnlyList<SaveFileEntry> Entries { get; set; } = [];
-        public HashSet<string> Selected { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public string? Message { get; set; }
-        public int ReadNumber { get; set; }
-        public DetailLayout Layout { get; } = new();
-    }
-    private readonly Dictionary<string, SaveExpansion> _expandedSaves = new(StringComparer.OrdinalIgnoreCase);
-
-    private async Task ToggleSaveExpansion(InstanceProfile profile)
-    {
-        if (_expandedSaves.Remove(profile.Id)) { RenderProfileRows(); return; }
-        var expansion = new SaveExpansion { Message = L("加载中…", "Loading…") };
-        _expandedSaves[profile.Id] = expansion;
-        RenderProfileRows();
-        await RunAction(L("读取存档", "Load saves") + " · " + profile.Name, () => RefreshSaveExpansion(profile, expansion), expansion);
+        var active = string.IsNullOrWhiteSpace(profile.ActiveSaveFile)
+            ? Path.Combine(profile.SaveDirectory, "default.vcdbs") : profile.ActiveSaveFile;
+        return string.Equals(active, path, StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task RefreshSaveExpansion(InstanceProfile profile, SaveExpansion expansion)
+    private async void OnImportSave(object? sender, RoutedEventArgs e)
     {
-        int request = ++expansion.ReadNumber;
-        try
+        if (_instancePage is not { Section: InstanceSection.Saves } page) return;
+        var label = L("导入存档", "Import save");
+        await RunAction(label, async () =>
         {
-            var entries = await Task.Run(() => _saves.GetSavesAsync(profile));
-            if (_expandedSaves.GetValueOrDefault(profile.Id) != expansion || request != expansion.ReadNumber) return;
-            expansion.Entries = entries.Where(e => e.Exists).ToArray();
-            expansion.Message = expansion.Entries.Count == 0 ? L("暂无存档", "No saves") : null;
-            expansion.Selected.IntersectWith(expansion.Entries.Select(e => e.FullPath));
-        }
-        catch (Exception ex)
-        {
-            if (_expandedSaves.GetValueOrDefault(profile.Id) != expansion || request != expansion.ReadNumber) return;
-            expansion.Message = ex.Message;
-            throw;
-        }
-        finally
-        {
-            if (_expandedSaves.GetValueOrDefault(profile.Id) == expansion && request == expansion.ReadNumber) RenderProfileRows();
-        }
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = label, FileTypeFilter = [new("Vintage Story") { Patterns = ["*.vcdbs", "*.vcdbs.zst"] }]
+            });
+            if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+            await ChangeInstancePage(page, async () =>
+            {
+                var name = Path.GetFileName(path);
+                if (name.EndsWith(".zst", StringComparison.OrdinalIgnoreCase)) name = Path.GetFileNameWithoutExtension(name);
+                if (IsActiveSave(page.Profile, Path.Combine(page.Profile.SaveDirectory, name)) && _serverProcessService.GetCurrentStatus(page.Profile.Id).IsRunning)
+                    throw new InvalidOperationException(L("请先停止正在使用此存档的服务器。", "Stop the server using this save first."));
+                await _saves.ImportSaveAsync(page.Profile, path);
+            });
+        });
     }
 
-    private async Task ChangeSave(InstanceProfile profile, Func<Task> change)
+    private void RenderSaves(InstancePage page)
     {
-        var gate = InstanceGate(profile);
-        await gate.WaitAsync();
-        try { await change(); }
-        finally
-        {
-            gate.Release();
-            if (_expandedSaves.TryGetValue(profile.Id, out var expanded)) await RefreshSaveExpansion(profile, expanded);
-        }
-    }
-
-    private void AddSaveExpansion(InstanceProfile profile, SaveExpansion expansion)
-    {
-        var selection = new TableSelection(expansion.Selected, L("选择全部存档", "Select all saves"));
-        var table = CreateDetailTable(expansion.Layout, (selection.Header, 40), (L("名称","Name"), 154), (L("大小","Size"), 78),
+        var profile = page.Profile;
+        var query = InstanceFileSearch.Text?.Trim() ?? "";
+        var selection = new TableSelection(page.SelectedFiles, L("选择全部存档", "Select all saves"));
+        var table = CreateDetailTable(page.TableLayout, (selection.Header, 40), (L("名称","Name"), 154), (L("大小","Size"), 78),
             (L("创建于","Created"), 136), (L("更新于","Updated"), 136), (L("目录","Directory"), 208), (L("操作","Actions"), 145));
-        foreach (var entry in expansion.Entries)
+        foreach (var entry in page.Saves.Where(e => e.FullPath.Contains(query, StringComparison.OrdinalIgnoreCase)))
         {
             var check = selection.Add(entry.FullPath, entry.FileName);
-            var active = string.Equals(string.IsNullOrWhiteSpace(profile.ActiveSaveFile)
-                ? Path.Combine(profile.SaveDirectory, "default.vcdbs") : profile.ActiveSaveFile, entry.FullPath, StringComparison.OrdinalIgnoreCase);
+            var active = IsActiveSave(profile, entry.FullPath);
             var activate = DetailSwitch(active, L("启用存档", "Activate save"));
             activate.IsEnabled = !active;
             activate.Click += async (_, _) =>
             {
                 activate.IsEnabled = false;
                 await RunAction(L("启用存档", "Activate save") + " · " + profile.Name,
-                    () => ChangeSave(profile, () => _saves.SetActiveSaveAsync(profile, entry.FullPath)), activate);
+                    () => ChangeInstancePage(page, () => _saves.SetActiveSaveAsync(profile, entry.FullPath)), activate);
             };
-            var delete = DetailButton(LucideIconKind.Trash, L("删除存档", "Delete save"), () => ChangeSave(profile, async () =>
+            var delete = DetailButton(LucideIconKind.Trash, L("删除存档", "Delete save"), () => ChangeInstancePage(page, async () =>
             {
-                var activePath = string.IsNullOrWhiteSpace(profile.ActiveSaveFile)
-                    ? Path.Combine(profile.SaveDirectory, "default.vcdbs") : profile.ActiveSaveFile;
-                bool deletingActive = string.Equals(activePath, entry.FullPath, StringComparison.OrdinalIgnoreCase);
+                bool deletingActive = IsActiveSave(profile, entry.FullPath);
                 if (deletingActive && _serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
                     throw new InvalidOperationException(L("请先停止正在使用此存档的服务器。", "Stop the server using this save first."));
                 if (deletingActive)
@@ -387,14 +362,10 @@ public partial class LauncherMainWindow
             AddDetailRow(table, check, entry.FileName, entry.SizeBytes, entry.CreatedAtUtc,
                 entry.LastWriteTimeUtc, DirectoryCell(directory, directory), Actions(delete, sql, activate));
         }
-        if (expansion.Message != null) AddTableMessage(table, expansion.Message);
+        if (table.RowDefinitions.Count == 1)
+            AddTableMessage(table, query.Length == 0 ? L("暂无存档", "No saves") : L("没有匹配的存档", "No matching saves"));
         selection.UpdateHeader();
-        var viewer = new ScrollViewer { Content = table, Margin = new Thickness(16, 4, 0, 8), MaxHeight = 300,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Classes = { "profileRowControl" } };
-        Grid.SetRow(viewer, ProfilesTable.RowDefinitions.Count);
-        Grid.SetColumnSpan(viewer, ProfilesTable.ColumnDefinitions.Count);
-        ProfilesTable.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        ProfilesTable.Children.Add(viewer);
+        InstanceFilesTableHost.Content = table;
     }
 
     private void OnCloseTerminal(object? sender, RoutedEventArgs e) => TerminalOverlay.IsVisible = false;
