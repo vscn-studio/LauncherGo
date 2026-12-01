@@ -87,7 +87,6 @@ public partial class LogBrowserView : UserControl
         Resources["LogCategory"] = L("模块", "Category");
         Resources["LogObject"] = L("关联对象", "Object");
         Resources["LogMessage"] = L("消息", "Message");
-        Resources["LogException"] = L("异常", "Exception");
         Resources["LogRaw"] = L("原始内容", "Raw message");
         Resources["LogFile"] = L("日志文件", "Log file");
         _updatingFilters = true;
@@ -103,6 +102,7 @@ public partial class LogBrowserView : UserControl
         _profiles = profiles;
         _updatingFilters = true;
         UpdateSourceFilter();
+        UpdateFileFilter();
         _updatingFilters = false;
         RefreshView();
         _timer.Start();
@@ -189,7 +189,7 @@ public partial class LogBrowserView : UserControl
     private void UpdateSourceFilter()
     {
         var old = SourceFilter.SelectedIndex > 0 ? SourceFilter.SelectedItem as SourceChoice : null;
-        var choices = new List<SourceChoice> { new(null, L("全部来源", "All sources")), new(null, L("软件 · LauncherGo", "Software · LauncherGo")) };
+        var choices = new List<SourceChoice> { new(null, L("全部来源", "All sources")), new(null, "LauncherGo") };
         foreach (var group in _profiles.GroupBy(p => p.ToString(), StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
         {
             foreach (var profile in group)
@@ -199,8 +199,12 @@ public partial class LogBrowserView : UserControl
         SourceFilter.SelectedItem = old == null ? choices[0] : choices.Skip(1).FirstOrDefault(s => s.InstanceId == old.InstanceId) ?? choices[0];
     }
 
+    private bool MatchesSource(LogEntry entry) => SourceFilter.SelectedIndex <= 0 ||
+        SourceFilter.SelectedItem is SourceChoice source && source.InstanceId == entry.InstanceId;
+
     private void UpdateFileFilter() => ResetOptions(FileFilter, L("全部文件", "All files"),
-        _files.Keys.Select(p => Path.GetFileName(p)).Distinct().Order(StringComparer.OrdinalIgnoreCase));
+        _files.Where(file => MatchesSource(file.Value[0].Entry)).Select(file => Path.GetFileName(file.Key))
+            .Distinct().Order(StringComparer.OrdinalIgnoreCase));
 
     private static void ResetOptions(ComboBox combo, string all, IEnumerable<string> options)
     {
@@ -220,7 +224,14 @@ public partial class LogBrowserView : UserControl
 
     private void OnFilterChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (!_updatingFilters) RefreshView();
+        if (_updatingFilters) return;
+        if (sender == SourceFilter)
+        {
+            _updatingFilters = true;
+            UpdateFileFilter();
+            _updatingFilters = false;
+        }
+        RefreshView();
     }
 
     private void OnSearch(object? sender, TextChangedEventArgs e)
@@ -241,7 +252,7 @@ public partial class LogBrowserView : UserControl
         var row = (LogTableRow)obj;
         var entry = row.Entry;
         if (_searchError.Length > 0 || (LevelFilter.SelectedIndex > 0 && !Equals(LevelFilter.SelectedItem, entry.Level.ToString()))
-            || (SourceFilter.SelectedIndex > 0 && SourceFilter.SelectedItem is SourceChoice source && source.InstanceId != entry.InstanceId)
+            || !MatchesSource(entry)
             || (FileFilter.SelectedIndex > 0 && !Equals(FileFilter.SelectedItem, Path.GetFileName(entry.FilePath)))) return false;
         if (_query.Length == 0) return true;
         try { return _regex?.IsMatch(row.SearchText) ?? row.SearchText.Contains(_query, StringComparison.OrdinalIgnoreCase); }
@@ -337,7 +348,7 @@ public partial class LogBrowserView : UserControl
 public sealed class LogTableRow(LogEntry entry) : INotifyPropertyChanged
 {
     public LogEntry Entry => entry;
-    public AvaloniaEdit.Document.TextDocument? ExceptionDocument => entry.Exception is { } text ? new(text) : null;
+    public AvaloniaEdit.Document.TextDocument RawDocument => new(entry.RawMessage);
     public string TimeText => entry.Timestamp?.ToString("yyyy-MM-dd HH:mm:ss.fff") ?? "";
     public string Preview => entry.Message.Split('\n', 2)[0].TrimEnd('\r');
     private string? _searchText;

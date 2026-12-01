@@ -145,7 +145,10 @@ public partial class LauncherMainWindow
             table.ColumnDefinitions[1].MinWidth = 150;
             groups.Children.Add(table);
             var caption = new DockPanel();
-            var glyph = ModGlyph(source == null ? null : data.Icons.GetValueOrDefault(source), icon);
+            Control glyph = source != null && data.Icons.TryGetValue(source, out var bitmap)
+                ? new Border { Width = 17, Height = 17, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(4),
+                    Background = new ImageBrush(bitmap) { Stretch = Stretch.Uniform } }
+                : new LucideIcon { Kind = icon, Size = 17 };
             glyph.Margin = new Thickness(0, 0, 10, 0);
             caption.Children.Add(glyph);
             caption.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });

@@ -8,7 +8,7 @@ public sealed class SelectableLogColumn : DataGridTextColumn
 {
     protected override Control GenerateElement(DataGridCell cell, object dataItem)
     {
-        bool highlight = SortMemberPath is "Entry.Message" or "Entry.Exception" or "Entry.RawMessage";
+        bool highlight = SortMemberPath == "Entry.Message";
         SelectableTextBlock text = highlight ? new LogContentText() : new SelectableTextBlock();
         if (IsSet(FontFamilyProperty)) text.FontFamily = FontFamily;
         if (Binding != null) text.Bind(highlight ? LogContentText.ValueProperty : TextBlock.TextProperty, Binding);

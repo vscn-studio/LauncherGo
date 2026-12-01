@@ -1,10 +1,7 @@
 using System.IO.Compression;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using LauncherGo.Abstractions.Services;
@@ -19,31 +16,6 @@ public partial class LauncherMainWindow
     private readonly IModUpdateService _modUpdates;
     private CancellationTokenSource? _detailLoad;
     private Bitmap? _detailBitmap;
-
-    private static Dictionary<string, Bitmap> LoadModIcons(IReadOnlyList<ModEntry> mods, CancellationToken token)
-    {
-        var icons = new Dictionary<string, Bitmap>();
-        try
-        {
-            foreach (var mod in mods)
-            {
-                token.ThrowIfCancellationRequested();
-                if (mod.IconAssetPath is { } path && ReadModIcon(mod.FilePath, 48, path) is { } bitmap)
-                    icons.Add(mod.FilePath, bitmap);
-            }
-            return icons;
-        }
-        catch
-        {
-            foreach (var bitmap in icons.Values) bitmap.Dispose();
-            throw;
-        }
-    }
-
-    private static Control ModGlyph(Bitmap? bitmap, LucideIconKind fallback)
-        => bitmap == null ? new LucideIcon { Kind = fallback, Size = 17 } :
-            new Border { Width = 17, Height = 17, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(4),
-                Background = new ImageBrush(bitmap) { Stretch = Stretch.Uniform } };
 
     private async void OnImportModZips(object? sender, RoutedEventArgs e) => await ImportMods(false);
     private async void OnImportModFolders(object? sender, RoutedEventArgs e) => await ImportMods(true);
@@ -94,9 +66,6 @@ public partial class LauncherMainWindow
             enabled.Click += async (_, _) => await RunAction(L("切换模组", "Toggle mod") + " · " + mod.Name,
                 () => ChangeInstancePage(page, () => _mods.SetModEnabledAsync(page.Profile, mod.ModId, mod.Version, enabled.IsChecked == true)), enabled);
             var name = CopyCell(CreateProfileText(mod.Name), L("复制模组名称", "Copy mod name"));
-            var glyph = ModGlyph(page.ModIcons.GetValueOrDefault(mod.FilePath), LucideIconKind.Puzzle);
-            glyph.Margin = new Thickness(8, 0, 0, 0);
-            name.Children.Insert(1, glyph);
             var id = CopyCell(CreateProfileText(mod.ModId), L("复制模组 ID", "Copy mod ID"));
             var issues = CreateProfileText(ModIssues(mod));
             bool hasIssues = mod.Status == "InvalidMetadata" || mod.DependencyIssues.Count > 0;
@@ -189,6 +158,7 @@ public partial class LauncherMainWindow
         _detailLoad = load;
         NotificationPanel.IsVisible = false;
         ModDetailOverlay.IsVisible = true;
+        ModDetailScroll.ScrollToHome();
         ModDetailTitle.Text = mod.Name;
         ModManifest.Text = mod.MetadataJson.Length == 0 ? L("清单不可用", "Manifest unavailable") : mod.MetadataJson;
         ModDetailInfo.Text = string.Join(Environment.NewLine,

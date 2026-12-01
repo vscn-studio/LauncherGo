@@ -24,7 +24,7 @@
         <Style Selector="DataGridColumnHeader">
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Grid Name="PART_ColumnHeaderRoot" Classes="profileHeader" Background="Transparent" ClipToBounds="True">
+                    <Grid Name="PART_ColumnHeaderRoot" Classes="profileHeader" Background="{DynamicResource TableHeaderBackground}" ClipToBounds="True">
                         <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                           HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                     </Grid>
@@ -100,12 +100,7 @@
                 <controls:SelectableLogColumn Header="{DynamicResource LogTime}" Width="192" Binding="{Binding TimeText}" SortMemberPath="Entry.Timestamp" />
                 <controls:SelectableLogColumn Header="{DynamicResource LogLevel}" Width="96" Binding="{Binding Entry.Level}" SortMemberPath="Entry.Level" />
                 <controls:SelectableLogColumn Header="{DynamicResource LogSource}" Width="110" Binding="{Binding Entry.Source}" SortMemberPath="Entry.Source" />
-                <controls:SelectableLogColumn Header="{DynamicResource LogCategory}" Width="136" IsVisible="False" Binding="{Binding Entry.Category}" SortMemberPath="Entry.Category" />
-                <controls:SelectableLogColumn Header="{DynamicResource LogObject}" Width="128" IsVisible="False" Binding="{Binding Entry.Object}" SortMemberPath="Entry.Object" />
-                <controls:SelectableLogColumn Header="EventId" Width="100" IsVisible="False" Binding="{Binding Entry.EventId}" SortMemberPath="Entry.EventId" />
                 <controls:SelectableLogColumn Header="{DynamicResource LogMessage}" Width="*" MinWidth="100" Binding="{Binding Preview}" SortMemberPath="Entry.Message" FontFamily="{DynamicResource ConsoleFont}" CellStyleClasses="logContent" />
-                <controls:SelectableLogColumn Header="{DynamicResource LogException}" Width="180" IsVisible="False" Binding="{Binding Entry.Exception}" SortMemberPath="Entry.Exception" FontFamily="{DynamicResource ConsoleFont}" CellStyleClasses="logContent" />
-                <controls:SelectableLogColumn Header="{DynamicResource LogRaw}" Width="220" IsVisible="False" Binding="{Binding Entry.RawMessage}" SortMemberPath="Entry.RawMessage" FontFamily="{DynamicResource ConsoleFont}" CellStyleClasses="logContent" />
                 <DataGridTemplateColumn Width="80" CanUserSort="False">
                     <DataGridTemplateColumn.Header>
                         <ContentControl Theme="{DynamicResource ProfileHeaderCell}">
@@ -124,24 +119,20 @@
             </DataGrid.Columns>
             <DataGrid.RowDetailsTemplate>
                 <DataTemplate x:DataType="views:LogTableRow">
-                    <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="14,8" Spacing="6">
-                            <controls:LogContentText Value="{Binding Entry.Message}" TextWrapping="Wrap" FontFamily="{DynamicResource ConsoleFont}" />
-                            <WrapPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0" IsVisible="{Binding !!Entry.Category}">
-                                    <TextBlock Text="{DynamicResource LogCategory}" Foreground="{DynamicResource SemiColorText2}" /><SelectableTextBlock Text="{Binding Entry.Category}" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0" IsVisible="{Binding !!Entry.Object}">
-                                    <TextBlock Text="{DynamicResource LogObject}" Foreground="{DynamicResource SemiColorText2}" /><SelectableTextBlock Text="{Binding Entry.Object}" />
-                                </StackPanel>
-                                <SelectableTextBlock Text="{Binding Entry.EventId, StringFormat='EventId = {0}'}" IsVisible="{Binding !!Entry.EventId}" />
-                            </WrapPanel>
-                            <SelectableTextBlock Text="{Binding Entry.FilePath}" Foreground="{DynamicResource SemiColorText2}" TextWrapping="Wrap" />
-                            <controls:LogTextEditor Document="{Binding ExceptionDocument, Mode=OneWay}" IsVisible="{Binding !!Entry.Exception}"
-                                                    MinHeight="40" MaxHeight="165" FontFamily="{DynamicResource ConsoleFont}"
-                                                    FontSize="12" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource LogException}" />
-                        </StackPanel>
-                    </ScrollViewer>
+                    <StackPanel Margin="14,8" Spacing="6">
+                        <WrapPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0" IsVisible="{Binding !!Entry.Category}">
+                                <TextBlock Text="{DynamicResource LogCategory}" Foreground="{DynamicResource SemiColorText2}" /><SelectableTextBlock Text="{Binding Entry.Category}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0" IsVisible="{Binding !!Entry.Object}">
+                                <TextBlock Text="{DynamicResource LogObject}" Foreground="{DynamicResource SemiColorText2}" /><SelectableTextBlock Text="{Binding Entry.Object}" />
+                            </StackPanel>
+                            <SelectableTextBlock Text="{Binding Entry.EventId, StringFormat='EventId = {0}'}" IsVisible="{Binding !!Entry.EventId}" />
+                        </WrapPanel>
+                        <SelectableTextBlock Text="{Binding Entry.FilePath}" Foreground="{DynamicResource SemiColorText2}" TextWrapping="Wrap" />
+                        <controls:LogTextEditor Document="{Binding RawDocument, Mode=OneWay}" FontFamily="{DynamicResource ConsoleFont}" FontSize="12"
+                                                HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource LogRaw}" />
+                    </StackPanel>
                 </DataTemplate>
             </DataGrid.RowDetailsTemplate>
         </DataGrid>

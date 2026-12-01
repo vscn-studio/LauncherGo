@@ -19,6 +19,7 @@
         <ResourceDictionary>
         <ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary x:Key="Default">
+                <SolidColorBrush x:Key="TableHeaderBackground">#F3F4F5</SolidColorBrush>
                 <SolidColorBrush x:Key="LogSelectionBackground">#BDD8FF</SolidColorBrush>
                 <SolidColorBrush x:Key="LogSelectionForeground">#102746</SolidColorBrush>
                 <SolidColorBrush x:Key="LogMatchBackground">#FFF1C7</SolidColorBrush>
@@ -42,6 +43,7 @@
                 <SolidColorBrush x:Key="ToastPressed">#20172030</SolidColorBrush>
             </ResourceDictionary>
             <ResourceDictionary x:Key="Dark">
+                <SolidColorBrush x:Key="TableHeaderBackground">#303136</SolidColorBrush>
                 <SolidColorBrush x:Key="LogSelectionBackground">#33577D</SolidColorBrush>
                 <SolidColorBrush x:Key="LogSelectionForeground">#F4F8FF</SolidColorBrush>
                 <SolidColorBrush x:Key="LogMatchBackground">#493B23</SolidColorBrush>
@@ -194,7 +196,7 @@
             </Setter>
         </ControlTheme>
         <ControlTheme x:Key="ProfileHeaderCell" TargetType="ContentControl">
-            <Setter Property="Background" Value="{DynamicResource SemiColorFill0}" />
+            <Setter Property="Background" Value="{DynamicResource TableHeaderBackground}" />
             <Setter Property="BorderBrush" Value="{DynamicResource SemiColorBorder}" />
             <Setter Property="BorderThickness" Value="0,1,1,1" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -202,8 +204,7 @@
             <Setter Property="ClipToBounds" Value="True" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Grid Background="{DynamicResource SemiColorBg0}">
-                        <Border Background="{TemplateBinding Background}" />
+                    <Grid Background="{TemplateBinding Background}">
                         <ContentPresenter Margin="{TemplateBinding Padding}" Content="{TemplateBinding Content}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="Center" />
@@ -839,28 +840,30 @@
                         <TextBlock x:Name="ModDetailTitle" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseModDetail"><LucideIcon Kind="X" Size="16" /></Button>
                     </Grid>
-                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer x:Name="ModDetailScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto">
                         <StackPanel Spacing="12">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <Panel Width="56" Height="56"><LucideIcon x:Name="ModFallbackIcon" Kind="Puzzle" Size="32" /><Image x:Name="ModDetailIcon" Stretch="Uniform" /></Panel>
-                                <SelectableTextBlock x:Name="ModDetailInfo" Grid.Column="1" TextWrapping="Wrap" />
-                            </Grid>
-                            <DockPanel HorizontalAlignment="Left">
-                                <Button x:Name="ModFolderButton" DockPanel.Dock="Right" Classes="noTooltip" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
-                                <SelectableTextBlock x:Name="ModInstallPath" TextWrapping="Wrap" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <Expander Header="modinfo.json"><SelectableTextBlock x:Name="ModManifest" TextWrapping="Wrap" FontFamily="{DynamicResource ConsoleFont}" /></Expander>
-                            <DockPanel>
-                                <Button x:Name="ModConfigColumnsButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="16" /></Button>
-                                <TextBlock Text="{DynamicResource ShellModConfigs}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <ScrollViewer MaxHeight="240" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ModConfigTableHost" HorizontalContentAlignment="Stretch" /></ScrollViewer>
-                            <DockPanel>
-                                <Button x:Name="ModReleaseColumnsButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="16" /></Button>
-                                <TextBlock Text="{DynamicResource ShellModReleases}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <TextBlock x:Name="ModReleaseStatus" TextWrapping="Wrap" />
-                            <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ReleaseTableHost" HorizontalContentAlignment="Stretch" /></ScrollViewer>
+                            <StackPanel Width="{Binding #ModDetailScroll.Viewport.Width}" HorizontalAlignment="Left" Spacing="12">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <Panel Width="56" Height="56"><LucideIcon x:Name="ModFallbackIcon" Kind="Puzzle" Size="32" /><Image x:Name="ModDetailIcon" Stretch="Uniform" /></Panel>
+                                    <SelectableTextBlock x:Name="ModDetailInfo" Grid.Column="1" TextWrapping="Wrap" />
+                                </Grid>
+                                <DockPanel HorizontalAlignment="Left">
+                                    <Button x:Name="ModFolderButton" DockPanel.Dock="Right" Classes="noTooltip" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
+                                    <SelectableTextBlock x:Name="ModInstallPath" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <Expander Header="modinfo.json"><SelectableTextBlock x:Name="ModManifest" TextWrapping="Wrap" FontFamily="{DynamicResource ConsoleFont}" /></Expander>
+                                <DockPanel>
+                                    <Button x:Name="ModConfigColumnsButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="16" /></Button>
+                                    <TextBlock Text="{DynamicResource ShellModConfigs}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ScrollViewer MaxHeight="240" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="ModConfigTableHost" HorizontalContentAlignment="Stretch" /></ScrollViewer>
+                                <DockPanel>
+                                    <Button x:Name="ModReleaseColumnsButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="16" /></Button>
+                                    <TextBlock Text="{DynamicResource ShellModReleases}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock x:Name="ModReleaseStatus" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ContentControl x:Name="ReleaseTableHost" HorizontalContentAlignment="Stretch" />
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
