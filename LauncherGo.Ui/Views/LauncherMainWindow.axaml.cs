@@ -64,7 +64,8 @@ public partial class LauncherMainWindow : Window
         _modUpdates = modUpdates;
 
         InitializeComponent();
-        LogViewer.TextArea.TextView.LineTransformers.Add(new LogLevelColorizer());
+        // Apply severity first so AvaloniaEdit can give the entire selection a legible foreground.
+        LogViewer.TextArea.TextView.LineTransformers.Insert(0, new LogLevelColorizer());
         LogViewer.ActualThemeVariantChanged += (_, _) => LogViewer.TextArea.TextView.Redraw();
         ApplyLanguage();
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);

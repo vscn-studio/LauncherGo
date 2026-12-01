@@ -11,6 +11,7 @@ public partial class LauncherMainWindow
     {
         Resources["ShellTerminal"] = _localization.Resolve("终端", "Terminal");
         Resources["ShellResizeDrawer"] = L("调整面板宽度", "Resize panel");
+        Resources["ShellMoveLogSearch"] = L("移动搜索栏", "Move search bar");
         Resources["ShellSearchMods"] = _localization.Resolve("搜索模组名称或 ID", "Search by mod name or ID");
         Resources["ShellSearchInstances"] = L("搜索实例", "Search instances");
         Resources["ShellSearchVersions"] = L("搜索服务端版本", "Search server packages");

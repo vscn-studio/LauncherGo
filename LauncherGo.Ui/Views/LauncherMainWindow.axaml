@@ -19,6 +19,11 @@
         <ResourceDictionary>
         <ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary x:Key="Default">
+                <SolidColorBrush x:Key="LogSelectionBackground">#BDD8FF</SolidColorBrush>
+                <SolidColorBrush x:Key="LogSelectionForeground">#102746</SolidColorBrush>
+                <SolidColorBrush x:Key="LogMatchBackground">#FFF1C7</SolidColorBrush>
+                <SolidColorBrush x:Key="LogCurrentMatchBackground">#F5B455</SolidColorBrush>
+                <SolidColorBrush x:Key="LogCurrentMatchForeground">#332007</SolidColorBrush>
                 <SolidColorBrush x:Key="LogTraceBrush">#59616E</SolidColorBrush>
                 <SolidColorBrush x:Key="LogDebugBrush">#6A4699</SolidColorBrush>
                 <SolidColorBrush x:Key="LogInformationBrush">#146586</SolidColorBrush>
@@ -36,6 +41,11 @@
                 <SolidColorBrush x:Key="ToastPressed">#20172030</SolidColorBrush>
             </ResourceDictionary>
             <ResourceDictionary x:Key="Dark">
+                <SolidColorBrush x:Key="LogSelectionBackground">#33577D</SolidColorBrush>
+                <SolidColorBrush x:Key="LogSelectionForeground">#F4F8FF</SolidColorBrush>
+                <SolidColorBrush x:Key="LogMatchBackground">#493B23</SolidColorBrush>
+                <SolidColorBrush x:Key="LogCurrentMatchBackground">#E6AD57</SolidColorBrush>
+                <SolidColorBrush x:Key="LogCurrentMatchForeground">#291B0B</SolidColorBrush>
                 <SolidColorBrush x:Key="LogTraceBrush">#B0B6C1</SolidColorBrush>
                 <SolidColorBrush x:Key="LogDebugBrush">#CCAEF7</SolidColorBrush>
                 <SolidColorBrush x:Key="LogInformationBrush">#79CEE7</SolidColorBrush>

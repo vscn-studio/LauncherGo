@@ -17,6 +17,10 @@
     </UserControl.Resources>
     <UserControl.Styles>
         <semi:DataGridSemiTheme />
+        <Style Selector="SelectableTextBlock">
+            <Setter Property="SelectionBrush" Value="{DynamicResource LogSelectionBackground}" />
+            <Setter Property="SelectionForegroundBrush" Value="{DynamicResource LogSelectionForeground}" />
+        </Style>
         <Style Selector="DataGridColumnHeader">
             <Setter Property="Template">
                 <ControlTemplate>
