@@ -58,7 +58,7 @@ public sealed partial class InstanceServerConfigService
                         "storyStructuresDistScaling" or "globalTemperature" or "globalPrecipitation" or "globalForestation" };
             }
         }
-        foreach (var (mod, modName, config) in assets.Definitions)
+        foreach (var (mod, modName, config, icon) in assets.Definitions)
         {
             token.ThrowIfCancellationRequested();
             foreach (var item in (config["worldConfigAttributes"] as JsonArray ?? []).OfType<JsonObject>())
@@ -83,7 +83,7 @@ public sealed partial class InstanceServerConfigService
                 {
                     Key = key, LabelEn = en, LabelZh = Zh(labelKey, original?.LabelZh ?? en), Type = type,
                     Category = category, CategoryEn = names.En, CategoryZh = names.Zh,
-                    SourceModId = mod, SourceModName = modName,
+                    SourceModId = mod, SourceModName = modName, SourceModIcon = icon,
                     DescriptionZh = Plain(Zh(labelKey + "-desc", desc)), DescriptionEn = Plain(desc),
                     Choices = values, ChoiceNames = optionNames.Select(n => En($"worldconfig-{key}-{n}", n)).ToArray(),
                     ChoiceNamesZh = optionNames.Select(n => Zh($"worldconfig-{key}-{n}", En($"worldconfig-{key}-{n}", n))).ToArray(),

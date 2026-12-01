@@ -5,7 +5,12 @@ namespace LauncherGo.Domains.Models;
 public sealed record WorldPlayStyle(string Code, string LabelZh, string LabelEn, string WorldType,
     decimal ListOrder, JsonObject? Defaults = null, string? DescriptionZh = null, string? DescriptionEn = null);
 
-public sealed record WorldRuleCategory(IReadOnlyList<WorldRuleValue> Rules, bool IsModCategory, string[] SearchNames);
+public sealed record ModIconSource(string PackagePath, string AssetPath);
+
+public sealed record WorldRuleCategory(IReadOnlyList<WorldRuleValue> Rules, bool IsModCategory, string[] SearchNames)
+{
+    public ModIconSource? Icon { get; init; }
+}
 
 public sealed record WorldConfigurationOptions(IReadOnlyList<WorldRuleValue> Rules, IReadOnlyList<WorldPlayStyle> PlayStyles)
 {
@@ -18,13 +23,15 @@ public sealed record WorldConfigurationOptions(IReadOnlyList<WorldRuleValue> Rul
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 { first.Category, first.CategoryZh, first.CategoryEn, "worldconfig-category-" + first.Category };
             bool fromMods = group.All(r => r.Definition.SourceModId is not (null or "game" or "creative" or "survival"));
-            // A mod name identifies the entire category only when it owns every rule in it.
+            ModIconSource? icon = null;
+            // A mod represents the entire category only when it owns every rule in it.
             if (fromMods && group.All(r => string.Equals(r.Definition.SourceModId, first.SourceModId, StringComparison.OrdinalIgnoreCase)))
             {
                 names.Add(first.SourceModId!);
                 if (!string.IsNullOrWhiteSpace(first.SourceModName)) names.Add(first.SourceModName);
+                icon = first.SourceModIcon;
             }
-            categories.Add(new(group.ToArray(), fromMods, names.ToArray()));
+            categories.Add(new(group.ToArray(), fromMods, names.ToArray()) { Icon = icon });
         }
         return categories.OrderByDescending(c => c.IsModCategory);
     }

@@ -115,7 +115,8 @@ public sealed class InstanceServerConfigTests : IDisposable
         }
         using (var zip = ZipFile.Open(Path.Combine(mods, "tides.zip"), ZipArchiveMode.Create))
         {
-            PackageFile(zip, "modinfo.json", """{"modid":"tides","name":"Realistic Tides","version":"1"}""");
+            PackageFile(zip, "modinfo.json", """{"modid":"tides","name":"Realistic Tides","version":"1","IconPath":"art/icon.png"}""");
+            PackageFile(zip, "art/icon.png", "test icon");
             PackageFile(zip, "assets/tides/lang/en.json", """
                 {"game:worldattribute-tide":"Tide","worldattribute-tide-desc":"Height<br>in blocks",
                  "worldconfig-category-sea":"Sea","worldconfig-mode-rough":"Rough"}
@@ -136,10 +137,14 @@ public sealed class InstanceServerConfigTests : IDisposable
         {
             var folder = Directory.CreateDirectory(Path.Combine(Profile.DirectoryPath, "Mods", id)).FullName;
             await File.WriteAllTextAsync(Path.Combine(folder, "modinfo.json"), $$"""{"modid":"{{id}}","side":"{{side}}","version":"1"}""");
+            await File.WriteAllBytesAsync(Path.Combine(folder, "modicon.png"), []);
             await File.WriteAllTextAsync(Path.Combine(folder, "worldconfig.json"), $$"""{"worldConfigAttributes":[{"code":"{{id}}","dataType":"IntInput","default":4}]}""");
             var lang = Directory.CreateDirectory(Path.Combine(folder, "assets", id, "lang")).FullName;
             await File.WriteAllTextAsync(Path.Combine(lang, "zh-cn.json"), """{"game:worldattribute-tide":"潮高","playstyle-sea":"暴风","worldconfig-category-sea":"海洋"}""");
         }
+        var older = Directory.CreateDirectory(Path.Combine(Profile.DirectoryPath, "Mods", "tides-old")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(older, "modinfo.json"), """{"modid":"tides","version":"0.9"}""");
+        await File.WriteAllTextAsync(Path.Combine(older, "worldconfig.json"), """{"worldConfigAttributes":[{"code":"oldTide","category":"legacy","dataType":"Bool"}]}""");
 
         var options = await _service.LoadWorldOptionsAsync(Profile);
         Assert.Contains("broken-zh-cn.json", Assert.Single(options.ReadErrors));
@@ -151,10 +156,15 @@ public sealed class InstanceServerConfigTests : IDisposable
         var categories = options.GetRuleCategories().ToList();
         var sea = Assert.Single(categories, c => c.Rules.Any(r => r.Definition.Key == "tide"));
         Assert.True(sea.IsModCategory);
+        Assert.Equal(new ModIconSource(Path.Combine(mods, "tides.zip"), "pack/art/icon.png"), sea.Icon);
+        Assert.Null(Assert.Single(categories, c => c.Rules.Any(r => r.Definition.Key == "oldTide")).Icon);
+        Assert.Equal(new ModIconSource(Path.Combine(Profile.DirectoryPath, "Mods", "on"), "modicon.png"),
+            Assert.Single(categories, c => c.Rules.Any(r => r.Definition.Key == "on")).Icon);
         foreach (var alias in new[] { "worldconfig-category-sea", "sea", "海洋", "Sea", "tides", "Realistic Tides" })
             Assert.Contains(alias, sea.SearchNames, StringComparer.OrdinalIgnoreCase);
         var shared = Assert.Single(categories, c => c.Rules.Any(r => r.Definition.Key == "tideDamage"));
         Assert.False(shared.IsModCategory);
+        Assert.Null(shared.Icon);
         Assert.True(categories.IndexOf(sea) < categories.IndexOf(shared));
         Assert.DoesNotContain("Realistic Tides", shared.SearchNames);
         Assert.Equal("tides", rules["tideDamage"].Definition.SourceModId);

@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Controls;
@@ -16,7 +17,17 @@ namespace LauncherGo.Ui.Views;
 public partial class LauncherMainWindow
 {
     private sealed record ConfigData(ServerCommonSettings Server, WorldSettings World,
-        WorldConfigurationOptions Options, IReadOnlyList<SaveFileEntry> Saves, IReadOnlyList<string> ModFiles);
+        WorldConfigurationOptions Options, IReadOnlyList<SaveFileEntry> Saves, IReadOnlyList<string> ModFiles) : IDisposable
+    {
+        public WorldRuleCategory[] Categories { get; } = Options.GetRuleCategories().ToArray();
+        public Dictionary<ModIconSource, Bitmap> Icons { get; } = [];
+
+        public void Dispose()
+        {
+            foreach (var bitmap in Icons.Values) bitmap.Dispose();
+            Icons.Clear();
+        }
+    }
 
     private sealed record ConfigChoice(string Value, string Label)
     {
@@ -67,16 +78,39 @@ public partial class LauncherMainWindow
         var server = await _configService.LoadServerSettingsAsync(profile, token);
         var world = await _configService.LoadWorldSettingsAsync(profile, token);
         var options = await _configService.LoadWorldOptionsAsync(profile, token);
-        var files = await Task.Run(() =>
+        var saves = await _saves.GetSavesAsync(profile, token);
+        return await Task.Run(() =>
         {
             var root = Path.Combine(profile.DirectoryPath, "ModConfig");
-            if (!Directory.Exists(root)) return Array.Empty<string>();
             var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-            return Directory.EnumerateFiles(root, "*", walk).Where(path =>
+            var files = !Directory.Exists(root) ? [] : Directory.EnumerateFiles(root, "*", walk).Where(path =>
                 Path.GetExtension(path).ToLowerInvariant() is ".json" or ".jsonc" or ".xml" or ".yaml" or ".yml" or ".toml" or ".cfg" or ".ini" or ".txt")
                 .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+            var data = new ConfigData(server, world, options, saves, files);
+            try
+            {
+                foreach (var source in data.Categories.Select(c => c.Icon).OfType<ModIconSource>().Distinct())
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (ReadModIcon(source.PackagePath, 64, source.AssetPath) is { } bitmap)
+                        data.Icons.Add(source, bitmap);
+                }
+                return data;
+            }
+            catch
+            {
+                data.Dispose();
+                throw;
+            }
         }, token);
-        return new ConfigData(server, world, options, await _saves.GetSavesAsync(profile, token), files);
+    }
+
+    private void SetConfigForm(ConfigForm? form)
+    {
+        ConfigCategoryItems.Children.Clear();
+        if (_configForm?.Data is { } previous && !ReferenceEquals(previous, form?.Data))
+            previous.Dispose();
+        _configForm = form;
     }
 
     private void BuildConfigForm(InstancePage page, ConfigData data, IReadOnlyDictionary<string, string?>? editedRules = null)
@@ -87,15 +121,20 @@ public partial class LauncherMainWindow
         var presetFields = new List<Action<WorldPlayStyle?>>();
         Border lastInfo = null!;
         Grid table = null!;
-        ConfigCategoryItems.Children.Clear();
-        void Section(string key, string label, LucideIconKind icon, params string[] aliases)
+        SetConfigForm(form);
+        void Section(string key, string label, LucideIconKind icon, ModIconSource? source = null, params string[] aliases)
         {
             table = CreateDetailTable((L("配置项", "Setting"), 190), (L("值", "Value"), 350));
             table.ColumnDefinitions[1].Width = GridLength.Star;
             table.ColumnDefinitions[1].MinWidth = 150;
             groups.Children.Add(table);
             var caption = new DockPanel();
-            caption.Children.Add(new LucideIcon { Kind = icon, Size = 17, Margin = new Thickness(0, 0, 10, 0) });
+            Control glyph = source != null && data.Icons.TryGetValue(source, out var bitmap)
+                ? new Border { Width = 17, Height = 17, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(4),
+                    Background = new ImageBrush(bitmap) { Stretch = Stretch.Uniform } }
+                : new LucideIcon { Kind = icon, Size = 17 };
+            glyph.Margin = new Thickness(0, 0, 10, 0);
+            caption.Children.Add(glyph);
             caption.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
             var button = new Button { Content = caption, Classes = { "nav", "settingsNav" } };
             AutomationProperties.SetName(button, label);
@@ -225,11 +264,11 @@ public partial class LauncherMainWindow
             "This save already exists. Generation settings are locked. These rules apply to new worlds. Use /worldconfig in the terminal to change supported rules in this world.") };
         groups.Children.Insert(0, notice);
 
-        foreach (var category in data.Options.GetRuleCategories())
+        foreach (var category in data.Categories)
         {
             var group = category.Rules[0].Definition;
             Section("rule:" + group.Category, L(group.CategoryZh, group.CategoryEn),
-                category.IsModCategory ? LucideIconKind.Puzzle : LucideIconKind.SlidersHorizontal, category.SearchNames);
+                category.IsModCategory ? LucideIconKind.Puzzle : LucideIconKind.SlidersHorizontal, category.Icon, category.SearchNames);
             worldTables.Add(table);
             foreach (var rule in category.Rules)
             {
@@ -358,7 +397,6 @@ public partial class LauncherMainWindow
             ConfigScroll.ScrollToHome();
         };
         form.Filter(ConfigSearch.Text?.Trim() ?? "");
-        _configForm = form;
         ConfigFormHost.Content = groups;
     }
 

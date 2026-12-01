@@ -56,7 +56,8 @@ public static class ButtonToolTips
     {
         bool sidebarTooltip = button.Classes.Contains("sidebarTooltip");
         var icon = button.Content as LucideIcon ?? button.GetVisualDescendants().OfType<LucideIcon>().FirstOrDefault();
-        if (button is CheckBox || button.Classes.Contains("noTooltip") || button.Classes.Contains("sort") ||
+        if (button is CheckBox or RepeatButton { TemplatedParent: ScrollBar, Name: "PART_LineUpButton" or "PART_LineDownButton" } ||
+            button.Classes.Contains("noTooltip") || button.Classes.Contains("sort") ||
             icon?.Kind is LucideIconKind.X or LucideIconKind.Copy or LucideIconKind.Trash ||
             (sidebarTooltip && !button.Classes.Contains("sidebarCollapsed")))
         {

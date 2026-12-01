@@ -93,8 +93,7 @@ public partial class LauncherMainWindow
         page.Lifetime.Dispose();
         CloseModDetails();
         if (page.RestoreSidebarOnLeave) SetSidebarCollapsed(false);
-        _configForm = null;
-        ConfigCategoryItems.Children.Clear();
+        SetConfigForm(null);
         ConfigSectionTitle.IsVisible = false;
         InstanceFilesTableHost.Content = ConfigFormHost.Content = null;
         InstanceContentPage.IsVisible = false;
@@ -133,7 +132,11 @@ public partial class LauncherMainWindow
                 else
                 {
                     var data = await LoadConfigData(page.Profile, token);
-                    if (_instancePage != page || request != page.ReadNumber) return;
+                    if (_instancePage != page || request != page.ReadNumber)
+                    {
+                        data.Dispose();
+                        return;
+                    }
                     BuildConfigForm(page, data);
                 }
             }
@@ -146,8 +149,7 @@ public partial class LauncherMainWindow
             host.Content = new TextBlock { Text = ex.Message, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
             if (page.Section == InstanceSection.Configuration)
             {
-                _configForm = null;
-                ConfigCategoryItems.Children.Clear();
+                SetConfigForm(null);
                 ConfigSectionTitle.IsVisible = false;
             }
             Report(L("错误", "Error"), ex.Message);

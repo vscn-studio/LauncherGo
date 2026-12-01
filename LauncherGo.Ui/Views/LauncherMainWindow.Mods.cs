@@ -171,7 +171,7 @@ public partial class LauncherMainWindow
         ModReleaseStatus.IsVisible = true;
         try
         {
-            var icon = await Task.Run(() => ReadModIcon(mod), load.Token);
+            var icon = await Task.Run(() => ReadModIcon(mod.FilePath, 112), load.Token);
             if (load.IsCancellationRequested) { icon?.Dispose(); return; }
             _detailBitmap = icon;
             ModDetailIcon.Source = icon;
@@ -200,26 +200,29 @@ public partial class LauncherMainWindow
         finally { if (_detailLoad == load) _detailLoad = null; }
     }
 
-    private static Bitmap? ReadModIcon(ModEntry mod)
+    private static Bitmap? ReadModIcon(string packagePath, int pixelWidth, string? assetPath = null)
     {
         try
         {
-            if (Directory.Exists(mod.FilePath))
+            if (Directory.Exists(packagePath))
             {
-                using var file = File.OpenRead(Path.Combine(mod.FilePath, "modicon.png"));
-                return Bitmap.DecodeToWidth(file, 112);
+                using var file = File.OpenRead(Path.Combine(packagePath, assetPath ?? "modicon.png"));
+                return Bitmap.DecodeToWidth(file, pixelWidth);
             }
-            using var zip = ZipFile.OpenRead(mod.FilePath);
-            var manifest = zip.Entries.FirstOrDefault(e => e.Name.Equals("modinfo.json", StringComparison.OrdinalIgnoreCase));
-            if (manifest == null) return null;
-            var path = manifest.FullName[..^manifest.Name.Length] + "modicon.png";
-            var icon = zip.Entries.FirstOrDefault(e => e.FullName.Equals(path, StringComparison.OrdinalIgnoreCase));
+            using var zip = ZipFile.OpenRead(packagePath);
+            if (assetPath == null)
+            {
+                var manifest = zip.Entries.FirstOrDefault(e => e.Name.Equals("modinfo.json", StringComparison.OrdinalIgnoreCase));
+                if (manifest == null) return null;
+                assetPath = manifest.FullName[..^manifest.Name.Length] + "modicon.png";
+            }
+            var icon = zip.GetEntry(assetPath) ?? zip.Entries.FirstOrDefault(e => e.FullName.Equals(assetPath, StringComparison.OrdinalIgnoreCase));
             if (icon == null) return null;
             using var stream = icon.Open();
             using var image = new MemoryStream();
             stream.CopyTo(image);
             image.Position = 0;
-            return Bitmap.DecodeToWidth(image, 112);
+            return Bitmap.DecodeToWidth(image, pixelWidth);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {

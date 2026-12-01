@@ -6,7 +6,7 @@ namespace LauncherGo.Services;
 internal static class WorldConfigAssembly
 {
     // Read ModInfoAttribute as PE metadata. Neither a mod nor its game dependencies need to be loaded.
-    public static (string Id, string Name, string? Version, string Json)? Read(string path)
+    public static (string Id, string Name, string? Version, string Json, string? IconPath)? Read(string path)
     {
         using var stream = File.OpenRead(path);
         using var pe = new PEReader(stream);
@@ -28,7 +28,7 @@ internal static class WorldConfigAssembly
             if (decoded.FixedArguments.LastOrDefault().Value is not string id) return null;
             if (decoded.FixedArguments.Length == 1)
                 id = string.Concat(id.Where(char.IsAsciiLetterOrDigit)).ToLowerInvariant();
-            return (id, decoded.FixedArguments[0].Value as string ?? id, Field("Version"), json);
+            return (id, decoded.FixedArguments[0].Value as string ?? id, Field("Version"), json, Field("IconPath"));
         }
         return null;
     }

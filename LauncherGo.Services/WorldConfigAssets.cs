@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using LauncherGo.Domains.Models;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -9,7 +10,7 @@ namespace LauncherGo.Services;
 internal sealed partial class WorldConfigAssets
 {
     private static readonly JsonNodeOptions IgnoreCase = new() { PropertyNameCaseInsensitive = true };
-    public List<(string Mod, string Name, JsonObject Config)> Definitions { get; } = [];
+    public List<(string Mod, string Name, JsonObject Config, ModIconSource? Icon)> Definitions { get; } = [];
     public Dictionary<string, string> English { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> Chinese { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<string> Errors { get; } = [];
@@ -57,7 +58,8 @@ internal sealed partial class WorldConfigAssets
                         var files = new List<string> { "modinfo.json" };
                         if (File.Exists(Path.Combine(path, "worldconfig.json"))) files.Add("worldconfig.json");
                         assets.TryRead(path, () => files.AddRange(DirectoryLanguages(path)));
-                        assets.AddPackage(path, files, file => File.OpenRead(Path.Combine(path, file)), IsDisabled, token);
+                        assets.AddPackage(path, files, file => File.OpenRead(Path.Combine(path, file)),
+                            file => File.Exists(Path.Combine(path, file)) ? new(path, file) : null, IsDisabled, token);
                     }
                     else if (Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
                     {
@@ -68,13 +70,20 @@ internal sealed partial class WorldConfigAssets
                         var prefix = manifest.FullName[..^"modinfo.json".Length];
                         var entries = zip.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal))
                             .ToLookup(e => e.FullName[prefix.Length..], StringComparer.OrdinalIgnoreCase);
-                        assets.AddPackage(path, entries.Select(g => g.Key), key => entries[key].Last().Open(), IsDisabled, token);
+                        assets.AddPackage(path, entries.Select(g => g.Key), key => entries[key].Last().Open(),
+                            key => entries[key].LastOrDefault() is { } icon ? new(path, icon.FullName) : null, IsDisabled, token);
                     }
                     else if (Path.GetExtension(path).Equals(".dll", StringComparison.OrdinalIgnoreCase) &&
                              WorldConfigAssembly.Read(path) is { } assembly && !IsDisabled(assembly.Id, assembly.Version))
                     {
                         using var reader = new StringReader(assembly.Json);
-                        assets.Definitions.Add((assembly.Id, assembly.Name, ReadObject(reader)));
+                        ModIconSource? icon = null;
+                        if (!string.IsNullOrWhiteSpace(assembly.IconPath) && RelativeIconPath(assembly.IconPath) is { } asset)
+                        {
+                            var assetRoot = Path.Combine(install, "assets");
+                            if (File.Exists(Path.Combine(assetRoot, asset))) icon = new(assetRoot, asset);
+                        }
+                        assets.Definitions.Add((assembly.Id, assembly.Name, ReadObject(reader), icon));
                     }
                 });
             }
@@ -90,7 +99,8 @@ internal sealed partial class WorldConfigAssets
         { Errors.Add($"{source} · {ex.Message}"); }
     }
 
-    private void AddPackage(string path, IEnumerable<string> files, Func<string, Stream> open, Func<string, string?, bool> disabled, CancellationToken token)
+    private void AddPackage(string path, IEnumerable<string> files, Func<string, Stream> open,
+        Func<string, ModIconSource?> findIcon, Func<string, string?, bool> disabled, CancellationToken token)
     {
         var relevant = files.Where(f => LanguagePath().IsMatch(f) || f.Equals("worldconfig.json", StringComparison.OrdinalIgnoreCase) ||
             f.Equals("modinfo.json", StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -110,11 +120,20 @@ internal sealed partial class WorldConfigAssets
                 {
                     if (string.Equals(info["side"]?.ToString(), "client", StringComparison.OrdinalIgnoreCase)) return;
                     using var reader = new StreamReader(stream);
-                    Definitions.Add((id, info["name"]?.ToString() ?? id, ReadObject(reader)));
+                    var icon = RelativeIconPath(info["iconpath"]?.ToString()) is { } asset ? findIcon(asset) : null;
+                    Definitions.Add((id, info["name"]?.ToString() ?? id, ReadObject(reader), icon));
                 }
                 else AddLanguage(name, stream);
             });
         }
+    }
+
+    private static string? RelativeIconPath(string? declared)
+    {
+        var path = string.IsNullOrWhiteSpace(declared) ? "modicon.png" : declared.Replace('\\', '/');
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var relative = string.Join('/', parts.Where(part => part != "."));
+        return path.StartsWith('/') || Path.IsPathRooted(relative) || parts.Contains("..") || relative.Length == 0 ? null : relative;
     }
 
     private static JsonObject ReadObject(TextReader text)
