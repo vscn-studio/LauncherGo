@@ -552,6 +552,7 @@ public partial class LauncherMainWindow
             case "Console":
                 NotificationPanel.IsVisible = false;
                 TerminalOverlay.IsVisible = true;
+                LogViewer.TextArea.Focus();
                 break;
             case "ToggleServer": OnLaunchClick(sender, e); break;
             case "Mods": await OpenInstancePage(profile, true); break;
@@ -868,6 +869,14 @@ public partial class LauncherMainWindow
             await _packages.ImportServerPackageAsync(file, _preferencesService.Load().ServerDirectory);
             RefreshVersions();
         });
+    }
+
+    private void OnTerminalKeyDown(object? sender, KeyEventArgs e)
+    {
+        var find = AvaloniaEdit.ApplicationCommands.Find;
+        if (!find.Gesture.Matches(e)) return;
+        find.Execute(null, LogViewer.TextArea);
+        e.Handled = true;
     }
 
     private async void OnCommandKeyDown(object? sender, KeyEventArgs e)

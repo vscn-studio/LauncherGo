@@ -1,0 +1,75 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:edit="using:AvaloniaEdit"
+        xmlns:search="using:AvaloniaEdit.Search"
+        xmlns:controls="using:LauncherGo.Ui.Controls">
+    <Style Selector="search|SearchPanel.logSearch">
+        <Setter Property="FontFamily" Value="{DynamicResource LauncherUiFont}" />
+        <Setter Property="Margin" Value="4,4,6,0" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Border" Width="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                        MaxWidth="600" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Padding="4" CornerRadius="6" Background="{DynamicResource SemiColorBackground0}"
+                        BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1">
+                    <Grid ColumnSpacing="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="5*" />
+                            <ColumnDefinition Width="*" MaxWidth="100" />
+                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <controls:SearchTextBox Name="PART_searchTextBox" Height="32" MinWidth="0" Padding="4,0,2,0"
+                                                PlaceholderText="{x:Static edit:SR.SearchLabel}"
+                                                Text="{Binding SearchPattern, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <TextBox.Resources>
+                                <Thickness x:Key="TextBoxInnerLeftContentPadding">0,0,3,0</Thickness>
+                                <Thickness x:Key="TextBoxInnerRightContentPadding">2,0,0,0</Thickness>
+                            </TextBox.Resources>
+                            <TextBox.InnerRightContent>
+                                <StackPanel Orientation="Horizontal" Spacing="1">
+                                    <ToggleButton Theme="{DynamicResource SearchPanelTextBoxButton}" Classes="logSearchOption"
+                                                  AutomationProperties.Name="{x:Static edit:SR.SearchMatchCaseText}"
+                                                  IsChecked="{Binding $parent[search:SearchPanel].MatchCase, Mode=TwoWay}">
+                                        <LucideIcon Kind="CaseSensitive" Size="14" />
+                                    </ToggleButton>
+                                    <ToggleButton Theme="{DynamicResource SearchPanelTextBoxButton}" Classes="logSearchOption"
+                                                  AutomationProperties.Name="{x:Static edit:SR.SearchMatchWholeWordsText}"
+                                                  IsChecked="{Binding $parent[search:SearchPanel].WholeWords, Mode=TwoWay}">
+                                        <LucideIcon Kind="WholeWord" Size="14" />
+                                    </ToggleButton>
+                                    <ToggleButton Theme="{DynamicResource SearchPanelTextBoxButton}" Classes="logSearchOption"
+                                                  AutomationProperties.Name="{x:Static edit:SR.SearchUseRegexText}"
+                                                  IsChecked="{Binding $parent[search:SearchPanel].UseRegex, Mode=TwoWay}">
+                                        <LucideIcon Kind="Regex" Size="14" />
+                                    </ToggleButton>
+                                </StackPanel>
+                            </TextBox.InnerRightContent>
+                        </controls:SearchTextBox>
+                        <Panel Name="PART_MessageView" Grid.Column="1" VerticalAlignment="Center" IsVisible="False">
+                            <TextBlock Name="PART_MessageContent" FontSize="11" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" ToolTip.Placement="Top"
+                                       Foreground="{DynamicResource SemiColorText2}" />
+                        </Panel>
+                        <Button Grid.Column="2" Theme="{DynamicResource RoundStatusIconButton}"
+                                AutomationProperties.Name="{x:Static edit:SR.SearchFindPreviousText}" Command="{x:Static search:SearchCommands.FindPrevious}">
+                            <LucideIcon Kind="ArrowUp" Size="16" />
+                        </Button>
+                        <Button Grid.Column="3" Theme="{DynamicResource RoundStatusIconButton}"
+                                AutomationProperties.Name="{x:Static edit:SR.SearchFindNextText}" Command="{x:Static search:SearchCommands.FindNext}">
+                            <LucideIcon Kind="ArrowDown" Size="16" />
+                        </Button>
+                        <Button Grid.Column="4" Theme="{DynamicResource RoundStatusIconButton}"
+                                AutomationProperties.Name="{DynamicResource ShellClose}" Command="{x:Static search:SearchCommands.CloseSearchPanel}">
+                            <LucideIcon Kind="X" Size="16" />
+                        </Button>
+                        <!-- AvaloniaEdit checks both text boxes when routing clipboard commands. -->
+                        <TextBox Name="PART_replaceTextBox" IsVisible="False" />
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ToggleButton.logSearchOption">
+        <Setter Property="Width" Value="22" /><Setter Property="Height" Value="24" /><Setter Property="Padding" Value="2" />
+    </Style>
+</Styles>

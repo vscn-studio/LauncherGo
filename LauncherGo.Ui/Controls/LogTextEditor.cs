@@ -22,6 +22,7 @@ public sealed class LogTextEditor : TextEditor
     public LogTextEditor()
     {
         IsReadOnly = true;
+        WordWrap = true;
         Options.AllowScrollBelowDocument = false;
         TextArea.CaretBrush = Brushes.Transparent;
         TextArea.Bind(TextArea.SelectionBrushProperty, this.GetResourceObservable("TextBlockSelectionBackground"));
@@ -33,6 +34,7 @@ public sealed class LogTextEditor : TextEditor
     {
         if (_viewer != null) _viewer.ScrollChanged -= OnScrollChanged;
         base.OnApplyTemplate(e);
+        SearchPanel.Classes.Add("logSearch");
         _viewer = e.NameScope.Get<ScrollViewer>("PART_ScrollViewer");
         _viewer.ScrollChanged += OnScrollChanged;
     }

@@ -19,6 +19,12 @@
         <ResourceDictionary>
         <ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary x:Key="Default">
+                <SolidColorBrush x:Key="LogTraceBrush">#59616E</SolidColorBrush>
+                <SolidColorBrush x:Key="LogDebugBrush">#6A4699</SolidColorBrush>
+                <SolidColorBrush x:Key="LogInformationBrush">#146586</SolidColorBrush>
+                <SolidColorBrush x:Key="LogWarningBrush">#8A4B08</SolidColorBrush>
+                <SolidColorBrush x:Key="LogErrorBrush">#B42318</SolidColorBrush>
+                <SolidColorBrush x:Key="LogFatalBrush">#93164A</SolidColorBrush>
                 <SolidColorBrush x:Key="SidebarBrush">#F3F4F5</SolidColorBrush>
                 <SolidColorBrush x:Key="UpdateOverlayBrush">#FFFFFF</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationCardBrush">#F0F1F3</SolidColorBrush>
@@ -30,6 +36,12 @@
                 <SolidColorBrush x:Key="ToastPressed">#20172030</SolidColorBrush>
             </ResourceDictionary>
             <ResourceDictionary x:Key="Dark">
+                <SolidColorBrush x:Key="LogTraceBrush">#B0B6C1</SolidColorBrush>
+                <SolidColorBrush x:Key="LogDebugBrush">#CCAEF7</SolidColorBrush>
+                <SolidColorBrush x:Key="LogInformationBrush">#79CEE7</SolidColorBrush>
+                <SolidColorBrush x:Key="LogWarningBrush">#FFC471</SolidColorBrush>
+                <SolidColorBrush x:Key="LogErrorBrush">#FF958D</SolidColorBrush>
+                <SolidColorBrush x:Key="LogFatalBrush">#FF9BC8</SolidColorBrush>
                 <SolidColorBrush x:Key="SidebarBrush">#28292C</SolidColorBrush>
                 <SolidColorBrush x:Key="UpdateOverlayBrush">#1F2023</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationCardBrush">#303136</SolidColorBrush>
@@ -245,6 +257,7 @@
             </ResourceDictionary>
     </Window.Resources>
     <Window.Styles>
+        <StyleInclude Source="avares://LauncherGo.Ui/Controls/LogSearchPanel.axaml" />
         <Style Selector="Button.captionTool">
             <Setter Property="Width" Value="32" /><Setter Property="CornerRadius" Value="16" />
         </Style>
@@ -764,7 +777,7 @@
                     </Border>
                 </Grid>
             </controls:RightDrawer>
-            <controls:RightDrawer x:Name="TerminalOverlay" Grid.Column="1" IsVisible="False">
+            <controls:RightDrawer x:Name="TerminalOverlay" Grid.Column="1" IsVisible="False" KeyDown="OnTerminalKeyDown">
                 <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{DynamicResource ShellTerminal}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -774,7 +787,7 @@
                         <Button DockPanel.Dock="Right" Classes="noTooltip" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenLogFolderClick"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
                         <TextBlock x:Name="LogPathText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </DockPanel>
-                    <controls:LogTextEditor x:Name="LogViewer" Grid.Row="2" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                    <controls:LogTextEditor x:Name="LogViewer" Grid.Row="2" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" VerticalScrollBarVisibility="Auto" />
                     <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <ComboBox x:Name="QuickCommandList" Width="130" PlaceholderText="{DynamicResource ShellQuickCommands}" SelectionChanged="OnQuickCommand" />
                         <TextBox Grid.Column="1" x:Name="CommandInput" PlaceholderText="{DynamicResource ShellServerCommand}" KeyDown="OnCommandKeyDown" />

@@ -35,6 +35,7 @@
         <Style Selector="DataGridRow /template/ Border#BackgroundBorder"><Setter Property="IsVisible" Value="False" /></Style>
         <Style Selector="DataGrid /template/ Rectangle#PART_ColumnHeadersAndRowsSeparator"><Setter Property="IsVisible" Value="False" /></Style>
         <Style Selector="DataGridCell">
+            <Setter Property="MinHeight" Value="40" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Grid Name="PART_CellRoot">
@@ -54,6 +55,10 @@
             <Setter Property="FontSize" Value="{Binding $parent[DataGrid].FontSize}" />
             <Setter Property="TextWrapping" Value="NoWrap" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Setter Property="MaxLines" Value="1" />
+        </Style>
+        <Style Selector="DataGridCell.logContent SelectableTextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" /><Setter Property="TextTrimming" Value="None" />
+            <Setter Property="MaxLines" Value="0" />
         </Style>
         <Style Selector="Button.engaged"><Setter Property="Background" Value="#232955D1" /></Style>
     </UserControl.Styles>
@@ -75,7 +80,7 @@
         <TextBlock x:Name="Feedback" Grid.Row="3" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText2}" />
         <DataGrid x:Name="Table" Grid.Row="4" x:DataType="views:LogTableRow" IsReadOnly="True" AutoGenerateColumns="False"
                   CanUserResizeColumns="True" CanUserSortColumns="True" CanUserReorderColumns="False"
-                  HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="40" ColumnHeaderHeight="32"
+                  HeadersVisibility="Column" GridLinesVisibility="None" ColumnHeaderHeight="32"
                   Background="Transparent" BorderThickness="0" CornerRadius="0"
                   RowDetailsVisibilityMode="Collapsed" LoadingRow="OnLoadingRow" MinColumnWidth="48"
                   FontFamily="{DynamicResource LauncherUiFont}" FontSize="13">
@@ -94,9 +99,9 @@
                 <controls:SelectableLogColumn Header="{DynamicResource LogCategory}" Width="136" IsVisible="False" Binding="{Binding Entry.Category}" SortMemberPath="Entry.Category" />
                 <controls:SelectableLogColumn Header="{DynamicResource LogObject}" Width="128" IsVisible="False" Binding="{Binding Entry.Object}" SortMemberPath="Entry.Object" />
                 <controls:SelectableLogColumn Header="EventId" Width="100" IsVisible="False" Binding="{Binding Entry.EventId}" SortMemberPath="Entry.EventId" />
-                <controls:SelectableLogColumn Header="{DynamicResource LogMessage}" Width="*" MinWidth="100" Binding="{Binding Preview}" SortMemberPath="Entry.Message" FontFamily="{DynamicResource ConsoleFont}" />
-                <controls:SelectableLogColumn Header="{DynamicResource LogException}" Width="180" IsVisible="False" Binding="{Binding Entry.Exception}" SortMemberPath="Entry.Exception" FontFamily="{DynamicResource ConsoleFont}" />
-                <controls:SelectableLogColumn Header="{DynamicResource LogRaw}" Width="220" IsVisible="False" Binding="{Binding Entry.RawMessage}" SortMemberPath="Entry.RawMessage" FontFamily="{DynamicResource ConsoleFont}" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogMessage}" Width="*" MinWidth="100" Binding="{Binding Preview}" SortMemberPath="Entry.Message" FontFamily="{DynamicResource ConsoleFont}" CellStyleClasses="logContent" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogException}" Width="180" IsVisible="False" Binding="{Binding Entry.Exception}" SortMemberPath="Entry.Exception" FontFamily="{DynamicResource ConsoleFont}" CellStyleClasses="logContent" />
+                <controls:SelectableLogColumn Header="{DynamicResource LogRaw}" Width="220" IsVisible="False" Binding="{Binding Entry.RawMessage}" SortMemberPath="Entry.RawMessage" FontFamily="{DynamicResource ConsoleFont}" CellStyleClasses="logContent" />
                 <DataGridTemplateColumn Width="80" CanUserSort="False">
                     <DataGridTemplateColumn.Header>
                         <ContentControl Theme="{DynamicResource ProfileHeaderCell}">
@@ -129,7 +134,7 @@
                             </WrapPanel>
                             <SelectableTextBlock Text="{Binding Entry.FilePath}" Foreground="{DynamicResource SemiColorText2}" TextWrapping="Wrap" />
                             <controls:LogTextEditor Document="{Binding ExceptionDocument, Mode=OneWay}" IsVisible="{Binding !!Entry.Exception}"
-                                                    WordWrap="True" MinHeight="40" MaxHeight="165" FontFamily="{DynamicResource ConsoleFont}"
+                                                    MinHeight="40" MaxHeight="165" FontFamily="{DynamicResource ConsoleFont}"
                                                     FontSize="12" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource LogException}" />
                         </StackPanel>
                     </ScrollViewer>

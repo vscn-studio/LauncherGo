@@ -64,6 +64,8 @@ public partial class LauncherMainWindow : Window
         _modUpdates = modUpdates;
 
         InitializeComponent();
+        LogViewer.TextArea.TextView.LineTransformers.Add(new LogLevelColorizer());
+        LogViewer.ActualThemeVariantChanged += (_, _) => LogViewer.TextArea.TextView.Redraw();
         ApplyLanguage();
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, ReleaseSidebarToggleOnPointerMove, RoutingStrategies.Tunnel);

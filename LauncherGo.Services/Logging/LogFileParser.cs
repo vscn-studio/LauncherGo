@@ -62,7 +62,7 @@ internal static partial class LogFileParser
                 category = module.Success ? module.Groups["module"].Value : Path.GetFileNameWithoutExtension(file.Path);
             }
             var eventId = field("event") ?? EventField().Match(message).Groups["value"].Value;
-            entries.Add(new LogEntry(timestamp, Severity(field("level")), file.IsServer ? "Vintage Story" : "LauncherGo",
+            entries.Add(new LogEntry(timestamp, LogSeverityParser.FromLabel(field("level")), file.IsServer ? "Vintage Story" : "LauncherGo",
                 category,
                 obj.Success ? obj.Groups["value"].Value.TrimEnd('.') : file.Instance, string.IsNullOrEmpty(eventId) ? null : eventId,
                 message, stack, text, file.Path, offset));
@@ -90,17 +90,6 @@ internal static partial class LogFileParser
         Finish();
         return entries;
     }
-
-    private static LogSeverity Severity(string? level) => level?.ToUpperInvariant() switch
-    {
-        "VRB" or "TRACE" or "VERBOSE" or "VERBOSEDEBUG" => LogSeverity.Trace,
-        "DBG" or "DEBUG" => LogSeverity.Debug,
-        "INF" or "INFO" or "INFORMATION" or "NOTIFICATION" or "EVENT" or "AUDIT" or "BUILD" or "CHAT" or "WORLDGEN" or "STORYEVENT" => LogSeverity.Information,
-        "WRN" or "WARN" or "WARNING" => LogSeverity.Warning,
-        "ERR" or "ERROR" => LogSeverity.Error,
-        "FTL" or "FATAL" or "CRITICAL" => LogSeverity.Fatal,
-        _ => LogSeverity.Unknown
-    };
 
     private static IEnumerable<(long Offset, string Text, string Separator)> ReadLines(
         Stream stream, long start, long end, CancellationToken token)
