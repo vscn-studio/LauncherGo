@@ -1,0 +1,18 @@
+<SyntaxDefinition name="JSON configuration" extensions=".json;.jsonc" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Key" foreground="Teal" />
+  <Color name="String" foreground="Green" />
+  <Color name="Comment" foreground="Gray" />
+  <Color name="Literal" foreground="Purple" />
+  <Color name="Number" foreground="Brown" />
+  <RuleSet name="Escapes">
+    <Span begin="\\" end="." />
+  </RuleSet>
+  <RuleSet>
+    <Span color="Comment" begin="//" />
+    <Span color="Comment" begin="/\*" end="\*/" multiline="true" />
+    <Span color="Key" ruleSet="Escapes" begin="&quot;(?=(?:[^&quot;\\]|\\.)*&quot;\s*:)" end="&quot;" />
+    <Span color="String" ruleSet="Escapes" begin="&quot;" end="&quot;" />
+    <Keywords color="Literal"><Word>true</Word><Word>false</Word><Word>null</Word></Keywords>
+    <Rule color="Number">-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b</Rule>
+  </RuleSet>
+</SyntaxDefinition>

@@ -1,89 +1,29 @@
-<Window
-    x:Class="LauncherGo.Ui.Views.ModConfigEditorWindow"
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:avaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
-    Width="960"
-    Height="680"
-    MinWidth="640"
-    MinHeight="420"
-    WindowStartupLocation="CenterOwner"
-    Background="{DynamicResource EditorSurfaceBrush}"
-    Icon="avares://LauncherGo.Ui/Assets/app-icon.ico">
+<Window x:Class="LauncherGo.Ui.Views.ModConfigEditorWindow"
+        xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:LauncherGo.Ui.Controls"
+        Width="880" Height="600" MinWidth="420" MinHeight="280"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource ToastSurface}"
+        Icon="avares://LauncherGo.Ui/Assets/app-icon.ico">
     <Window.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="EditorSurfaceBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="EditorTextBrush" Color="#111111" />
-                    <SolidColorBrush x:Key="EditorSubTextBrush" Color="#64707D" />
-                    <SolidColorBrush x:Key="EditorBorderBrush" Color="#D8DEE6" />
-                    <SolidColorBrush x:Key="EditorPanelBrush" Color="#F7F8FA" />
-                    <SolidColorBrush x:Key="EditorActionBrush" Color="#555555" />
-                    <SolidColorBrush x:Key="EditorActionHoverBrush" Color="#666666" />
-                    <SolidColorBrush x:Key="EditorErrorBrush" Color="#C62828" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="EditorSurfaceBrush" Color="#191919" />
-                    <SolidColorBrush x:Key="EditorTextBrush" Color="#F5F5F5" />
-                    <SolidColorBrush x:Key="EditorSubTextBrush" Color="#B8C0C9" />
-                    <SolidColorBrush x:Key="EditorBorderBrush" Color="#3B4149" />
-                    <SolidColorBrush x:Key="EditorPanelBrush" Color="#232323" />
-                    <SolidColorBrush x:Key="EditorActionBrush" Color="#666666" />
-                    <SolidColorBrush x:Key="EditorActionHoverBrush" Color="#777777" />
-                    <SolidColorBrush x:Key="EditorErrorBrush" Color="#FF8A80" />
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://LauncherGo.Ui/Controls/WindowResources.axaml" />
+            </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
     <Window.Styles>
-        <Style Selector="Button.ToolbarButton">
-            <Setter Property="MinWidth" Value="76" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="CornerRadius" Value="4" />
-        </Style>
-        <Style Selector="Button.SaveButton">
-            <Setter Property="MinWidth" Value="76" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Background" Value="{DynamicResource EditorActionBrush}" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-        </Style>
-        <Style Selector="Button.SaveButton:pointerover">
-            <Setter Property="Background" Value="{DynamicResource EditorActionHoverBrush}" />
-        </Style>
-        <Style Selector="Button.SaveButton /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource EditorActionBrush}" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="4" />
-        </Style>
-        <Style Selector="Button.SaveButton:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource EditorActionHoverBrush}" />
-        </Style>
-        <Style Selector="TextBlock.StatusText">
-            <Setter Property="Foreground" Value="{DynamicResource EditorSubTextBrush}" />
-        </Style>
-        <Style Selector="TextBlock.StatusText.Error">
-            <Setter Property="Foreground" Value="{DynamicResource EditorErrorBrush}" />
-        </Style>
+        <StyleInclude Source="avares://LauncherGo.Ui/Controls/LogSearchPanel.axaml" />
     </Window.Styles>
-
-    <Grid Margin="16" RowDefinitions="Auto,*,Auto" RowSpacing="10">
-        <StackPanel>
-            <TextBlock x:Name="FileNameTextBlock" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource EditorTextBrush}" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-        <Border Grid.Row="1" Background="{DynamicResource EditorPanelBrush}" BorderBrush="{DynamicResource EditorBorderBrush}" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
-            <avaloniaEdit:TextEditor x:Name="Editor" ShowLineNumbers="True" FontFamily="avares://LauncherGo.Ui/Assets/Fonts#JetBrains Mono, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN" FontSize="13" Background="{DynamicResource EditorPanelBrush}" Foreground="{DynamicResource EditorTextBrush}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextChanged="OnEditorTextChanged" />
-        </Border>
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-            <TextBlock x:Name="StatusTextBlock" Classes="StatusText" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" />
-            <Button x:Name="ReloadButton" Grid.Column="1" Classes="ToolbarButton" Click="OnReloadClick" />
-            <Button x:Name="ValidateButton" Grid.Column="2" Classes="ToolbarButton" Click="OnValidateClick" />
-            <Button x:Name="SaveButton" Grid.Column="3" Classes="SaveButton" Click="OnSaveClick" />
-            <Button x:Name="CloseButton" Grid.Column="4" Classes="ToolbarButton" Click="OnCloseClick" />
+    <Grid Margin="18,12" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+            <LucideIcon Kind="FileCode" Size="18" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}" />
+            <SelectableTextBlock x:Name="FilePathText" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <Button x:Name="FindButton" Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" Click="OnFindClick"><LucideIcon Kind="Search" Size="16" /></Button>
+            <Button x:Name="SaveButton" Grid.Column="3" Theme="{StaticResource RoundStatusIconButton}" Click="OnSaveClick" IsEnabled="False"><LucideIcon Kind="Save" Size="16" /></Button>
         </Grid>
+        <controls:SearchableTextEditor x:Name="Editor" Grid.Row="1" ShowLineNumbers="True" Padding="8,6"
+            FontFamily="{StaticResource ConsoleFont}" FontSize="13" Foreground="{DynamicResource SemiColorText0}" LineNumbersForeground="{DynamicResource LogTraceBrush}"
+            HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" TextChanged="OnEditorTextChanged" />
+        <TextBlock x:Name="StatusTextBlock" Grid.Row="2" Foreground="{DynamicResource LogErrorBrush}" TextWrapping="Wrap" IsVisible="False" />
     </Grid>
 </Window>

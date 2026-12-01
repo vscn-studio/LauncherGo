@@ -203,8 +203,7 @@ public partial class LauncherMainWindow
         {
             if (!p.Names.Append(p.Name).Append(p.Uid ?? "").Concat(p.Instances.SelectMany(i => new[] { i.Name, i.Id }))
                     .Any(s => s.Contains(query, StringComparison.OrdinalIgnoreCase))) continue;
-            var delete = TableIconButton(LucideIconKind.Trash, L("删除玩家数据","Delete player data"));
-            delete.Click += (_, _) => ConfirmPlayerDeletion(p);
+            var delete = PlayerDeleteButton(p);
             var ban = DetailSwitch(p.Banned, L("禁止进入服务器", "Block server access"));
             ban.IsEnabled = p.Uid != null;
             ban.Click += async (_, _) =>
@@ -248,31 +247,18 @@ public partial class LauncherMainWindow
         view.StartScoped(profiles, read, includeLauncher);
     }
 
-    private void ConfirmPlayerDeletion(ReviewedPlayer player)
+    private Button PlayerDeleteButton(ReviewedPlayer player)
     {
-        var panel = new StackPanel { Spacing = 12 };
-        panel.Children.Add(new SelectableTextBlock { Text = player.Uid ?? player.Name });
-        panel.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = player.Uid == null ?
+        var scope = player.Uid == null ?
             L("清除该名称在此实例的审查历史。", "Clear the review history for this name in this instance.") :
             L("删除各实例中的原生玩家档案、存档角色和背包，并清除审查历史。原始日志和历史备份将保留。",
-              "Delete the native player records, saved characters, inventories and review history across instances. Raw logs and historical backups are retained.") });
-        var confirm = new Button { Content = L("删除玩家数据", "Delete player data") };
-        var cancel = new Button { Content = L("取消", "Cancel") };
-        cancel.Click += OnCloseAdministrationDrawer;
-        confirm.Click += async (_, _) =>
+              "Delete the native player records, characters, inventories and review history across instances. Raw logs and backups are retained.");
+        return DeleteButton(L("删除玩家数据", "Delete player data"), string.Join(Environment.NewLine, player.Name, player.Uid, scope), async () =>
         {
-            confirm.IsEnabled = false;
-            var generation = _drawerGeneration;
-            await RunAction(L("删除玩家数据", "Delete player data") + " · " + player.Name, async () =>
-            {
-                await _playerReview.DeleteAsync(player, _profiles.ToArray());
-                if (_drawerGeneration == generation) CloseAdministrationDrawer();
-                await RefreshAdministrationAsync();
-            });
-            confirm.IsEnabled = true;
-        };
-        panel.Children.Add(Actions(cancel, confirm));
-        OpenAdministrationDrawer(L("删除玩家", "Delete player") + " · " + player.Name, panel);
+            await _playerReview.DeleteAsync(player, _profiles.ToArray());
+            CloseAdministrationDrawer();
+            await RefreshAdministrationAsync();
+        });
     }
 
     private void OnCloseAdministrationDrawer(object? sender, RoutedEventArgs e) => CloseAdministrationDrawer();

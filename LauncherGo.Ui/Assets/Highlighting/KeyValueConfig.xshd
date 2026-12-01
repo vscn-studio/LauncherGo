@@ -1,0 +1,18 @@
+<SyntaxDefinition name="Key-value configuration" extensions=".cfg;.ini;.toml;.yaml;.yml" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Key" foreground="Teal" />
+  <Color name="String" foreground="Green" />
+  <Color name="Comment" foreground="Gray" />
+  <Color name="Literal" foreground="Purple" />
+  <Color name="Number" foreground="Brown" />
+  <RuleSet ignoreCase="true">
+    <Span color="Comment" begin="(?&lt;!\S)[#;]" />
+    <Span color="String" begin="&quot;" end="&quot;">
+      <RuleSet><Span begin="\\" end="." /></RuleSet>
+    </Span>
+    <Span color="String" begin="'" end="'" />
+    <Rule color="Key">^\s*\[{1,2}[^\]]+\]{1,2}</Rule>
+    <Rule color="Key">[\w.-]+(?:[ \t]+[\w.-]+)*(?=\s*[:=])</Rule>
+    <Keywords color="Literal"><Word>true</Word><Word>false</Word><Word>null</Word></Keywords>
+    <Rule color="Number">[+-]?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b</Rule>
+  </RuleSet>
+</SyntaxDefinition>

@@ -1,0 +1,115 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:LauncherGo.Ui.Controls">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="LogSelectionBackground">#BDD8FF</SolidColorBrush>
+            <SolidColorBrush x:Key="LogSelectionForeground">#102746</SolidColorBrush>
+            <SolidColorBrush x:Key="LogMatchBackground">#FFF1C7</SolidColorBrush>
+            <SolidColorBrush x:Key="LogCurrentMatchBackground">#F5B455</SolidColorBrush>
+            <SolidColorBrush x:Key="LogCurrentMatchForeground">#332007</SolidColorBrush>
+            <SolidColorBrush x:Key="LogTraceBrush">#59616E</SolidColorBrush>
+            <SolidColorBrush x:Key="LogStringBrush">#28653E</SolidColorBrush>
+            <SolidColorBrush x:Key="LogDebugBrush">#6A4699</SolidColorBrush>
+            <SolidColorBrush x:Key="LogInformationBrush">#146586</SolidColorBrush>
+            <SolidColorBrush x:Key="LogWarningBrush">#8A4B08</SolidColorBrush>
+            <SolidColorBrush x:Key="LogErrorBrush">#B42318</SolidColorBrush>
+            <SolidColorBrush x:Key="ToastSurface">#FFFFFF</SolidColorBrush>
+            <SolidColorBrush x:Key="ToastBorder">#CDD1D8</SolidColorBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="LogSelectionBackground">#33577D</SolidColorBrush>
+            <SolidColorBrush x:Key="LogSelectionForeground">#F4F8FF</SolidColorBrush>
+            <SolidColorBrush x:Key="LogMatchBackground">#493B23</SolidColorBrush>
+            <SolidColorBrush x:Key="LogCurrentMatchBackground">#E6AD57</SolidColorBrush>
+            <SolidColorBrush x:Key="LogCurrentMatchForeground">#291B0B</SolidColorBrush>
+            <SolidColorBrush x:Key="LogTraceBrush">#B0B6C1</SolidColorBrush>
+            <SolidColorBrush x:Key="LogStringBrush">#97D6A9</SolidColorBrush>
+            <SolidColorBrush x:Key="LogDebugBrush">#CCAEF7</SolidColorBrush>
+            <SolidColorBrush x:Key="LogInformationBrush">#79CEE7</SolidColorBrush>
+            <SolidColorBrush x:Key="LogWarningBrush">#FFC471</SolidColorBrush>
+            <SolidColorBrush x:Key="LogErrorBrush">#FF958D</SolidColorBrush>
+            <SolidColorBrush x:Key="ToastSurface">#26272B</SolidColorBrush>
+            <SolidColorBrush x:Key="ToastBorder">#505258</SolidColorBrush>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+    <FontFamily x:Key="ConsoleFont">avares://LauncherGo.Ui/Assets/Fonts#JetBrains Mono, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN</FontFamily>
+    <ControlTheme x:Key="RoundStatusIconButton" TargetType="Button">
+        <Setter Property="controls:ButtonRipple.HoldUntilReleased" Value="True" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Foreground" Value="#2955D1" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Content="{TemplateBinding Content}"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}"
+                                  HorizontalContentAlignment="Center"
+                                  VerticalContentAlignment="Center" />
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="#142955D1" />
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="#232955D1" />
+        </Style>
+        <Style Selector="^.danger">
+            <Setter Property="Foreground" Value="#C62828" />
+        </Style>
+        <Style Selector="^.danger:pointerover">
+            <Setter Property="Background" Value="#FFF1F0" />
+        </Style>
+        <Style Selector="^.danger:pressed">
+            <Setter Property="Background" Value="#FEE4E2" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.35" /><Setter Property="Background" Value="Transparent" />
+        </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="PrimaryActionButton" TargetType="Button">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="#2955D1" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      Padding="{TemplateBinding Padding}"
+                                      Background="Transparent"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="#234BB8" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="#1D3F9C" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="^.danger"><Setter Property="Background" Value="#BB302D" /></Style>
+        <Style Selector="^.danger:pointerover"><Setter Property="Background" Value="#A12A27" /></Style>
+        <Style Selector="^.danger:pressed"><Setter Property="Background" Value="#852420" /></Style>
+    </ControlTheme>
+</ResourceDictionary>

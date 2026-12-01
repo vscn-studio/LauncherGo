@@ -122,7 +122,7 @@ public partial class LauncherMainWindow
             if (layout != null && i < columns.Length - 1 && title is string label && header.Content is TextBlock textLabel)
             {
                 var icon = new LucideIcon { Size = 16 };
-                var sort = new Button { Theme = (ControlTheme)Resources["RoundStatusIconButton"]!, Classes = { "sort" }, Content = icon };
+                var sort = new Button { Theme = (ControlTheme)this.FindResource("RoundStatusIconButton")!, Classes = { "sort" }, Content = icon };
                 AutomationProperties.SetName(sort, L("排序", "Sort") + " · " + label);
                 sort.Click += (_, _) =>
                 {
@@ -206,9 +206,10 @@ public partial class LauncherMainWindow
         Attach(ModReleaseColumnsButton, ReleaseTableHost);
         Attach(AdministrationColumns, AdministrationTable);
         TableColumnMenu.Attach(ConfigColumnsButton, _localization,
-            () => [new(1, L("值", "Value"), _instancePage?.ShowConfigValues == true)],
-            (_, show) =>
+            () => _configForm?.FileTable?.ColumnOptions() ?? [new(1, L("值", "Value"), _instancePage?.ShowConfigValues == true)],
+            (indices, show) =>
             {
+                if (_configForm?.FileTable is { } files) { files.SetColumns(indices, show); return; }
                 if (_instancePage is not { } page) return;
                 page.ShowConfigValues = show;
                 _configForm?.Filter(ConfigSearch.Text?.Trim() ?? "");
@@ -248,7 +249,7 @@ public partial class LauncherMainWindow
 
     private Button TableIconButton(LucideIconKind icon, string label)
     {
-        var button = new Button { Theme = (ControlTheme)Resources["RoundStatusIconButton"]!,
+        var button = new Button { Theme = (ControlTheme)this.FindResource("RoundStatusIconButton")!,
             Content = new LucideIcon { Kind = icon, Size = 16 } };
         button.Classes.Set("danger", icon == LucideIconKind.Trash);
         AutomationProperties.SetName(button, label);
@@ -262,6 +263,20 @@ public partial class LauncherMainWindow
         if (action != null) button.Click += async (_, _) => await RunAction(label, action, button);
         return button;
     }
+
+    private Button ConfirmedButton(LucideIconKind icon, string title, string message, string accept, Func<Task> action, bool destructive = false)
+    {
+        var button = TableIconButton(icon, title);
+        button.Click += async (_, _) =>
+        {
+            if (await ConfirmationWindow.Ask(this, title, message, accept, destructive))
+                await RunAction(title, action, button);
+        };
+        return button;
+    }
+
+    private Button DeleteButton(string title, string target, Func<Task> action) =>
+        ConfirmedButton(LucideIconKind.Trash, title, target, L("删除", "Delete"), action, destructive: true);
 
     private DockPanel CopyCell(TextBlock text, string label)
     {
@@ -399,7 +414,7 @@ public partial class LauncherMainWindow
                 await RunAction(L("启用存档", "Activate save") + " · " + profile.Name,
                     () => ChangeInstancePage(page, () => _saves.SetActiveSaveAsync(profile, entry.FullPath)), activate);
             };
-            var delete = DetailButton(LucideIconKind.Trash, L("删除存档", "Delete save"), () => ChangeInstancePage(page, async () =>
+            var delete = DeleteButton(L("删除存档", "Delete save"), entry.FullPath, () => ChangeInstancePage(page, async () =>
             {
                 bool deletingActive = IsActiveSave(profile, entry.FullPath);
                 if (deletingActive && _serverProcessService.GetCurrentStatus(profile.Id).IsRunning)

@@ -281,20 +281,9 @@ public partial class LauncherMainWindow : Window
         });
     }
 
-    private void OnDeleteProfileClick(object? sender, RoutedEventArgs e)
+    private async void OnDeleteProfileClick(object? sender, RoutedEventArgs e)
     {
-        if (_selectedProfile is null)
-            return;
-
-        if (_serverProcessService.GetCurrentStatus(_selectedProfile.Id).IsRunning)
-        {
-            AppendLog("[系统] 运行中的实例不能移除。");
-            return;
-        }
-
-        _profileService.DeleteProfiles([_selectedProfile.Id], deleteData: false);
-        _selectedProfile = null;
-        RefreshProfiles();
+        if (_selectedProfile is { } profile) await RemoveInstance(profile);
     }
 
 

@@ -9,7 +9,7 @@ namespace LauncherGo.Services;
 /// <summary>
 ///     实例模组服务默认实现
 /// </summary>
-public class InstanceModService(IInstanceServerConfigService serverConfigService) : IInstanceModService
+public partial class InstanceModService(IInstanceServerConfigService serverConfigService) : IInstanceModService
 {
     private static readonly HttpClient UpdateHttpClient = CreateUpdateHttpClient();
     private static readonly JsonDocumentOptions ModInfoJsonOptions = new()
@@ -838,7 +838,7 @@ public class InstanceModService(IInstanceServerConfigService serverConfigService
         options.RecurseSubdirectories = true;
         return matches.SelectMany(path => Directory.Exists(path)
                 ? Directory.EnumerateFiles(path, "*", options) : new[] { path })
-            .Where(path => Path.GetExtension(path).ToLowerInvariant() is ".json" or ".jsonc" or ".xml" or ".cfg" or ".ini" or ".toml" or ".yaml" or ".yml" or ".txt")
+            .Where(IsConfigurationFile)
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 

@@ -54,7 +54,7 @@ public partial class LauncherMainWindow
         {
             bool hasId = !string.IsNullOrEmpty(mod.ModId);
             var edit = DetailButton(LucideIconKind.Pencil, L("编辑模组", "Edit mod"), () => OpenModDetails(page, mod));
-            var delete = DetailButton(LucideIconKind.Trash, L("删除模组", "Delete mod"), () => ChangeInstancePage(page,
+            var delete = DeleteButton(L("删除模组", "Delete mod"), mod.Name + Environment.NewLine + mod.FilePath, () => ChangeInstancePage(page,
                 () => _mods.DeleteModsAsync(page.Profile, [mod])));
             var result = page.VersionChecks.GetValueOrDefault((mod.FilePath, mod.Version));
             var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"),
@@ -170,23 +170,23 @@ public partial class LauncherMainWindow
             mod.IsDisabled ? L("已停用", "Disabled") : L("已启用", "Enabled"));
         ModInstallPath.Text = mod.FilePath;
         ModFolderButton.Tag = Directory.Exists(mod.FilePath) ? mod.FilePath : Path.GetDirectoryName(mod.FilePath);
-        var configs = CreateDetailTable(new DetailLayout(), (L("名称", "Name"), 145), (L("模组 ID", "Mod ID"), 100),
-            (L("版本", "Version"), 74), (L("路径", "Path"), 204), (L("操作", "Actions"), 64));
-        foreach (var path in mod.ConfigFiles)
-        {
-            var edit = DetailButton(LucideIconKind.Pencil, L("编辑配置文件", "Edit configuration file"),
-                () => new ModConfigEditorWindow(path, _localization.CurrentCulture.TwoLetterISOLanguageName == "zh").ShowDialog(this));
-            AddDetailRow(configs, Path.GetFileName(path), mod.ModId, mod.Version, DirectoryCell(path, Path.GetDirectoryName(path)), edit);
-        }
-        if (mod.ConfigFiles.Count == 0) AddTableMessage(configs, L("暂无配置文件", "No configuration files"));
-        ModConfigTableHost.Content = configs;
         var releases = CreateDetailTable(new DetailLayout(), (L("名称", "Name"), 224), (L("模组 ID", "Mod ID"), 140),
             (L("版本号", "Version"), 145), (L("操作", "Actions"), 78));
+        var fileLayout = new DetailLayout();
+        ModConfigTableHost.Content = null;
+        async Task LoadFiles()
+        {
+            var files = await _mods.GetConfigurationFilesAsync(page.Profile, page.Lifetime.Token);
+            if (!load.IsCancellationRequested && ReleaseTableHost.Content == releases)
+                ModConfigTableHost.Content = ConfigFileTable(page, files.Where(f => f.Owner?.FilePath == mod.FilePath), fileLayout, LoadFiles);
+        }
         ReleaseTableHost.Content = releases;
         ModReleaseStatus.Text = L("正在获取版本…", "Loading releases…");
         ModReleaseStatus.IsVisible = true;
         try
         {
+            await LoadFiles();
+            if (load.IsCancellationRequested) return;
             var icon = mod.IconAssetPath is { } path ? await Task.Run(() => ReadModIcon(mod.FilePath, 112, path), load.Token) : null;
             if (load.IsCancellationRequested) { icon?.Dispose(); return; }
             _detailBitmap = icon;

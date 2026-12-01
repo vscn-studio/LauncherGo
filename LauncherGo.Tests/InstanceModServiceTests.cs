@@ -8,6 +8,68 @@ namespace LauncherGo.Tests;
 
 public sealed class InstanceModServiceTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RestoreConfigurationFileUsesTheInstalledTemplate(bool zipped)
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-mod-defaults-");
+        try
+        {
+            var profile = new InstanceProfile { DirectoryPath = root.FullName };
+            var mods = root.CreateSubdirectory("Mods");
+            var source = root.CreateSubdirectory(zipped ? "source/wrapped" : "Mods/kit");
+            await File.WriteAllTextAsync(Path.Combine(source.FullName, "modinfo.json"), """{"modid":"kit","name":"Server Kit"}""");
+            var template = Path.Combine(source.CreateSubdirectory("ModConfig/shared").FullName, "limits.jsonc");
+            await File.WriteAllTextAsync(template, "// 默认\r\n{}", System.Text.Encoding.Unicode);
+            if (zipped) ZipFile.CreateFromDirectory(source.Parent!.FullName, Path.Combine(mods.FullName, "kit.zip"));
+            var active = Path.Combine(root.CreateSubdirectory("ModConfig/shared").FullName, "limits.jsonc");
+            await File.WriteAllTextAsync(active, "edited");
+
+            var service = new InstanceModService(new StubServerConfigService());
+            var file = Assert.Single(await service.GetConfigurationFilesAsync(profile));
+            Assert.Equal("Server Kit", file.Owner?.Name);
+            Assert.Equal("limits.jsonc", file.Name);
+            await service.RestoreConfigurationFileAsync(profile, file);
+            Assert.Equal(await File.ReadAllBytesAsync(template), await File.ReadAllBytesAsync(active));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task GeneratedDefaultsRequireAnIdentifiableOwnerAndIgnoreConfigLibSchemas()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-generated-config-");
+        try
+        {
+            var profile = new InstanceProfile { DirectoryPath = root.FullName };
+            var mod = root.CreateSubdirectory("Mods/kit");
+            await File.WriteAllTextAsync(Path.Combine(mod.FullName, "modinfo.json"), """{"modid":"kit","name":"Server Kit"}""");
+            var schema = Path.Combine(mod.CreateSubdirectory("assets/kit/config").FullName, "kit.json");
+            await File.WriteAllTextAsync(schema, """{"settings":[]}""");
+            var dir = root.CreateSubdirectory("ModConfig");
+            var generated = Path.Combine(dir.FullName, "kit.json");
+            var unknown = Path.Combine(dir.FullName, "unrelated.ini");
+            await File.WriteAllTextAsync(generated, "{}");
+            await File.WriteAllTextAsync(unknown, "keep=true");
+
+            var service = new InstanceModService(new StubServerConfigService());
+            var files = await service.GetConfigurationFilesAsync(profile);
+            var owned = Assert.Single(files, f => f.FullPath == generated);
+            var unidentified = Assert.Single(files, f => f.FullPath == unknown);
+            Assert.Null(owned.TemplatePath);
+            Assert.Null(unidentified.Owner);
+            await Assert.ThrowsAsync<IOException>(() => service.RestoreConfigurationFileAsync(profile, unidentified));
+            await service.RestoreConfigurationFileAsync(profile, owned);
+            Assert.False(File.Exists(generated));
+            Assert.True(File.Exists(schema));
+            Assert.Equal("keep=true", await File.ReadAllTextAsync(unknown));
+            await service.DeleteConfigurationFileAsync(profile, unidentified);
+            Assert.False(File.Exists(unknown));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
     [Fact]
     public async Task GetModsAsync_DoesNotTreatInvalidFolderNameAsModId()
     {

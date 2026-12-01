@@ -7,6 +7,10 @@ namespace LauncherGo.Abstractions.Services;
 /// </summary>
 public interface IInstanceModService
 {
+    Task<IReadOnlyList<ModConfigurationFile>> GetConfigurationFilesAsync(InstanceProfile profile, CancellationToken token = default);
+    Task DeleteConfigurationFileAsync(InstanceProfile profile, ModConfigurationFile file, CancellationToken token = default);
+    Task RestoreConfigurationFileAsync(InstanceProfile profile, ModConfigurationFile file, CancellationToken token = default);
+
     Task<IReadOnlyList<ModEntry>> GetModsAsync(
         InstanceProfile profile,
         CancellationToken cancellationToken = default);

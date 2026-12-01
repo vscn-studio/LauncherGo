@@ -292,18 +292,30 @@ public partial class LauncherMainWindow
         UpdateProfileRowSelection();
     }
 
-    private void OnDeleteProfileRow(object? sender, RoutedEventArgs e)
+    private async void OnDeleteProfileRow(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: InstanceProfile profile })
-            return;
+        if (sender is Button { Tag: InstanceProfile profile }) await RemoveInstance(profile);
+    }
+
+    private async Task RemoveInstance(InstanceProfile profile)
+    {
         if (_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
         {
             Report("实例", $"运行中的实例“{profile.Name}”不能移除。");
             return;
         }
-        _profileService.DeleteProfiles([profile.Id], deleteData: false);
-        _selectedProfileIds.Remove(profile.Id);
-        RefreshProfiles();
+        if (!await ConfirmationWindow.Ask(this, L("移除实例", "Remove instance"),
+            L($"从实例列表移除「{profile.Name}」？磁盘中的文件会保留。", $"Remove {profile.Name} from the list? Its files will be kept."),
+            L("移除", "Remove"), destructive: true)) return;
+        await RunAction(L("移除实例", "Remove instance"), () =>
+        {
+            if (_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
+                throw new InvalidOperationException(L("请先停止实例。", "Stop the instance first."));
+            _profileService.DeleteProfiles([profile.Id], deleteData: false);
+            _selectedProfileIds.Remove(profile.Id);
+            RefreshProfiles();
+            return Task.CompletedTask;
+        });
     }
 
     private void RenderProfileRows(bool updateSizes = false)
@@ -470,7 +482,7 @@ public partial class LauncherMainWindow
     {
         var button = new Button
         {
-            Theme = (Avalonia.Styling.ControlTheme)Resources["RoundStatusIconButton"]!,
+            Theme = (Avalonia.Styling.ControlTheme)this.FindResource("RoundStatusIconButton")!,
             Width = 30,
             Height = 30,
             Tag = profile,
@@ -1444,6 +1456,7 @@ public partial class LauncherMainWindow
     private async void OnRestartServer(object? sender, RoutedEventArgs e)
     {
         if (_selectedProfile is not { } profile || _serverBusy) return;
+        if (!await ConfirmationWindow.Ask(this, L("重启服务器", "Restart server"), profile.Name, L("重启", "Restart"))) return;
         _serverBusy = true;
         UpdateStatus();
         try
@@ -1459,7 +1472,10 @@ public partial class LauncherMainWindow
         finally { _serverOperations.Remove(profile.Id); _serverBusy = false; UpdateStatus(); OnStatusTimer(this, EventArgs.Empty); }
     }
 
-    private async void OnRestartApp(object? sender, RoutedEventArgs e) =>
+    private async void OnRestartApp(object? sender, RoutedEventArgs e)
+    {
+        if (!await ConfirmationWindow.Ask(this, L("重启启动器", "Restart launcher"),
+                L("关闭并重新打开 LauncherGo？", "Close and reopen LauncherGo?"), L("重启", "Restart"))) return;
         await RunAction("重启启动器", () => {
             var executable = Environment.ProcessPath ?? throw new InvalidOperationException("找不到启动器。");
             var start = new ProcessStartInfo(executable) { WorkingDirectory = Environment.CurrentDirectory };
@@ -1470,13 +1486,17 @@ public partial class LauncherMainWindow
             RequestExit();
             return Task.CompletedTask;
         });
+    }
 
-    private async void OnClearCache(object? sender, RoutedEventArgs e) =>
+    private async void OnClearCache(object? sender, RoutedEventArgs e)
+    {
+        var root = _preferencesService.Load().ServerDirectory;
+        if (!await ConfirmationWindow.Ask(this, L("清理服务端下载缓存", "Clear server download cache"), root, L("清理", "Clear"), true)) return;
         await RunAction("清理服务端下载缓存", async () => {
-            var root = _preferencesService.Load().ServerDirectory;
             var count = await Task.Run(() => _packages.ClearDownloadCacheAsync(root));
             MaintenanceResult.Text = $"已清理 {count} 个缓存版本包";
             RefreshVersions();
         });
+    }
 
 }

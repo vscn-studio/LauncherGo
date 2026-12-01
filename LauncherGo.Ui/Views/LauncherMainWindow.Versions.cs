@@ -200,14 +200,14 @@ public partial class LauncherMainWindow
 
             var md5Text = CreateProfileText(string.IsNullOrWhiteSpace(row.Md5) ? "—" : row.Md5);
             md5Text.Tag = row.Md5;
-            md5Text.FontFamily = (FontFamily)Resources["ConsoleFont"]!;
+            md5Text.FontFamily = (FontFamily)this.FindResource("ConsoleFont")!;
             md5Text.FontSize = 11;
             var md5 = CopyCell(md5Text, L("复制 MD5", "Copy MD5"));
 
             Control packageAction;
             if (row.IsDownloaded)
             {
-                packageAction = DetailButton(LucideIconKind.Trash, L("删除服务端包", "Delete server package"),
+                packageAction = DeleteButton(L("删除服务端包", "Delete server package"), row.FileName,
                     () => DeleteServerPackageAsync(row.FileName));
             }
             else

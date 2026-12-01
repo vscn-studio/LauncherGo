@@ -4,14 +4,14 @@
         xmlns:editing="using:AvaloniaEdit.Editing"
         xmlns:search="using:AvaloniaEdit.Search"
         xmlns:controls="using:LauncherGo.Ui.Controls">
-    <Style Selector="edit|TextEditor.logEditor">
+    <Style Selector="edit|TextEditor.searchableEditor">
         <Setter Property="SearchResultsBrush" Value="{DynamicResource LogMatchBackground}" />
     </Style>
-    <Style Selector="edit|TextEditor.logEditor editing|TextArea">
+    <Style Selector="edit|TextEditor.searchableEditor editing|TextArea">
         <Setter Property="SelectionBrush" Value="{DynamicResource LogSelectionBackground}" />
         <Setter Property="SelectionForeground" Value="{DynamicResource LogSelectionForeground}" />
     </Style>
-    <Style Selector="edit|TextEditor.logEditor editing|TextArea.searchSelection">
+    <Style Selector="edit|TextEditor.searchableEditor editing|TextArea.searchSelection">
         <Setter Property="SelectionBrush" Value="{DynamicResource LogCurrentMatchBackground}" />
         <Setter Property="SelectionForeground" Value="{DynamicResource LogCurrentMatchForeground}" />
     </Style>

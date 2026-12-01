@@ -17,7 +17,7 @@ namespace LauncherGo.Ui.Views;
 public partial class LauncherMainWindow
 {
     private sealed record ConfigData(ServerCommonSettings Server, WorldSettings World,
-        WorldConfigurationOptions Options, IReadOnlyList<SaveFileEntry> Saves, IReadOnlyList<string> ModFiles) : IDisposable
+        WorldConfigurationOptions Options, IReadOnlyList<SaveFileEntry> Saves, List<ModConfigurationFile> ModFiles) : IDisposable
     {
         public WorldRuleCategory[] Categories { get; } = Options.GetRuleCategories().ToArray();
         public Dictionary<ModIconSource, Bitmap> Icons { get; } = [];
@@ -42,6 +42,8 @@ public partial class LauncherMainWindow
         public List<Control> CreationFields { get; } = [];
         public Action UpdateWorldLock { get; set; } = null!;
         public Action<string> Filter { get; set; } = null!;
+        public DetailGrid? FileTable { get; set; }
+        public Action RefreshFileNavigation { get; set; } = null!;
 
         public void CollectValues()
         {
@@ -95,17 +97,13 @@ public partial class LauncherMainWindow
         var world = await _configService.LoadWorldSettingsAsync(profile, token);
         var options = await _configService.LoadWorldOptionsAsync(profile, token);
         var saves = await _saves.GetSavesAsync(profile, token);
+        var files = await _mods.GetConfigurationFilesAsync(profile, token);
         return await Task.Run(() =>
         {
-            var root = Path.Combine(profile.DirectoryPath, "ModConfig");
-            var walk = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-            var files = !Directory.Exists(root) ? [] : Directory.EnumerateFiles(root, "*", walk).Where(path =>
-                Path.GetExtension(path).ToLowerInvariant() is ".json" or ".jsonc" or ".xml" or ".yaml" or ".yml" or ".toml" or ".cfg" or ".ini" or ".txt")
-                .Order(StringComparer.OrdinalIgnoreCase).ToArray();
-            var data = new ConfigData(server, world, options, saves, files);
+            var data = new ConfigData(server, world, options, saves, files.ToList());
             try
             {
-                foreach (var source in data.Categories.Select(c => c.Icon).OfType<ModIconSource>().Distinct())
+                foreach (var source in data.Categories.Select(c => c.Icon).Concat(files.Select(f => f.Icon)).OfType<ModIconSource>().Distinct())
                 {
                     token.ThrowIfCancellationRequested();
                     if (ReadModIcon(source.PackagePath, 64, source.AssetPath) is { } bitmap)
@@ -129,6 +127,30 @@ public partial class LauncherMainWindow
         _configForm = form;
     }
 
+    private Grid SettingTable(double labelWidth = 190)
+    {
+        var grid = CreateDetailTable((L("配置项", "Setting"), labelWidth), (L("值", "Value"), 350));
+        grid.ColumnDefinitions[1].Width = GridLength.Star;
+        grid.ColumnDefinitions[1].MinWidth = 150;
+        return grid;
+    }
+
+    private static Button CategoryButton(string label, LucideIconKind icon, params Bitmap?[] bitmaps)
+    {
+        var caption = new DockPanel();
+        var artwork = new StackPanel { Orientation = Orientation.Horizontal, Spacing = -6,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        foreach (var bitmap in bitmaps.OfType<Bitmap>().Distinct().Take(3))
+            artwork.Children.Add(new Border { Width = 17, Height = 17, CornerRadius = new CornerRadius(4),
+                Background = new ImageBrush(bitmap) { Stretch = Stretch.Uniform } });
+        if (artwork.Children.Count == 0) artwork.Children.Add(new LucideIcon { Kind = icon, Size = 17 });
+        caption.Children.Add(artwork);
+        caption.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        var button = new Button { Content = caption, Classes = { "nav", "settingsNav" } };
+        AutomationProperties.SetName(button, label);
+        return button;
+    }
+
     private void BuildConfigForm(InstancePage page, ConfigData data, IReadOnlyDictionary<string, string?>? editedRules = null)
     {
         var form = new ConfigForm(data);
@@ -140,20 +162,9 @@ public partial class LauncherMainWindow
         SetConfigForm(form);
         void Section(string key, string label, LucideIconKind icon, ModIconSource? source = null, params string[] aliases)
         {
-            table = CreateDetailTable((L("配置项", "Setting"), 190), (L("值", "Value"), 350));
-            table.ColumnDefinitions[1].Width = GridLength.Star;
-            table.ColumnDefinitions[1].MinWidth = 150;
+            table = SettingTable();
             groups.Children.Add(table);
-            var caption = new DockPanel();
-            Control glyph = source != null && data.Icons.TryGetValue(source, out var bitmap)
-                ? new Border { Width = 17, Height = 17, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(4),
-                    Background = new ImageBrush(bitmap) { Stretch = Stretch.Uniform } }
-                : new LucideIcon { Kind = icon, Size = 17 };
-            glyph.Margin = new Thickness(0, 0, 10, 0);
-            caption.Children.Add(glyph);
-            caption.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
-            var button = new Button { Content = caption, Classes = { "nav", "settingsNav" } };
-            AutomationProperties.SetName(button, label);
+            var button = CategoryButton(label, icon, source == null ? null : data.Icons.GetValueOrDefault(source));
             button.Click += (_, _) =>
             {
                 page.ConfigCategory = key;
@@ -359,18 +370,33 @@ public partial class LauncherMainWindow
         }
         SetPreset(false);
         playStyle.SelectionChanged += (_, _) => SetPreset(true);
-        if (data.ModFiles.Count > 0)
+        var fileHost = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        groups.Children.Add(fileHost);
+        var fileNavigation = new StackPanel();
+        ConfigCategoryItems.Children.Add(fileNavigation);
+        var fileButtons = new List<(string Key, string Label, Button Nav)>();
+        static string FileGroup(ModConfigurationFile file) => "modfiles/" + file.Owner?.ModId;
+        form.RefreshFileNavigation = () =>
         {
-            Section("modfiles", L("模组配置文件", "Mod configuration files"), LucideIconKind.Files);
-            foreach (var file in data.ModFiles)
+            fileNavigation.Children.Clear();
+            fileButtons.Clear();
+            void Add(string key, string label, params Bitmap?[] icons)
             {
-                var name = Path.GetRelativePath(Path.Combine(page.Profile.DirectoryPath, "ModConfig"), file);
-                var edit = DetailButton(LucideIconKind.Pencil, L("编辑配置文件", "Edit configuration file"),
-                    () => new ModConfigEditorWindow(file, _localization.CurrentCulture.TwoLetterISOLanguageName == "zh").ShowDialog(this));
-                var cells = AddDetailRow(table, name, edit);
-                sections[^1].Fields.Add((name, cells));
+                var button = CategoryButton(label, LucideIconKind.Puzzle, icons);
+                if (key != "modfiles") button.Padding = new Thickness(22, 0, 6, 0);
+                button.Click += (_, _) => { page.ConfigCategory = key; page.ConfigCategoryChosenForSearch = true; form.Filter(ConfigSearch.Text?.Trim() ?? ""); };
+                fileNavigation.Children.Add(button);
+                fileButtons.Add((key, label, button));
             }
-        }
+            var owners = data.ModFiles.GroupBy(FileGroup).ToArray();
+            Bitmap? Icon(ModConfigurationFile file) => file.Icon is { } source ? data.Icons.GetValueOrDefault(source) : null;
+            Add("modfiles", L("模组配置文件", "Mod configuration files"), owners.Select(g => Icon(g.First())).ToArray());
+            foreach (var owner in owners)
+                Add(owner.Key, owner.First().Owner?.Name ?? L("未识别模组", "Unidentified mod"), Icon(owner.First()));
+            if (page.ConfigCategory?.StartsWith("modfiles/") == true && !fileButtons.Any(b => b.Key == page.ConfigCategory))
+                page.ConfigCategory = "modfiles";
+        };
+        form.RefreshFileNavigation();
         form.UpdateWorldLock = () =>
         {
             var path = (save.SelectedItem as ConfigChoice)?.Value;
@@ -391,7 +417,7 @@ public partial class LauncherMainWindow
         if (data.Options.ReadErrors.Count > 0)
             groups.Children.Add(new Expander { Header = L("未能读取的模组配置", "Configuration sources that could not be read"),
                 Content = new SelectableTextBlock { Text = string.Join(Environment.NewLine, data.Options.ReadErrors), TextWrapping = TextWrapping.Wrap } });
-        if (!sections.Any(section => section.Key == page.ConfigCategory))
+        if (!sections.Any(section => section.Key == page.ConfigCategory) && !fileButtons.Any(b => b.Key == page.ConfigCategory))
             page.ConfigCategory = sections[0].Key;
         form.Filter = query =>
         {
@@ -399,16 +425,32 @@ public partial class LauncherMainWindow
             var categoryQuery = query.Length > 2 && query.EndsWith("模组", StringComparison.Ordinal) ? query[..^2].TrimEnd() : query;
             foreach (var section in sections) section.Filter(query, categoryQuery, page.ShowConfigValues);
             var visible = sections.Where(s => s.Navigation.IsVisible).ToArray();
+            bool matchAllFiles = fileButtons[0].Label.Contains(query, StringComparison.OrdinalIgnoreCase);
+            var matches = data.ModFiles.Where(f => matchAllFiles || new[] { f.RelativePath, f.Owner?.Name, f.Owner?.ModId }
+                .Any(term => term?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)).ToArray();
+            bool filesMatch = matchAllFiles || matches.Length > 0;
+            bool showFiles = filesMatch && (page.ConfigCategory?.StartsWith("modfiles", StringComparison.Ordinal) == true || visible.Length == 0);
             var selected = useExactMatch ? visible.FirstOrDefault(s => s.Names.Contains(categoryQuery, StringComparer.OrdinalIgnoreCase)) : null;
-            selected ??= visible.FirstOrDefault(s => s.Key == page.ConfigCategory) ?? visible.FirstOrDefault();
+            if (selected != null) showFiles = false;
+            if (!showFiles) selected ??= visible.FirstOrDefault(s => s.Key == page.ConfigCategory) ?? visible.FirstOrDefault();
+            var fileKey = matches.Any(f => FileGroup(f) == page.ConfigCategory) ? page.ConfigCategory : "modfiles";
+            foreach (var (key, _, nav) in fileButtons)
+            {
+                nav.IsVisible = filesMatch && (key == "modfiles" || (showFiles || query.Length > 0) && matches.Any(f => FileGroup(f) == key));
+                nav.Classes.Set("active", showFiles && key == fileKey);
+            }
+            fileHost.IsVisible = showFiles;
+            form.FileTable = showFiles ? ConfigFileTable(page, matches.Where(f => fileKey == "modfiles" || FileGroup(f) == fileKey), page.TableLayout,
+                () => RefreshConfigFiles(page, form)) : null;
+            fileHost.Content = form.FileTable;
             foreach (var section in sections)
             {
                 section.Table.IsVisible = section == selected;
                 section.Navigation.Classes.Set("active", section == selected);
             }
-            ConfigSectionTitle.Text = selected?.Title;
-            ConfigSectionTitle.IsVisible = selected != null;
-            noMatches.IsVisible = selected == null;
+            ConfigSectionTitle.Text = showFiles ? fileButtons.First(b => b.Key == fileKey).Label : selected?.Title;
+            ConfigSectionTitle.IsVisible = selected != null || showFiles;
+            noMatches.IsVisible = selected == null && !showFiles;
             form.UpdateWorldLock();
             ConfigScroll.ScrollToHome();
         };

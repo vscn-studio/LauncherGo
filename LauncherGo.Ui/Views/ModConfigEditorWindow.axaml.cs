@@ -2,28 +2,38 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
+using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Media;
+using Avalonia.Input;
 using Avalonia.Interactivity;
-using AvaloniaEdit.Highlighting;
+using AvaloniaEdit;
 using LauncherGo.Abstractions.Services.I18n;
-using LauncherGo.Ui;
+using LauncherGo.Ui.Controls;
 
 namespace LauncherGo.Ui.Views;
 
 public partial class ModConfigEditorWindow : Window
 {
-    private string _filePath = string.Empty;
+    private readonly string _filePath = string.Empty;
     private Encoding _encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-    private bool _isChinese;
-    private bool _isLoading;
-    private bool _isDirty;
+    private readonly bool _isChinese;
+    private bool _saving;
+    private bool _confirmingClose;
+    private bool _discardConfirmed;
     private readonly Func<string, Task>? _saveContent;
     public bool WasSaved { get; private set; }
 
     public ModConfigEditorWindow()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        Editor.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextEditor.IsModifiedProperty) UpdateDocumentState();
+        };
+        ActualThemeVariantChanged += (_, _) => Editor.TextArea.TextView.Redraw();
+        Opened += (_, _) => Editor.TextArea.Focus();
     }
 
     public ModConfigEditorWindow(string filePath, bool isChinese, Func<string, Task>? saveContent = null)
@@ -33,96 +43,103 @@ public partial class ModConfigEditorWindow : Window
         _isChinese = isChinese;
         _saveContent = saveContent;
 
-        FileNameTextBlock.Text = Path.GetFileName(_filePath);
-        ReloadButton.Content = T("重新加载", "Reload");
-        ValidateButton.Content = T("检查", "Validate");
-        SaveButton.Content = T("保存", "Save");
-        CloseButton.Content = T("关闭", "Close");
-        Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinitionByExtension(Path.GetExtension(_filePath));
-        Editor.TextArea.SelectionForeground = Brushes.White;
+        FilePathText.Text = _filePath;
+        Resources["ShellClose"] = T("关闭", "Close");
+        Resources["ShellMoveLogSearch"] = T("移动搜索栏", "Move search bar");
+        AutomationProperties.SetName(FindButton, T("查找", "Find"));
+        AutomationProperties.SetName(SaveButton, T("保存", "Save"));
+        ConfigSyntaxColorizer.Install(Editor, Path.GetExtension(_filePath));
         LoadFile();
+    }
+
+    private void OnFindClick(object? sender, RoutedEventArgs e) => OpenSearch();
+
+    private void OpenSearch() => ApplicationCommands.Find.Execute(null, Editor.TextArea);
+
+    private async void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.Control) return;
+        if (e.Key == Key.F)
+        {
+            e.Handled = true;
+            OpenSearch();
+        }
+        else if (e.Key == Key.S)
+        {
+            e.Handled = true;
+            await SaveAsync();
+        }
     }
 
     private void OnEditorTextChanged(object? sender, EventArgs e)
     {
-        if (_isLoading)
-        {
-            return;
-        }
-
-        _isDirty = true;
-        UpdateWindowTitle();
+        if (StatusTextBlock != null) StatusTextBlock.IsVisible = false;
     }
 
-    private void OnReloadClick(object? sender, RoutedEventArgs e)
+    private async void OnSaveClick(object? sender, RoutedEventArgs e) => await SaveAsync();
+
+    private async Task SaveAsync()
     {
-        LoadFile();
-    }
-
-    private void OnValidateClick(object? sender, RoutedEventArgs e)
-    {
-        ValidateEditorContent();
-    }
-
-    private async void OnSaveClick(object? sender, RoutedEventArgs e)
-    {
-        if (string.IsNullOrWhiteSpace(_filePath))
-        {
-            return;
-        }
-
-        var content = Editor.Text ?? string.Empty;
-        if (!ValidateEditorContent())
-        {
-            return;
-        }
-
+        if (_saving || Editor.IsReadOnly || !Editor.IsModified || string.IsNullOrEmpty(_filePath)) return;
+        var content = Editor.Text;
+        if (!ValidateEditorContent(content)) return;
         try
         {
-            IsEnabled = false;
+            _saving = true;
+            Editor.IsReadOnly = true;
+            SaveButton.IsEnabled = false;
             if (_saveContent == null) WriteFileAtomically(_filePath, content, _encoding);
             else await _saveContent(content);
             WasSaved = true;
-            _isDirty = false;
-            SetStatus(T("配置已保存。", "Configuration saved."));
-            UpdateWindowTitle();
+            Editor.IsModified = false;
+            StatusTextBlock.IsVisible = false;
         }
         catch (Exception ex)
         {
-            SetStatus(T($"保存失败：{ex.Message}", $"Save failed: {ex.Message}"), isError: true);
+            ShowError(T($"保存失败：{ex.Message}", $"Save failed: {ex.Message}"));
         }
-        finally { IsEnabled = true; }
+        finally
+        {
+            _saving = false;
+            Editor.IsReadOnly = false;
+            UpdateDocumentState();
+        }
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e)
+    protected override async void OnClosing(WindowClosingEventArgs e)
     {
-        Close();
+        base.OnClosing(e);
+        if (e.Cancel || _discardConfirmed || (!_saving && !Editor.IsModified)) return;
+        e.Cancel = true;
+        if (_saving || _confirmingClose) return;
+        _confirmingClose = true;
+        try
+        {
+            _discardConfirmed = await ConfirmationWindow.Ask(this, T("放弃未保存的更改？", "Discard unsaved changes?"),
+                Path.GetFileName(_filePath), T("放弃更改", "Discard changes"));
+            if (_discardConfirmed) Close();
+        }
+        finally { _confirmingClose = false; }
     }
 
     private void LoadFile()
     {
         try
         {
-            _isLoading = true;
             _encoding = DetectTextEncoding(_filePath);
             Editor.Text = File.ReadAllText(_filePath, _encoding);
-            _isDirty = false;
-            SetStatus(T("已加载。", "Loaded."));
-            UpdateWindowTitle();
+            Editor.IsModified = false;
         }
         catch (Exception ex)
         {
-            SetStatus(T($"读取失败：{ex.Message}", $"Load failed: {ex.Message}"), isError: true);
+            Editor.IsReadOnly = true;
+            ShowError(T($"读取失败：{ex.Message}", $"Load failed: {ex.Message}"));
         }
-        finally
-        {
-            _isLoading = false;
-        }
+        UpdateDocumentState();
     }
 
-    private bool ValidateEditorContent()
+    private bool ValidateEditorContent(string content)
     {
-        var content = Editor.Text ?? string.Empty;
         var extension = Path.GetExtension(_filePath).ToLowerInvariant();
 
         try
@@ -130,35 +147,20 @@ public partial class ModConfigEditorWindow : Window
             switch (extension)
             {
                 case ".json":
-                    using (JsonDocument.Parse(content, new JsonDocumentOptions
-                    {
-                        AllowTrailingCommas = false,
-                        CommentHandling = JsonCommentHandling.Disallow
-                    }))
-                    {
-                    }
-
-                    SetStatus(T("JSON 格式正确。", "JSON syntax is valid."));
-                    return true;
                 case ".jsonc":
-                    using (JsonDocument.Parse(content, new JsonDocumentOptions
+                {
+                    using var document = JsonDocument.Parse(content, new JsonDocumentOptions
                     {
-                        AllowTrailingCommas = true,
-                        CommentHandling = JsonCommentHandling.Skip
-                    }))
-                    {
-                    }
-
-                    SetStatus(T("JSON 格式正确。", "JSON syntax is valid."));
-                    return true;
+                        AllowTrailingCommas = extension == ".jsonc",
+                        CommentHandling = extension == ".jsonc" ? JsonCommentHandling.Skip : JsonCommentHandling.Disallow
+                    });
+                    break;
+                }
                 case ".xml":
                     XDocument.Parse(content, LoadOptions.PreserveWhitespace);
-                    SetStatus(T("XML 格式正确。", "XML syntax is valid."));
-                    return true;
-                default:
-                    SetStatus(T("此文件类型不提供语法检查。", "Syntax validation is unavailable for this file type."));
-                    return true;
+                    break;
             }
+            return true;
         }
         catch (JsonException ex)
         {
@@ -176,9 +178,7 @@ public partial class ModConfigEditorWindow : Window
 
     private void ReportSyntaxError(string format, int line, int column)
     {
-        SetStatus(
-            T($"{format} 语法错误：第 {line} 行，第 {column} 列。", $"{format} syntax error at line {line}, column {column}."),
-            isError: true);
+        ShowError(T($"{format} 语法错误：第 {line} 行，第 {column} 列。", $"{format} syntax error at line {line}, column {column}."));
         FocusErrorLocation(line, column);
     }
 
@@ -239,16 +239,17 @@ public partial class ModConfigEditorWindow : Window
         return offset - lineStart + 1;
     }
 
-    private void SetStatus(string message, bool isError = false)
+    private void ShowError(string message)
     {
         StatusTextBlock.Text = message;
-        StatusTextBlock.Classes.Set("Error", isError);
+        StatusTextBlock.IsVisible = true;
     }
 
-    private void UpdateWindowTitle()
+    private void UpdateDocumentState()
     {
         var name = string.IsNullOrWhiteSpace(_filePath) ? T("模组配置", "Mod Configuration") : Path.GetFileName(_filePath);
-        Title = (_isDirty ? "* " : "") + name;
+        Title = (Editor.IsModified ? "* " : "") + name;
+        SaveButton.IsEnabled = Editor.IsModified && !Editor.IsReadOnly && !_saving;
     }
 
     private string T(string zh, string en)
