@@ -1,5 +1,6 @@
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Services.Logging;
+using LauncherGo.Services.Players;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LauncherGo.Services.Extensions;
@@ -13,6 +14,11 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IInstanceServerConfigService, InstanceServerConfigService>();
         services.AddSingleton<ILogTailService, LogTailService>();
         services.AddTransient<ILogBrowserSession, LogBrowserSession>();
+        services.AddSingleton<IAutomationSettingsService, AutomationSettingsService>();
+        services.AddSingleton<IAutomationHistory, AutomationHistory>();
+        services.AddSingleton<IAutomationLifecycleService, AutomationLifecycleService>();
+        services.AddSingleton<IAutomationService, AutomationService>();
+        services.AddSingleton<IPlayerReviewService, PlayerReviewService>();
         services.AddSingleton<IServerPackageService, ServerPackageService>();
         services.AddSingleton<IInstanceSaveService, InstanceSaveService>();
         services.AddSingleton<IInstanceModService, InstanceModService>();
@@ -20,7 +26,8 @@ public static class ServiceCollectionExtension
         services.AddSingleton<ILauncherUpdateService, LauncherUpdateService>();
         services.AddSingleton<IServerProcessService>(provider => new ServerProcessService(
             provider.GetRequiredService<IInstanceProfileService>(),
-            preferencesService: provider.GetRequiredService<ILauncherPreferencesService>()));
+            preferencesService: provider.GetRequiredService<ILauncherPreferencesService>(),
+            automationLifecycleService: provider.GetRequiredService<IAutomationLifecycleService>()));
         return services;
     }
 }

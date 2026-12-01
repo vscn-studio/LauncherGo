@@ -14,13 +14,15 @@ public sealed class AutomationLifecycleService : IAutomationLifecycleService
     private static readonly TimeSpan ScriptTimeout = TimeSpan.FromMinutes(10);
     private readonly IAutomationSettingsService _settingsService;
     private readonly ILogger<AutomationLifecycleService> _logger;
+    private readonly IAutomationHistory? _history;
 
     public AutomationLifecycleService(
         IAutomationSettingsService settingsService,
-        ILogger<AutomationLifecycleService>? logger = null)
+        ILogger<AutomationLifecycleService>? logger = null, IAutomationHistory? history = null)
     {
         _settingsService = settingsService;
         _logger = logger ?? NullLogger<AutomationLifecycleService>.Instance;
+        _history = history;
     }
 
     public async Task ExecuteAsync(
@@ -35,7 +37,7 @@ public sealed class AutomationLifecycleService : IAutomationLifecycleService
         cancellationToken.ThrowIfCancellationRequested();
         if (trigger == AutomationScriptTrigger.BeforeStart && settings.ClearCacheBeforeStart)
         {
-            ClearProfileCache(profile);
+            await TrackAsync(profile, "清理启动缓存", () => { ClearProfileCache(profile); return Task.CompletedTask; });
         }
 
         if (!settings.AutomationScriptsEnabled)
@@ -45,7 +47,19 @@ public sealed class AutomationLifecycleService : IAutomationLifecycleService
                      .Where(item => item is not null && item.Enabled && item.Trigger == trigger))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await RunScriptAsync(profile, script, cancellationToken).ConfigureAwait(false);
+            await TrackAsync(profile, $"{script.Trigger} · {script.ScriptPath}",
+                () => RunScriptAsync(profile, script, cancellationToken)).ConfigureAwait(false);
+        }
+    }
+
+    private async Task TrackAsync(InstanceProfile profile, string title, Func<Task> run)
+    {
+        _history?.Record(profile, title);
+        try { await run().ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _history?.Record(profile, $"{title} · {ex.Message}", LogSeverity.Error);
+            throw;
         }
     }
 
@@ -87,6 +101,7 @@ public sealed class AutomationLifecycleService : IAutomationLifecycleService
         catch
         {
             _logger.LogWarning("自动化脚本路径无效：{ScriptPath}", path);
+            _history?.Record(profile, $"脚本路径无效 · {path}", LogSeverity.Warning);
             return;
         }
 
@@ -95,12 +110,14 @@ public sealed class AutomationLifecycleService : IAutomationLifecycleService
              !path.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)))
         {
             _logger.LogWarning("自动化脚本不存在或不是 .bat/.cmd 文件：{ScriptPath}", path);
+            _history?.Record(profile, $"未找到可执行的批处理文件 · {path}", LogSeverity.Warning);
             return;
         }
 
         if (!OperatingSystem.IsWindows())
         {
             _logger.LogWarning("当前平台不支持 Windows 自动化脚本：{ScriptPath}", path);
+            _history?.Record(profile, $"平台不支持此脚本 · {path}", LogSeverity.Warning);
             return;
         }
 
@@ -156,6 +173,7 @@ public sealed class AutomationLifecycleService : IAutomationLifecycleService
             _logger.LogWarning("自动化脚本错误输出：{Output}", stderr.Trim());
         if (process.ExitCode != 0)
         {
+            _history?.Record(profile, $"脚本退出码 {process.ExitCode} · {stderr}", LogSeverity.Error);
             _logger.LogWarning("自动化脚本退出码为 {ExitCode}：{ScriptPath}", process.ExitCode, path);
         }
     }

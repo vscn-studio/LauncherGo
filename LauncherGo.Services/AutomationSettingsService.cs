@@ -91,7 +91,7 @@ public class AutomationSettingsService : IAutomationSettingsService
         WorkspacePathHelper.EnsureWorkspace();
         var normalized = Normalize(settings);
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
-        await File.WriteAllTextAsync(LegacySettingsPath, json, cancellationToken);
+        await WriteAtomicAsync(LegacySettingsPath, json, cancellationToken);
     }
 
     public async Task SaveAsync(InstanceProfile profile, AutomationSettings settings, CancellationToken cancellationToken = default)
@@ -101,7 +101,18 @@ public class AutomationSettingsService : IAutomationSettingsService
         settings.TargetProfileId = profile.Id;
         var normalized = Normalize(settings);
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
-        await File.WriteAllTextAsync(GetSettingsPath(profile), json, cancellationToken);
+        await WriteAtomicAsync(GetSettingsPath(profile), json, cancellationToken);
+    }
+
+    private static async Task WriteAtomicAsync(string path, string json, CancellationToken token)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temp, json, token);
+            File.Move(temp, path, true);
+        }
+        finally { File.Delete(temp); }
     }
 
     public string GetSettingsPath(InstanceProfile profile)
@@ -207,16 +218,6 @@ public class AutomationSettingsService : IAutomationSettingsService
                 Enabled = window.Enabled
             })
             .ToList();
-        if (normalizedWindows.Count == 0)
-        {
-            normalizedWindows.Add(new DailyTimeWindow
-            {
-                StartTime = "08:00",
-                EndTime = "23:00",
-                Enabled = true
-            });
-        }
-
         var normalizedActionWindows = NormalizeActionWindows(settings.ActionWindows);
         if (normalizedActionWindows.Count == 0)
         {

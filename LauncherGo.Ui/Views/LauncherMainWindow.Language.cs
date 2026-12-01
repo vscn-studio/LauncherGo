@@ -41,6 +41,8 @@ public partial class LauncherMainWindow
         Resources["ShellInstances"] = _localization.Resolve("实例", "Instances");
         Resources["ShellVersions"] = _localization.Resolve("版本", "Versions");
         Resources["ShellLogs"] = _localization.Resolve("日志", "Logs");
+        Resources["ShellSchedules"] = L("计划任务", "Scheduled tasks");
+        Resources["ShellPlayers"] = L("玩家", "Players");
         Resources["ShellManageInstances"] = _localization.Resolve("管理实例", "Manage instances");
         Resources["ShellInstanceName"] = _localization.Resolve("名称", "Name");
         Resources["ShellInstanceId"] = _localization.Resolve("实例 ID", "Instance ID");
@@ -145,6 +147,7 @@ public partial class LauncherMainWindow
         _preferencesService.Save(preferences);
         ApplyLanguage();
         LogsPage.ApplyLanguage();
+        UpdateAdministrationLanguage();
         RenderProfileRows();
         if (_instancePage is { } page)
         {

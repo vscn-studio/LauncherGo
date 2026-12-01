@@ -88,10 +88,11 @@ public partial class LauncherMainWindow
         Sidebar.Width = _sidebarCollapsed ? 60 : 258;
         ((Grid)GlobalServerPanel.Parent!).ColumnDefinitions[0].Width = new GridLength(_sidebarCollapsed ? 60 : 258);
         GlobalServerStatus.IsVisible = !_sidebarCollapsed;
-        InstancesLabel.IsVisible = VersionsLabel.IsVisible = LogsLabel.IsVisible = !_sidebarCollapsed;
+        InstancesLabel.IsVisible = VersionsLabel.IsVisible = LogsLabel.IsVisible =
+            SchedulesLabel.IsVisible = PlayersLabel.IsVisible = !_sidebarCollapsed;
         SidebarToggleIcon.Kind = _sidebarCollapsed ? Lucide.Avalonia.LucideIconKind.PanelLeftOpen : Lucide.Avalonia.LucideIconKind.PanelLeftClose;
         AutomationProperties.SetName(ToggleSidebar, (string?)Resources[_sidebarCollapsed ? "ShellExpandSidebar" : "ShellCollapseSidebar"]);
-        foreach (var button in new[] { InstancesNav, VersionsNav, LogsNav })
+        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav })
         {
             button.Classes.Set("sidebarCollapsed", _sidebarCollapsed);
             ButtonToolTips.Refresh(button);
@@ -106,7 +107,8 @@ public partial class LauncherMainWindow
         InstanceContentPage.IsVisible = false;
         VersionsPage.IsVisible = sender == VersionsNav;
         LogsPage.IsVisible = sender == LogsNav;
-        foreach (var button in new[] { InstancesNav, VersionsNav, LogsNav })
+        OpenAdministrationPage(sender);
+        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav })
             button.Classes.Set("active", sender == button);
         if (VersionsPage.IsVisible)
         {

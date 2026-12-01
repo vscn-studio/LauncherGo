@@ -418,6 +418,12 @@
                                 <Button x:Name="LogsNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellLogs}" Click="OnNavigate">
                                     <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="ScrollText" Size="18" Foreground="#171717" /><TextBlock x:Name="LogsLabel" Text="{DynamicResource ShellLogs}" Foreground="#171717" /></StackPanel>
                                 </Button>
+                                <Button x:Name="SchedulesNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellSchedules}" Click="OnNavigate">
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="CalendarClock" Size="18" Foreground="#171717" /><TextBlock x:Name="SchedulesLabel" Text="{DynamicResource ShellSchedules}" Foreground="#171717" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PlayersNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellPlayers}" Click="OnNavigate">
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Users" Size="18" Foreground="#171717" /><TextBlock x:Name="PlayersLabel" Text="{DynamicResource ShellPlayers}" Foreground="#171717" /></StackPanel>
+                                </Button>
                             </StackPanel>
                         </Border>
                         <Grid x:Name="SidebarToggleSurface" Width="36" Height="36" VerticalAlignment="Top" Grid.ColumnSpan="2" HorizontalAlignment="Right" Margin="0,40,0,0" IsVisible="False">
@@ -604,6 +610,17 @@
                             </ScrollViewer>
                         </Grid>
                         <views:LogBrowserView x:Name="LogsPage" IsVisible="False" />
+                        <Grid x:Name="AdministrationPage" IsVisible="False" RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                            <TextBlock x:Name="AdministrationTitle" Classes="heading" />
+                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <controls:SearchTextBox x:Name="AdministrationSearch" Width="200" HorizontalAlignment="Left" TextChanged="OnAdministrationSearch" />
+                                <Button x:Name="AdministrationColumns" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="16" /></Button>
+                                <Button x:Name="AdministrationRefresh" Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" Click="OnRefreshAdministration" AutomationProperties.Name="{DynamicResource ShellRefresh}"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
+                            </Grid>
+                            <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <ContentControl x:Name="AdministrationTable" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" />
+                            </ScrollViewer>
+                        </Grid>
                     </Grid>
                 </Grid>
                 <Grid x:Name="UtilityPage" IsVisible="False" Margin="24,18" RowDefinitions="Auto,*" RowSpacing="18">
@@ -832,6 +849,15 @@
                         <ComboBox x:Name="QuickCommandList" Width="130" PlaceholderText="{DynamicResource ShellQuickCommands}" SelectionChanged="OnQuickCommand" />
                         <TextBox Grid.Column="1" x:Name="CommandInput" PlaceholderText="{DynamicResource ShellServerCommand}" KeyDown="OnCommandKeyDown" />
                     </Grid>
+                </Grid>
+            </controls:RightDrawer>
+            <controls:RightDrawer x:Name="AdministrationDrawer" Grid.Column="1" DrawerWidth="720" IsVisible="False">
+                <Grid RowDefinitions="Auto,*" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock x:Name="AdministrationDrawerTitle" Classes="heading" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseAdministrationDrawer"><LucideIcon Kind="X" Size="16" /></Button>
+                    </Grid>
+                    <ContentControl x:Name="AdministrationDrawerContent" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                 </Grid>
             </controls:RightDrawer>
             <controls:RightDrawer x:Name="ModDetailOverlay" Grid.Column="1" DrawerWidth="650" IsVisible="False">

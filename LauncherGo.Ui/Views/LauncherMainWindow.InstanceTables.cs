@@ -204,6 +204,7 @@ public partial class LauncherMainWindow
         Attach(InstanceFilesColumnsButton, InstanceFilesTableHost);
         Attach(ModConfigColumnsButton, ModConfigTableHost);
         Attach(ModReleaseColumnsButton, ReleaseTableHost);
+        Attach(AdministrationColumns, AdministrationTable);
         TableColumnMenu.Attach(ConfigColumnsButton, _localization,
             () => [new(1, L("值", "Value"), _instancePage?.ShowConfigValues == true)],
             (_, show) =>
@@ -425,6 +426,7 @@ public partial class LauncherMainWindow
     private void OnCloseTerminal(object? sender, RoutedEventArgs e) => TerminalOverlay.IsVisible = false;
     private void CloseInstanceDrawers()
     {
+        CloseAdministrationDrawer();
         TerminalOverlay.IsVisible = false;
         CloseModDetails();
         UpdateOverlay.IsVisible = false;

@@ -39,7 +39,11 @@ public partial class LauncherMainWindow : Window
             ServiceLocator.GetRequiredService<IInstanceSaveService>(),
             ServiceLocator.GetRequiredService<ILauncherUpdateService>(),
             ServiceLocator.GetRequiredService<IInstanceModService>(),
-            ServiceLocator.GetRequiredService<IModUpdateService>())
+            ServiceLocator.GetRequiredService<IModUpdateService>(),
+            ServiceLocator.GetRequiredService<IAutomationSettingsService>(),
+            ServiceLocator.GetRequiredService<IAutomationService>(),
+            ServiceLocator.GetRequiredService<IAutomationHistory>(),
+            ServiceLocator.GetRequiredService<IPlayerReviewService>())
     {
     }
 
@@ -50,7 +54,9 @@ public partial class LauncherMainWindow : Window
         IServerProcessService serverProcessService,
         ILogTailService logTailService, IServerPackageService packages,
         IInstanceSaveService saves, ILauncherUpdateService updates,
-        IInstanceModService mods, IModUpdateService modUpdates)
+        IInstanceModService mods, IModUpdateService modUpdates,
+        IAutomationSettingsService automationSettings, IAutomationService automation,
+        IAutomationHistory automationHistory, IPlayerReviewService playerReview)
     {
         _preferencesService = preferencesService;
         _profileService = profileService;
@@ -62,6 +68,10 @@ public partial class LauncherMainWindow : Window
         _updates = updates;
         _mods = mods;
         _modUpdates = modUpdates;
+        _automationSettings = automationSettings;
+        _automation = automation;
+        _automationHistory = automationHistory;
+        _playerReview = playerReview;
 
         InitializeComponent();
         InitializeColumnMenus();
@@ -159,6 +169,8 @@ public partial class LauncherMainWindow : Window
     private void OnWindowClosed(object? sender, EventArgs e)
     {
         LogsPage.Close();
+        StopAdministrationPage();
+        CloseAdministrationDrawer();
         LeaveInstancePage();
         _serverProcessService.StatusChanged -= OnServerStatusChanged;
         _statusTimer?.Stop();
@@ -176,6 +188,7 @@ public partial class LauncherMainWindow : Window
         _profiles.Clear();
         foreach (var profile in profiles)
             _profiles.Add(profile);
+        _ = ReloadScheduledProfilesAsync();
         _selectedProfileIds.RemoveWhere(id => profiles.All(profile => profile.Id != id));
         RenderProfileRows(updateSizes: true);
 

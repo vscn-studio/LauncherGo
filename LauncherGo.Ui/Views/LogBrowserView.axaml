@@ -67,14 +67,15 @@
         <Style Selector="Button.engaged"><Setter Property="Background" Value="#232955D1" /></Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
-        <TextBlock Classes="heading" Margin="0,0,0,12" Text="{DynamicResource ShellLogs}" />
-        <Grid Grid.Row="1" Margin="0,0,0,10" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="4">
+        <TextBlock x:Name="PageHeading" Classes="heading" Margin="0,0,0,12" Text="{DynamicResource ShellLogs}" />
+        <Grid Grid.Row="1" Margin="0,0,0,10" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="4">
             <controls:SearchTextBox x:Name="Search" PlaceholderText="{DynamicResource LogSearch}" TextChanged="OnSearch" />
             <Button x:Name="FiltersButton" Grid.Column="1" Theme="{DynamicResource RoundStatusIconButton}" Click="OnFilters" AutomationProperties.Name="{DynamicResource LogFilters}"><LucideIcon Kind="ListFilter" Size="17" /></Button>
             <Button x:Name="ColumnsButton" Grid.Column="2" Theme="{DynamicResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="17" /></Button>
             <Button x:Name="CopyMarked" Grid.Column="3" Theme="{DynamicResource RoundStatusIconButton}" IsEnabled="False" Click="OnCopyMarked" AutomationProperties.Name="{DynamicResource LogCopySelected}"><LucideIcon Kind="Copy" Size="17" /></Button>
             <Button x:Name="Earlier" Grid.Column="4" Theme="{DynamicResource RoundStatusIconButton}" IsVisible="False" Click="OnEarlier" AutomationProperties.Name="{DynamicResource LogEarlier}"><LucideIcon Kind="ClockArrowLeft" Size="17" /></Button>
             <Button x:Name="FollowButton" Grid.Column="5" Theme="{DynamicResource RoundStatusIconButton}" Classes="engaged" Click="OnFollow" AutomationProperties.Name="{DynamicResource LogFollow}"><LucideIcon Kind="ArrowDownToLine" Size="17" /></Button>
+            <Button x:Name="LayoutButton" Grid.Column="6" Theme="{DynamicResource RoundStatusIconButton}" IsVisible="False" Click="OnToggleLayout"><LucideIcon x:Name="LayoutIcon" Kind="Terminal" Size="17" /></Button>
         </Grid>
         <WrapPanel x:Name="Filters" Grid.Row="2" Margin="0,0,0,10" IsVisible="False">
             <ComboBox x:Name="LevelFilter" MinWidth="110" Margin="0,0,8,0" SelectionChanged="OnFilterChanged" AutomationProperties.Name="{DynamicResource LogLevel}" />
@@ -136,5 +137,6 @@
                 </DataTemplate>
             </DataGrid.RowDetailsTemplate>
         </DataGrid>
+        <controls:LogTextEditor x:Name="Terminal" Grid.Row="4" IsVisible="False" FontFamily="{DynamicResource ConsoleFont}" FontSize="12" VerticalScrollBarVisibility="Auto" />
     </Grid>
 </UserControl>

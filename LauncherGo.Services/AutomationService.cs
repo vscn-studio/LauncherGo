@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
+using LauncherGo.Services.Logging;
 
 namespace LauncherGo.Services;
 
@@ -18,10 +19,13 @@ public partial class AutomationService : IAutomationService, IDisposable
     private readonly ILogTailService _logTailService;
     private readonly IServerProcessService _serverProcessService;
     private readonly SemaphoreSlim _backupGate = new(1, 1);
+    private readonly SemaphoreSlim _reloadGate = new(1, 1);
     private readonly object _logsGate = new();
     private readonly object _backupStateGate = new();
     private readonly List<string> _runtimeLogs = [];
-    private readonly ConcurrentQueue<string> _latestServerLines = new();
+    private readonly Dictionary<string, (bool Running, int Online)> _reportedStatuses = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ConcurrentQueue<string>> _latestServerLines = new();
+    private readonly IAutomationHistory? _history;
     private readonly HashSet<string> _executedMinuteKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _cts = new();
     private readonly Task _loopTask;
@@ -53,7 +57,8 @@ public partial class AutomationService : IAutomationService, IDisposable
         IInstanceProfileService profileService,
         IInstanceSaveService instanceSaveService,
         ILogTailService logTailService,
-        IServerProcessService serverProcessService)
+        IServerProcessService serverProcessService,
+        IAutomationHistory? history = null)
     {
         _settingsService = settingsService;
         _profileService = profileService;
@@ -61,9 +66,9 @@ public partial class AutomationService : IAutomationService, IDisposable
         _logTailService = logTailService;
         _serverProcessService = serverProcessService;
 
-        _serverProcessService.OutputReceived += OnServerOutputReceived;
+        _history = history;
         _serverProcessService.ProfileOutputReceived += OnServerProfileOutputReceived;
-        _logTailService.LogLineReceived += OnLogTailLineReceived;
+        _logTailService.ProfileLogLineReceived += OnLogTailLineReceived;
         _serverProcessService.StatusChanged += OnServerStatusChanged;
         _loopTask = Task.Run(() => LoopAsync(_cts.Token), CancellationToken.None);
     }
@@ -78,19 +83,21 @@ public partial class AutomationService : IAutomationService, IDisposable
 
     public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
-        var profiles = _profileService.GetProfiles();
-        _settings = await _settingsService.LoadAllAsync(profiles, cancellationToken);
-        _lastDesiredServerRunningByProfile.Clear();
-        _lastDesiredServerRunningInitializedProfiles.Clear();
-        WriteRuntimeLog("已重新加载自动化设置。");
+        await _reloadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var profiles = _profileService.GetProfiles();
+            _settings = await _settingsService.LoadAllAsync(profiles, cancellationToken).ConfigureAwait(false);
+            WriteRuntimeLog("已重新加载自动化设置。");
+        }
+        finally { _reloadGate.Release(); }
     }
 
     public void Dispose()
     {
         _cts.Cancel();
-        _serverProcessService.OutputReceived -= OnServerOutputReceived;
         _serverProcessService.ProfileOutputReceived -= OnServerProfileOutputReceived;
-        _logTailService.LogLineReceived -= OnLogTailLineReceived;
+        _logTailService.ProfileLogLineReceived -= OnLogTailLineReceived;
         _serverProcessService.StatusChanged -= OnServerStatusChanged;
         try
         {
@@ -105,11 +112,17 @@ public partial class AutomationService : IAutomationService, IDisposable
 
     private async Task LoopAsync(CancellationToken cancellationToken)
     {
-        await ReloadAsync(cancellationToken);
+        bool initialized = false;
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
+                if (!initialized)
+                {
+                    await ReloadAsync(cancellationToken);
+                    await _serverProcessService.RefreshStatusesAsync(cancellationToken);
+                    initialized = true;
+                }
                 await TickAsync(cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -144,20 +157,18 @@ public partial class AutomationService : IAutomationService, IDisposable
                 continue;
             }
 
-            if (settings.RestartSchedulerEnabled)
-                await HandleRestartWindowsAsync(settings, profile, minute, cancellationToken);
-
-            if (settings.BackupEnabled)
-                await HandleBackupAsync(settings, profile, minute, cancellationToken);
-
-            if (settings.BroadcastEnabled)
-                await HandleBroadcastAsync(settings, profile, minute, cancellationToken);
-
-            if (settings.CommandEnabled)
-                await HandleScheduledCommandsAsync(settings, profile, minute, cancellationToken);
-
-            if (settings.ExportLogEnabled)
-                await HandleExportLogsAsync(settings, profile, minute, cancellationToken);
+            try
+            {
+                if (settings.RestartSchedulerEnabled) await HandleRestartWindowsAsync(settings, profile, minute, cancellationToken);
+                if (settings.BackupEnabled) await HandleBackupAsync(settings, profile, minute, cancellationToken);
+                if (settings.BroadcastEnabled) await HandleBroadcastAsync(settings, profile, minute, cancellationToken);
+                if (settings.CommandEnabled) await HandleScheduledCommandsAsync(settings, profile, minute, cancellationToken);
+                if (settings.ExportLogEnabled) await HandleExportLogsAsync(settings, profile, minute, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                WriteExecution(profile, ex.Message, LogSeverity.Error);
+            }
         }
     }
 
@@ -170,7 +181,7 @@ public partial class AutomationService : IAutomationService, IDisposable
         var enabledWindows = (settings.ActionWindows ?? [])
             .Where(window => window.Enabled)
             .ToList();
-        if (enabledWindows.Count == 0)
+        if (settings.ActionWindows is not { Count: > 0 })
         {
             enabledWindows = (settings.TimeWindows ?? [])
                 .Where(window => window.Enabled)
@@ -187,13 +198,14 @@ public partial class AutomationService : IAutomationService, IDisposable
                 .ToList();
         }
 
+        if (enabledWindows.Count == 0) return;
         var conflict = FindConflict(enabledWindows, minute);
         if (conflict is not null)
         {
             var conflictKey = $"{profile.Id}|conflict|{minute:yyyyMMddHHmm}|{conflict}";
             if (MarkExecuted(conflictKey))
             {
-                WriteRuntimeLog($"自动化计划冲突（档案：{profile.Name}），已跳过本分钟：{conflict}");
+                WriteExecution(profile, $"自动化计划冲突（档案：{profile.Name}），已跳过本分钟：{conflict}", LogSeverity.Error);
             }
 
             return;
@@ -322,12 +334,12 @@ public partial class AutomationService : IAutomationService, IDisposable
         var status = _serverProcessService.GetCurrentStatus(profile.Id);
         if (status.IsRunning)
         {
-            WriteRuntimeLog($"自动化：服务端已在运行，跳过开服（档案：{profile.Name}）。");
+            WriteExecution(profile, $"自动化：服务端已在运行，跳过开服（档案：{profile.Name}）。", LogSeverity.Warning);
             return;
         }
 
         await _serverProcessService.StartAsync(profile, cancellationToken);
-        WriteRuntimeLog($"自动化：已按计划启动服务端（档案：{profile.Name}）。");
+        WriteExecution(profile, $"自动化：已按计划启动服务端（档案：{profile.Name}）。");
     }
 
     private async Task EnsureServerStoppedAsync(
@@ -346,12 +358,12 @@ public partial class AutomationService : IAutomationService, IDisposable
         var status = _serverProcessService.GetCurrentStatus(profile.Id);
         if (!status.IsRunning)
         {
-            WriteRuntimeLog($"自动化：服务端未运行，跳过关服（档案：{profile.Name}）。");
+            WriteExecution(profile, $"自动化：服务端未运行，跳过关服（档案：{profile.Name}）。", LogSeverity.Warning);
             return;
         }
 
         await _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(15), cancellationToken);
-        WriteRuntimeLog($"自动化：已按计划关闭服务端（档案：{profile.Name}）。");
+        WriteExecution(profile, $"自动化：已按计划关闭服务端（档案：{profile.Name}）。");
     }
 
     private async Task TryBackupActiveSaveAsync(
@@ -375,7 +387,7 @@ public partial class AutomationService : IAutomationService, IDisposable
 
                 var command = $"/genbackup {requestedBackupFileName}";
                 await _serverProcessService.SendCommandAsync(profile.Id, command, cancellationToken);
-                WriteRuntimeLog($"自动化备份：已请求服务器备份（档案：{profile.Name}）。");
+                WriteExecution(profile, $"自动化备份：已请求服务器备份（档案：{profile.Name}）。");
 
                 // /genbackup completion may be sent only to the command caller, not the server console.
                 var generatedBackupPath = Path.Combine(profile.DirectoryPath, "Backups", requestedBackupFileName);
@@ -386,19 +398,19 @@ public partial class AutomationService : IAutomationService, IDisposable
                 switch (waitResult)
                 {
                     case GeneratedBackupWaitResult.Ready:
-                        WriteRuntimeLog("自动化备份：已确认备份文件已生成。");
+                        WriteExecution(profile, "自动化备份：已确认备份文件已生成。");
                         var result = await _instanceSaveService.FinalizeManagedBackupAsync(
                             profile,
                             generatedBackupPath,
                             retentionCount,
                             cancellationToken);
-                        WriteManagedBackupResult(result);
+                        WriteManagedBackupResult(profile, result);
                         break;
                     case GeneratedBackupWaitResult.Failed:
-                        WriteRuntimeLog("自动化备份：服务器备份失败。");
+                        WriteExecution(profile, "自动化备份：服务器备份失败。", LogSeverity.Error);
                         break;
                     default:
-                        WriteRuntimeLog("自动化备份：等待备份文件生成超时。");
+                        WriteExecution(profile, "自动化备份：等待备份文件生成超时。", LogSeverity.Error);
                         break;
                 }
 
@@ -410,8 +422,8 @@ public partial class AutomationService : IAutomationService, IDisposable
                 requestedBackupFileName,
                 retentionCount,
                 cancellationToken);
-            WriteRuntimeLog($"自动化备份：已备份当前存档（{Path.GetFileName(offlineResult.SourcePath)}）。");
-            WriteManagedBackupResult(offlineResult);
+            WriteExecution(profile, $"自动化备份：已备份当前存档（{Path.GetFileName(offlineResult.SourcePath)}）。");
+            WriteManagedBackupResult(profile, offlineResult);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -419,7 +431,7 @@ public partial class AutomationService : IAutomationService, IDisposable
         }
         catch (Exception ex)
         {
-            WriteRuntimeLog($"自动化备份失败：{ex.Message}");
+            WriteExecution(profile, $"自动化备份失败：{ex.Message}", LogSeverity.Error);
         }
         finally
         {
@@ -574,21 +586,21 @@ public partial class AutomationService : IAutomationService, IDisposable
         }
     }
 
-    private void WriteManagedBackupResult(ManagedBackupResult result)
+    private void WriteManagedBackupResult(InstanceProfile profile, ManagedBackupResult result)
     {
         if (!string.IsNullOrWhiteSpace(result.CompressionError))
         {
-            WriteRuntimeLog($"自动化备份已完成，但压缩失败：{result.CompressionError}");
+            WriteExecution(profile, $"自动化备份已完成，但压缩失败：{result.CompressionError}", LogSeverity.Error);
         }
         else if (result.CompressionEnabled && result.CompressedPath is not null)
         {
             var action = result.CompressionSkipped ? "已是最新，跳过" : "已生成";
             var deletedText = result.SourceDeleted ? "，已删除原始 vcdbs" : string.Empty;
-            WriteRuntimeLog($"自动化备份压缩：{action} {Path.GetFileName(result.CompressedPath)}{deletedText}。");
+            WriteExecution(profile, $"自动化备份压缩：{action} {Path.GetFileName(result.CompressedPath)}{deletedText}。");
         }
 
         if (result.RemovedCount > 0)
-            WriteRuntimeLog($"自动化备份轮换：已移除最早的 {result.RemovedCount} 份备份。");
+            WriteExecution(profile, $"自动化备份轮换：已移除最早的 {result.RemovedCount} 份备份。");
     }
 
     private static string BuildBackupFileName(InstanceProfile profile)
@@ -621,13 +633,13 @@ public partial class AutomationService : IAutomationService, IDisposable
         var status = _serverProcessService.GetCurrentStatus(profile.Id);
         if (!status.IsRunning)
         {
-            WriteRuntimeLog($"自动化播报跳过（档案 {profile.Name} 未运行）：{content}");
+            WriteExecution(profile, $"自动化播报跳过（档案 {profile.Name} 未运行）：{content}", LogSeverity.Warning);
             return;
         }
 
         var normalized = content.Replace('\r', ' ').Replace('\n', ' ').Trim();
         await _serverProcessService.SendCommandAsync(profile.Id, $"/announce {normalized}", cancellationToken);
-        WriteRuntimeLog($"自动化播报（档案：{profile.Name}）：{content}");
+        WriteExecution(profile, $"自动化播报（档案：{profile.Name}）：{content}");
     }
 
     private async Task TrySendScheduledCommandAsync(
@@ -638,7 +650,7 @@ public partial class AutomationService : IAutomationService, IDisposable
         var status = _serverProcessService.GetCurrentStatus(profile.Id);
         if (!status.IsRunning)
         {
-            WriteRuntimeLog($"自动化命令跳过（档案 {profile.Name} 未运行）：{command}");
+            WriteExecution(profile, $"自动化命令跳过（档案 {profile.Name} 未运行）：{command}", LogSeverity.Warning);
             return;
         }
 
@@ -647,7 +659,7 @@ public partial class AutomationService : IAutomationService, IDisposable
             return;
 
         await _serverProcessService.SendCommandAsync(profile.Id, normalized, cancellationToken);
-        WriteRuntimeLog($"自动化命令（档案：{profile.Name}）：{normalized}");
+        WriteExecution(profile, $"自动化命令（档案：{profile.Name}）：{normalized}");
     }
 
     private async Task ExportLogsAsync(
@@ -656,15 +668,23 @@ public partial class AutomationService : IAutomationService, IDisposable
         string reason,
         CancellationToken cancellationToken)
     {
-        var exportRoot = Path.Combine(WorkspacePathHelper.WorkspaceRoot, "exports", "automation");
+        var exportRoot = Path.Combine(WorkspacePathHelper.WorkspaceRoot, "exports", "automation", SanitizeFileName(profile.Id));
         Directory.CreateDirectory(exportRoot);
         var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var profileToken = SanitizeFileName(profile.Name);
 
-        var sourceLines = _latestServerLines.ToArray();
+        var records = new List<LogEntry>();
+        foreach (var name in new[] { "server-main.log", "server-audit.log", "server-chat.log" })
+        {
+            var source = new LogFileSource(Path.Combine(_logTailService.GetLogDirectory(profile), name), profile.Name, profile.Id);
+            if (new LogFileCursor().Read(source, false, cancellationToken) is { } batch) records.AddRange(batch.Entries);
+        }
+        var sourceLines = records.Count > 0
+            ? records.OrderBy(e => e.Timestamp).ThenBy(e => e.Offset).Select(e => e.RawMessage).Distinct().TakeLast(MaxServerLines).ToArray()
+            : _latestServerLines.TryGetValue(profile.Id, out var queue) ? queue.ToArray() : [];
         if (sourceLines.Length == 0)
         {
-            WriteRuntimeLog("自动化日志导出跳过：当前未采集到控制台输出。");
+            WriteExecution(profile, "自动化日志导出跳过：当前未采集到控制台输出。", LogSeverity.Warning);
             return;
         }
 
@@ -685,7 +705,7 @@ public partial class AutomationService : IAutomationService, IDisposable
             await File.WriteAllLinesAsync(infoPath, infoLines, cancellationToken);
         }
 
-        WriteRuntimeLog($"自动化日志已导出：{allPath}");
+        WriteExecution(profile, $"自动化日志已导出：{allPath}");
     }
 
     private static bool IsChatLine(string line)
@@ -704,27 +724,30 @@ public partial class AutomationService : IAutomationService, IDisposable
         return !IsChatLine(line);
     }
 
-    private void OnServerOutputReceived(object? sender, string line)
+    private void BufferOutput(string profileId, string line)
     {
-        _latestServerLines.Enqueue(line);
-        while (_latestServerLines.Count > MaxServerLines)
-            _latestServerLines.TryDequeue(out _);
+        var queue = _latestServerLines.GetOrAdd(profileId, _ => new());
+        queue.Enqueue(line);
+        while (queue.Count > MaxServerLines) queue.TryDequeue(out _);
     }
 
     private void OnServerProfileOutputReceived(object? sender, ServerOutputLine output)
     {
+        BufferOutput(output.ProfileId, output.Line);
         TryCompleteBackupWatcher(output.ProfileId, output.Line);
     }
 
-    private void OnLogTailLineReceived(object? sender, string line)
-    {
-        _latestServerLines.Enqueue($"[log] {line}");
-        while (_latestServerLines.Count > MaxServerLines)
-            _latestServerLines.TryDequeue(out _);
-    }
+    private void OnLogTailLineReceived(object? sender, ProfileLogLine output) => BufferOutput(output.ProfileId, $"[log] {output.Line}");
 
     private void OnServerStatusChanged(object? sender, ServerRuntimeStatus status)
     {
+        var id = status.ProfileId ?? "";
+        var current = (status.IsRunning, status.OnlinePlayers);
+        lock (_logsGate)
+        {
+            if (_reportedStatuses.TryGetValue(id, out var previous) && previous == current) return;
+            _reportedStatuses[id] = current;
+        }
         var state = status.IsRunning ? "运行中" : "未运行";
         var profileName = string.IsNullOrWhiteSpace(status.ProfileId)
             ? "未识别档案"
@@ -745,8 +768,7 @@ public partial class AutomationService : IAutomationService, IDisposable
         {
             var matched = profiles.FirstOrDefault(profile =>
                 profile.Id.Equals(settings.TargetProfileId, StringComparison.OrdinalIgnoreCase));
-            if (matched is not null)
-                return matched;
+            return matched;
         }
 
         return profiles[0];
@@ -761,6 +783,12 @@ public partial class AutomationService : IAutomationService, IDisposable
         }
 
         return sanitized;
+    }
+
+    private void WriteExecution(InstanceProfile profile, string message, LogSeverity level = LogSeverity.Information)
+    {
+        WriteRuntimeLog(message);
+        _history?.Record(profile, message, level);
     }
 
     private void WriteRuntimeLog(string line)

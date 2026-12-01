@@ -173,7 +173,13 @@ public static class ServerProcessRelay
 
                 try
                 {
-                    await process.WaitForExitAsync(relayCts.Token);
+                    using var accessCts = CancellationTokenSource.CreateLinkedTokenSource(relayCts.Token);
+                    var access = options.PlayerReviewPath is { Length: > 0 } path
+                        ? Players.RelayPlayerAccess.WatchAsync(path, options.DataPath, currentProcessStartedAt.Value.LocalDateTime,
+                            (uid, ct) => ServerRelayClient.SendCommandAsync(state, "/kick " + uid, ct), accessCts.Token)
+                        : Task.CompletedTask;
+                    try { await process.WaitForExitAsync(relayCts.Token); }
+                    finally { await accessCts.CancelAsync(); await access; }
                 }
                 catch (OperationCanceledException) when (relayCts.IsCancellationRequested)
                 {
@@ -849,6 +855,7 @@ public static class ServerProcessRelay
         public string WorkingDirectory { get; private init; } = string.Empty;
 
         public string DataPath { get; private init; } = string.Empty;
+        public string? PlayerReviewPath { get; private init; }
 
         public string ProfileId { get; private init; } = string.Empty;
 
@@ -884,6 +891,7 @@ public static class ServerProcessRelay
                 ServerExecutablePath = Require(values, "--server-exe"),
                 WorkingDirectory = Require(values, "--working-dir"),
                 DataPath = Require(values, "--data-path"),
+                PlayerReviewPath = values.GetValueOrDefault("--player-review"),
                 ProfileId = Require(values, "--profile-id"),
                 ProfileName = values.GetValueOrDefault("--profile-name") ?? string.Empty,
                 Version = values.GetValueOrDefault("--version") ?? string.Empty,

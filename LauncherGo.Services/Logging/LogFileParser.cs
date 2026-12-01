@@ -33,18 +33,19 @@ internal static partial class LogFileParser
     private static readonly string[] DateFormats =
         ["d.M.yyyy H:mm:ss", "d.M.yyyy H:mm:ss.FFFFFFF", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.FFFFFFF"];
 
-    public static List<LogEntry> Read(Stream stream, LogFileSource file, long start, long end, CancellationToken token)
+    public static List<LogEntry> Read(Stream stream, LogFileSource file, long start, long end, CancellationToken token) =>
+        Enumerate(stream, file, start, end, token).ToList();
+
+    public static IEnumerable<LogEntry> Enumerate(Stream stream, LogFileSource file, long start, long end, CancellationToken token)
     {
-        var entries = new List<LogEntry>();
         var raw = new StringBuilder();
         var header = file.IsServer ? ServerHeader() : LauncherHeader();
         Match? current = null;
         long offset = start;
         string separator = "";
 
-        void Finish()
+        LogEntry Finish()
         {
-            if (raw.Length == 0) return;
             var text = raw.ToString();
             string? field(string name) => current?.Groups[name].Value is { Length: > 0 } value ? value : null;
             var timestamp = DateTime.TryParseExact(field("time"), DateFormats, CultureInfo.InvariantCulture,
@@ -62,10 +63,10 @@ internal static partial class LogFileParser
                 category = module.Success ? module.Groups["module"].Value : Path.GetFileNameWithoutExtension(file.Path);
             }
             var eventId = field("event") ?? EventField().Match(message).Groups["value"].Value;
-            entries.Add(new LogEntry(timestamp, LogSeverityParser.FromLabel(field("level")), file.Instance ?? "LauncherGo",
+            return new LogEntry(timestamp, LogSeverityParser.FromLabel(field("level")), file.Instance ?? "LauncherGo",
                 category,
                 obj.Success ? obj.Groups["value"].Value.TrimEnd('.') : file.Instance, string.IsNullOrEmpty(eventId) ? null : eventId,
-                message, stack, text, file.Path, offset) { InstanceId = file.InstanceId });
+                message, stack, text, file.Path, offset) { InstanceId = file.InstanceId };
         }
 
         foreach (var line in ReadLines(stream, start, end, token))
@@ -73,7 +74,7 @@ internal static partial class LogFileParser
             var match = header.Match(line.Text);
             if (match.Success)
             {
-                Finish();
+                if (raw.Length > 0) yield return Finish();
                 current = match;
                 raw.Clear();
                 offset = line.Offset;
@@ -87,8 +88,7 @@ internal static partial class LogFileParser
             raw.Append(line.Text);
             separator = line.Separator;
         }
-        Finish();
-        return entries;
+        if (raw.Length > 0) yield return Finish();
     }
 
     private static IEnumerable<(long Offset, string Text, string Separator)> ReadLines(

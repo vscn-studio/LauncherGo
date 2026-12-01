@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -33,6 +34,8 @@ public partial class LogBrowserView : UserControl
     private bool _reading, _earlier, _follow = true, _updatingFilters;
     private string _query = "", _readError = "", _searchError = "";
     private Regex? _regex;
+    private Func<CancellationToken, IReadOnlyList<LogEntry>>? _readScope;
+    private bool _includeLauncher;
 
     public LogBrowserView()
     {
@@ -111,6 +114,27 @@ public partial class LogBrowserView : UserControl
 
     internal void Stop() => _timer.Stop();
 
+    internal void StartScoped(IReadOnlyList<InstanceProfile> profiles, Func<CancellationToken, IReadOnlyList<LogEntry>> read, bool includeLauncher)
+    {
+        _readScope = read;
+        _includeLauncher = includeLauncher;
+        PageHeading.IsVisible = false;
+        LayoutButton.IsVisible = true;
+        SourceFilter.IsVisible = profiles.Count > 1 || includeLauncher;
+        _timer.Interval = TimeSpan.FromSeconds(5);
+        AutomationProperties.SetName(LayoutButton, L("切换为终端", "Show terminal"));
+        Start(profiles);
+    }
+
+    private void OnToggleLayout(object? sender, RoutedEventArgs e)
+    {
+        Terminal.IsVisible = !Terminal.IsVisible;
+        Table.IsVisible = ColumnsButton.IsVisible = CopyMarked.IsVisible = !Terminal.IsVisible;
+        LayoutIcon.Kind = Terminal.IsVisible ? LucideIconKind.Table : LucideIconKind.Terminal;
+        AutomationProperties.SetName(LayoutButton, Terminal.IsVisible ? L("切换为表格", "Show table") : L("切换为终端", "Show terminal"));
+        RefreshView();
+    }
+
     internal void Close()
     {
         Stop();
@@ -126,12 +150,31 @@ public partial class LogBrowserView : UserControl
         var profiles = _profiles;
         try
         {
-            var result = await Task.Run(() => _session.Read(profiles, earlier, _closed.Token), _closed.Token);
-            if (_closed.IsCancellationRequested) return;
-            _readError = string.Join(Environment.NewLine, result.Errors.Distinct());
-            Earlier.IsVisible = result.HasEarlier;
-            foreach (var change in result.Changes) Apply(change);
-            _refreshPending |= result.Changes.Count > 0;
+            if (_readScope is { } read)
+            {
+                var entries = await Task.Run(() => read(_closed.Token), _closed.Token);
+                if (_closed.IsCancellationRequested || IsSelectingText() || Terminal.SelectionLength > 0) return;
+                var groups = entries.GroupBy(entry => entry.FilePath).ToDictionary(group => group.Key, group => group.OrderBy(e => e.Offset).ToArray());
+                bool changed = false;
+                foreach (var path in _files.Keys.Except(groups.Keys).ToArray()) changed |= _files.Remove(path);
+                foreach (var (path, records) in groups)
+                {
+                    if (_files.TryGetValue(path, out var previous) && previous.Select(r => r.Entry).SequenceEqual(records)) continue;
+                    Apply(new(path, 0, records));
+                    changed = true;
+                }
+                _readError = "";
+                _refreshPending |= changed;
+            }
+            else
+            {
+                var result = await Task.Run(() => _session.Read(profiles, earlier, _closed.Token), _closed.Token);
+                if (_closed.IsCancellationRequested) return;
+                _readError = string.Join(Environment.NewLine, result.Errors.Distinct());
+                Earlier.IsVisible = result.HasEarlier;
+                foreach (var change in result.Changes) Apply(change);
+                _refreshPending |= result.Changes.Count > 0;
+            }
             // Refresh recycles the text controls. Keep collecting changes while the reader selects or copies.
             if (!_refreshPending || IsSelectingText()) { ShowFeedback(); return; }
             var anchor = !_follow ? FirstVisibleRow() : null;
@@ -189,7 +232,8 @@ public partial class LogBrowserView : UserControl
     private void UpdateSourceFilter()
     {
         var old = SourceFilter.SelectedIndex > 0 ? SourceFilter.SelectedItem as SourceChoice : null;
-        var choices = new List<SourceChoice> { new(null, L("全部来源", "All sources")), new(null, "LauncherGo") };
+        var choices = new List<SourceChoice> { new(null, L("全部来源", "All sources")) };
+        if (_readScope == null || _includeLauncher) choices.Add(new(null, "LauncherGo"));
         foreach (var group in _profiles.GroupBy(p => p.ToString(), StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
         {
             foreach (var profile in group)
@@ -262,6 +306,11 @@ public partial class LogBrowserView : UserControl
     private void RefreshView()
     {
         _view.Refresh();
+        if (Terminal.IsVisible)
+        {
+            var raw = string.Join(Environment.NewLine, _view.Cast<LogTableRow>().Select(r => r.Entry.RawMessage));
+            if (Terminal.Text != raw) Terminal.Text = raw;
+        }
         UpdateMarks();
         ShowFeedback();
         if (_follow && IsEffectivelyVisible) ScrollToLatest();
@@ -295,6 +344,7 @@ public partial class LogBrowserView : UserControl
 
     private void ScrollToLatest()
     {
+        if (Terminal.IsVisible) { Terminal.ScrollToEnd(); return; }
         var latest = _view.Cast<LogTableRow>().MaxBy(r => (r.Entry.Timestamp, r.Entry.Offset));
         if (latest == null) return;
         Table.UpdateLayout();

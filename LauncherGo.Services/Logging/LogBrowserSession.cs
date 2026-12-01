@@ -66,7 +66,8 @@ internal sealed class LogFileCursor
     private byte[] _anchor = [];
     public bool HasEarlier => _start > 0;
 
-    public LogFileChange? Read(LogFileSource file, bool earlier, CancellationToken token)
+    public LogFileChange? Read(LogFileSource file, bool earlier, CancellationToken token,
+        bool fromBeginning = false, Func<LogEntry, bool>? include = null)
     {
         var info = new FileInfo(file.Path);
         if (!info.Exists)
@@ -86,14 +87,20 @@ internal sealed class LogFileCursor
         bool reset = _length < 0 || end < _length || created != _created
             || (end == _length && written != _written) || !AnchorMatches(stream);
         bool paging = !reset && earlier && HasEarlier;
-        var start = reset ? Math.Max(0, end - HistoryPageBytes) : paging ? Math.Max(0, _start - HistoryPageBytes) : sourceChanged ? _start : _lastRecord;
-        var entries = LogFileParser.Read(stream, file, start, end, token);
+        var start = reset ? (fromBeginning ? 0 : Math.Max(0, end - HistoryPageBytes)) : paging ? Math.Max(0, _start - HistoryPageBytes) : sourceChanged ? _start : _lastRecord;
+        var entries = new List<LogEntry>();
+        var lastRecord = start;
+        foreach (var entry in LogFileParser.Enumerate(stream, file, start, end, token))
+        {
+            lastRecord = entry.Offset;
+            if (include == null || include(entry)) entries.Add(entry);
+        }
         // Re-read just the last event on append: its final line or stack trace may span two polls.
         stream.Position = Math.Max(0, end - 64);
         var anchor = new byte[end - stream.Position];
         stream.ReadExactly(anchor);
         if (reset || paging) _start = start;
-        _lastRecord = entries.Count > 0 ? entries[^1].Offset : start;
+        _lastRecord = lastRecord;
         _length = end;
         _source = file;
         _written = written;

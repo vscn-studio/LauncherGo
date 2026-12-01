@@ -269,6 +269,7 @@ public sealed partial class ServerProcessService : IServerProcessService
             throw new ArgumentNullException(nameof(profile));
         }
 
+        using var lease = await Players.InstanceStartLock.AcquireAsync([profile.Id], cancellationToken);
         _activeProfileId = profile.Id;
         await GetOrCreateController(profile).StartAsync(profile, cancellationToken);
     }
@@ -2140,6 +2141,8 @@ internal sealed partial class SingleServerProcessController
                 startInfo.ArgumentList.Add(installPath);
                 startInfo.ArgumentList.Add("--data-path");
                 startInfo.ArgumentList.Add(profile.DirectoryPath);
+                startInfo.ArgumentList.Add("--player-review");
+                startInfo.ArgumentList.Add(Path.Combine(WorkspacePathHelper.WorkspaceRoot, Players.PlayerReviewState.FileName));
                 startInfo.ArgumentList.Add("--profile-id");
                 startInfo.ArgumentList.Add(profile.Id);
                 startInfo.ArgumentList.Add("--profile-name");
