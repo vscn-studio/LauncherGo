@@ -53,6 +53,7 @@ LauncherGo.slnx package --include-transitive` and local `.nuspec` metadata.
 | System.Security.Cryptography.Xml | 10.0.6 | MIT | https://github.com/dotnet/runtime |
 | System.ServiceModel.Primitives | 10.0.652802 | MIT | https://github.com/dotnet/wcf |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | https://github.com/tmds/Tmds.DBus |
+| Tomlyn | 2.11.1 | BSD-2-Clause | https://github.com/xoofx/Tomlyn |
 | Semi.Avalonia | 12.1.0.2 | MIT | https://github.com/irihitech/Semi.Avalonia |
 | Semi.Avalonia.DataGrid | 12.0.0 | MIT | https://github.com/irihitech/Semi.Avalonia |
 | Lucide.Avalonia | 0.2.32 | MIT; embedded Lucide icon paths are ISC with Feather-derived MIT icons | https://github.com/dme-compunet/Lucide.Avalonia |

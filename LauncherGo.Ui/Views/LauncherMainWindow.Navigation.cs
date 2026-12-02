@@ -29,7 +29,8 @@ public partial class LauncherMainWindow
     private int _unreadNotifications;
     private DispatcherTimer? _toastTimer;
     private readonly HashSet<object> _activeTasks = [];
-    private readonly ObservableCollection<ConsoleLogFilterRule> _filterDrafts = [];
+    private List<ConsoleLogFilterRule> _filterDrafts = [];
+    private List<string> _commandDrafts = [];
     private readonly Dictionary<string, string> _serverOperations = new(StringComparer.OrdinalIgnoreCase);
     private List<ConsoleLogFilterRule> _logFilters = [];
     private LauncherUpdateCheckResult? _availableUpdate;
@@ -78,6 +79,7 @@ public partial class LauncherMainWindow
     private void OnToggleSidebar(object? sender, RoutedEventArgs e)
     {
         _keepSidebarToggleVisible = true;
+        _restoreScheduleSidebar = _restoreNetworkSidebar = false;
         if (_instancePage is { } page) page.RestoreSidebarOnLeave = false;
         SetSidebarCollapsed(!_sidebarCollapsed);
     }
@@ -89,10 +91,10 @@ public partial class LauncherMainWindow
         ((Grid)GlobalServerPanel.Parent!).ColumnDefinitions[0].Width = new GridLength(_sidebarCollapsed ? 60 : 258);
         GlobalServerStatus.IsVisible = !_sidebarCollapsed;
         InstancesLabel.IsVisible = VersionsLabel.IsVisible = LogsLabel.IsVisible =
-            SchedulesLabel.IsVisible = PlayersLabel.IsVisible = !_sidebarCollapsed;
+            SchedulesLabel.IsVisible = PlayersLabel.IsVisible = NetworkLabel.IsVisible = !_sidebarCollapsed;
         SidebarToggleIcon.Kind = _sidebarCollapsed ? Lucide.Avalonia.LucideIconKind.PanelLeftOpen : Lucide.Avalonia.LucideIconKind.PanelLeftClose;
         AutomationProperties.SetName(ToggleSidebar, (string?)Resources[_sidebarCollapsed ? "ShellExpandSidebar" : "ShellCollapseSidebar"]);
-        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav })
+        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav })
         {
             button.Classes.Set("sidebarCollapsed", _sidebarCollapsed);
             ButtonToolTips.Refresh(button);
@@ -103,12 +105,13 @@ public partial class LauncherMainWindow
     {
         CloseInstanceDrawers();
         LeaveInstancePage();
+        NavigateNetwork(sender == NetworkNav);
         InstancesPage.IsVisible = sender == InstancesNav;
         InstanceContentPage.IsVisible = false;
         VersionsPage.IsVisible = sender == VersionsNav;
         LogsPage.IsVisible = sender == LogsNav;
         OpenAdministrationPage(sender);
-        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav })
+        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav })
             button.Classes.Set("active", sender == button);
         if (VersionsPage.IsVisible)
         {
@@ -705,10 +708,10 @@ public partial class LauncherMainWindow
             prefs.StartHiddenOnLaunch = StartHidden.IsChecked == true;
             prefs.AutoRestartServerAfterCrash = AutoRestart.IsChecked == true;
             prefs.AutoStartServerOnLaunch = AutoLaunch.IsChecked == true;
-            prefs.AutoStartServerProfileIds = StartupProfiles.SelectedItems!.OfType<InstanceProfile>().Select(p => p.Id).ToList();
+            prefs.AutoStartServerProfileIds = StartupProfiles.Children.OfType<CheckBox>()
+                .Where(box => box.IsChecked == true).Select(box => (string)box.Tag!).ToList();
             prefs.AutoStartServerProfileId = prefs.AutoStartServerProfileIds.FirstOrDefault() ?? string.Empty;
-            prefs.QuickCommands = (QuickCommands.Text ?? string.Empty)
-                .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+            prefs.QuickCommands = _commandDrafts.Where(command => command.Length > 0).ToList();
             prefs.SaveCompression.Enabled = CompressSaves.IsChecked == true;
             prefs.SaveCompression.CompressionLevel = (int)(CompressionLevel.Value ?? 3);
             prefs.SaveCompression.CompressionPath = CompressionPath.Text?.Trim() ?? string.Empty;
@@ -937,22 +940,23 @@ public partial class LauncherMainWindow
         StartHidden.IsChecked = prefs.StartHiddenOnLaunch;
         AutoLaunch.IsChecked = prefs.AutoStartServerOnLaunch;
         AutoRestart.IsChecked = prefs.AutoRestartServerAfterCrash;
-        StartupProfiles.ItemsSource = _profiles;
-        StartupProfiles.SelectedItems!.Clear();
-        foreach (var profile in _profiles.Where(p => StartupIds(prefs).Contains(p.Id)))
-            StartupProfiles.SelectedItems.Add(profile);
-        QuickCommands.Text = string.Join(Environment.NewLine, prefs.QuickCommands);
+        WorkspacePathText.Text = prefs.WorkspaceRoot;
+        WorkspaceFolderButton.Tag = prefs.WorkspaceRoot;
+        StartupProfiles.Children.Clear();
+        var selected = StartupIds(prefs).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in _profiles)
+            StartupProfiles.Children.Add(new CheckBox { Content = profile.Name, Tag = profile.Id, IsChecked = selected.Contains(profile.Id) });
+        if (_profiles.Count == 0) StartupProfiles.Children.Add(LabeledText(L("暂无实例", "No instances")));
+        _commandDrafts = [..prefs.QuickCommands];
         CompressSaves.IsChecked = prefs.SaveCompression.Enabled;
         CompressionLevel.Value = prefs.SaveCompression.CompressionLevel;
         CompressionPath.Text = prefs.SaveCompression.CompressionPath;
         CompressionMode.SelectedIndex = (int)prefs.SaveCompression.UpdateMode;
         DeleteCompressedSource.IsChecked = prefs.SaveCompression.DeleteSourceFiles;
         _logFilters = prefs.ConsoleLogFilters;
-        _filterDrafts.Clear();
-        foreach (var rule in ConsoleLogFilterRuleRules.NormalizeMany(_logFilters))
-            _filterDrafts.Add(rule);
-        FilterList.ItemsSource = _filterDrafts;
-        FilterMode.SelectedIndex = 0;
+        _filterDrafts = ConsoleLogFilterRuleRules.NormalizeMany(_logFilters);
+        RenderSettingsCommands();
+        RenderSettingsFilters();
         CatalogUrl.Text = prefs.ServerDownloadCatalogUrl;
         ProxyChoice.ItemsSource = Enum.GetValues<GitHubProxyKind>();
         ProxyChoice.SelectedItem = prefs.GitHubProxy;
@@ -974,16 +978,48 @@ public partial class LauncherMainWindow
         CommandInput.Focus();
     }
 
-    private void OnAddFilter(object? sender, RoutedEventArgs e)
+    private void RenderSettingsCommands(bool focusLast = false)
     {
-        if (string.IsNullOrWhiteSpace(FilterPattern.Text)) return;
-        _filterDrafts.Add(new() { Mode = (ConsoleLogFilterMode)FilterMode.SelectedIndex, Pattern = FilterPattern.Text.Trim() });
-        FilterPattern.Clear();
+        SettingsCommandList.Children.Clear();
+        SettingsCommandList.Children.Add(ListHeading(L("控制台快捷命令", "Console quick commands"),
+            AddListButton(L("添加命令", "Add command"), () => { _commandDrafts.Add(""); RenderSettingsCommands(true); })));
+        var table = CreateDetailTable((L("命令", "Command"), 168), (L("操作", "Actions"), 60));
+        TextBox? input = null;
+        for (int i = 0; i < _commandDrafts.Count; i++)
+        {
+            int index = i;
+            input = ScheduleText(L("命令", "Command"), _commandDrafts[index], value => _commandDrafts[index] = value);
+            var remove = RemoveDraftButton(L("删除命令", "Delete command"), () => _commandDrafts[index],
+                () => { _commandDrafts.RemoveAt(index); RenderSettingsCommands(); });
+            AddDetailRow(table, input, remove);
+        }
+        if (input == null) AddTableMessage(table, L("暂无快捷命令", "No quick commands"));
+        SettingsCommandList.Children.Add(EditTable(table, 0));
+        if (focusLast) input?.Focus();
     }
 
-    private void OnRemoveFilter(object? sender, RoutedEventArgs e)
+    private void RenderSettingsFilters(bool focusLast = false)
     {
-        if (FilterList.SelectedItem is ConsoleLogFilterRule rule) _filterDrafts.Remove(rule);
+        SettingsFilterList.Children.Clear();
+        SettingsFilterList.Children.Add(ListHeading(L("控制台日志过滤", "Console log filters"),
+            AddListButton(L("添加规则", "Add rule"), () => { _filterDrafts.Add(new()); RenderSettingsFilters(true); })));
+        var table = CreateDetailTable((L("启用", "Enabled"), 68), (L("匹配方式", "Match mode"), 148),
+            (L("匹配内容", "Pattern"), 152), (L("操作", "Actions"), 60));
+        TextBox? input = null;
+        foreach (var rule in _filterDrafts)
+        {
+            input = ScheduleText(L("匹配内容", "Pattern"), rule.Pattern, value => rule.Pattern = value);
+            var mode = ScheduleChoice(L("匹配方式", "Match mode"), (int)rule.Mode,
+                [L("包含", "Contains"), L("完全匹配", "Exact match"), L("正则表达式", "Regular expression")],
+                index => rule.Mode = (ConsoleLogFilterMode)index);
+            var remove = RemoveDraftButton(L("删除规则", "Delete rule"), () => rule.Pattern,
+                () => { _filterDrafts.Remove(rule); RenderSettingsFilters(); });
+            AddDetailRow(table, ScheduleToggle(L("启用规则", "Enable rule"), rule.Enabled, value => rule.Enabled = value),
+                mode, input, remove);
+        }
+        if (input == null) AddTableMessage(table, L("暂无过滤规则", "No filter rules"));
+        SettingsFilterList.Children.Add(EditTable(table, 2));
+        if (focusLast) input?.Focus();
     }
 
     private void StartStatusTimer()

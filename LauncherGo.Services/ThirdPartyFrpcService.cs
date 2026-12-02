@@ -84,19 +84,8 @@ public class ThirdPartyFrpcService : IThirdPartyFrpcService
     }
 
     /// <inheritdoc />
-    public async Task SaveConfigAsync(string configText, CancellationToken cancellationToken = default)
-    {
-        WorkspacePathHelper.EnsureWorkspace();
-        Directory.CreateDirectory(WorkspacePathHelper.ThirdPartyFrpcRoot);
-
-        var normalized = configText ?? string.Empty;
-        await File.WriteAllTextAsync(
-                WorkspacePathHelper.ThirdPartyFrpcConfigPath,
-                normalized,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
+    public Task SaveConfigAsync(string configText, CancellationToken cancellationToken = default) =>
+        ServerConfigFileIO.WriteAllTextAtomicAsync(ConfigPath, configText, cancellationToken);
 
     /// <inheritdoc />
     public async Task ImportExecutableAsync(string sourcePath, CancellationToken cancellationToken = default)

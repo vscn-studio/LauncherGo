@@ -40,7 +40,7 @@ public partial class ModConfigEditorWindow : Window
         Opened += (_, _) => Editor.TextArea.Focus();
     }
 
-    public ModConfigEditorWindow(string filePath, bool isChinese, Func<string, Task>? saveContent = null)
+    public ModConfigEditorWindow(string filePath, bool isChinese, Func<string, Task>? saveContent = null, string? initialContent = null)
         : this()
     {
         _filePath = Path.GetFullPath(filePath);
@@ -55,7 +55,13 @@ public partial class ModConfigEditorWindow : Window
         CloseButton.Content = T("关闭", "Close");
         SaveButton.Content = T("保存", "Save");
         ConfigSyntaxColorizer.Install(Editor, _extension);
-        LoadFile();
+        if (initialContent == null) LoadFile();
+        else
+        {
+            Editor.Text = initialContent;
+            Editor.IsModified = false;
+            UpdateDocumentState();
+        }
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();

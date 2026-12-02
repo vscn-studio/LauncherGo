@@ -16,6 +16,7 @@ public partial class LauncherMainWindow
 {
     private GridLength _scheduleEditorWidth = new(960);
     private GridLength? _previousAdministrationWidth;
+    private bool _restoreScheduleSidebar;
 
     private sealed class ScheduleSection(string title, Button navigation)
     {
@@ -61,6 +62,8 @@ public partial class LauncherMainWindow
         var host = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"),
             RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 14, RowSpacing = 8 };
         OpenAdministrationDrawer(L("配置计划任务", "Edit scheduled tasks") + " · " + profile.Name, host);
+        _restoreScheduleSidebar = !_sidebarCollapsed;
+        SetSidebarCollapsed(true);
         _previousAdministrationWidth = AdministrationDrawer.DrawerWidth;
         AdministrationDrawer.DrawerWidth = _scheduleEditorWidth;
         var generation = _drawerGeneration;

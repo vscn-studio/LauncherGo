@@ -3,7 +3,7 @@ namespace LauncherGo.Domains.Models;
 /// <summary>
 ///     EasyTier 集成配置。
 /// </summary>
-public sealed class EasyTierIntegrationSettings
+public sealed record EasyTierIntegrationSettings
 {
     public const int DefaultGamePort = 42420;
     public const string DefaultRoomPrefix = "MVL";

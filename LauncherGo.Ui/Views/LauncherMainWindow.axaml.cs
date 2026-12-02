@@ -43,7 +43,9 @@ public partial class LauncherMainWindow : Window
             ServiceLocator.GetRequiredService<IAutomationSettingsService>(),
             ServiceLocator.GetRequiredService<IAutomationService>(),
             ServiceLocator.GetRequiredService<IAutomationHistory>(),
-            ServiceLocator.GetRequiredService<IPlayerReviewService>())
+            ServiceLocator.GetRequiredService<IPlayerReviewService>(),
+            ServiceLocator.GetRequiredService<IFrpService>(), ServiceLocator.GetRequiredService<IThirdPartyFrpcService>(),
+            ServiceLocator.GetRequiredService<IEasyTierService>())
     {
     }
 
@@ -56,7 +58,8 @@ public partial class LauncherMainWindow : Window
         IInstanceSaveService saves, ILauncherUpdateService updates,
         IInstanceModService mods, IModUpdateService modUpdates,
         IAutomationSettingsService automationSettings, IAutomationService automation,
-        IAutomationHistory automationHistory, IPlayerReviewService playerReview)
+        IAutomationHistory automationHistory, IPlayerReviewService playerReview,
+        IFrpService frp, IThirdPartyFrpcService thirdPartyFrpc, IEasyTierService easyTier)
     {
         _preferencesService = preferencesService;
         _profileService = profileService;
@@ -72,9 +75,15 @@ public partial class LauncherMainWindow : Window
         _automation = automation;
         _automationHistory = automationHistory;
         _playerReview = playerReview;
+        _frp = frp;
+        _vendor = thirdPartyFrpc;
+        _easyTier = easyTier;
 
         InitializeComponent();
         InitializeColumnMenus();
+        _frp.StatusChanged += OnFrpStatus;
+        _vendor.StatusChanged += OnFrpStatus;
+        _easyTier.StatusChanged += OnEasyTierStatus;
         ApplyLanguage();
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, ReleaseSidebarToggleOnPointerMove, RoutingStrategies.Tunnel);
@@ -135,8 +144,6 @@ public partial class LauncherMainWindow : Window
             .FirstOrDefault(item => string.Equals(item.Tag as string, _localization.CurrentCulture.Name, StringComparison.OrdinalIgnoreCase));
         ThemeComboBox.SelectedIndex = (int)preferences.ThemeMode;
         CloseToTrayCheckBox.IsChecked = preferences.CloseToTrayOnExit;
-        WorkspacePathText.Text = $"工作区：{preferences.WorkspaceRoot}";
-        WorkspaceFolderButton.Tag = preferences.WorkspaceRoot;
         _savingPreferences = false;
 
         RefreshVersions();
@@ -158,6 +165,7 @@ public partial class LauncherMainWindow : Window
             Hide();
         }
         LoadSettings();
+        StartNetworkServicesOnLaunch(preferences);
         if (preferences.AutoCheckUpdates)
             _ = CheckUpdatesAsync(false);
         if (preferences.AutoStartServerOnLaunch)
@@ -168,6 +176,7 @@ public partial class LauncherMainWindow : Window
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        CloseNetworkServices();
         LogsPage.Close();
         StopAdministrationPage();
         CloseAdministrationDrawer();
@@ -372,14 +381,21 @@ public partial class LauncherMainWindow : Window
         if (folders.Count == 0 || string.IsNullOrWhiteSpace(folders[0].TryGetLocalPath()))
             return;
 
-        var preferences = _preferencesService.Load();
-        preferences.WorkspaceRoot = folders[0].TryGetLocalPath()!;
-        _preferencesService.Save(preferences);
-        WorkspacePathText.Text = $"工作区：{preferences.WorkspaceRoot}";
-        WorkspaceFolderButton.Tag = preferences.WorkspaceRoot;
-        RefreshVersions();
-        _selectedProfile = null;
-        RefreshProfiles();
-        LoadSettings();
+        var path = folders[0].TryGetLocalPath()!;
+        if (Path.GetFullPath(path).Equals(_preferencesService.Load().WorkspaceRoot,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return;
+        await NetworkAction(async () =>
+        {
+            if (!await StopNetworkForWorkspaceChangeAsync()) return;
+            var preferences = _preferencesService.Load();
+            preferences.WorkspaceRoot = path;
+            _preferencesService.Save(preferences);
+            _networkInUse.Clear();
+            ResetNetworkDrafts();
+            RefreshVersions();
+            _selectedProfile = null;
+            RefreshProfiles();
+            LoadSettings();
+        }, L("切换工作区", "Switch workspace"));
     }
 }

@@ -270,6 +270,8 @@ public partial class LauncherMainWindow
             _scheduleEditorWidth = AdministrationDrawer.DrawerWidth;
             AdministrationDrawer.DrawerWidth = previousWidth;
             _previousAdministrationWidth = null;
+            if (_restoreScheduleSidebar) SetSidebarCollapsed(false);
+            _restoreScheduleSidebar = false;
         }
         _scopedLogs?.Close();
         _scopedLogs = null;

@@ -71,6 +71,7 @@ public partial class LauncherMainWindow
         Resources["ShellOpenFolder"] = _localization.Resolve("打开目录", "Open folder");
         Resources["ShellClearView"] = _localization.Resolve("清空视图", "Clear view");
         Resources["ShellQuickCommands"] = _localization.Resolve("快捷命令", "Quick commands");
+        Resources["ShellNetworkServices"] = L("网络服务", "Network services");
         Resources["ShellServerCommand"] = _localization.Resolve("服务器命令", "Server command");
         Resources["ShellSend"] = _localization.Resolve("发送", "Send");
         Resources["ShellSaves"] = _localization.Resolve("存档", "Saves");
@@ -94,21 +95,16 @@ public partial class LauncherMainWindow
         Resources["ShellStartInTray"] = _localization.Resolve("启动时隐藏到托盘", "Start in tray");
         Resources["ShellRestartServerAfterACrash"] = _localization.Resolve("服务器异常退出后自动重启", "Restart server after a crash");
         Resources["ShellStartSelectedServersAtLaunch"] = _localization.Resolve("启动时自动启动所选服务器", "Start selected servers at launch");
-        Resources["ShellQuickCommandsOnePerLine"] = _localization.Resolve("控制台快捷命令（每行一条）", "Quick commands (one per line)");
+        Resources["ShellWorkspace"] = L("工作区", "Workspace");
+        Resources["ShellStartupBehavior"] = L("启动与实例", "Startup and instances");
+        Resources["ShellBackupCompression"] = L("备份压缩", "Backup compression");
+        Resources["ShellCompressionMode"] = L("归档模式", "Archive mode");
         Resources["ShellCompressBackups"] = _localization.Resolve("启用备份压缩", "Compress backups");
         Resources["ShellCompressionLevel"] = _localization.Resolve("压缩等级", "Compression level");
         Resources["ShellCompressionDirectory"] = _localization.Resolve("压缩目录", "Compression directory");
         Resources["ShellUpdateAndAdd"] = _localization.Resolve("更新并添加", "Update and add");
         Resources["ShellAddAndReplace"] = _localization.Resolve("添加并替换", "Add and replace");
         Resources["ShellDeleteOriginalBackupAfterCompression"] = _localization.Resolve("压缩成功后删除原始备份", "Delete original backup after compression");
-        Resources["ShellConsoleLogFilters"] = _localization.Resolve("控制台日志过滤", "Console log filters");
-        Resources["ShellEnableRule"] = _localization.Resolve("启用规则", "Enable rule");
-        Resources["ShellContains"] = _localization.Resolve("包含", "Contains");
-        Resources["ShellExactMatch"] = _localization.Resolve("完全匹配", "Exact match");
-        Resources["ShellRegularExpression"] = _localization.Resolve("正则", "Regular expression");
-        Resources["ShellPattern"] = _localization.Resolve("匹配内容", "Pattern");
-        Resources["ShellAddRule"] = _localization.Resolve("添加规则", "Add rule");
-        Resources["ShellRemoveRule"] = _localization.Resolve("移除规则", "Remove rule");
         Resources["ShellSaveServerSettings"] = _localization.Resolve("保存服务器设置", "Save server settings");
         Resources["ShellCompressExistingBackups"] = _localization.Resolve("压缩已有备份", "Compress existing backups");
         Resources["ShellAppearance"] = _localization.Resolve("外观", "Appearance");
@@ -118,6 +114,8 @@ public partial class LauncherMainWindow
         Resources["ShellLight"] = _localization.Resolve("浅色", "Light");
         Resources["ShellDark"] = _localization.Resolve("深色", "Dark");
         Resources["ShellNetwork"] = _localization.Resolve("网络", "Network");
+        Resources["ShellDownloads"] = L("服务端下载", "Server downloads");
+        Resources["ShellSoftwareUpdates"] = L("软件更新", "Software updates");
         Resources["ShellServerCatalogURL"] = _localization.Resolve("服务端版本目录 URL", "Server catalog URL");
         Resources["ShellGitHubProxy"] = _localization.Resolve("GitHub 代理", "GitHub proxy");
         Resources["ShellCheckForUpdatesAtStartup"] = _localization.Resolve("启动时检查软件更新", "Check for updates at startup");
@@ -163,6 +161,9 @@ public partial class LauncherMainWindow
             }
         }
         RefreshSettingsSearchText();
+        RenderSettingsCommands();
+        RenderSettingsFilters();
+        if (NetworkPage.IsVisible) _ = ShowNetworkPaneAsync();
         UtilityTitle.Text = SettingsLayout.IsVisible ? (string?)Resources["ShellSettings"] : (string?)Resources["ShellTroubleshooting"];
         UpdateStatus();
     }

@@ -2,7 +2,7 @@ using LauncherGo.Domains.Enums;
 
 namespace LauncherGo.Domains.Models;
 
-public sealed class FrpIntegrationSettings
+public sealed record FrpIntegrationSettings
 {
     public const string DefaultFrpCommand = "frpc.exe -c frpc.toml";
 
