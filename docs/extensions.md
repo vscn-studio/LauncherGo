@@ -100,6 +100,6 @@ public sealed class ServerToolsExtension : ILauncherGoExtension
 - 自定义 HTTP 网关可在扩展生命周期内启动 ASP.NET Core 服务。项目需要添加 `Microsoft.AspNetCore.App` framework reference，并在 `StopAsync` 中停止服务。
 - 地图和管理界面通过 `GetPages` 与 `CreatePage` 实现。页面可组合 Avalonia 控件并调用实例、玩家和桥接 API。
 
-QQ 机器人、ServerAuth、Gateway、ServerMap 和 ServerBridge 的旧仓库目录当前为空，未提供可安装的 Git 仓库地址。相应功能可以分别使用服务器桥接、认证、扩展自建 HTTP 服务、自定义页面和服务器桥接 API 实现。扩展目录可通过“扩展库”从 Git 或本地文件夹安装。
+参考扩展目录 `lanchergo-qqbot`、`lanchergo-serverauth`、`lanchergo-gataway`、`lanchergo-servermap` 和 `lanchergo-serverbridge` 已按此契约提供 QQ 机器人、认证、TCP 网关、地图 HTTP 服务和 ServerBridge 页面。每个目录都可以从“扩展库”按本地文件夹安装，也可以推送到 Git 仓库后按 Git 地址安装。复杂设置统一使用右侧抽屉，运行信息和事件输出写入扩展日志。
 
 扩展在 LauncherGo 进程内运行，`AssemblyLoadContext` 用于管理依赖和重载，不提供安全沙箱。只安装和启用可信来源的扩展。

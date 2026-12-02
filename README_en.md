@@ -55,6 +55,8 @@ To import an existing server, prepare the matching server version and choose **I
 
 The [extension development guide](./docs/extensions.md) covers the SDK, manifest, lifecycle, host APIs, and page conventions. Extensions run in the launcher process, so install extensions only from trusted sources.
 
+Five reference extensions are also provided in sibling directories for local installation: `lanchergo-serverauth`, `lanchergo-serverbridge`, `lanchergo-qqbot`, `lanchergo-servermap`, and `lanchergo-gataway`. They cover authentication, server bridging, OneBot, an HTTP map service, and a TCP gateway. Each directory contains its own manifest, SDK project, README, and `.gitignore`.
+
 ## Data and Runtime
 
 The default workspace is `%LOCALAPPDATA%\LauncherGo` and can be changed in Settings. `servers` stores server packages, `servers\installed` stores extracted server files, and `profiles\profiles.json` records profiles and their data directories. Instance logs are under each profile's `Logs` directory. Backups are stored in `Backups` or the configured compression directory.

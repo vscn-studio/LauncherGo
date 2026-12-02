@@ -79,7 +79,7 @@ public partial class LauncherMainWindow
     private void OnToggleSidebar(object? sender, RoutedEventArgs e)
     {
         _keepSidebarToggleVisible = true;
-        _restoreScheduleSidebar = _restoreNetworkSidebar = _restoreIntegrationSidebar = false;
+        _restoreScheduleSidebar = _restoreNetworkSidebar = _restoreIntegrationSidebar = _restoreExtensionSidebar = false;
         if (_instancePage is { } page) page.RestoreSidebarOnLeave = false;
         SetSidebarCollapsed(!_sidebarCollapsed);
     }
@@ -106,12 +106,12 @@ public partial class LauncherMainWindow
     {
         CloseInstanceDrawers();
         LeaveInstancePage();
+        NavigateExtensions(false);
         var integration = sender == McpNav ? IntegrationGroup.Mcp : sender == HooksNav ? IntegrationGroup.Hooks : IntegrationGroup.None;
         if (integration == IntegrationGroup.None) NavigateIntegration(integration);
         NavigateNetwork(sender == NetworkNav);
         if (integration != IntegrationGroup.None) NavigateIntegration(integration);
-        if (sender != ExtensionsNav) CloseExtensionPage();
-        ExtensionsPage.IsVisible = sender == ExtensionsNav;
+        NavigateExtensions(sender == ExtensionsNav);
         InstancesPage.IsVisible = sender == InstancesNav;
         InstanceContentPage.IsVisible = false;
         VersionsPage.IsVisible = sender == VersionsNav;

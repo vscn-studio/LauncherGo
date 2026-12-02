@@ -17,7 +17,28 @@ public partial class LauncherMainWindow
     private string _extensionSection = "library";
     private ExtensionPageLink? _selectedExtensionPage;
     private LogBrowserView? _extensionLogView;
+    private bool _restoreExtensionSidebar;
     private bool _extensionClosePending, _extensionCloseComplete;
+
+    private void NavigateExtensions(bool open)
+    {
+        if (open == ExtensionsPage.IsVisible) return;
+
+        if (open)
+        {
+            _restoreExtensionSidebar = !_sidebarCollapsed;
+            SetSidebarCollapsed(true);
+            ExtensionsPage.IsVisible = true;
+            ShowExtensions();
+            return;
+        }
+
+        CloseExtensionPage();
+        ExtensionsPage.IsVisible = false;
+        ExtensionBody.Content = null;
+        if (_restoreExtensionSidebar) SetSidebarCollapsed(false);
+        _restoreExtensionSidebar = false;
+    }
 
     private void CloseExtensionPage()
     {

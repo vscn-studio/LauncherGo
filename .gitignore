@@ -2,6 +2,7 @@
 [Bb]in/
 [Oo]bj/
 [Pp]ublish/
+.launchergo-publish/
 /artifacts/bin/
 /artifacts/publish/
 /artifacts/installer/

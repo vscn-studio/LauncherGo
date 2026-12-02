@@ -55,6 +55,8 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 
 扩展 SDK、清单格式、生命周期、宿主 API 和页面规范见[扩展开发指南](./docs/extensions.md)。扩展在启动器进程内运行，请仅启用可信来源的扩展。
 
+仓库外还提供五个可直接从本地目录安装的参考扩展：`lanchergo-serverauth`、`lanchergo-serverbridge`、`lanchergo-qqbot`、`lanchergo-servermap` 和 `lanchergo-gataway`。它们分别覆盖认证、桥接、OneBot、地图 HTTP 服务和 TCP 网关场景，每个目录都包含独立的清单、SDK 项目、README 和 `.gitignore`。
+
 ## 数据与运行方式
 
 默认工作区位于 `%LOCALAPPDATA%\LauncherGo`，可在设置中更改。`servers` 存放服务端包，`servers\installed` 存放解压后的服务端，`profiles\profiles.json` 记录实例和数据目录。实例日志位于各自的 `Logs` 目录，备份位于 `Backups` 或所选压缩目录。
