@@ -38,4 +38,17 @@ public sealed class ConfigDiagnosticTests
         Assert.Null(ConfigDiagnostic.Parse(text, ".jsonc"));
         Assert.NotNull(ConfigDiagnostic.Parse(text, ".json"));
     }
+
+    [Fact]
+    public void TomlConfigWithAndWithoutFinalNewlineUsesTheSameSyntaxChecks()
+    {
+        const string valid = "bindAddr = '127.0.0.1'\nbindPort = 7070";
+        const string invalid = "# 配置\n[[proxies]";
+        Assert.True(ConfigDiagnostic.Supports(".toml"));
+        Assert.Null(ConfigDiagnostic.Parse(valid, ".toml"));
+        Assert.Null(ConfigDiagnostic.Parse(valid + "\n", ".toml"));
+        var error = Assert.IsType<ConfigDiagnostic>(ConfigDiagnostic.Parse(invalid, ".toml"));
+        Assert.InRange(error.Offset, invalid.IndexOf('\n') + 1, invalid.Length);
+        Assert.NotEmpty(error.Reason);
+    }
 }

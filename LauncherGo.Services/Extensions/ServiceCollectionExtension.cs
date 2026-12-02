@@ -20,7 +20,6 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IAutomationService, AutomationService>();
         services.AddSingleton<IPlayerReviewService, PlayerReviewService>();
         services.AddSingleton<IFrpService, FrpService>();
-        services.AddSingleton<IThirdPartyFrpcService, ThirdPartyFrpcService>();
         services.AddSingleton<IEasyTierService, EasyTierService>();
         services.AddSingleton<IServerPackageService, ServerPackageService>();
         services.AddSingleton<IInstanceSaveService, InstanceSaveService>();

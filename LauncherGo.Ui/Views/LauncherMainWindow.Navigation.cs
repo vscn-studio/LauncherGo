@@ -1033,6 +1033,7 @@ public partial class LauncherMainWindow
 
     private void OnStatusTimer(object? sender, EventArgs e)
     {
+        if (NetworkPage.IsEffectivelyVisible && !_easySelected) _paintNetworkStatus?.Invoke();
         var runningServers = _serverProcessService.GetCurrentStatuses().Where(status => status.IsRunning).ToArray();
         var running = runningServers.Length;
         var starting = _serverOperations.Count(pair => pair.Value == "starting");

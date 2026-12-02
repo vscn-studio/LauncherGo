@@ -44,7 +44,7 @@ public partial class LauncherMainWindow : Window
             ServiceLocator.GetRequiredService<IAutomationService>(),
             ServiceLocator.GetRequiredService<IAutomationHistory>(),
             ServiceLocator.GetRequiredService<IPlayerReviewService>(),
-            ServiceLocator.GetRequiredService<IFrpService>(), ServiceLocator.GetRequiredService<IThirdPartyFrpcService>(),
+            ServiceLocator.GetRequiredService<IFrpService>(),
             ServiceLocator.GetRequiredService<IEasyTierService>())
     {
     }
@@ -59,7 +59,7 @@ public partial class LauncherMainWindow : Window
         IInstanceModService mods, IModUpdateService modUpdates,
         IAutomationSettingsService automationSettings, IAutomationService automation,
         IAutomationHistory automationHistory, IPlayerReviewService playerReview,
-        IFrpService frp, IThirdPartyFrpcService thirdPartyFrpc, IEasyTierService easyTier)
+        IFrpService frp, IEasyTierService easyTier)
     {
         _preferencesService = preferencesService;
         _profileService = profileService;
@@ -76,13 +76,10 @@ public partial class LauncherMainWindow : Window
         _automationHistory = automationHistory;
         _playerReview = playerReview;
         _frp = frp;
-        _vendor = thirdPartyFrpc;
         _easyTier = easyTier;
 
         InitializeComponent();
         InitializeColumnMenus();
-        _frp.StatusChanged += OnFrpStatus;
-        _vendor.StatusChanged += OnFrpStatus;
         _easyTier.StatusChanged += OnEasyTierStatus;
         ApplyLanguage();
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
@@ -127,6 +124,7 @@ public partial class LauncherMainWindow : Window
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+        FlushNetworkEdits();
         if (_exitRequested || e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
             return;
         if (!_preferencesService.Load().CloseToTrayOnExit)
@@ -390,8 +388,9 @@ public partial class LauncherMainWindow : Window
             var preferences = _preferencesService.Load();
             preferences.WorkspaceRoot = path;
             _preferencesService.Save(preferences);
-            _networkInUse.Clear();
-            ResetNetworkDrafts();
+            _ownedFrp.Clear();
+            _startedEasyTier = false;
+            if (NetworkPage.IsVisible) ShowNetworkPane();
             RefreshVersions();
             _selectedProfile = null;
             RefreshProfiles();

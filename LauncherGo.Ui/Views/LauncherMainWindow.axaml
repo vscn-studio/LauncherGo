@@ -527,16 +527,9 @@
                                     <StackPanel Orientation="Horizontal" Spacing="10"><LucideIcon Kind="Network" Size="17"/><TextBlock Text="EasyTier"/></StackPanel>
                                 </Button>
                             </StackPanel>
-                            <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="10">
                                 <TextBlock x:Name="NetworkTitle" Classes="heading" />
                                 <ContentControl x:Name="NetworkBody" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-                                <DockPanel Grid.Row="2" LastChildFill="True">
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-                                        <Button x:Name="NetworkReload" Theme="{StaticResource RoundStatusIconButton}" Click="OnNetworkReload" AutomationProperties.Name="{DynamicResource ShellRefresh}"><LucideIcon Kind="RefreshCw" Size="16"/></Button>
-                                        <Button x:Name="NetworkApply" Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellApply}" Click="OnNetworkApply"/>
-                                    </StackPanel>
-                                    <TextBlock x:Name="NetworkMessage" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                </DockPanel>
                             </Grid>
                         </Grid>
                         <Grid x:Name="AdministrationPage" IsVisible="False" RowDefinitions="Auto,Auto,*" RowSpacing="12">

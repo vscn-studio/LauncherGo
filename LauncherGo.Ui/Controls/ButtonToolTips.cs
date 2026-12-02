@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using LauncherGo.Abstractions.Services.I18n;
 using LauncherGo.Ui;
@@ -20,6 +19,11 @@ public static class ButtonToolTips
         if (_initialized) return;
         _initialized = true;
         Control.LoadedEvent.AddClassHandler<Button>((button, _) => Update(button));
+        Control.LoadedEvent.AddClassHandler<ToolTip>((tip, _) =>
+        {
+            if (tip.Parent is Popup { PlacementTarget: Button owner } popup && owner.Classes.Contains(GeneratedClass))
+                popup.IsHitTestVisible = false;
+        });
         Button.ContentProperty.Changed.AddClassHandler<Button, object?>((button, _) => Update(button));
         AutomationProperties.NameProperty.Changed.AddClassHandler<Button, string?>((button, _) => Update(button));
         TextBlock.TextProperty.Changed.AddClassHandler<TextBlock, string?>((text, _) =>
@@ -55,8 +59,9 @@ public static class ButtonToolTips
     private static void Update(Button button)
     {
         bool sidebarTooltip = button.Classes.Contains("sidebarTooltip");
-        var icon = button.Content as LucideIcon ?? button.GetVisualDescendants().OfType<LucideIcon>().FirstOrDefault();
-        if (button is CheckBox or RepeatButton { TemplatedParent: ScrollBar, Name: "PART_LineUpButton" or "PART_LineDownButton" } ||
+        var icon = button.Content as LucideIcon ?? (button.Content as Control)?.GetVisualDescendants().OfType<LucideIcon>().FirstOrDefault();
+        if (button is CheckBox || button.Name?.StartsWith("PART_", StringComparison.OrdinalIgnoreCase) == true ||
+            button is RepeatButton && (button.FindAncestorOfType<ScrollBar>() != null || button.FindAncestorOfType<ButtonSpinner>() != null) ||
             button.Classes.Contains("noTooltip") || button.Classes.Contains("sort") ||
             icon?.Kind is LucideIconKind.X or LucideIconKind.Copy or LucideIconKind.Trash ||
             (sidebarTooltip && !button.Classes.Contains("sidebarCollapsed")))
@@ -72,10 +77,8 @@ public static class ButtonToolTips
         var contentLabel = GetContentLabel(button);
         var tip = AutomationProperties.GetName(button);
         if (string.IsNullOrWhiteSpace(tip))
-            tip = contentLabel ?? GetIconLabel(icon) ?? GetButtonName(button);
-        if (string.IsNullOrWhiteSpace(tip)) return;
-
-        if (!sidebarTooltip && contentLabel is not null &&
+            tip = contentLabel ?? GetIconLabel(icon);
+        if (string.IsNullOrWhiteSpace(tip) || !sidebarTooltip && contentLabel is not null &&
             string.Equals(contentLabel.Trim(), tip.Trim(), StringComparison.Ordinal))
         {
             SetCustomTip(button, null);
@@ -132,13 +135,5 @@ public static class ButtonToolTips
             _ => default
         };
         return labels == default ? null : language.Resolve(labels.Item1, labels.Item2);
-    }
-
-    private static string? GetButtonName(Button button)
-    {
-        if (string.IsNullOrWhiteSpace(button.Name)) return null;
-        var name = button.Name;
-        if (name.EndsWith("Button", StringComparison.Ordinal)) name = name[..^"Button".Length];
-        return name.Length == 0 ? null : name;
     }
 }

@@ -19,6 +19,7 @@ internal sealed class FrpMapping
 internal sealed class FrpClientDocument
 {
     public string Source { get; }
+    public bool IsServerConfig { get; }
     public string Server { get; set; }
     public int Port { get; set; }
     public List<FrpMapping> Mappings { get; } = [];
@@ -27,6 +28,7 @@ internal sealed class FrpClientDocument
     {
         Source = source;
         var doc = Parse(source);
+        IsServerConfig = doc.KeyValues.Any(k => Key(k.Key) is "bindPort" or "bindAddr" or "proxyBindAddr" or "vhostHTTPPort" or "vhostHTTPSPort");
         Server = ReadString(doc.KeyValues, "serverAddr", "127.0.0.1");
         Port = ReadPort(doc.KeyValues, "serverPort", 7000);
         if (doc.KeyValues.Any(k => Key(k.Key) == "proxies"))

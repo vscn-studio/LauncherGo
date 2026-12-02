@@ -50,16 +50,6 @@ internal static partial class WorkspacePathHelper
 
     public static string FrpRoot => Path.Combine(RuntimeRoot, "frp");
 
-    public static string FrpExecutablePath => Path.Combine(FrpRoot, "frpc.exe");
-
-    public static string FrpConfigPath => Path.Combine(FrpRoot, "frpc.toml");
-
-    public static string ThirdPartyFrpcRoot => Path.Combine(RuntimeRoot, "third-party-frpc");
-
-    public static string ThirdPartyFrpcExecutablePath => Path.Combine(ThirdPartyFrpcRoot, "frpc.exe");
-
-    public static string ThirdPartyFrpcConfigPath => Path.Combine(ThirdPartyFrpcRoot, "frpc.ini");
-
     public static string EasyTierRoot => Path.Combine(RuntimeRoot, "easytier");
 
     public static string EasyTierCoreExecutablePath => Path.Combine(EasyTierRoot, "easytier-core.exe");
@@ -99,7 +89,6 @@ internal static partial class WorkspacePathHelper
         Directory.CreateDirectory(GatewayRoot);
         Directory.CreateDirectory(GatewayHostRuntimeRoot);
         Directory.CreateDirectory(FrpRoot);
-        Directory.CreateDirectory(ThirdPartyFrpcRoot);
         Directory.CreateDirectory(EasyTierRoot);
         Directory.CreateDirectory(RobotRoot);
     }

@@ -2,12 +2,14 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
+using Tomlyn.Parsing;
+using Tomlyn.Syntax;
 
 namespace LauncherGo.Ui.Controls;
 
 internal sealed record ConfigDiagnostic(string Format, int Offset, int Length, string Reason)
 {
-    public static bool Supports(string extension) => extension is ".json" or ".jsonc" or ".xml";
+    public static bool Supports(string extension) => extension is ".json" or ".jsonc" or ".xml" or ".toml";
 
     public static ConfigDiagnostic? Parse(string text, string extension)
     {
@@ -22,6 +24,15 @@ internal sealed record ConfigDiagnostic(string Format, int Offset, int Length, s
                 });
             }
             else if (extension == ".xml") XDocument.Parse(text, LoadOptions.PreserveWhitespace);
+            else if (extension == ".toml")
+            {
+                var doc = SyntaxParser.Parse(text.EndsWith('\n') ? text : text + "\n");
+                if (doc.HasErrors)
+                {
+                    var error = doc.Diagnostics.First(d => d.Kind == DiagnosticMessageKind.Error);
+                    return At(text, "TOML", Math.Clamp(error.Span.Offset, 0, text.Length), error.Message);
+                }
+            }
             return null;
         }
         catch (JsonException ex)

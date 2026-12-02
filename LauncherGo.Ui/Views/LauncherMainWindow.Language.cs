@@ -163,7 +163,7 @@ public partial class LauncherMainWindow
         RefreshSettingsSearchText();
         RenderSettingsCommands();
         RenderSettingsFilters();
-        if (NetworkPage.IsVisible) _ = ShowNetworkPaneAsync();
+        if (NetworkPage.IsVisible) ShowNetworkPane();
         UtilityTitle.Text = SettingsLayout.IsVisible ? (string?)Resources["ShellSettings"] : (string?)Resources["ShellTroubleshooting"];
         UpdateStatus();
     }

@@ -8,7 +8,7 @@ public partial class LauncherMainWindow
 {
     private DetailGrid ConfigFileTable(InstancePage page, IEnumerable<ModConfigurationFile> files, DetailLayout layout, Func<Task> refresh)
     {
-        var table = (DetailGrid)CreateDetailTable(layout, (L("名称", "Name"), 134), (L("配置项", "Configuration file"), 184),
+        var table = (DetailGrid)CreateDetailTable(layout, (L("配置项", "Configuration file"), 220),
             (L("创建于", "Created"), 138), (L("修改于", "Modified"), 138), (L("目录", "Directory"), 184), (L("操作", "Actions"), 78));
         foreach (var file in files)
         {
@@ -20,7 +20,7 @@ public partial class LauncherMainWindow
             });
             var delete = DeleteButton(L("删除配置文件", "Delete configuration file"), file.FullPath,
                 () => ChangeFile(() => _mods.DeleteConfigurationFileAsync(page.Profile, file)));
-            AddDetailRow(table, file.Owner?.Name ?? L("未识别模组", "Unidentified mod"), file.Name, file.Created, file.Modified,
+            AddDetailRow(table, file.Name, file.Created, file.Modified,
                 DirectoryCell(file.Directory, file.Directory), Actions(edit, delete));
         }
         if (table.Rows.Count == 0) AddTableMessage(table, L("暂无配置文件", "No configuration files"));
