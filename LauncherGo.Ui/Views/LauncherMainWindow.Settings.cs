@@ -158,7 +158,6 @@ public partial class LauncherMainWindow
                     RefreshVersions();
                     _selectedProfile = null;
                     RefreshProfiles();
-                    _robot.ClearConsole();
                     await OpenHooksAsync(prefs.WorkspaceRoot);
                     if (IntegrationsPage.IsVisible) ShowIntegrationPane();
                     if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());

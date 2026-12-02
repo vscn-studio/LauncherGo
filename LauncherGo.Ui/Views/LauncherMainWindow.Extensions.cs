@@ -1,0 +1,239 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using LauncherGo.Domains.Models;
+using LauncherGo.PluginSdk;
+using LauncherGo.Ui.Controls;
+using Lucide.Avalonia;
+
+namespace LauncherGo.Ui.Views;
+
+public partial class LauncherMainWindow
+{
+    private readonly IExtensionManager _extensions;
+    private string _extensionSection = "library";
+    private ExtensionPageLink? _selectedExtensionPage;
+    private LogBrowserView? _extensionLogView;
+    private bool _extensionClosePending, _extensionCloseComplete;
+
+    private void CloseExtensionPage()
+    {
+        _extensionLogView?.Close();
+        _extensionLogView = null;
+    }
+
+    private void ShowExtensions()
+    {
+        if (!ExtensionsPage.IsVisible) return;
+        CloseExtensionPage();
+        ExtensionTabs.Children.Clear();
+        ExtensionContributionTabs.Children.Clear();
+
+        void AddTab(string key, string title, LucideIconKind icon, Action action, StackPanel host)
+        {
+            var button = new Button
+            {
+                Classes = { "nav", "settingsNav" },
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 10,
+                    Children = { new LucideIcon { Kind = icon, Size = 17 }, LabeledText(title) }
+                }
+            };
+            button.Classes.Set("active", _selectedExtensionPage == null && _extensionSection == key);
+            button.Click += (_, _) => action();
+            host.Children.Add(button);
+        }
+
+        AddTab("library", L("扩展库", "Extension library"), LucideIconKind.PackageSearch,
+            () => { _extensionSection = "library"; _selectedExtensionPage = null; ShowExtensions(); }, ExtensionTabs);
+        AddTab("installed", L("已安装", "Installed"), LucideIconKind.PackageCheck,
+            () => { _extensionSection = "installed"; _selectedExtensionPage = null; ShowExtensions(); }, ExtensionTabs);
+        AddTab("logs", L("日志", "Logs"), LucideIconKind.ScrollText,
+            () => { _extensionSection = "logs"; _selectedExtensionPage = null; ShowExtensions(); }, ExtensionTabs);
+
+        var pages = _extensions.GetPages();
+        ExtensionContributionsTitle.IsVisible = pages.Count > 0;
+        foreach (var page in pages)
+        {
+            var selected = _selectedExtensionPage == page;
+            var icon = Enum.TryParse(page.Page.Icon, true, out LucideIconKind parsed) ? parsed : LucideIconKind.Puzzle;
+            var button = new Button
+            {
+                Classes = { "nav", "settingsNav" },
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 10,
+                    Children = { new LucideIcon { Kind = icon, Size = 17 }, LabeledText(page.Page.Title) }
+                }
+            };
+            button.Classes.Set("active", selected);
+            ToolTip.SetTip(button, page.ExtensionName);
+            button.Click += (_, _) => { _selectedExtensionPage = page; ShowExtensions(); };
+            ExtensionContributionTabs.Children.Add(button);
+        }
+
+        if (_selectedExtensionPage is { } selectedPage && pages.Contains(selectedPage))
+        {
+            ExtensionTitle.Text = selectedPage.Page.Title;
+            try { ExtensionBody.Content = _extensions.CreatePage(selectedPage.ExtensionId, selectedPage.Page.Id, new ExtensionUi(this)); }
+            catch (Exception ex) { ExtensionBody.Content = LabeledText(ex.Message); }
+            return;
+        }
+
+        _selectedExtensionPage = null;
+        ExtensionTitle.Text = _extensionSection switch
+        {
+            "installed" => L("已安装", "Installed"),
+            "logs" => L("日志", "Logs"),
+            _ => L("扩展库", "Extension library")
+        };
+        switch (_extensionSection)
+        {
+            case "installed": BuildInstalledExtensions(); break;
+            case "logs": BuildExtensionLogs(); break;
+            default: BuildExtensionLibrary(); break;
+        }
+    }
+
+    private void BuildExtensionLibrary()
+    {
+        var git = TableIconButton(LucideIconKind.GitBranch, L("从 Git 安装", "Install from Git"));
+        git.Click += (_, _) => OpenExtensionGitInstall();
+        var local = TableIconButton(LucideIconKind.FolderOpen, L("从本地目录安装", "Install from local folder"));
+        local.Click += async (_, _) => await InstallLocalExtensionAsync();
+        var page = new StackPanel { Spacing = 12 };
+        page.Children.Add(ListHeading(L("扩展库", "Extension library"), git, local));
+        page.Children.Add(LabeledText(L("通过 Git 仓库或本地扩展目录安装。", "Install an extension from a Git repository or a local extension directory.")));
+        ExtensionBody.Content = page;
+    }
+
+    private void BuildInstalledExtensions()
+    {
+        var installed = _extensions.GetInstalled();
+        var refresh = TableIconButton(LucideIconKind.RefreshCw, L("刷新扩展", "Refresh extensions"));
+        refresh.Click += (_, _) => ShowExtensions();
+        var page = new StackPanel { Spacing = 12 };
+        page.Children.Add(ListHeading(L("已安装扩展", "Installed extensions"), refresh));
+        var table = CreateDetailTable((L("名称", "Name"), 135), (L("版本", "Version"), 75),
+            (L("来源", "Source"), 180), (L("状态", "Status"), 110), (L("启用", "Enabled"), 58), (L("操作", "Actions"), 90));
+        foreach (var extension in installed)
+        {
+            var enabled = DetailSwitch(extension.Enabled, L("启用扩展", "Enable extension") + " · " + extension.Name);
+            enabled.IsCheckedChanged += async (_, _) =>
+            {
+                bool requested = enabled.IsChecked == true;
+                enabled.IsEnabled = false;
+                bool success = await RunExtensionAction(extension.Name, () => _extensions.SetEnabledAsync(extension.Id, requested));
+                if (!success) enabled.IsChecked = extension.Enabled;
+                ShowExtensions();
+            };
+            var restart = TableIconButton(LucideIconKind.RotateCw, L("重启扩展", "Restart extension"));
+            restart.IsEnabled = extension.Enabled;
+            restart.Click += async (_, _) =>
+            {
+                if (await RunExtensionAction(extension.Name, () => _extensions.RestartAsync(extension.Id))) ShowExtensions();
+            };
+            var remove = DeleteButton(L("卸载扩展", "Uninstall extension"), extension.Name, async () =>
+            {
+                await _extensions.RemoveAsync(extension.Id);
+                ShowExtensions();
+            });
+            string status = extension.Error != null ? L("启动失败", "Failed") : extension.IsRunning
+                ? L("运行中", "Running") : extension.Enabled ? L("已启用", "Enabled") : L("已停用", "Disabled");
+            var statusText = CreateProfileText(status);
+            if (extension.Error != null) ToolTip.SetTip(statusText, extension.Error);
+            AddDetailRow(table, CreateProfileText(extension.Name), CreateProfileText(extension.Version),
+                CreateProfileText(extension.Source), statusText, enabled, Actions(restart, remove));
+        }
+        if (installed.Count == 0) AddTableMessage(table, L("尚未安装扩展", "No extensions installed"));
+        page.Children.Add(EditTable(table, 2));
+        ExtensionBody.Content = page;
+    }
+
+    private void BuildExtensionLogs()
+    {
+        var view = new LogBrowserView();
+        _extensionLogView = view;
+        ExtensionBody.Content = view;
+        view.StartScoped([], _ => _extensions.GetLogs().Select((entry, index) =>
+        {
+            var level = LogSeverityParser.FromLabel(entry.Level);
+            string raw = $"[{entry.Timestamp:yyyy-MM-dd HH:mm:ss.fff}] [{entry.Level}] [{entry.ExtensionId}] {entry.Message}";
+            return new LogEntry(entry.Timestamp.LocalDateTime, level, entry.ExtensionId, "Extension", entry.ExtensionId,
+                null, entry.Message, null, raw, "extension://runtime", index);
+        }).ToArray(), includeLauncher: false);
+    }
+
+    private void OpenExtensionGitInstall()
+    {
+        var repository = new TextBox { PlaceholderText = "https://github.com/owner/repository.git" };
+        var branch = new TextBox { PlaceholderText = L("默认分支", "Default branch") };
+        var fields = new StackPanel { Spacing = 12 };
+        fields.Children.Add(Caption(L("Git 仓库", "Git repository"), repository));
+        fields.Children.Add(Caption(L("分支", "Branch"), branch));
+        var install = new Button { Content = L("安装", "Install"), MinWidth = 88,
+            Theme = (Avalonia.Styling.ControlTheme)this.FindResource("PrimaryActionButton")! };
+        install.Click += async (_, _) =>
+        {
+            install.IsEnabled = false;
+            bool success = await RunExtensionAction(L("安装扩展", "Install extension"),
+                () => _extensions.InstallFromGitAsync(repository.Text ?? "", branch.Text, _networkLifetime.Token));
+            install.IsEnabled = true;
+            if (!success) return;
+            CloseAdministrationDrawer();
+            _extensionSection = "installed";
+            ShowExtensions();
+        };
+        var cancel = new Button { Content = L("取消", "Cancel") };
+        cancel.Click += (_, _) => CloseAdministrationDrawer();
+        var footer = Actions(cancel, install);
+        footer.HorizontalAlignment = HorizontalAlignment.Right;
+        fields.Children.Add(footer);
+        OpenAdministrationDrawer(L("从 Git 安装扩展", "Install extension from Git"), fields);
+    }
+
+    private async Task InstallLocalExtensionAsync()
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = L("选择扩展目录", "Select extension directory"),
+            AllowMultiple = false
+        });
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } directory) return;
+        if (await RunExtensionAction(L("安装扩展", "Install extension"),
+                () => _extensions.InstallFromDirectoryAsync(directory)))
+        {
+            _extensionSection = "installed";
+            ShowExtensions();
+        }
+    }
+
+    private async Task<bool> RunExtensionAction(string label, Func<Task> action)
+    {
+        try
+        {
+            await action();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Report(label, ex.Message, true);
+            return false;
+        }
+    }
+
+    private sealed class ExtensionUi(LauncherMainWindow window) : ILauncherGoExtensionUi
+    {
+        public void OpenDrawer(string title, Control content) => window.OpenAdministrationDrawer(title,
+            new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+
+        public void CloseDrawer() => window.CloseAdministrationDrawer();
+    }
+}

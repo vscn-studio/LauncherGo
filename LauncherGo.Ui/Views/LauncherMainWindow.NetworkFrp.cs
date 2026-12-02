@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Configuration;
@@ -10,7 +11,6 @@ namespace LauncherGo.Ui.Views;
 
 public partial class LauncherMainWindow
 {
-    private Guid? _selectedFrp;
     private static readonly string[] FrpConfigPatterns = ["*.toml", "*.ini", "*.json", "*.yaml", "*.yml", "*.conf", "*.cfg", "*"];
 
     private Button NetworkButton(LucideIconKind icon, string label, Func<Task> action)
@@ -23,23 +23,26 @@ public partial class LauncherMainWindow
     private void BuildFrpPane(StackPanel page)
     {
         var profiles = _frp.GetProfiles();
-        void Select(Guid? id) { _selectedFrp = id; ShowNetworkPane(); }
         var add = NetworkButton(LucideIconKind.Plus, L("新建启动配置", "New launch profile"), () =>
         {
             int n = 1;
             while (profiles.Any(p => p.Name == $"FRP {n}")) n++;
-            Select(_frp.AddProfile($"FRP {n}").Id);
+            _frp.AddProfile($"FRP {n}");
+            ShowNetworkPane();
             return Task.CompletedTask;
         });
         var import = NetworkButton(LucideIconKind.Import, L("导入 FRP 配置", "Import FRP configuration"), async () =>
         {
             var path = await PickNetworkFile(L("选择 FRP 配置文件", "Select an FRP configuration"), FrpConfigPatterns);
-            if (path != null) Select(_frp.AddProfile(Path.GetFileNameWithoutExtension(path), path).Id);
+            if (path != null)
+            {
+                _frp.AddProfile(Path.GetFileNameWithoutExtension(path), path);
+                ShowNetworkPane();
+            }
         });
         page.Children.Add(ListHeading(L("启动配置", "Launch profiles"), add, import));
         var table = CreateDetailTable((L("名称", "Name"), 122), (L("配置文件", "Configuration file"), 120),
             (L("状态", "Status"), 128), (L("自动启动", "Autostart"), 78), (L("运行", "Run"), 60), (L("操作", "Actions"), 152));
-        var details = new StackPanel { Spacing = 8 };
         var paint = new List<Action>();
         foreach (var original in profiles)
         {
@@ -61,12 +64,13 @@ public partial class LauncherMainWindow
             };
             var (run, showRunning) = NetworkSwitch(L("启停", "Start / stop") + " · " + profile.Name, () => _frp.GetCurrentStatus(profile.Id).IsRunning,
                 () => StartFrp(profile.Id), () => StopFrp(profile.Id));
+            Button edit = null!;
             var launch = NetworkButton(LucideIconKind.Settings2, L("启动设置", "Launch settings") + " · " + profile.Name, () =>
             {
-                Select(_selectedFrp == profile.Id ? null : profile.Id);
+                OpenFrpSettings(() => profile, Update, file, edit);
                 return Task.CompletedTask;
             });
-            var edit = NetworkButton(LucideIconKind.FilePenLine, L("编辑配置文件", "Edit configuration") + " · " + profile.Name, async () =>
+            edit = NetworkButton(LucideIconKind.FilePenLine, L("编辑配置文件", "Edit configuration") + " · " + profile.Name, async () =>
             {
                 string path = _frp.ResolvePath(profile.ConfigPath);
                 string saved = await File.ReadAllTextAsync(path, _networkLifetime.Token);
@@ -91,14 +95,9 @@ public partial class LauncherMainWindow
                         "Any running process will stop. The configuration file will be kept."), L("移除", "Remove"), true)) return;
                 await _frp.RemoveProfileAsync(profile.Id);
                 _ownedFrp.Remove(profile.Id);
-                Select(_selectedFrp == profile.Id ? null : _selectedFrp);
+                ShowNetworkPane();
             });
-            var cells = AddDetailRow(table, name, file, status, auto, run, Actions(launch, edit, restart, remove));
-            if (_selectedFrp == profile.Id)
-            {
-                foreach (var cell in cells) cell.Classes.Add("selected");
-                BuildFrpSettings(details, () => profile, Update, file, edit);
-            }
+            AddDetailRow(table, name, file, status, auto, run, Actions(launch, edit, restart, remove));
             edit.IsEnabled = profile.ConfigPath.Length > 0;
             paint.Add(() =>
             {
@@ -110,8 +109,16 @@ public partial class LauncherMainWindow
         }
         if (profiles.Count == 0) AddTableMessage(table, L("暂无 FRP 启动配置", "No FRP launch profiles"));
         page.Children.Add(EditTable(table, 1));
-        page.Children.Add(details);
         _paintNetworkStatus = () => { foreach (var update in paint) update(); };
+    }
+
+    private void OpenFrpSettings(Func<FrpProfile> current, Action<FrpProfile> save, TextBlock file, Button edit)
+    {
+        var section = new StackPanel { Spacing = 10 };
+        var content = new ScrollViewer { Content = section, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        OpenAdministrationDrawer(L("启动设置", "Launch settings") + " · " + current().Name, content);
+        BuildFrpSettings(section, current, save, file, edit);
     }
 
     private async Task StopFrp(Guid id)

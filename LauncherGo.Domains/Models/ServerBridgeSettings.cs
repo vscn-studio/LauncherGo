@@ -3,7 +3,7 @@ namespace LauncherGo.Domains.Models;
 /// <summary>
 ///     LauncherGo Server Bridge settings stored with an instance profile.
 /// </summary>
-public sealed class ServerBridgeSettings
+public sealed record ServerBridgeSettings
 {
     public bool Enabled { get; init; }
 

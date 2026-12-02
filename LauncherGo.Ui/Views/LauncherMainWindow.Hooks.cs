@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using LauncherGo.Domains.Models;
 using Lucide.Avalonia;
@@ -42,8 +43,7 @@ public partial class LauncherMainWindow
             }));
             return;
         }
-        var editor = new StackPanel { Spacing = 10 };
-        var add = AddListButton(L("添加推送规则", "Add delivery rule"), () => EditHook(editor, new() { Channel = channel }, true));
+        var add = AddListButton(L("添加推送规则", "Add delivery rule"), () => EditHook(new() { Channel = channel }, true));
         page.Children.Add(ListHeading(L("推送规则", "Delivery rules"), add));
         var table = CreateDetailTable((L("名称", "Name"), 115), (L("实例", "Instance"), 90), (L("事件", "Events"), 120),
             (L("启用", "Enabled"), 60), (L("操作", "Actions"), 98));
@@ -58,7 +58,7 @@ public partial class LauncherMainWindow
                 catch (Exception ex) { enabled.IsChecked = rule.Enabled; Report(rule.Name, ex.Message, true); }
             };
             var edit = TableIconButton(LucideIconKind.Pencil, L("编辑规则", "Edit rule"));
-            edit.Click += (_, _) => EditHook(editor, rule, false);
+            edit.Click += (_, _) => EditHook(rule, false);
             var test = TableIconButton(LucideIconKind.Send, L("测试推送", "Test delivery"));
             test.Click += async (_, _) => await IntegrationAction(async () =>
             {
@@ -78,14 +78,14 @@ public partial class LauncherMainWindow
         }
         if (rules.Length == 0) AddTableMessage(table, L("暂无推送规则", "No delivery rules"));
         page.Children.Add(EditTable(table, 2));
-        page.Children.Add(editor);
     }
 
-    private void EditHook(StackPanel host, InstanceHook rule, bool creating)
+    private void EditHook(InstanceHook rule, bool creating)
     {
-        host.Children.Clear();
         var editor = new StackPanel { Spacing = 10 };
-        host.Children.Add(editor);
+        var content = new ScrollViewer { Content = editor, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        OpenAdministrationDrawer(creating ? L("添加推送规则", "Add delivery rule") : L("编辑推送规则", "Edit delivery rule"), content);
         editor.Children.Add(ListHeading(creating ? L("添加推送规则", "Add delivery rule") : L("编辑推送规则", "Edit delivery rule")));
         var name = new TextBox { Text = rule.Name };
         var instance = ProfilePicker(rule.ProfileId, L("全部实例", "All instances"));
@@ -122,11 +122,12 @@ public partial class LauncherMainWindow
             var draft = Draft();
             var current = _hooks.GetRules().FirstOrDefault(r => r.Id == rule.Id);
             _hooks.Save(draft with { Enabled = current?.Enabled ?? draft.Enabled });
+            CloseAdministrationDrawer();
             ShowIntegrationPane();
             return Task.CompletedTask;
         }, primary: true);
         var cancel = new Button { Content = L("取消", "Cancel") };
-        cancel.Click += (_, _) => host.Children.Clear();
+        cancel.Click += (_, _) => CloseAdministrationDrawer();
         var buttons = Actions(cancel, save);
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         editor.Children.Add(buttons);

@@ -42,10 +42,6 @@ internal static partial class WorkspacePathHelper
 
     public static string EasyTierCliExecutablePath => Path.Combine(EasyTierRoot, "easytier-cli.exe");
 
-    public static string RobotRoot => Path.Combine(WorkspaceRoot, "qqbot");
-
-    public static string RobotSettingsPath => Path.Combine(RobotRoot, "vs2qq-settings.json");
-
     public static string GetServerRelayStatePath(string profileId) =>
         Path.Combine(ServerRelayRoot, $"{SanitizeFileName(profileId)}.json");
 
@@ -74,7 +70,6 @@ internal static partial class WorkspacePathHelper
         Directory.CreateDirectory(ServerHostRuntimeRoot);
         Directory.CreateDirectory(FrpRoot);
         Directory.CreateDirectory(EasyTierRoot);
-        Directory.CreateDirectory(RobotRoot);
     }
 
     public static string GetProfileConfigPath(string profileDataPath) =>

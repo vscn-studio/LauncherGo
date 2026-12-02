@@ -24,9 +24,6 @@ public class LauncherPreferences
     [JsonIgnore]
     public string SaveDirectory { get; set; } = string.Empty;
 
-    [JsonIgnore]
-    public string QqBotDirectory { get; set; } = string.Empty;
-
     public string ServerDownloadCatalogUrl { get; set; } = string.Empty;
 
     public bool EnableChunkedDownloads { get; set; }
@@ -65,8 +62,6 @@ public class LauncherPreferences
 
     public List<string> AutoStartServerProfileIds { get; set; } = [];
 
-    public bool AutoStartRobotOnLaunch { get; set; }
-
     public bool AutoStartFrpOnLaunch { get; set; }
 
     public bool AutoStartThirdPartyFrpcOnLaunch { get; set; }
@@ -74,8 +69,6 @@ public class LauncherPreferences
     public bool AutoStartEasyTierOnLaunch { get; set; }
 
     public McpSettings Mcp { get; set; } = new();
-
-    public RobotIntegrationSettings Robot { get; set; } = new();
 
     public FrpIntegrationSettings Frp { get; set; } = new();
 

@@ -1,0 +1,105 @@
+# LauncherGo 扩展开发
+
+LauncherGo 扩展使用 .NET 10。扩展可以提供启动与停止逻辑、一个或多个 LauncherGo 页面，以及自己的数据目录。扩展 API 包随启动器发布，清单文件固定命名为 `launchergo-extension.json`。
+
+## 项目结构
+
+一个可从 Git 安装并在安装时编译的扩展仓库可以采用以下结构：
+
+```text
+MyExtension/
+  launchergo-extension.json
+  MyExtension.csproj
+  MyExtension.cs
+```
+
+清单示例：
+
+```json
+{
+  "apiVersion": 1,
+  "id": "example.server-tools",
+  "name": "Server Tools",
+  "version": "1.0.0",
+  "description": "Server administration tools",
+  "author": "Example",
+  "entryAssembly": "MyExtension.dll",
+  "entryType": "MyExtension.ServerToolsExtension",
+  "projectFile": "MyExtension.csproj"
+}
+```
+
+`id` 只能使用小写字母、数字、点和连字符。`projectFile` 是相对于仓库根目录的 `.csproj` 路径。提供它时，安装器会执行 `dotnet publish`，并从发布目录加载 `entryAssembly`。省略它时，入口 DLL 和依赖文件应直接放在清单所在目录。省略 `entryType` 时，入口程序集必须只有一个实现 `ILauncherGoExtension` 的非抽象类。
+
+项目引用随启动器提供的 SDK 包：
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.0.0" />
+  </ItemGroup>
+</Project>
+```
+
+安装器从启动器内置的本地 NuGet 源还原 LauncherGo SDK，并从 NuGet.org 还原其他依赖。Git 安装要求系统可运行 `git`。源码构建要求安装 .NET 10 SDK。只包含编译结果的扩展目录无需安装 .NET SDK。
+
+## 生命周期和页面
+
+```csharp
+using Avalonia.Controls;
+using LauncherGo.PluginSdk;
+
+public sealed class ServerToolsExtension : ILauncherGoExtension
+{
+    public IReadOnlyList<LauncherGoExtensionPage> GetPages() =>
+        [new("overview", "服务器工具", "Server")];
+
+    public Task StartAsync(ILauncherGoExtensionApi api, CancellationToken cancellationToken)
+    {
+        api.Log("Server Tools started.");
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Control CreatePage(string pageId, ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui)
+    {
+        var page = new StackPanel { Spacing = 8 };
+        foreach (var instance in api.Instances.GetProfiles())
+        {
+            var status = api.Servers.GetCurrentStatus(instance.Id);
+            page.Children.Add(new TextBlock
+            {
+                Text = $"{instance.Name}: {(status.IsRunning ? "Running" : "Stopped")}",
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap
+            });
+        }
+        return page;
+    }
+}
+```
+
+`StartAsync` 在扩展启用或启动器启动时调用。`StopAsync` 在扩展停用、重启或启动器退出时调用。安装器会为每个扩展创建独立的 `DataDirectory`。页面在扩展运行时出现在“扩展”二级侧栏中。`ILauncherGoExtensionUi.OpenDrawer` 和 `CloseDrawer` 可以调用启动器右侧抽屉来展示复杂配置。
+
+## 宿主 API
+
+`ILauncherGoExtensionApi` 提供稳定的常用服务属性，也提供 `GetService<T>()` 访问启动器已注册的其他服务。
+
+- 实例和服务器由 `Instances`、`Configurations`、`Servers` 提供，支持读取实例、获取玩家和状态、启停服务器及发送命令。
+- 认证由 `Authentication` 提供，可读取和更新 ServerAuth 设置、管理玩家密码及模组状态。
+- 服务器桥接由 `ServerBridge` 提供，支持查询、命令和事件订阅。扩展可订阅玩家和聊天事件，并将事件转发到自己的服务。
+- 通知推送和 MCP 分别由 `Webhooks`、`Mcp` 提供。
+- 网络服务由 `Frp`、`EasyTier` 提供。
+- 自动化、模组、存档、更新、服务端包和本地传输由 `Automation`、`AutomationSettings`、`Mods`、`Saves`、`ModUpdates`、`ServerPackages`、`ServerTransport` 提供。
+- `Log` 写入扩展日志页面。日志项包含时间、级别、扩展 ID 和消息。
+- 自定义 HTTP 网关可在扩展生命周期内启动 ASP.NET Core 服务。项目需要添加 `Microsoft.AspNetCore.App` framework reference，并在 `StopAsync` 中停止服务。
+- 地图和管理界面通过 `GetPages` 与 `CreatePage` 实现。页面可组合 Avalonia 控件并调用实例、玩家和桥接 API。
+
+QQ 机器人、ServerAuth、Gateway、ServerMap 和 ServerBridge 的旧仓库目录当前为空，未提供可安装的 Git 仓库地址。相应功能可以分别使用服务器桥接、认证、扩展自建 HTTP 服务、自定义页面和服务器桥接 API 实现。扩展目录可通过“扩展库”从 Git 或本地文件夹安装。
+
+扩展在 LauncherGo 进程内运行，`AssemblyLoadContext` 用于管理依赖和重载，不提供安全沙箱。只安装和启用可信来源的扩展。

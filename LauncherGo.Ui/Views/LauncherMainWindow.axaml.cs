@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
+using LauncherGo.PluginSdk;
 using LauncherGo.Ui.Controls;
 
 namespace LauncherGo.Ui.Views;
@@ -43,7 +44,7 @@ public partial class LauncherMainWindow : Window
             ServiceLocator.GetRequiredService<IEasyTierService>(),
             ServiceLocator.GetRequiredService<IMcpService>(),
             ServiceLocator.GetRequiredService<IInstanceHookService>(),
-            ServiceLocator.GetRequiredService<IRobotService>())
+            ServiceLocator.GetRequiredService<IExtensionManager>())
     {
     }
 
@@ -57,7 +58,7 @@ public partial class LauncherMainWindow : Window
         IInstanceModService mods, IModUpdateService modUpdates,
         IAutomationSettingsService automationSettings, IAutomationService automation,
         IAutomationHistory automationHistory, IPlayerReviewService playerReview,
-        IFrpService frp, IEasyTierService easyTier, IMcpService mcp, IInstanceHookService hooks, IRobotService robot)
+        IFrpService frp, IEasyTierService easyTier, IMcpService mcp, IInstanceHookService hooks, IExtensionManager extensions)
     {
         _preferencesService = preferencesService;
         _profileService = profileService;
@@ -75,7 +76,7 @@ public partial class LauncherMainWindow : Window
         _playerReview = playerReview;
         _mcp = mcp;
         _hooks = hooks;
-        _robot = robot;
+        _extensions = extensions;
         _frp = frp;
         _easyTier = easyTier;
 
@@ -125,16 +126,25 @@ public partial class LauncherMainWindow : Window
 
     private void OnCloseTitleBarClick(object? sender, RoutedEventArgs e) => Close();
 
-    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    private async void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
         FlushNetworkEdits();
-        if (_exitRequested || e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+        if (_extensionCloseComplete) return;
+        if (!_exitRequested && e.CloseReason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) &&
+            _preferencesService.Load().CloseToTrayOnExit)
+        {
+            e.Cancel = true;
+            ShowInTaskbar = false;
+            Hide();
             return;
-        if (!_preferencesService.Load().CloseToTrayOnExit)
-            return;
+        }
         e.Cancel = true;
-        ShowInTaskbar = false;
-        Hide();
+        if (_extensionClosePending) return;
+        _extensionClosePending = true;
+        await _extensions.ShutdownAsync();
+        _extensionClosePending = false;
+        _extensionCloseComplete = true;
+        Dispatcher.UIThread.Post(Close);
     }
 
     private async void OnWindowOpened(object? sender, EventArgs e)
@@ -161,6 +171,8 @@ public partial class LauncherMainWindow : Window
         }
         LoadSettings();
         await InitializeIntegrationsAsync(preferences);
+        if (_networkClosed) return;
+        await RunExtensionAction(L("启动扩展", "Start extensions"), () => _extensions.InitializeAsync(_networkLifetime.Token));
         if (_networkClosed) return;
         StartNetworkServicesOnLaunch(preferences);
         if (preferences.AutoCheckUpdates)

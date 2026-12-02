@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\LauncherGo.Abstractions\LauncherGo.Abstractions.csproj" />
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+  </ItemGroup>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>LauncherGo.PluginSdk</PackageId>
+    <Version>1.0.0</Version>
+    <Description>Public extension API for LauncherGo.</Description>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+  </PropertyGroup>
+</Project>

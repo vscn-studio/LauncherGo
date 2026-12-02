@@ -92,10 +92,10 @@ public partial class LauncherMainWindow
         GlobalServerStatus.IsVisible = !_sidebarCollapsed;
         InstancesLabel.IsVisible = VersionsLabel.IsVisible = LogsLabel.IsVisible =
             SchedulesLabel.IsVisible = PlayersLabel.IsVisible = NetworkLabel.IsVisible =
-            McpLabel.IsVisible = HooksLabel.IsVisible = RobotsLabel.IsVisible = !_sidebarCollapsed;
+            McpLabel.IsVisible = HooksLabel.IsVisible = ExtensionsLabel.IsVisible = !_sidebarCollapsed;
         SidebarToggleIcon.Kind = _sidebarCollapsed ? Lucide.Avalonia.LucideIconKind.PanelLeftOpen : Lucide.Avalonia.LucideIconKind.PanelLeftClose;
         AutomationProperties.SetName(ToggleSidebar, (string?)Resources[_sidebarCollapsed ? "ShellExpandSidebar" : "ShellCollapseSidebar"]);
-        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav, McpNav, HooksNav, RobotsNav })
+        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav, McpNav, HooksNav, ExtensionsNav })
         {
             button.Classes.Set("sidebarCollapsed", _sidebarCollapsed);
             ButtonToolTips.Refresh(button);
@@ -106,17 +106,18 @@ public partial class LauncherMainWindow
     {
         CloseInstanceDrawers();
         LeaveInstancePage();
-        var integration = sender == McpNav ? IntegrationGroup.Mcp : sender == HooksNav ? IntegrationGroup.Hooks :
-            sender == RobotsNav ? IntegrationGroup.Robots : IntegrationGroup.None;
+        var integration = sender == McpNav ? IntegrationGroup.Mcp : sender == HooksNav ? IntegrationGroup.Hooks : IntegrationGroup.None;
         if (integration == IntegrationGroup.None) NavigateIntegration(integration);
         NavigateNetwork(sender == NetworkNav);
         if (integration != IntegrationGroup.None) NavigateIntegration(integration);
+        if (sender != ExtensionsNav) CloseExtensionPage();
+        ExtensionsPage.IsVisible = sender == ExtensionsNav;
         InstancesPage.IsVisible = sender == InstancesNav;
         InstanceContentPage.IsVisible = false;
         VersionsPage.IsVisible = sender == VersionsNav;
         LogsPage.IsVisible = sender == LogsNav;
         OpenAdministrationPage(sender);
-        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav, McpNav, HooksNav, RobotsNav })
+        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav, McpNav, HooksNav, ExtensionsNav })
             button.Classes.Set("active", sender == button);
         if (VersionsPage.IsVisible)
         {
@@ -126,6 +127,7 @@ public partial class LauncherMainWindow
         if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());
         else LogsPage.Stop();
         if (InstancesPage.IsVisible) _ = RefreshProfilePorts();
+        if (ExtensionsPage.IsVisible) ShowExtensions();
     }
 
     private void OnShowCreateInstance(object? sender, RoutedEventArgs e)

@@ -1,9 +1,12 @@
 # .NET build outputs
 [Bb]in/
 [Oo]bj/
-publish/
-artifacts/bin/
-artifacts/publish/
+[Pp]ublish/
+/artifacts/bin/
+/artifacts/publish/
+/artifacts/installer/
+/artifacts/portable/
+/artifacts/release-notes.md
 
 # IDE state
 .vs/
@@ -12,8 +15,7 @@ artifacts/publish/
 *.user
 *.suo
 *.userprefs
-*.csproj.user
-*.vcxproj.user
+*.sln.docstates
 
 # Local environment and secrets
 .env
@@ -49,4 +51,4 @@ Thumbs.db
 Desktop.ini
 
 # Generated embedded-mod package
-artifacts/embedded-mods/launchergoauth.zip
+/artifacts/embedded-mods/launchergoauth.zip

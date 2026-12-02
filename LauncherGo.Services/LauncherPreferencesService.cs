@@ -65,8 +65,6 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
         var serverDirectory = LauncherPathHelper.GetServerDirectory(workspaceRoot);
         var profileDirectory = LauncherPathHelper.GetProfileDirectory(workspaceRoot);
         var saveDirectory = LauncherPathHelper.GetSaveDirectory(workspaceRoot);
-        var qqBotDirectory = LauncherPathHelper.GetQqBotDirectory(workspaceRoot);
-
         var defaultLaunchProfileIds = NormalizeProfileIds(source.DefaultLaunchProfileIds, source.DefaultLaunchProfileId);
         var autoStartServerProfileIds = NormalizeProfileIds(source.AutoStartServerProfileIds, source.AutoStartServerProfileId);
 
@@ -81,7 +79,6 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
             ServerDirectory = serverDirectory,
             ProfileDirectory = profileDirectory,
             SaveDirectory = saveDirectory,
-            QqBotDirectory = qqBotDirectory,
             ServerDownloadCatalogUrl = NormalizeHttpUrlOrDefault(source.ServerDownloadCatalogUrl, defaults.ServerDownloadCatalogUrl),
             EnableChunkedDownloads = source.EnableChunkedDownloads,
             DownloadChunkCount = Math.Clamp(source.DownloadChunkCount <= 0 ? defaults.DownloadChunkCount : source.DownloadChunkCount, 1, 32),
@@ -101,7 +98,6 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
             AutoRestartServerAfterCrash = source.AutoRestartServerAfterCrash,
             AutoStartServerProfileId = string.Join(';', autoStartServerProfileIds),
             AutoStartServerProfileIds = autoStartServerProfileIds,
-            AutoStartRobotOnLaunch = source.AutoStartRobotOnLaunch,
             AutoStartFrpOnLaunch = source.AutoStartFrpOnLaunch,
             AutoStartThirdPartyFrpcOnLaunch = source.AutoStartThirdPartyFrpcOnLaunch,
             AutoStartEasyTierOnLaunch = source.AutoStartEasyTierOnLaunch,
@@ -109,9 +105,9 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
             {
                 Port = source.Mcp?.Port is > 0 and <= 65535 ? source.Mcp.Port : 18765,
                 Token = source.Mcp?.Token?.Trim() ?? "",
-                StartOnLaunch = source.Mcp?.StartOnLaunch == true
+                StartOnLaunch = source.Mcp?.StartOnLaunch == true,
+                AllowManagement = source.Mcp?.AllowManagement == true
             },
-            Robot = NormalizeRobot(source.Robot, qqBotDirectory),
             Frp = NormalizeFrp(source.Frp),
             EasyTier = NormalizeEasyTier(source.EasyTier),
             SaveCompression = NormalizeSaveCompression(source.SaveCompression, workspaceRoot)
@@ -158,100 +154,6 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
         return commands;
     }
 
-    private static RobotIntegrationSettings NormalizeRobot(RobotIntegrationSettings? source, string defaultQqBotDirectory)
-    {
-        source ??= new RobotIntegrationSettings();
-
-        var dbPath = string.IsNullOrWhiteSpace(source.DatabasePath)
-            ? Path.Combine(defaultQqBotDirectory, "vs2qq.db")
-            : NormalizeFilePathOrEmpty(source.DatabasePath);
-        if (string.IsNullOrWhiteSpace(dbPath))
-        {
-            dbPath = Path.Combine(defaultQqBotDirectory, "vs2qq.db");
-        }
-
-        var dbDirectory = Path.GetDirectoryName(dbPath);
-        if (!string.IsNullOrWhiteSpace(dbDirectory))
-        {
-            Directory.CreateDirectory(dbDirectory);
-        }
-
-        var wsUrl = string.IsNullOrWhiteSpace(source.OneBotWsUrl)
-            ? "ws://127.0.0.1:3001/"
-            : source.OneBotWsUrl.Trim();
-        if (!wsUrl.StartsWith("ws://", StringComparison.OrdinalIgnoreCase) &&
-            !wsUrl.StartsWith("wss://", StringComparison.OrdinalIgnoreCase))
-        {
-            wsUrl = "ws://127.0.0.1:3001/";
-        }
-
-        var bindings = NormalizeRobotBindings(source.ProfileBindings);
-        var boundGroupsText = NormalizeQqIdText(source.BoundGroupIdsText);
-        if (string.IsNullOrWhiteSpace(boundGroupsText))
-        {
-            boundGroupsText = NormalizeQqIdText(bindings.Select(static binding => binding.GroupId));
-        }
-
-        var superUsersText = NormalizeQqIdText(source.SuperUsersText);
-        if (string.IsNullOrWhiteSpace(superUsersText))
-        {
-            superUsersText = NormalizeQqIdText(bindings.Select(static binding => binding.SuperUserId));
-        }
-
-        return new RobotIntegrationSettings
-        {
-            OneBotWsUrl = wsUrl,
-            AccessToken = source.AccessToken?.Trim() ?? string.Empty,
-            BoundGroupIdsText = boundGroupsText,
-            ReconnectIntervalSec = Math.Clamp(source.ReconnectIntervalSec, 1, 120),
-            DatabasePath = dbPath,
-            DefaultEncoding = string.IsNullOrWhiteSpace(source.DefaultEncoding) ? "utf-8" : source.DefaultEncoding.Trim(),
-            FallbackEncoding = string.IsNullOrWhiteSpace(source.FallbackEncoding) ? "gbk" : source.FallbackEncoding.Trim(),
-            SuperUsersText = superUsersText,
-            RelayChatMessages = source.RelayChatMessages,
-            RelayGroupChatToServer = source.RelayGroupChatToServer,
-            RelayPlayerEvents = source.RelayPlayerEvents,
-            RelayServerNotifications = source.RelayServerNotifications,
-            EnablePlayerBinding = source.EnablePlayerBinding,
-            ProfileBindings = bindings,
-            CustomCommands = RobotCustomCommandRules.NormalizeMany(source.CustomCommands),
-            TeleportPoints = RobotTeleportPointRules.NormalizeMany(source.TeleportPoints)
-        };
-    }
-
-    private static List<RobotProfileBinding> NormalizeRobotBindings(IEnumerable<RobotProfileBinding>? bindings)
-    {
-        var result = new List<RobotProfileBinding>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var binding in bindings ?? [])
-        {
-            var profileId = binding.ProfileId?.Trim() ?? string.Empty;
-            var groupId = NormalizeQqIdValue(binding.GroupId);
-            var superUserId = NormalizeQqIdValue(binding.SuperUserId);
-            if (string.IsNullOrWhiteSpace(profileId) &&
-                string.IsNullOrWhiteSpace(groupId) &&
-                string.IsNullOrWhiteSpace(superUserId))
-            {
-                continue;
-            }
-
-            var key = $"{profileId}|{groupId}|{superUserId}";
-            if (!seen.Add(key))
-            {
-                continue;
-            }
-
-            result.Add(new RobotProfileBinding
-            {
-                ProfileId = profileId,
-                GroupId = groupId,
-                SuperUserId = superUserId
-            });
-        }
-
-        return result;
-    }
-
     private static List<string> NormalizeProfileIds(IEnumerable<string>? values, string? legacyValue = null)
     {
         var result = new List<string>();
@@ -281,31 +183,6 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
         }
 
         result.Add(normalized);
-    }
-
-    private static string NormalizeQqIdText(string? value)
-    {
-        return NormalizeQqIdText((value ?? string.Empty)
-            .Split(['\r', '\n', '\t', ',', ';', '，', '；', ' '], StringSplitOptions.RemoveEmptyEntries));
-    }
-
-    private static string NormalizeQqIdText(IEnumerable<string?> values)
-    {
-        var lines = values
-            .Select(NormalizeQqIdValue)
-            .Where(static item => !string.IsNullOrWhiteSpace(item))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        return lines.Count == 0 ? string.Empty : string.Join(Environment.NewLine, lines);
-    }
-
-    private static string NormalizeQqIdValue(string? value)
-    {
-        var normalized = value?.Trim() ?? string.Empty;
-        return long.TryParse(normalized, out var qq) && qq > 0
-            ? qq.ToString(CultureInfo.InvariantCulture)
-            : string.Empty;
     }
 
     private static FrpIntegrationSettings NormalizeFrp(FrpIntegrationSettings? source)

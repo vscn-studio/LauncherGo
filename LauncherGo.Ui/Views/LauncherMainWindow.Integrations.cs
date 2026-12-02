@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -15,14 +16,14 @@ namespace LauncherGo.Ui.Views;
 
 public partial class LauncherMainWindow
 {
-    private enum IntegrationGroup { None, Mcp, Hooks, Robots }
+    private enum IntegrationGroup { None, Mcp, Hooks }
     private readonly IMcpService _mcp;
     private readonly IInstanceHookService _hooks;
-    private readonly IRobotService _robot;
     private IntegrationGroup _integration;
     private string _integrationTab = "";
     private bool _restoreIntegrationSidebar, _integrationBusy, _integrationsReady;
     private Action? _refreshIntegration;
+    private LogBrowserView? _integrationLogView;
     private int _integrationGeneration;
     private string? _hookLoadError;
 
@@ -41,6 +42,8 @@ public partial class LauncherMainWindow
         IntegrationsPage.IsVisible = group != IntegrationGroup.None;
         if (group == IntegrationGroup.None)
         {
+            _integrationLogView?.Close();
+            _integrationLogView = null;
             IntegrationBody.Content = null;
             if (_restoreIntegrationSidebar) SetSidebarCollapsed(false);
             _restoreIntegrationSidebar = false;
@@ -56,9 +59,14 @@ public partial class LauncherMainWindow
         FlushNetworkEdits();
         var generation = ++_integrationGeneration;
         _refreshIntegration = null;
+        _integrationLogView?.Close();
+        _integrationLogView = null;
         IntegrationTabs.Children.Clear();
-        IntegrationGroupTitle.Text = _integration switch {
-            IntegrationGroup.Mcp => L("MCP 服务器", "MCP server"), IntegrationGroup.Hooks => L("网络钩子", "Webhooks"), _ => L("机器人", "Bots")
+        IntegrationGroupTitle.Text = _integration switch
+        {
+            IntegrationGroup.Mcp => L("MCP 服务器", "MCP server"),
+            IntegrationGroup.Hooks => L("网络钩子", "Webhooks"),
+            _ => ""
         };
         void Tab(string key, string title, LucideIconKind icon)
         {
@@ -77,39 +85,28 @@ public partial class LauncherMainWindow
             Tab("webhook", "Webhook", LucideIconKind.Webhook);
             Tab("smtp", "SMTP", LucideIconKind.Mail);
         }
-        else if (_integration == IntegrationGroup.Mcp) Tab("connection", L("连接", "Connection"), LucideIconKind.Plug);
-        else Tab("connection", "OneBot", LucideIconKind.Bot);
+        else if (_integration == IntegrationGroup.Mcp)
+        {
+            Tab("connection", L("连接", "Connection"), LucideIconKind.Plug);
+            Tab("tools", L("工具", "Tools"), LucideIconKind.Wrench);
+        }
         Tab("logs", L("日志", "Logs"), LucideIconKind.ScrollText);
         if (_integrationTab == "logs")
         {
-            var editor = new LogTextEditor { WordWrap = true, FontSize = 12, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            if (this.FindResource("ConsoleFont") is Avalonia.Media.FontFamily font) editor.FontFamily = font;
-            string previous = "";
-            _refreshIntegration = () =>
-            {
-                var lines = _integration switch {
-                    IntegrationGroup.Mcp => _mcp.GetLog(), IntegrationGroup.Hooks => _hooks.GetLog(), _ => _robot.GetConsoleLines()
-                };
-                var text = string.Join(Environment.NewLine, lines.TakeLast(500));
-                if (text == previous) return;
-                var follow = editor.SelectionLength == 0 && editor.VerticalOffset >= editor.ExtentHeight - editor.ViewportHeight - 1;
-                if (previous.Length > 0 && text.StartsWith(previous + Environment.NewLine, StringComparison.Ordinal))
-                    editor.Document.Insert(editor.Document.TextLength, text[previous.Length..]);
-                else editor.Text = text;
-                previous = text;
-                if (follow) editor.ScrollToEnd();
-            };
-            IntegrationBody.Content = editor;
-            _refreshIntegration();
+            string title = _integration == IntegrationGroup.Mcp ? "MCP" : L("网络钩子", "Webhooks");
+            var view = new LogBrowserView();
+            _integrationLogView = view;
+            IntegrationBody.Content = view;
+            view.StartScoped([], _ => ReadIntegrationLog(title), includeLauncher: false);
             return;
         }
         var page = new StackPanel { Spacing = 12 };
         IntegrationBody.Content = new ScrollViewer { Content = page, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         try
         {
-            if (_integration == IntegrationGroup.Mcp) BuildMcpPane(page);
+            if (_integration == IntegrationGroup.Mcp && _integrationTab == "tools") BuildMcpTools(page);
+            else if (_integration == IntegrationGroup.Mcp) BuildMcpPane(page);
             else if (_integration == IntegrationGroup.Hooks) BuildHookPane(page, _integrationTab == "smtp" ? PushChannel.Smtp : PushChannel.Webhook);
-            else _ = BuildOneBotPaneAsync(page, generation);
         }
         catch (Exception ex) { page.Children.Add(LabeledText(ex.Message)); }
     }
@@ -134,7 +131,7 @@ public partial class LauncherMainWindow
         }
     }
 
-    private void ServiceStatus(StackPanel page, string label, Func<bool> running, Func<Task> start, Func<Task> stop, Control fields, Func<string>? activeStatus = null)
+    private void ServiceStatus(StackPanel page, string label, Func<bool> running, Func<Task> start, Func<Task> stop, Control? fields, Func<string>? activeStatus = null)
     {
         var run = DetailSwitch(running(), label);
         var status = LabeledText("");
@@ -152,7 +149,7 @@ public partial class LauncherMainWindow
             painting = true;
             run.IsChecked = active;
             painting = false;
-            fields.IsEnabled = !active;
+            if (fields != null) fields.IsEnabled = !active;
             status.Text = active ? activeStatus?.Invoke() ?? L("运行中", "Running") : L("已停止", "Stopped");
         };
         _refreshIntegration();
@@ -190,16 +187,30 @@ public partial class LauncherMainWindow
             endpoint.Text = settings.Endpoint;
         };
         var field = Caption(L("本机端口", "Local port"), port);
+        var manage = CheckOption(L("允许管理操作", "Allow management operations"), settings.AllowManagement,
+            value => ChangePreferences(p => p.Mcp.AllowManagement = value));
+        var connection = new StackPanel { Spacing = 8, Children = { field, manage } };
         ServiceStatus(page, L("启停 MCP 服务器", "Start / stop MCP server"), () => _mcp.IsRunning,
-            () => _mcp.StartAsync(McpConnection(), _networkLifetime.Token), () => _mcp.StopAsync(), field);
+            () => _mcp.StartAsync(McpConnection(), _networkLifetime.Token), () => _mcp.StopAsync(), connection);
         page.Children.Add(CheckOption(L("随启动器启动", "Start with launcher"), settings.StartOnLaunch, v => ChangePreferences(p => p.Mcp.StartOnLaunch = v)));
-        page.Children.Add(EasyFields(2, 220, field, ShareField(L("连接地址", "Endpoint"), endpoint)));
+        page.Children.Add(connection);
+        page.Children.Add(ShareField(L("连接地址", "Endpoint"), endpoint));
         page.Children.Add(ShareField(L("Bearer 令牌", "Bearer token"), token));
-        page.Children.Add(ListHeading(L("可用工具", "Available tools")));
-        var table = CreateDetailTable((L("名称", "Name"), 150), (L("功能", "Description"), 220));
-        AddDetailRow(table, LabeledText("list_instances"), LabeledText(L("列出实例和启停状态", "List instances and running states")));
-        AddDetailRow(table, LabeledText("instance_status"), LabeledText(L("查询实例资源占用和在线玩家", "Read resource use and online players")));
-        AddDetailRow(table, LabeledText("list_mods"), LabeledText(L("查询实例的模组和版本", "List installed mods and versions")));
+        page.Children.Add(LabeledText(L("调整权限或端口前请先停止 MCP 服务。", "Stop MCP before changing its permissions or port.")));
+    }
+
+    private void BuildMcpTools(StackPanel page)
+    {
+        bool management = McpConnection().AllowManagement;
+        var available = _mcp.Tools.Count(t => t.ReadOnly || management);
+        page.Children.Add(ListHeading(L($"可用工具 {available} / {_mcp.Tools.Count}", $"Available tools {available} / {_mcp.Tools.Count}")));
+        var table = CreateDetailTable((L("名称", "Name"), 225), (L("功能", "Description"), 235), (L("权限", "Access"), 120));
+        foreach (var tool in _mcp.Tools)
+        {
+            var access = tool.ReadOnly ? L("只读", "Read only") : !management ? L("管理 · 已关闭", "Management · off") :
+                tool.Destructive ? L("管理 · 变更数据", "Management · modifies data") : L("管理", "Management");
+            AddDetailRow(table, tool.Name, L(tool.DescriptionZh, tool.Description), access);
+        }
         page.Children.Add(EditTable(table, 1));
     }
 
@@ -216,8 +227,27 @@ public partial class LauncherMainWindow
         if (_networkClosed) return;
         if (_integration == IntegrationGroup.Hooks) ShowIntegrationPane();
         if (prefs.Mcp.StartOnLaunch) await RunAction("MCP", () => _mcp.StartAsync(McpConnection(), _networkLifetime.Token));
-        if (!_networkClosed && prefs.AutoStartRobotOnLaunch)
-            await RunAction("OneBot", async () => await _robot.StartAsync(await _robot.LoadSettingsAsync(_networkLifetime.Token), _networkLifetime.Token));
+    }
+
+    private IReadOnlyList<LogEntry> ReadIntegrationLog(string source)
+    {
+        var lines = source == "MCP" ? _mcp.GetLog() : _hooks.GetLog();
+        var path = "integration://" + (source == "MCP" ? "mcp" : "webhooks");
+        var entries = new List<LogEntry>(lines.Count);
+        for (int index = 0; index < lines.Count; index++)
+        {
+            string raw = lines[index];
+            var parts = raw.Split(']', 3, StringSplitOptions.None);
+            DateTime timestamp = DateTime.Now;
+            if (parts.Length > 0 && parts[0].StartsWith('[') &&
+                TimeSpan.TryParseExact(parts[0][1..], "hh\\:mm\\:ss", CultureInfo.InvariantCulture, out var time))
+                timestamp = DateTime.Today.Add(time);
+            string levelText = parts.Length > 1 ? parts[1].Trim().TrimStart('[') : "";
+            string message = parts.Length > 2 ? parts[2].TrimStart() : raw;
+            var level = LogSeverityParser.FromLabel(levelText);
+            entries.Add(new(timestamp, level, source, "Integration", null, null, message, null, raw, path, index));
+        }
+        return entries;
     }
 
     private Button FormAction(string label, Func<Task> action, bool primary = false)

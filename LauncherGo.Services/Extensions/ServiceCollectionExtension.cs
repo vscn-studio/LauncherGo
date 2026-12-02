@@ -1,4 +1,5 @@
 using LauncherGo.Abstractions.Services;
+using LauncherGo.PluginSdk;
 using LauncherGo.Services.Logging;
 using LauncherGo.Services.Players;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,7 @@ public static class ServiceCollectionExtension
     public static IServiceCollection AddLauncherGoServices(this IServiceCollection services)
     {
         services.AddSingleton<ILauncherPreferencesService, LauncherPreferencesService>();
+        services.AddSingleton<IExtensionManager, ExtensionManager>();
         services.AddSingleton<IInstanceProfileService, InstanceProfileService>();
         services.AddSingleton<IInstanceServerConfigService, InstanceServerConfigService>();
         services.AddSingleton<ILogTailService, LogTailService>();
@@ -21,13 +23,12 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IPlayerReviewService, PlayerReviewService>();
         services.AddSingleton<IMcpService, McpService>();
         services.AddSingleton<IInstanceHookService, InstanceHookService>();
+        services.AddSingleton<IServerAuthService, ServerAuthService>();
         services.AddSingleton<IServerTransport, LocalServerTransport>();
         services.AddSingleton<IModListExportService, ModListExportService>();
         services.AddSingleton<IModFileArchiveService, ModFileArchiveService>();
         services.AddSingleton<ServerBridgeStateStore>();
         services.AddSingleton<IServerBridgeService, ServerBridgeService>();
-        services.AddSingleton<Vs2QQProcessService>();
-        services.AddSingleton<IRobotService, RobotService>();
         services.AddSingleton<IFrpService, FrpService>();
         services.AddSingleton<IEasyTierService, EasyTierService>();
         services.AddSingleton<IServerPackageService, ServerPackageService>();

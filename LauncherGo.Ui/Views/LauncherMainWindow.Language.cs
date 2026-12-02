@@ -73,7 +73,7 @@ public partial class LauncherMainWindow
         Resources["ShellQuickCommands"] = _localization.Resolve("快捷命令", "Quick commands");
         Resources["ShellMcp"] = L("MCP 服务器", "MCP server");
         Resources["ShellHooks"] = L("网络钩子", "Webhooks");
-        Resources["ShellRobots"] = L("机器人", "Bots");
+        Resources["ShellExtensions"] = L("扩展", "Extensions");
         Resources["ShellNetworkServices"] = L("网络服务", "Network services");
         Resources["ShellServerCommand"] = _localization.Resolve("服务器命令", "Server command");
         Resources["ShellSend"] = _localization.Resolve("发送", "Send");

@@ -118,12 +118,15 @@ public sealed class ServerBridgeService : IServerBridgeService
         await SetServerBridgeModEnabledAsync(profile, enableMod, cancellationToken);
     }
 
+    public bool IsServerBridgeModInstalled(InstanceProfile profile) =>
+        EmbeddedModIdentity.IsInstalled(WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath), ModId);
+
     public async Task<bool> GetServerBridgeModEnabledAsync(
         InstanceProfile profile,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!EmbeddedModIdentity.IsInstalled(WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath), ModId))
+        if (!IsServerBridgeModInstalled(profile))
             return false;
 
         return !await IsModDisabledAsync(profile, cancellationToken);
@@ -299,6 +302,8 @@ public sealed class ServerBridgeService : IServerBridgeService
             {
                 try
                 {
+                    settings = await LoadSettingsAsync(profile, linked.Token).ConfigureAwait(false);
+                    if (!settings.Enabled) throw new InvalidOperationException("服务器桥接未启用。");
                     using var client = new TcpClient(AddressFamily.InterNetwork);
                     using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(linked.Token);
                     connectCts.CancelAfter(TimeSpan.FromMilliseconds(settings.QueryTimeoutMilliseconds));

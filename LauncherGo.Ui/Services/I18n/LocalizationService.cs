@@ -298,7 +298,6 @@ public sealed class LocalizationService : ILocalizationService
         Add("配置", "Config", "Настройки", "Konfiguration", "Configuration", "Configuración", "Konfiguracja", "Configuração");
         Add("存档", "Save", "Сохранение", "Speichern", "Sauvegarde", "Guardado", "Zapis", "Salvar");
         Add("模组", "Mod", "Моды", "Mod", "Mods", "Mods", "Mody", "Mods");
-        Add("机器人", "Robot", "Бот", "Bot", "Robot", "Bot", "Bot", "Robô");
         Add("仓库", "Repository", "Репозиторий", "Repository", "Dépôt", "Repositorio", "Repozytorium", "Repositório");
         Add("社区", "Community", "Сообщество", "Community", "Communauté", "Comunidad", "Społeczność", "Comunidade");
         Add("删除", "Delete", "Удалить", "Löschen", "Supprimer", "Eliminar", "Usuń", "Excluir");

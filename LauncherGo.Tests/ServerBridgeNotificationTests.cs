@@ -9,7 +9,7 @@ public sealed class ServerBridgeNotificationTests
     [InlineData("一场小型时空风暴正在接近。")]
     [InlineData("中型时空风暴即将来临。")]
     [InlineData("时空风暴似乎正在衰退。")]
-    public void TemporalStormBroadcast_IsExtractedAndAllowedForRobotRelay(string message)
+    public void TemporalStormBroadcast_IsExtractedAndAllowedByRelayPrivacyFilter(string message)
     {
         var line = $"Message to all in group 0: {message}";
 

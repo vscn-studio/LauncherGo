@@ -7,10 +7,13 @@ public sealed class McpSettings
     public int Port { get; set; } = 18765;
     public string Token { get; set; } = "";
     public bool StartOnLaunch { get; set; }
+    public bool AllowManagement { get; set; }
 
     [JsonIgnore]
     public string Endpoint => $"http://127.0.0.1:{Port}/mcp";
 }
+
+public sealed record McpToolInfo(string Name, string Description, string DescriptionZh, bool ReadOnly, bool Destructive);
 
 public enum PushChannel { Webhook, Smtp }
 

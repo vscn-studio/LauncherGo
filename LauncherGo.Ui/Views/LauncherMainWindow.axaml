@@ -353,8 +353,8 @@
                                 <Button x:Name="HooksNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellHooks}" Click="OnNavigate">
                                     <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Webhook" Size="18" Foreground="#171717" /><TextBlock x:Name="HooksLabel" Text="{DynamicResource ShellHooks}" Foreground="#171717" /></StackPanel>
                                 </Button>
-                                <Button x:Name="RobotsNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellRobots}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Bot" Size="18" Foreground="#171717" /><TextBlock x:Name="RobotsLabel" Text="{DynamicResource ShellRobots}" Foreground="#171717" /></StackPanel>
+                                <Button x:Name="ExtensionsNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellExtensions}" Click="OnNavigate">
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Puzzle" Size="18" Foreground="#171717" /><TextBlock x:Name="ExtensionsLabel" Text="{DynamicResource ShellExtensions}" Foreground="#171717" /></StackPanel>
                                 </Button>
                             </StackPanel>
                         </Border>
@@ -550,6 +550,20 @@
                             <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="12">
                                 <TextBlock x:Name="IntegrationTitle" Classes="heading" />
                                 <ContentControl x:Name="IntegrationBody" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                            </Grid>
+                        </Grid>
+                        <Grid x:Name="ExtensionsPage" IsVisible="False" ColumnDefinitions="156,*" ColumnSpacing="16">
+                            <StackPanel>
+                                <TextBlock Classes="heading" Text="{DynamicResource ShellExtensions}" Margin="6,0,0,12" />
+                                <StackPanel x:Name="ExtensionTabs" />
+                                <TextBlock x:Name="ExtensionContributionsTitle" Classes="settingsSectionTitle" Margin="6,18,0,8" IsVisible="False" />
+                                <ScrollViewer MaxHeight="280" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="ExtensionContributionTabs" />
+                                </ScrollViewer>
+                            </StackPanel>
+                            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="12">
+                                <TextBlock x:Name="ExtensionTitle" Classes="heading" />
+                                <ContentControl x:Name="ExtensionBody" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                             </Grid>
                         </Grid>
                         <Grid x:Name="NetworkPage" IsVisible="False" ColumnDefinitions="136,*" ColumnSpacing="16">

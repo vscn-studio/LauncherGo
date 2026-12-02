@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using System.Text;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
+using System.ComponentModel;
+using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -14,9 +16,29 @@ using ModelContextProtocol.Server;
 
 namespace LauncherGo.Services;
 
-public sealed class McpService(IInstanceProfileService profiles, IServerProcessService servers, IInstanceModService mods)
-    : IMcpService, IAsyncDisposable
+public sealed class McpService : IMcpService, IAsyncDisposable
 {
+    private readonly McpServerTool[] _tools;
+    private readonly HashSet<string> _managementTools;
+    private readonly SemaphoreSlim _managementGate = new(1);
+    public IReadOnlyList<McpToolInfo> Tools { get; }
+
+    public McpService(IServiceProvider services)
+    {
+        var handlers = new LauncherMcpTools(services);
+        var catalog = typeof(LauncherMcpTools).GetMethods()
+            .Select(m => (Method: m, Info: m.GetCustomAttribute<LauncherToolAttribute>()))
+            .Where(x => x.Info != null)
+            .Select(x => (x.Method, Info: x.Info!, Description: x.Method.GetCustomAttribute<DescriptionAttribute>()!.Description))
+            .OrderBy(x => x.Info.Name, StringComparer.Ordinal).ToArray();
+        Tools = catalog.Select(x => new McpToolInfo(x.Info.Name, x.Description, x.Info.Chinese, !x.Info.Management, x.Info.Destructive)).ToArray();
+        _managementTools = Tools.Where(t => !t.ReadOnly).Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+        _tools = catalog.Select(x => McpServerTool.Create(x.Method, handlers, new()
+        {
+            Name = x.Info.Name, Description = x.Description, ReadOnly = !x.Info.Management,
+            Destructive = x.Info.Destructive, OpenWorld = x.Info.External
+        })).ToArray();
+    }
     private readonly SemaphoreSlim _gate = new(1);
     private readonly IntegrationLog _log = new();
     private volatile WebApplication? _application;
@@ -44,11 +66,21 @@ public sealed class McpService(IInstanceProfileService profiles, IServerProcessS
             });
             builder.Services.AddMcpServer(options => options.ServerInfo = new() { Name = "LauncherGo", Version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "3.0.0" })
                 .WithHttpTransport(options => options.Stateless = true)
-                .WithTools([
-                    Tool("list_instances", "List configured Vintage Story instances and their running state.", ListInstances),
-                    Tool("instance_status", "Read runtime and online player information by instanceId.", InstanceStatus),
-                    Tool("list_mods", "List the mods of an instance by instanceId.", ListMods)
-                ]);
+                .WithTools(_tools.Where(t => settings.AllowManagement || !_managementTools.Contains(t.ProtocolTool.Name)))
+                .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (request, token) =>
+                {
+                    string name = request.Params?.Name ?? "";
+                    bool writing = _managementTools.Contains(name);
+                    if (writing) await _managementGate.WaitAsync(token);
+                    try
+                    {
+                        var result = await next(request, token);
+                        _log.Add(name, result.IsError == true);
+                        return result;
+                    }
+                    catch { _log.Add(name, true); throw; }
+                    finally { if (writing) _managementGate.Release(); }
+                }));
             var app = builder.Build();
             try
             {
@@ -94,41 +126,6 @@ public sealed class McpService(IInstanceProfileService profiles, IServerProcessS
 
     private static bool IsLocalHost(string host) =>
         host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1";
-
-    private static McpServerTool Tool(string name, string description, Delegate handler) =>
-        McpServerTool.Create(handler, new() { Name = name, Description = description, ReadOnly = true, Destructive = false, OpenWorld = false });
-
-    private object ListInstances()
-    {
-        _log.Add("list_instances");
-        return profiles.GetProfiles().Select(p => new { instanceId = p.Id, p.Name, p.Version, running = servers.GetCurrentStatus(p.Id).IsRunning }).ToArray();
-    }
-
-    private InstanceProfile Resolve(string instanceId, string tool)
-    {
-        var profile = profiles.GetProfileById(instanceId);
-        if (profile == null)
-        {
-            _log.Add($"{tool} · unknown instance", true);
-            throw new McpException("Unknown instance ID.");
-        }
-        _log.Add($"{tool} · {profile.Name}");
-        return profile;
-    }
-
-    private object InstanceStatus(string instanceId)
-    {
-        var profile = Resolve(instanceId, "instance_status");
-        var status = servers.GetCurrentStatus(profile.Id);
-        return new { instanceId = profile.Id, profile.Name, status.IsRunning, status.StartedAtUtc, status.CpuPercent, status.MemoryBytes, status.OnlinePlayers, status.OnlinePlayerNames };
-    }
-
-    private async Task<object> ListMods(string instanceId, CancellationToken cancellationToken)
-    {
-        var profile = Resolve(instanceId, "list_mods");
-        var entries = await mods.GetModsAsync(profile, cancellationToken);
-        return entries.Select(m => new { m.ModId, m.Name, m.Version, enabled = !m.IsDisabled }).ToArray();
-    }
 
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
