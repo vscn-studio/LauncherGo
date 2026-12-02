@@ -33,7 +33,9 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         {
             if (_initialized) return;
             Directory.CreateDirectory(Root);
+            CleanupPendingDeletes();
             LoadState();
+            PruneMissingExtensions();
             _initialized = true;
             foreach (var id in _enabled.Where(pair => pair.Value).Select(pair => pair.Key).ToArray())
             {
@@ -64,7 +66,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         var descriptors = new List<ExtensionDescriptor>();
         foreach (var directory in Directory.EnumerateDirectories(Root).Where(path => !Path.GetFileName(path).StartsWith(".", StringComparison.Ordinal)))
         {
-            if (!File.Exists(Path.Combine(directory, ManifestFileName)))
+            if (FindManifestPath(directory) is null)
                 continue;
             var id = Path.GetFileName(directory);
             try
@@ -141,6 +143,8 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
             Directory.CreateDirectory(Root);
             staging = Path.Combine(Root, ".staging-" + Guid.NewGuid().ToString("N"));
             CopyDirectory(directory, staging);
+            if (!File.Exists(Path.Combine(staging, ManifestFileName)))
+                throw new FileNotFoundException($"缺少 {ManifestFileName} 扩展清单。", Path.Combine(directory, ManifestFileName));
             await InstallStagedAsync(staging, Path.GetFullPath(directory), cancellationToken).ConfigureAwait(false);
             staging = null;
         }
@@ -199,7 +203,23 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
             string id = NormalizeInstalledId(extensionId);
             await StopLockedAsync(id, cancellationToken).ConfigureAwait(false);
             string path = PluginPath(id);
-            if (Directory.Exists(path)) Directory.Delete(path, true);
+            if (Directory.Exists(path))
+            {
+                try
+                {
+                    await DeleteDirectoryWithRetryAsync(path, cancellationToken).ConfigureAwait(false);
+                }
+                catch (IOException)
+                {
+                    if (!TryMoveToPendingDelete(path, id)) throw;
+                    Log(id, "Warning", "扩展文件仍被系统占用，已安排在下次启动时清理。 ");
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    if (!TryMoveToPendingDelete(path, id)) throw;
+                    Log(id, "Warning", "扩展文件仍被系统占用，已安排在下次启动时清理。 ");
+                }
+            }
             _enabled.Remove(id);
             _sources.Remove(id);
             _errors.Remove(id);
@@ -222,15 +242,19 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
             await RunProcessAsync("dotnet", ["publish", project, "--configuration", "Release", "--output", publishDirectory,
                 "--source", feed, "--source", "https://api.nuget.org/v3/index.json"],
                 staging, cancellationToken).ConfigureAwait(false);
-            if (!File.Exists(Path.Combine(publishDirectory, ManifestFileName)))
-                File.Copy(Path.Combine(staging, ManifestFileName), Path.Combine(publishDirectory, ManifestFileName));
+            File.Copy(Path.Combine(staging, ManifestFileName), Path.Combine(publishDirectory, ManifestFileName), overwrite: true);
         }
         string assemblyRoot = GetAssemblyRoot(staging, manifest);
         string assemblyPath = ResolveInside(assemblyRoot, manifest.EntryAssembly);
         if (!File.Exists(assemblyPath)) throw new FileNotFoundException("扩展入口程序集不存在。", assemblyPath);
 
         string destination = PluginPath(manifest.Id);
-        if (Directory.Exists(destination)) throw new InvalidOperationException($"扩展已安装：{manifest.Id}");
+        if (Directory.Exists(destination))
+        {
+            if (FindManifestPath(destination) is not null || _running.ContainsKey(manifest.Id))
+                throw new InvalidOperationException($"扩展已安装：{manifest.Id}");
+            await DeleteDirectoryWithRetryAsync(destination, cancellationToken).ConfigureAwait(false);
+        }
         Directory.Move(staging, destination);
         _enabled[manifest.Id] = false;
         _sources[manifest.Id] = source;
@@ -305,15 +329,15 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
     private string NormalizeInstalledId(string extensionId)
     {
         if (!IdPattern.IsMatch(extensionId)) throw new ArgumentException("扩展 ID 格式无效。", nameof(extensionId));
-        if (!File.Exists(Path.Combine(PluginPath(extensionId), ManifestFileName)))
+        if (FindManifestPath(PluginPath(extensionId)) is null)
             throw new DirectoryNotFoundException($"扩展未安装：{extensionId}");
         return extensionId;
     }
 
     private static ExtensionManifest ReadManifest(string directory)
     {
-        string path = Path.Combine(directory, ManifestFileName);
-        if (!File.Exists(path)) throw new FileNotFoundException($"缺少 {ManifestFileName} 扩展清单。", path);
+        string path = FindManifestPath(directory)
+            ?? throw new FileNotFoundException($"缺少 {ManifestFileName} 扩展清单。", Path.Combine(directory, ManifestFileName));
         if (new FileInfo(path).Length > 64 * 1024) throw new InvalidDataException("扩展清单超过 64 KiB。");
         var manifest = JsonSerializer.Deserialize<ExtensionManifest>(File.ReadAllText(path), JsonOptions)
             ?? throw new InvalidDataException("扩展清单为空。");
@@ -326,6 +350,14 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
 
     private static string GetAssemblyRoot(string pluginPath, ExtensionManifest manifest) =>
         string.IsNullOrWhiteSpace(manifest.ProjectFile) ? pluginPath : Path.Combine(pluginPath, ".launchergo-publish");
+
+    private static string? FindManifestPath(string directory)
+    {
+        string rootManifest = Path.Combine(directory, ManifestFileName);
+        if (File.Exists(rootManifest)) return rootManifest;
+        string publishedManifest = Path.Combine(directory, ".launchergo-publish", ManifestFileName);
+        return File.Exists(publishedManifest) ? publishedManifest : null;
+    }
 
     private static void EnsureSdkPackages(string feed)
     {
@@ -372,6 +404,66 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         string temporary = StatePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllText(temporary, JsonSerializer.Serialize(new StoreState(_enabled, _sources), JsonOptions));
         File.Move(temporary, StatePath, true);
+    }
+
+    private static void CleanupPendingDeletes()
+    {
+        if (!Directory.Exists(Root)) return;
+        foreach (string directory in Directory.EnumerateDirectories(Root, ".pending-delete-*", SearchOption.TopDirectoryOnly))
+        {
+            try { Directory.Delete(directory, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private void PruneMissingExtensions()
+    {
+        var changed = false;
+        foreach (string id in _enabled.Keys.ToArray())
+        {
+            if (FindManifestPath(PluginPath(id)) is not null) continue;
+            _enabled.Remove(id);
+            _sources.Remove(id);
+            _errors.Remove(id);
+            changed = true;
+        }
+        if (changed) SaveState();
+    }
+
+    private static async Task DeleteDirectoryWithRetryAsync(string directory, CancellationToken cancellationToken)
+    {
+        Exception? last = null;
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            try
+            {
+                if (!Directory.Exists(directory)) return;
+                Directory.Delete(directory, recursive: true);
+                return;
+            }
+            catch (IOException ex) { last = ex; }
+            catch (UnauthorizedAccessException ex) { last = ex; }
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            await Task.Delay(TimeSpan.FromMilliseconds(100 * (attempt + 1)), cancellationToken).ConfigureAwait(false);
+        }
+
+        throw last ?? new IOException($"无法删除扩展目录：{directory}");
+    }
+
+    private static bool TryMoveToPendingDelete(string directory, string extensionId)
+    {
+        string pending = Path.Combine(Root, $".pending-delete-{extensionId}-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.Move(directory, pending);
+            return true;
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
     }
 
     private void Log(string id, string level, string message)
