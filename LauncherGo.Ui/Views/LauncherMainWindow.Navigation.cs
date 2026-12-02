@@ -542,18 +542,6 @@ public partial class LauncherMainWindow
         catch (UnauthorizedAccessException) { return 0; }
     }
 
-    private void OnBrowseInstanceDirectory(object? sender, RoutedEventArgs e)
-    {
-        _ = BrowseInstanceDirectoryAsync();
-    }
-
-    private async Task BrowseInstanceDirectoryAsync()
-    {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = (string?)Resources["ShellInstanceDirectory"], AllowMultiple = false });
-        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } directory)
-            InstanceDirectoryTextBox.Text = directory;
-    }
-
     private void OnInstanceNameChanged(object? sender, Avalonia.Controls.TextChangedEventArgs e) => UpdateCreatePathPreview();
     private void OnInstanceDirectoryChanged(object? sender, Avalonia.Controls.TextChangedEventArgs e) => UpdateCreatePathPreview();
 
@@ -621,10 +609,7 @@ public partial class LauncherMainWindow
         SettingsNavigationEmpty.IsVisible = selected == null;
         if (selected == null)
         {
-            ServerSettingsContent.IsVisible = false;
-            AppearanceSettingsContent.IsVisible = false;
-            NetworkSettingsContent.IsVisible = false;
-            AboutSettingsContent.IsVisible = false;
+            foreach (var page in SettingsContentGrid.Children.OfType<ScrollViewer>()) page.IsVisible = false;
             SettingsContentEmpty.IsVisible = true;
             return;
         }
@@ -635,10 +620,8 @@ public partial class LauncherMainWindow
     private void SelectSettingsCategory(Button selected)
     {
         var category = (selected.Tag as string)?.Split('|').FirstOrDefault();
-        ServerSettingsContent.IsVisible = category == "server";
-        AppearanceSettingsContent.IsVisible = category == "appearance";
-        NetworkSettingsContent.IsVisible = category == "network";
-        AboutSettingsContent.IsVisible = category == "about";
+        foreach (var page in SettingsContentGrid.Children.OfType<ScrollViewer>()) page.IsVisible = Equals(page.Tag, category);
+        if (category == "about") LoadAbout();
         SettingsContentEmpty.IsVisible = false;
         foreach (var button in SettingsCategoryItems.Children.OfType<Button>())
             button.Classes.Set("active", ReferenceEquals(button, selected));
@@ -667,82 +650,15 @@ public partial class LauncherMainWindow
         OnCloseUtility(sender, e);
     }
 
-    private void OnApplySettings(object? sender, RoutedEventArgs e)
-    {
-        if (!Uri.TryCreate(CatalogUrl.Text?.Trim(), UriKind.Absolute, out var catalogUrl) ||
-            catalogUrl.Scheme is not ("http" or "https"))
-        {
-            ShowSettingsCategory("network");
-            UpdateMessage.Text = L("请输入有效的 HTTP 或 HTTPS 目录地址。", "Enter a valid HTTP or HTTPS catalog URL.");
-            CatalogUrl.Focus();
-            return;
-        }
-
-        try
-        {
-            var prefs = _preferencesService.Load();
-            if (OperatingSystem.IsWindows())
-            {
-                var startup = WindowsStartup.IsChecked == true;
-                if (prefs.StartWithWindows != startup)
-                {
-                    using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")
-                        ?? throw new InvalidOperationException(L("无法打开 Windows 启动项。", "Could not open Windows startup settings."));
-                    if (startup)
-                    {
-                        var exe = Environment.ProcessPath ?? throw new InvalidOperationException(L("找不到启动器路径。", "Launcher path not found."));
-                        var command = $"\"{exe}\"";
-                        if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-                            command += $" \"{Path.GetFullPath(Environment.GetCommandLineArgs()[0])}\"";
-                        key.SetValue("LauncherGo", command);
-                    }
-                    else
-                    {
-                        key.DeleteValue("LauncherGo", throwOnMissingValue: false);
-                    }
-                    prefs.StartWithWindows = startup;
-                }
-            }
-
-            prefs.CloseToTrayOnExit = CloseToTrayCheckBox.IsChecked == true;
-            prefs.StartHiddenOnLaunch = StartHidden.IsChecked == true;
-            prefs.AutoRestartServerAfterCrash = AutoRestart.IsChecked == true;
-            prefs.AutoStartServerOnLaunch = AutoLaunch.IsChecked == true;
-            prefs.AutoStartServerProfileIds = StartupProfiles.Children.OfType<CheckBox>()
-                .Where(box => box.IsChecked == true).Select(box => (string)box.Tag!).ToList();
-            prefs.AutoStartServerProfileId = prefs.AutoStartServerProfileIds.FirstOrDefault() ?? string.Empty;
-            prefs.QuickCommands = _commandDrafts.Where(command => command.Length > 0).ToList();
-            prefs.SaveCompression.Enabled = CompressSaves.IsChecked == true;
-            prefs.SaveCompression.CompressionLevel = (int)(CompressionLevel.Value ?? 3);
-            prefs.SaveCompression.CompressionPath = CompressionPath.Text?.Trim() ?? string.Empty;
-            prefs.SaveCompression.UpdateMode = (SaveCompressionUpdateMode)Math.Max(0, CompressionMode.SelectedIndex);
-            prefs.SaveCompression.DeleteSourceFiles = DeleteCompressedSource.IsChecked == true;
-            prefs.ConsoleLogFilters = ConsoleLogFilterRuleRules.NormalizeMany(_filterDrafts);
-            prefs.ServerDownloadCatalogUrl = catalogUrl.AbsoluteUri;
-            if (ProxyChoice.SelectedItem is GitHubProxyKind proxy)
-                prefs.GitHubProxy = proxy;
-            prefs.AutoCheckUpdates = AutoCheck.IsChecked == true;
-            prefs.EnableChunkedDownloads = Chunked.IsChecked == true;
-            prefs.DownloadChunkCount = (int)(ChunkCount.Value ?? 4);
-            prefs.DownloadThreadCount = (int)(ThreadCount.Value ?? 4);
-
-            _preferencesService.Save(prefs);
-            _logFilters = prefs.ConsoleLogFilters;
-            QuickCommandList.ItemsSource = prefs.QuickCommands;
-            UpdateMessage.Text = L("设置已应用", "Settings applied");
-            Report(L("设置", "Settings"), UpdateMessage.Text);
-        }
-        catch (Exception ex)
-        {
-            UpdateMessage.Text = L("应用设置失败", "Could not apply settings") + Environment.NewLine + ex.Message;
-            Report(L("设置应用失败", "Settings apply failed"), ex.Message);
-        }
-    }
-
     private void OpenUtility(bool settings)
     {
         CloseInstanceDrawers();
         if (settings && !SettingsLayout.IsEffectivelyVisible) LoadSettings();
+        if (!settings && !TroubleshootPage.IsEffectivelyVisible)
+        {
+            TroubleTarget.SelectedItem = _selectedProfile ?? _profiles.FirstOrDefault();
+            ResetInstanceDiagnostic();
+        }
         Workspace.IsVisible = false;
         NotificationPanel.IsVisible = false;
         UtilityPage.IsVisible = true;
@@ -872,7 +788,7 @@ public partial class LauncherMainWindow
         catch (Exception ex)
         {
             Report("错误", $"{name}：{ex.Message}", isError: true);
-            if (TroubleshootPage.IsEffectivelyVisible) MaintenanceResult.Text = ex.Message;
+            if (TroubleshootPage.IsEffectivelyVisible) SetMaintenanceResult(ex.Message);
         }
         finally { _activeTasks.Remove(key); }
     }
@@ -933,7 +849,11 @@ public partial class LauncherMainWindow
 
     private void LoadSettings()
     {
+        _settingsBaseline = null;
         var prefs = _preferencesService.Load();
+        LanguageChoice.SelectedItem = LanguageChoice.Items.OfType<ComboBoxItem>().FirstOrDefault(item =>
+            Equals(item.Tag, _localization.CurrentCulture.Name));
+        ThemeComboBox.SelectedIndex = (int)prefs.ThemeMode;
         WindowsStartup.IsVisible = OperatingSystem.IsWindows();
         CloseToTrayCheckBox.IsChecked = prefs.CloseToTrayOnExit;
         WindowsStartup.IsChecked = prefs.StartWithWindows;
@@ -941,7 +861,6 @@ public partial class LauncherMainWindow
         AutoLaunch.IsChecked = prefs.AutoStartServerOnLaunch;
         AutoRestart.IsChecked = prefs.AutoRestartServerAfterCrash;
         WorkspacePathText.Text = prefs.WorkspaceRoot;
-        WorkspaceFolderButton.Tag = prefs.WorkspaceRoot;
         StartupProfiles.Children.Clear();
         var selected = StartupIds(prefs).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var profile in _profiles)
@@ -965,6 +884,8 @@ public partial class LauncherMainWindow
         ChunkCount.Value = prefs.DownloadChunkCount;
         ThreadCount.Value = prefs.DownloadThreadCount;
         QuickCommandList.ItemsSource = prefs.QuickCommands;
+        _settingsBaseline = SettingsSignature();
+        UpdateSettingsApply();
     }
 
     private static IReadOnlyList<string> StartupIds(LauncherPreferences prefs) =>
@@ -995,6 +916,7 @@ public partial class LauncherMainWindow
         }
         if (input == null) AddTableMessage(table, L("暂无快捷命令", "No quick commands"));
         SettingsCommandList.Children.Add(EditTable(table, 0));
+        UpdateSettingsApply();
         if (focusLast) input?.Focus();
     }
 
@@ -1019,6 +941,7 @@ public partial class LauncherMainWindow
         }
         if (input == null) AddTableMessage(table, L("暂无过滤规则", "No filter rules"));
         SettingsFilterList.Children.Add(EditTable(table, 2));
+        UpdateSettingsApply();
         if (focusLast) input?.Focus();
     }
 
@@ -1033,6 +956,7 @@ public partial class LauncherMainWindow
 
     private void OnStatusTimer(object? sender, EventArgs e)
     {
+        if (TroubleshootPage.IsEffectivelyVisible) UpdateTroubleshootingActions();
         if (NetworkPage.IsEffectivelyVisible && !_easySelected) _paintNetworkStatus?.Invoke();
         var runningServers = _serverProcessService.GetCurrentStatuses().Where(status => status.IsRunning).ToArray();
         var running = runningServers.Length;
@@ -1126,15 +1050,7 @@ public partial class LauncherMainWindow
         var location = L($"工作区：{workspace}", $"Workspace: {workspace}");
         try
         {
-            var path = Path.GetFullPath(workspace);
-            var drive = new DriveInfo(path);
-            if (!OperatingSystem.IsWindows())
-            {
-                var directory = path.TrimEnd('/') + "/";
-                drive = DriveInfo.GetDrives()
-                    .Where(mount => directory.StartsWith(mount.Name.TrimEnd('/') + "/", StringComparison.Ordinal))
-                    .MaxBy(mount => mount.Name.Length) ?? drive;
-            }
+            var drive = WorkspaceDrive(workspace);
             var capacity = drive.TotalSize;
             var free = drive.TotalFreeSpace;
             var available = drive.AvailableFreeSpace;
@@ -1159,6 +1075,16 @@ public partial class LauncherMainWindow
             ButtonToolTips.SetCustomTip(DiskStatus, location + Environment.NewLine +
                 L("无法读取磁盘信息", "Disk information is unavailable"));
         }
+    }
+
+    private static DriveInfo WorkspaceDrive(string workspace)
+    {
+        var path = Path.GetFullPath(workspace);
+        var drive = new DriveInfo(path);
+        if (OperatingSystem.IsWindows()) return drive;
+        var directory = path.TrimEnd('/') + "/";
+        return DriveInfo.GetDrives().Where(mount => directory.StartsWith(mount.Name.TrimEnd('/') + "/", StringComparison.Ordinal))
+            .MaxBy(mount => mount.Name.Length) ?? drive;
     }
 
     private void UpdateVersionTooltip()
@@ -1488,12 +1414,12 @@ public partial class LauncherMainWindow
     }, showSuccessToast: false);
 
     private static void OpenPath(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-    private void OnProjectHome(object? sender, RoutedEventArgs e) => OpenPath("https://github.com/vscn-studio/LauncherGo");
 
     private async void OnRestartServer(object? sender, RoutedEventArgs e)
     {
-        if (_selectedProfile is not { } profile || _serverBusy) return;
-        if (!await ConfirmationWindow.Ask(this, L("重启服务器", "Restart server"), profile.Name, L("重启", "Restart"))) return;
+        if (TroubleTarget.SelectedItem is not InstanceProfile profile || !CanRestartInstance(profile)) return;
+        if (!await ConfirmationWindow.Ask(this, L("重启服务器", "Restart server"), profile.Name, L("重启", "Restart")) ||
+            !CanRestartInstance(profile)) return;
         _serverBusy = true;
         UpdateStatus();
         try
@@ -1503,7 +1429,7 @@ public partial class LauncherMainWindow
             await RunAction($"重启 {profile.Name}", async () => {
                 await _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(20));
                 await _serverProcessService.StartAsync(profile);
-                MaintenanceResult.Text = $"{profile.Name} 已重启";
+                if (TroubleTarget.SelectedItem == profile) SetMaintenanceResult(L($"{profile.Name} 已重启", $"{profile.Name} restarted"));
             });
         }
         finally { _serverOperations.Remove(profile.Id); _serverBusy = false; UpdateStatus(); OnStatusTimer(this, EventArgs.Empty); }
@@ -1531,9 +1457,9 @@ public partial class LauncherMainWindow
         if (!await ConfirmationWindow.Ask(this, L("清理服务端下载缓存", "Clear server download cache"), root, L("清理", "Clear"), true)) return;
         await RunAction("清理服务端下载缓存", async () => {
             var count = await Task.Run(() => _packages.ClearDownloadCacheAsync(root));
-            MaintenanceResult.Text = $"已清理 {count} 个缓存版本包";
+            Report(L("清理缓存", "Clear cache"), L($"已清理 {count} 个服务端安装包", $"Removed {count} server archives"));
             RefreshVersions();
-        });
+        }, showSuccessToast: false);
     }
 
 }

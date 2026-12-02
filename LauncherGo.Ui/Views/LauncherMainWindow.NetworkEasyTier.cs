@@ -168,8 +168,7 @@ public partial class LauncherMainWindow
 
     private CheckBox CheckOption(string label, bool value, Action<bool> save)
     {
-        var check = new CheckBox { Content = label, IsChecked = value, Height = 32,
-            VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+        var check = new CheckBox { Content = label, IsChecked = value };
         check.IsCheckedChanged += (_, _) =>
         {
             bool next = check.IsChecked == true;

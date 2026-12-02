@@ -77,7 +77,7 @@ public partial class LauncherMainWindow
         if (!_networkClosed && NetworkPage.IsVisible && _easySelected) _paintNetworkStatus?.Invoke();
     });
 
-    private async Task NetworkAction(Func<Task> action, string? name = null)
+    private async Task NetworkAction(Func<Task> action, string? name = null, bool propagateErrors = false)
     {
         if (_networkBusy || _networkClosed) return;
         FlushNetworkEdits();
@@ -85,7 +85,7 @@ public partial class LauncherMainWindow
         WorkspaceBrowse.IsEnabled = NetworkBody.IsEnabled = FrpNav.IsEnabled = EasyTierNav.IsEnabled = false;
         try { await action(); }
         catch (OperationCanceledException) when (_networkClosed) { }
-        catch (Exception ex) { Report(name ?? NetworkTitle.Text ?? "FRP", ex.Message, isError: true); }
+        catch (Exception ex) when (!propagateErrors) { Report(name ?? NetworkTitle.Text ?? "FRP", ex.Message, isError: true); }
         finally
         {
             _networkBusy = false;

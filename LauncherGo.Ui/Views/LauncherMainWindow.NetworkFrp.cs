@@ -132,14 +132,15 @@ public partial class LauncherMainWindow
             Grid.SetRow(caption, row); Grid.SetRow(input, row); Grid.SetColumn(input, 1);
             form.Children.Add(caption); form.Children.Add(input);
         }
-        DockPanel WithPicker(TextBox input, string title, string[] patterns)
+        DockPanel WithPicker(TextBox input, string title, string[]? filePatterns = null)
         {
             var pick = NetworkButton(LucideIconKind.FolderOpen, title, async () =>
             {
-                if (await PickNetworkFile(title, patterns) is not { } path) return;
-                input.Text = path;
+                if (filePatterns == null) await PickDirectory(input, title, _frp.ResolvePath("."));
+                else if (await PickNetworkFile(title, filePatterns) is { } path) input.Text = path;
                 FlushNetworkEdits();
             });
+            pick.Margin = new Thickness(6, 0, 0, 0);
             var panel = new DockPanel();
             DockPanel.SetDock(pick, Dock.Right);
             panel.Children.Add(pick); panel.Children.Add(input);
@@ -168,7 +169,7 @@ public partial class LauncherMainWindow
         var cwd = L("工作目录", "Working directory");
         var directory = NetworkText(cwd, current().WorkingDirectory, v => save(current() with { WorkingDirectory = v }));
         directory.PlaceholderText = L("默认使用配置文件所在目录", "Defaults to the configuration file's directory");
-        Field(cwd, directory);
+        Field(cwd, WithPicker(directory, L("选择工作目录", "Choose working directory")));
         section.Children.Add(form);
         section.Children.Add(mappings);
         ShowFrpMappings(mappings, current());

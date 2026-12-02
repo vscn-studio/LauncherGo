@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -107,6 +108,11 @@ public partial class LauncherMainWindow
 
             var sections = new List<ScheduleSection>();
             ScheduleSection? selected = null, active = null;
+            var apply = new Button { Content = L("应用", "Apply"), IsEnabled = false,
+                Theme = (Avalonia.Styling.ControlTheme)this.FindResource("PrimaryActionButton")!, MinWidth = 92 };
+            string? baseline = null;
+            bool saving = false;
+            void UpdateApply() => apply.IsEnabled = !saving && baseline != null && JsonSerializer.Serialize(draft) != baseline;
             void Filter()
             {
                 var query = search.Text?.Trim() ?? "";
@@ -125,6 +131,7 @@ public partial class LauncherMainWindow
             {
                 selected = section;
                 Filter();
+                UpdateApply();
                 if (!added) return;
                 var cell = section.Rows[^1][0];
                 if (!cell.IsVisible) search.Text = "";
@@ -142,29 +149,38 @@ public partial class LauncherMainWindow
                 button.Click += (_, _) => { selected = section; Filter(); };
                 return section;
             }
-            BuildScheduleSections(draft, Section, RulesChanged);
+            BuildScheduleSections(draft, Section, RulesChanged, UpdateApply);
+            baseline = JsonSerializer.Serialize(draft);
+            ObserveFormEditors(host, UpdateApply);
             selected = sections[0];
             add.Click += (_, _) => active?.Add?.Invoke();
             search.TextChanged += (_, _) => Filter();
             Filter();
 
-            var apply = new Button { Content = L("应用", "Apply") };
             var cancel = new Button { Content = L("取消", "Cancel") };
             cancel.Click += OnCloseAdministrationDrawer;
             apply.Click += async (_, _) =>
             {
-                apply.IsEnabled = false;
+                if (!apply.IsEnabled) return;
+                saving = true;
+                host.IsEnabled = false;
+                UpdateApply();
                 await RunAction(L("保存计划任务", "Save scheduled tasks") + " · " + profile.Name, async () =>
                 {
                     ValidateSchedules(draft);
-                    // An empty ActionWindows list can be intentional after deleting the last rule.
-                    draft.TimeWindows.Clear();
-                    await _automationSettings.SaveAsync(profile, draft);
+                    // Keep the editable draft intact if writing the settings fails.
+                    var snapshot = JsonSerializer.Serialize(draft);
+                    var settings = JsonSerializer.Deserialize<AutomationSettings>(snapshot)!;
+                    settings.TimeWindows.Clear();
+                    await _automationSettings.SaveAsync(profile, settings);
+                    baseline = snapshot;
                     await _automation.ReloadAsync();
                     if (generation == _drawerGeneration) CloseAdministrationDrawer();
                     await RefreshAdministrationAsync();
                 });
-                apply.IsEnabled = true;
+                saving = false;
+                host.IsEnabled = true;
+                UpdateApply();
             };
             var footer = Actions(cancel, apply);
             footer.Spacing = 8;

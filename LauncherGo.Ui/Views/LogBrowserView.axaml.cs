@@ -114,6 +114,21 @@ public partial class LogBrowserView : UserControl
 
     internal void Stop() => _timer.Stop();
 
+    internal void ShowSource(string? profileId)
+    {
+        _updatingFilters = true;
+        Search.Clear();
+        LevelFilter.SelectedIndex = 0;
+        SourceFilter.SelectedItem = SourceFilter.Items.OfType<SourceChoice>().Skip(1)
+            .FirstOrDefault(source => source.InstanceId == profileId);
+        UpdateFileFilter();
+        FileFilter.SelectedIndex = 0;
+        Filters.IsVisible = true;
+        FiltersButton.Classes.Add("engaged");
+        _updatingFilters = false;
+        RefreshView();
+    }
+
     internal void StartScoped(IReadOnlyList<InstanceProfile> profiles, Func<CancellationToken, IReadOnlyList<LogEntry>> read, bool includeLauncher)
     {
         _readScope = read;

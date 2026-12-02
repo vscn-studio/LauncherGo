@@ -64,6 +64,11 @@
     </Application.Resources>
     <Application.Styles>
         <semi:SemiTheme Locale="zh-CN" />
+        <Style Selector="CheckBox">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
         <Style Selector="Popup[Placement=Right] > ToolTip /template/ Path#TipArrow">
             <Setter Property="DockPanel.Dock" Value="Left" />
             <Setter Property="Data" Value="M 6,0 L 6,12 L 0,6 Z" />

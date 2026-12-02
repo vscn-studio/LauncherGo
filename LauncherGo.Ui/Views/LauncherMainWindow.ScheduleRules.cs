@@ -13,7 +13,7 @@ namespace LauncherGo.Ui.Views;
 public partial class LauncherMainWindow
 {
     private void BuildScheduleSections(AutomationSettings s, Func<string, LucideIconKind, ScheduleSection> section,
-        Action<ScheduleSection, bool> changed)
+        Action<ScheduleSection, bool> changed, Action dateChanged)
     {
         var enabled = L("启用", "Enabled");
         var time = L("时间", "Time");
@@ -26,7 +26,7 @@ public partial class LauncherMainWindow
         ScheduleRules(power, s.ActionWindows, () => new(),
             [(enabled, 56), (L("模式", "Mode"), 102), (L("开始条件", "Start condition"), 100),
              (L("结束条件", "End condition"), 100), (L("开始时间", "Start time"), 76), (L("结束时间", "End time"), 76),
-             (L("动作", "Action"), 78), (actions, 58)], 2, (w, _, fit) => PowerRule(w, fit), changed);
+             (L("动作", "Action"), 78), (actions, 58)], 2, (w, _, fit) => PowerRule(w, fit, dateChanged), changed);
 
         var backups = section(L("备份", "Backups"), LucideIconKind.Archive);
         backups.Enabled = ScheduleToggle(L("定时备份", "Scheduled backups"), s.BackupEnabled, v => s.BackupEnabled = v);
@@ -36,7 +36,7 @@ public partial class LauncherMainWindow
         ButtonToolTips.SetCustomTip(retention, L("0 表示不限制保留份数", "0 keeps all backups"));
         ScheduleOption(backups, retention);
         ScheduleRules(backups, s.BackupSchedules, () => new(), [(enabled, 58), (period, 120), (execution, 112), (actions, 82)], 2,
-            (b, _, fit) => [ScheduleToggle(enabled, b.Enabled, v => b.Enabled = v), .. PeriodCells(b, fit)], changed, PeriodPreview);
+            (b, _, fit) => [ScheduleToggle(enabled, b.Enabled, v => b.Enabled = v), .. PeriodCells(b, fit, dateChanged)], changed, PeriodPreview);
 
         var broadcasts = section(L("广播", "Broadcasts"), LucideIconKind.Megaphone);
         broadcasts.Enabled = ScheduleToggle(L("定时广播", "Scheduled broadcasts"), s.BroadcastEnabled, v => s.BroadcastEnabled = v);
@@ -50,7 +50,7 @@ public partial class LauncherMainWindow
             (L("命令", "Command"), 144), (actions, 82)], 3, (c, _, fit) =>
         {
             var b = c.Schedule ??= new BackupSchedule { Time = c.Time, Enabled = c.Enabled };
-            return [ScheduleToggle(enabled, c.Enabled && b.Enabled, v => b.Enabled = c.Enabled = v), .. PeriodCells(b, fit),
+            return [ScheduleToggle(enabled, c.Enabled && b.Enabled, v => b.Enabled = c.Enabled = v), .. PeriodCells(b, fit, dateChanged),
                 ScheduleText(L("服务器命令", "Server command"), c.Command, v => c.Command = v)];
         }, changed, c => PeriodPreview(c.Schedule!));
 
@@ -77,7 +77,7 @@ public partial class LauncherMainWindow
                 ScriptPathCell(script)], changed);
     }
 
-    private Control[] PowerRule(AutomationActionWindow w, Action fit)
+    private Control[] PowerRule(AutomationActionWindow w, Action fit, Action dateChanged)
     {
         var start = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var end = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -85,9 +85,9 @@ public partial class LauncherMainWindow
         {
             bool weekly = w.ScheduleMode == AutomationScheduleMode.Weekly;
             start.Content = weekly ? Weekday(L("开始星期", "First weekday"), w.StartDayOfWeek, v => w.StartDayOfWeek = v)
-                : ScheduleDate(L("开始日期", "Start date"), w.StartDate, v => w.StartDate = v);
+                : ScheduleDate(L("开始日期", "Start date"), w.StartDate, v => w.StartDate = v, dateChanged);
             end.Content = weekly ? Weekday(L("结束星期", "Last weekday"), w.EndDayOfWeek, v => w.EndDayOfWeek = v)
-                : ScheduleDate(L("结束日期", "End date"), w.EndDate, v => w.EndDate = v);
+                : ScheduleDate(L("结束日期", "End date"), w.EndDate, v => w.EndDate = v, dateChanged);
             start.MinWidth = end.MinWidth = weekly ? 92 : 136;
         }
         SetConditions();
@@ -99,7 +99,7 @@ public partial class LauncherMainWindow
             ScheduleChoice(L("动作", "Action"), (int)w.Action, [L("开服", "Start"), L("关服", "Stop")], v => w.Action = (AutomationActionType)v)];
     }
 
-    private Control[] PeriodCells(BackupSchedule b, Action fit)
+    private Control[] PeriodCells(BackupSchedule b, Action fit, Action dateChanged)
     {
         var settings = Actions();
         settings.Spacing = 6;
@@ -128,7 +128,7 @@ public partial class LauncherMainWindow
                 case BackupScheduleType.EveryNMinutes:
                     if (string.IsNullOrEmpty(b.AnchorDate)) b.AnchorDate = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                     Field(ScheduleNumber(L("间隔", "Interval"), b.Interval, 1, 100000, v => b.Interval = v), 94, L("间隔", "Every"));
-                    Field(ScheduleDate(L("起始日期", "Anchor date"), b.AnchorDate, v => b.AnchorDate = v), 136, L("起始", "From"));
+                    Field(ScheduleDate(L("起始日期", "Anchor date"), b.AnchorDate, v => b.AnchorDate = v, dateChanged), 136, L("起始", "From"));
                     break;
             }
             if (b.Type != BackupScheduleType.Hourly) Field(ScheduleTime(L("时间", "Time"), b.Time, v => b.Time = v), 72);
@@ -228,12 +228,16 @@ public partial class LauncherMainWindow
         [L("星期一", "Monday"), L("星期二", "Tuesday"), L("星期三", "Wednesday"), L("星期四", "Thursday"),
          L("星期五", "Friday"), L("星期六", "Saturday"), L("星期日", "Sunday")], i => change(i + 1));
 
-    private static CalendarDatePicker ScheduleDate(string label, string value, Action<string> change)
+    private static CalendarDatePicker ScheduleDate(string label, string value, Action<string> change, Action dateChanged)
     {
         var input = new CalendarDatePicker { SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "yyyy-MM-dd",
             PlaceholderText = "yyyy-MM-dd", SelectedDate = DateTime.TryParse(value, out var date) ? date : null };
         AutomationProperties.SetName(input, label);
-        input.SelectedDateChanged += (_, _) => change(input.SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "");
+        input.SelectedDateChanged += (_, _) =>
+        {
+            change(input.SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "");
+            dateChanged();
+        };
         return input;
     }
 }

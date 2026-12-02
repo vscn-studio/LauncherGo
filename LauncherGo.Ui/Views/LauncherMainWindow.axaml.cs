@@ -1,17 +1,13 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using LauncherGo.Abstractions.Services;
-using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Controls;
-using LauncherGo.Ui;
 
 namespace LauncherGo.Ui.Views;
 
@@ -25,7 +21,6 @@ public partial class LauncherMainWindow : Window
     private readonly ObservableCollection<InstanceProfile> _profiles = [];
     private InstanceProfile? _selectedProfile;
     private CancellationTokenSource? _selectionLoad;
-    private bool _savingPreferences;
     private bool _exitRequested;
 
     public LauncherMainWindow()
@@ -80,6 +75,8 @@ public partial class LauncherMainWindow : Window
 
         InitializeComponent();
         InitializeColumnMenus();
+        ObserveFormEditors(SettingsContentGrid, UpdateSettingsApply);
+        TroubleTarget.ItemsSource = _profiles;
         _easyTier.StatusChanged += OnEasyTierStatus;
         ApplyLanguage();
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
@@ -137,13 +134,6 @@ public partial class LauncherMainWindow : Window
     private async void OnWindowOpened(object? sender, EventArgs e)
     {
         var preferences = _preferencesService.Load();
-        _savingPreferences = true;
-        LanguageChoice.SelectedItem = LanguageChoice.Items.OfType<ComboBoxItem>()
-            .FirstOrDefault(item => string.Equals(item.Tag as string, _localization.CurrentCulture.Name, StringComparison.OrdinalIgnoreCase));
-        ThemeComboBox.SelectedIndex = (int)preferences.ThemeMode;
-        CloseToTrayCheckBox.IsChecked = preferences.CloseToTrayOnExit;
-        _savingPreferences = false;
-
         RefreshVersions();
         RefreshProfiles();
         StartStatusTimer();
@@ -325,8 +315,7 @@ public partial class LauncherMainWindow : Window
         var status = _selectedProfile is null
             ? new ServerRuntimeStatus()
             : _serverProcessService.GetCurrentStatus(_selectedProfile.Id);
-        RestartServer.IsEnabled = status.IsRunning && !_serverBusy;
-        TroubleTarget.Text = _selectedProfile?.Name ?? (string?)Resources["ShellNoInstanceSelected"];
+        UpdateTroubleshootingActions();
         CommandInput.IsEnabled = status.IsRunning && status.CanSendCommands;
     }
 
@@ -349,52 +338,5 @@ public partial class LauncherMainWindow : Window
         var path = _logTailService.GetLogDirectory(_selectedProfile);
         Directory.CreateDirectory(path);
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-    }
-
-    private void OnThemeSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_savingPreferences || ThemeComboBox.SelectedIndex < 0)
-            return;
-        var preferences = _preferencesService.Load();
-        preferences.ThemeMode = (ThemeMode)ThemeComboBox.SelectedIndex;
-        _preferencesService.Save(preferences);
-        if (Application.Current is { } app)
-        {
-            app.RequestedThemeVariant = preferences.ThemeMode switch
-            {
-                ThemeMode.Dark => ThemeVariant.Dark,
-                ThemeMode.Light => ThemeVariant.Light,
-                _ => ThemeVariant.Default
-            };
-        }
-    }
-
-    private async void OnWorkspaceBrowseClick(object? sender, RoutedEventArgs e)
-    {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "选择工作区目录",
-            AllowMultiple = false
-        });
-        if (folders.Count == 0 || string.IsNullOrWhiteSpace(folders[0].TryGetLocalPath()))
-            return;
-
-        var path = folders[0].TryGetLocalPath()!;
-        if (Path.GetFullPath(path).Equals(_preferencesService.Load().WorkspaceRoot,
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return;
-        await NetworkAction(async () =>
-        {
-            if (!await StopNetworkForWorkspaceChangeAsync()) return;
-            var preferences = _preferencesService.Load();
-            preferences.WorkspaceRoot = path;
-            _preferencesService.Save(preferences);
-            _ownedFrp.Clear();
-            _startedEasyTier = false;
-            if (NetworkPage.IsVisible) ShowNetworkPane();
-            RefreshVersions();
-            _selectedProfile = null;
-            RefreshProfiles();
-            LoadSettings();
-        }, L("切换工作区", "Switch workspace"));
     }
 }

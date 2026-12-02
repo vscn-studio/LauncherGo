@@ -111,5 +111,6 @@
         <Style Selector="^.danger"><Setter Property="Background" Value="#BB302D" /></Style>
         <Style Selector="^.danger:pointerover"><Setter Property="Background" Value="#A12A27" /></Style>
         <Style Selector="^.danger:pressed"><Setter Property="Background" Value="#852420" /></Style>
+        <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
     </ControlTheme>
 </ResourceDictionary>

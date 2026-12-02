@@ -89,14 +89,12 @@ public partial class LauncherMainWindow
         Resources["ShellUpdateVersion"] = _localization.Resolve("更新版本", "Update version");
         Resources["ShellClosePage"] = _localization.Resolve("关闭页面", "Close page");
         Resources["ShellServer"] = _localization.Resolve("服务器", "Server");
-        Resources["ShellChangeWorkspace"] = _localization.Resolve("更改工作区目录", "Change workspace");
         Resources["ShellMinimizeToTrayOnClose"] = _localization.Resolve("关闭窗口时最小化到托盘", "Minimize to tray on close");
         Resources["ShellStartWithWindows"] = _localization.Resolve("随 Windows 启动", "Start with Windows");
         Resources["ShellStartInTray"] = _localization.Resolve("启动时隐藏到托盘", "Start in tray");
         Resources["ShellRestartServerAfterACrash"] = _localization.Resolve("服务器异常退出后自动重启", "Restart server after a crash");
         Resources["ShellStartSelectedServersAtLaunch"] = _localization.Resolve("启动时自动启动所选服务器", "Start selected servers at launch");
         Resources["ShellWorkspace"] = L("工作区", "Workspace");
-        Resources["ShellStartupBehavior"] = L("启动与实例", "Startup and instances");
         Resources["ShellBackupCompression"] = L("备份压缩", "Backup compression");
         Resources["ShellCompressionMode"] = L("归档模式", "Archive mode");
         Resources["ShellCompressBackups"] = _localization.Resolve("启用备份压缩", "Compress backups");
@@ -125,6 +123,39 @@ public partial class LauncherMainWindow
         Resources["ShellSaveNetworkSettings"] = _localization.Resolve("保存网络设置", "Save network settings");
         Resources["ShellCheckForUpdatesIncludingPrereleases"] = _localization.Resolve("检查更新（含预发布）", "Check for updates (including prereleases)");
         Resources["ShellAbout"] = _localization.Resolve("关于", "About");
+        Resources["ShellGeneral"] = L("通用", "General");
+        Resources["ShellInterface"] = L("语言与主题", "Language and theme");
+        Resources["ShellLauncherStartup"] = L("启动与托盘", "Startup and tray");
+        Resources["ShellServerInstances"] = L("服务器实例", "Server instances");
+        Resources["ShellInstanceStartup"] = L("实例启停", "Instance startup and recovery");
+        Resources["ShellBackups"] = L("存档与备份", "Saves and backups");
+        Resources["ShellDownloadsUpdates"] = L("下载与更新", "Downloads and updates");
+        Resources["ShellChooseFolder"] = L("选择目录", "Choose folder");
+        Resources["ShellRuntime"] = L("运行环境", "Environment");
+        Resources["ShellOperatingSystem"] = L("操作系统", "Operating system");
+        Resources["ShellProjectResources"] = L("项目与支持", "Project and support");
+        Resources["ShellReleases"] = L("发行记录", "Release history");
+        Resources["ShellReportIssue"] = L("问题反馈", "Report an issue");
+        Resources["ShellLicenses"] = L("开源许可与声明", "Licenses and notices");
+        Resources["ShellCopyrightNotices"] = L("版权声明", "Copyright notice");
+        Resources["ShellThirdPartyNotices"] = L("第三方组件", "Third-party notices");
+        Resources["ShellTargetHint"] = L("选择需要排查的服务器实例。", "Choose the server instance to inspect.");
+        Resources["ShellCheckInstance"] = L("实例诊断", "Instance diagnostics");
+        Resources["ShellCheckInstanceHint"] = L("检查服务端版本、数据目录、配置文件和本机端口监听状态。", "Check the server version, data directory, configuration file and local listening port.");
+        Resources["ShellRunChecks"] = L("运行检查", "Run checks");
+        Resources["ShellServerLogs"] = L("服务器日志", "Server logs");
+        Resources["ShellServerLogsHint"] = L("查看所选实例的启动过程、错误和异常堆栈。", "Inspect startup messages, errors and stack traces for the selected instance.");
+        Resources["ShellViewLogs"] = L("查看日志", "View logs");
+        Resources["ShellRestartServerHint"] = L("停止并重新启动所选实例。在线玩家的连接会断开。", "Stop and restart the selected instance. Connected players will be disconnected.");
+        Resources["ShellRestart"] = L("重启", "Restart");
+        Resources["ShellDiagnosticReport"] = L("诊断报告", "Diagnostic report");
+        Resources["ShellDiagnosticReportHint"] = L("导出运行环境、工作区状态和所选实例的检查结果。", "Export the environment, workspace status and checks for the selected instance.");
+        Resources["ShellExportReport"] = L("导出报告", "Export report");
+        Resources["ShellLauncherLogs"] = L("启动器日志", "Launcher logs");
+        Resources["ShellLauncherLogsHint"] = L("查看 LauncherGo 的运行记录和错误详情。", "Inspect runtime messages and errors from LauncherGo.");
+        Resources["ShellRestartLauncherHint"] = L("关闭并重新打开 LauncherGo，重新加载启动器设置。", "Close and reopen LauncherGo to reload its settings.");
+        Resources["ShellClearCacheHint"] = L("删除工作区中下载的服务端安装包，保留已解压的服务端和实例。", "Delete downloaded server archives. Extracted servers and instances are kept.");
+        Resources["ShellClearCacheAction"] = L("清理缓存", "Clear cache");
         Resources["ShellVintageStoryServerLauncher"] = _localization.Resolve("Vintage Story 服务端启动器", "Vintage Story server launcher");
         Resources["ShellProjectHomepage"] = _localization.Resolve("项目主页", "Project homepage");
         Resources["ShellRestartServer"] = _localization.Resolve("重启服务器", "Restart server");
@@ -136,13 +167,10 @@ public partial class LauncherMainWindow
         Resources["ShellNoInstanceSelected"] = _localization.Resolve("尚未选择实例", "No instance selected");
     }
 
-    private void OnLanguageChanged(object? sender, SelectionChangedEventArgs e)
+    private void ApplySettingsLanguage(string code)
     {
-        if (_savingPreferences || LanguageChoice.SelectedItem is not ComboBoxItem { Tag: string code }) return;
+        if (string.Equals(code, _localization.CurrentCulture.Name, StringComparison.OrdinalIgnoreCase)) return;
         if (!_localization.SetLanguage(code)) return;
-        var preferences = _preferencesService.Load();
-        preferences.Language = code;
-        _preferencesService.Save(preferences);
         ApplyLanguage();
         LogsPage.ApplyLanguage();
         UpdateAdministrationLanguage();
@@ -161,8 +189,6 @@ public partial class LauncherMainWindow
             }
         }
         RefreshSettingsSearchText();
-        RenderSettingsCommands();
-        RenderSettingsFilters();
         if (NetworkPage.IsVisible) ShowNetworkPane();
         UtilityTitle.Text = SettingsLayout.IsVisible ? (string?)Resources["ShellSettings"] : (string?)Resources["ShellTroubleshooting"];
         UpdateStatus();
