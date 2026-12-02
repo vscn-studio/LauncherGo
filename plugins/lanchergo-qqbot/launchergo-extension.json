@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "id": "qqbot",
+  "name": "QQ 机器人",
+  "version": "3.0.0",
+  "description": "OneBot WebSocket QQ 机器人，提供服务器命令、聊天转发和 ServerBridge 事件通知。",
+  "author": "VSCN-Studio",
+  "entryAssembly": "LauncherGo.QQBotExtension.dll",
+  "entryType": "LauncherGo.QQBot.QQBotExtension",
+  "projectFile": "QQBotExtension.csproj"
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>LauncherGo.ServerMapExtension</AssemblyName>
+    <RootNamespace>LauncherGo.ServerMap</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.0.0" />
+  </ItemGroup>
+</Project>

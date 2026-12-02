@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "id": "serverbridge",
+  "name": "ServerBridge",
+  "version": "3.0.0",
+  "description": "管理本地 ServerBridge 模组、查询、命令和事件订阅。",
+  "author": "VSCN-Studio",
+  "entryAssembly": "LauncherGo.ServerBridgeExtension.dll",
+  "entryType": "LauncherGo.ServerBridge.ServerBridgeExtension",
+  "projectFile": "ServerBridgeExtension.csproj"
+}

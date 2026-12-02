@@ -1,0 +1,14 @@
+bin/
+obj/
+publish/
+.launchergo-publish/
+.vs/
+.vscode/
+*.user
+*.suo
+*.log
+logs/
+.env*
+!.env.example
+*.nupkg
+*.snupkg
