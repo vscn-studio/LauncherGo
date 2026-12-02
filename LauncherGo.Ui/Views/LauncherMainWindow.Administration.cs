@@ -265,6 +265,12 @@ public partial class LauncherMainWindow
     private void CloseAdministrationDrawer()
     {
         _drawerGeneration++;
+        if (_previousAdministrationWidth is { } previousWidth)
+        {
+            _scheduleEditorWidth = AdministrationDrawer.DrawerWidth;
+            AdministrationDrawer.DrawerWidth = previousWidth;
+            _previousAdministrationWidth = null;
+        }
         _scopedLogs?.Close();
         _scopedLogs = null;
         AdministrationDrawer.IsVisible = false;

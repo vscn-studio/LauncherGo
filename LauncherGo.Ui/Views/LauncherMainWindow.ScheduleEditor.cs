@@ -3,8 +3,9 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Controls;
 using Lucide.Avalonia;
@@ -13,77 +14,147 @@ namespace LauncherGo.Ui.Views;
 
 public partial class LauncherMainWindow
 {
+    private GridLength _scheduleEditorWidth = new(960);
+    private GridLength? _previousAdministrationWidth;
+
+    private sealed class ScheduleSection(string title, Button navigation)
+    {
+        public string Title { get; } = title;
+        public Button Navigation { get; } = navigation;
+        public ToggleSwitch? Enabled { get; set; }
+        public WrapPanel Options { get; } = new() { ItemSpacing = 16, LineSpacing = 6 };
+        public ScrollViewer? Rules { get; set; }
+        public string[] Headers { get; set; } = [];
+        public List<Border[]> Rows { get; } = [];
+        public Action? Add { get; set; }
+
+        public bool Filter(string query)
+        {
+            bool Matches(string? text) => text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+            bool showAll = query.Length == 0 || Matches(Title) || Headers.Any(Matches) ||
+                (Enabled != null && Matches(AutomationProperties.GetName(Enabled))) ||
+                Options.Children.Any(option => Matches(AutomationProperties.GetName(option)));
+            bool any = showAll;
+            if (Rules?.Content is Grid table)
+            {
+                foreach (var cells in Rows)
+                {
+                    bool show = showAll || cells.SelectMany(cell => cell.GetLogicalDescendants()).OfType<Control>()
+                        .Any(c => Matches(AutomationProperties.GetName(c)) || Matches(c switch
+                        {
+                            TextBox t => t.Text, ComboBox b => b.SelectedItem?.ToString(),
+                            NumericUpDown n => n.Value?.ToString(), CalendarDatePicker d => d.SelectedDate?.ToString("yyyy-MM-dd"),
+                            TextBlock t => t.Text, _ => null
+                        }));
+                    foreach (var cell in cells) cell.IsVisible = show;
+                    table.RowDefinitions[Grid.GetRow(cells[0])].MinHeight = show ? 40 : 0;
+                    any |= show;
+                }
+            }
+            Navigation.IsVisible = any;
+            return any;
+        }
+    }
+
     private async Task OpenScheduleEditorAsync(InstanceProfile profile)
     {
-        var host = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,*,Auto"),
-            ColumnSpacing = 12, RowSpacing = 10 };
+        var host = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 14, RowSpacing = 8 };
         OpenAdministrationDrawer(L("配置计划任务", "Edit scheduled tasks") + " · " + profile.Name, host);
+        _previousAdministrationWidth = AdministrationDrawer.DrawerWidth;
+        AdministrationDrawer.DrawerWidth = _scheduleEditorWidth;
         var generation = _drawerGeneration;
         try
         {
             var draft = await _automationSettings.LoadAsync(profile);
             if (generation != _drawerGeneration) return;
-            var search = new SearchTextBox { Name = "ScheduleSearch", PlaceholderText = L("搜索配置项","Search settings"), Width = 152 };
-            host.SizeChanged += (_, e) => search.Width = Math.Clamp(e.NewSize.Width * 0.26, 100, 176);
+            var search = new SearchTextBox { Name = "ScheduleSearch", PlaceholderText = L("搜索配置项", "Search settings") };
+            var navigationColumn = host.ColumnDefinitions[0];
+            navigationColumn.Width = new GridLength(134);
+            host.SizeChanged += (_, e) => navigationColumn.Width = new GridLength(Math.Clamp(e.NewSize.Width * 0.16, 100, 148));
             host.Children.Add(search);
             var navigation = new StackPanel();
             var side = new ScrollViewer { Content = navigation, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             Grid.SetRow(side, 1);
+            Grid.SetRowSpan(side, 2);
             host.Children.Add(side);
-            var title = new TextBlock { Classes = { "settingsSectionTitle" }, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-            Grid.SetColumn(title, 1);
-            host.Children.Add(title);
-            var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
-            Grid.SetRow(scroll, 1);
-            Grid.SetColumn(scroll, 1);
-            host.Children.Add(scroll);
-            (string Label, LucideIconKind Icon)[] categories = [
-                (L("定时开关服","Server power"), LucideIconKind.Power), (L("备份","Backups"), LucideIconKind.Archive),
-                (L("广播","Broadcasts"), LucideIconKind.Megaphone), (L("命令","Commands"), LucideIconKind.Terminal),
-                (L("日志导出","Log exports"), LucideIconKind.ScrollText), (L("启动缓存","Startup cache"), LucideIconKind.Database),
-                (L("生命周期脚本","Lifecycle scripts"), LucideIconKind.FileCode)];
-            var sections = new List<ConfigSection>();
-            var selected = 0;
+
+            var title = new TextBlock { Classes = { "settingsSectionTitle" }, VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis };
+            var add = TableIconButton(LucideIconKind.Plus, L("添加规则", "Add rule"));
+            var heading = new DockPanel();
+            DockPanel.SetDock(add, Dock.Right);
+            heading.Children.Add(add);
+            var titleGroup = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
+            var enabled = new ContentControl { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(enabled, Dock.Right);
+            titleGroup.Children.Add(enabled);
+            titleGroup.Children.Add(title);
+            heading.Children.Add(titleGroup);
+            Grid.SetColumn(heading, 1);
+            host.Children.Add(heading);
+            var options = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            Grid.SetRow(options, 1);
+            Grid.SetColumn(options, 1);
+            host.Children.Add(options);
+            var rules = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+            Grid.SetRow(rules, 2);
+            Grid.SetColumn(rules, 1);
+            host.Children.Add(rules);
+
+            var sections = new List<ScheduleSection>();
+            ScheduleSection? selected = null, active = null;
             void Filter()
             {
                 var query = search.Text?.Trim() ?? "";
-                foreach (var section in sections) section.Filter(query, query, true);
-                var active = sections[selected].Navigation.IsVisible ? sections[selected] : sections.FirstOrDefault(s => s.Navigation.IsVisible);
+                foreach (var section in sections) section.Filter(query);
+                active = selected?.Navigation.IsVisible == true ? selected : sections.FirstOrDefault(s => s.Navigation.IsVisible);
                 foreach (var section in sections) section.Navigation.Classes.Set("active", section == active);
-                if (!ReferenceEquals(scroll.Content, active?.Table)) scroll.Offset = default;
-                scroll.Content = active?.Table;
-                title.Text = active?.Title ?? L("没有匹配的配置项","No matching settings");
+                title.Text = active?.Title ?? L("没有匹配的配置项", "No matching settings");
+                enabled.Content = active?.Enabled;
+                enabled.IsVisible = active?.Enabled != null;
+                options.Content = active?.Options;
+                options.IsVisible = active?.Options.Children.Count > 0;
+                rules.Content = active?.Rules;
+                add.IsVisible = active?.Add != null;
             }
-            void Build()
+            void RulesChanged(ScheduleSection section, bool added)
             {
-                scroll.Content = null;
-                navigation.Children.Clear();
-                sections.Clear();
-                for (int i = 0; i < categories.Length; i++)
-                {
-                    int index = i;
-                    var (label, icon) = categories[i];
-                    var button = CategoryButton(label, icon);
-                    button.Click += (_, _) => { selected = index; Filter(); };
-                    navigation.Children.Add(button);
-                    var section = new ConfigSection(index.ToString(), [label], SettingTable(142), button);
-                    sections.Add(section);
-                    BuildScheduleFields(section, draft, i, Build);
-                }
+                selected = section;
                 Filter();
+                if (!added) return;
+                var cell = section.Rows[^1][0];
+                if (!cell.IsVisible) search.Text = "";
+                Dispatcher.UIThread.Post(() => cell.BringIntoView(), DispatcherPriority.Loaded);
             }
+            ScheduleSection Section(string label, LucideIconKind icon)
+            {
+                var button = CategoryButton(label, icon);
+                button.Padding = new Thickness(6, 0);
+                if (button.Content is DockPanel caption && caption.Children.LastOrDefault() is TextBlock text)
+                    text.TextWrapping = TextWrapping.Wrap;
+                var section = new ScheduleSection(label, button);
+                sections.Add(section);
+                navigation.Children.Add(button);
+                button.Click += (_, _) => { selected = section; Filter(); };
+                return section;
+            }
+            BuildScheduleSections(draft, Section, RulesChanged);
+            selected = sections[0];
+            add.Click += (_, _) => active?.Add?.Invoke();
             search.TextChanged += (_, _) => Filter();
-            Build();
+            Filter();
+
             var apply = new Button { Content = L("应用", "Apply") };
             var cancel = new Button { Content = L("取消", "Cancel") };
             cancel.Click += OnCloseAdministrationDrawer;
             apply.Click += async (_, _) =>
             {
                 apply.IsEnabled = false;
-                await RunAction(L("保存计划任务","Save scheduled tasks") + " · " + profile.Name, async () =>
+                await RunAction(L("保存计划任务", "Save scheduled tasks") + " · " + profile.Name, async () =>
                 {
                     ValidateSchedules(draft);
-                    // This editor owns ActionWindows. Empty means the last rule was removed.
+                    // An empty ActionWindows list can be intentional after deleting the last rule.
                     draft.TimeWindows.Clear();
                     await _automationSettings.SaveAsync(profile, draft);
                     await _automation.ReloadAsync();
@@ -95,193 +166,83 @@ public partial class LauncherMainWindow
             var footer = Actions(cancel, apply);
             footer.Spacing = 8;
             footer.HorizontalAlignment = HorizontalAlignment.Right;
-            Grid.SetRow(footer, 2);
+            Grid.SetRow(footer, 3);
             Grid.SetColumnSpan(footer, 2);
             host.Children.Add(footer);
         }
-        catch (Exception ex) { if (generation == _drawerGeneration) host.Children.Add(new TextBlock { Text = ex.Message, TextWrapping = TextWrapping.Wrap }); }
-    }
-
-    private static void ScheduleField(ConfigSection section, string label, Control input)
-    {
-        AutomationProperties.SetName(input, label);
-        input.Margin = new Thickness(0, 3);
-        input.VerticalAlignment = VerticalAlignment.Center;
-        var cells = AddDetailRow(section.Table, label, input);
-        section.Fields.Add((label, cells));
-    }
-
-    private static void ScheduleText(ConfigSection parent, string label, string value, Action<string> change)
-    {
-        var input = new TextBox { Text = value };
-        input.TextChanged += (_, _) => change(input.Text?.Trim() ?? "");
-        ScheduleField(parent, label, input);
-    }
-
-    private static void ScheduleNumber(ConfigSection parent, string label, int value, int min, int max, Action<int> change)
-    {
-        var input = new NumericUpDown { Minimum = min, Maximum = max, Increment = 1, FormatString = "0", Value = value };
-        input.ValueChanged += (_, _) => { if (input.Value is { } n) change((int)n); };
-        ScheduleField(parent, label, input);
-    }
-
-    private static void ScheduleToggle(ConfigSection parent, string label, bool value, Action<bool> change)
-    {
-        var toggle = DetailSwitch(value, label);
-        toggle.IsCheckedChanged += (_, _) => change(toggle.IsChecked == true);
-        ScheduleField(parent, label, toggle);
-    }
-
-    private static void ScheduleChoice<T>(ConfigSection parent, string label, T value, string[] labels, Action<T> change)
-        where T : struct, Enum
-    {
-        var values = Enum.GetValues<T>();
-        var combo = new ComboBox { ItemsSource = labels, SelectedIndex = Array.IndexOf(values, value), HorizontalAlignment = HorizontalAlignment.Stretch };
-        combo.SelectionChanged += (_, _) => { if (combo.SelectedIndex >= 0) change(values[combo.SelectedIndex]); };
-        ScheduleField(parent, label, combo);
-    }
-
-    private void ScheduleRules<T>(ConfigSection panel, List<T> rules, Func<T> create, Action<ConfigSection,T> edit, Action rebuild)
-    {
-        for (int i = 0; i < rules.Count; i++)
+        catch (Exception ex)
         {
-            int index = i;
-            var label = L("规则 ", "Rule ") + (i + 1);
-            var remove = TableIconButton(LucideIconKind.Trash, L("删除规则", "Delete rule"));
-            remove.Click += async (_, _) =>
+            if (generation != _drawerGeneration) return;
+            host.Children.Clear();
+            var error = new TextBlock { Text = ex.Message, TextWrapping = TextWrapping.Wrap };
+            Grid.SetColumnSpan(error, 2);
+            host.Children.Add(error);
+        }
+    }
+
+    private void ScheduleRules<T>(ScheduleSection section, List<T> rules, Func<T> create,
+        (object Header, double Width)[] columns, int fillColumn, Func<T, int, Action, Control[]> inputs,
+        Action<ScheduleSection, bool> changed, Func<T, Button>? preview = null)
+    {
+        var table = CreateDetailTable(columns);
+        var viewer = new ScrollViewer { Content = table, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        section.Rules = viewer;
+        section.Headers = columns.Select(c => (string)c.Header).ToArray();
+        table.ColumnDefinitions[fillColumn].Width = GridLength.Star;
+        void Fit()
+        {
+            var minimum = table.ColumnDefinitions.Sum(c => c.Width.IsAbsolute ? Math.Max(c.Width.Value, c.MinWidth) : c.MinWidth);
+            table.Width = Math.Max(minimum, viewer.Viewport.Width);
+        }
+        void SizeColumns()
+        {
+            for (var i = 0; i < columns.Length; i++)
             {
-                if (!await ConfirmationWindow.Ask(this, L("删除规则", "Delete rule"), panel.Title + " · " + label, L("删除", "Delete"), true)) return;
-                rules.RemoveAt(index);
-                rebuild();
+                var inputWidth = section.Rows.Select(row => (row[i].Child?.MinWidth ?? 0) + 12).DefaultIfEmpty().Max();
+                table.ColumnDefinitions[i].MinWidth = Math.Max(columns[i].Width, inputWidth);
+            }
+            Fit();
+        }
+        foreach (var column in table.ColumnDefinitions)
+            column.PropertyChanged += (_, e) =>
+            {
+                if (e.Property != ColumnDefinition.WidthProperty) return;
+                if (column == table.ColumnDefinitions[fillColumn] && column.Width.IsAbsolute)
+                    table.ColumnDefinitions[^1].Width = GridLength.Star;
+                Fit();
             };
-            var cells = AddDetailRow(panel.Table, label, Actions(remove));
-            panel.Fields.Add((label, cells));
-            edit(panel, rules[i]);
-        }
-        var add = TableIconButton(LucideIconKind.Plus, L("添加规则", "Add rule"));
-        add.Click += (_, _) => { rules.Add(create()); rebuild(); };
-        ScheduleField(panel, L("添加规则", "Add rule"), Actions(add));
-    }
+        viewer.ScrollChanged += (_, e) => { if (e.ViewportDelta.X != 0) Fit(); };
 
-    private void BuildScheduleFields(ConfigSection panel, AutomationSettings s, int category, Action rebuild)
-    {
-        var enabled = L("启用", "Enabled");
-        switch (category)
+        void BuildRows()
         {
-            case 0:
-                ScheduleToggle(panel, L("定时开关服","Scheduled power"), s.RestartSchedulerEnabled, v => s.RestartSchedulerEnabled = v);
-                ScheduleRules(panel, s.ActionWindows, () => new(), (fields, w) =>
+            foreach (var cell in table.Children.Where(c => Grid.GetRow(c) > 0).ToArray()) table.Children.Remove(cell);
+            while (table.RowDefinitions.Count > 1) table.RowDefinitions.RemoveAt(table.RowDefinitions.Count - 1);
+            section.Rows.Clear();
+            for (int i = 0; i < rules.Count; i++)
+            {
+                int index = i;
+                var rule = rules[i];
+                var remove = TableIconButton(LucideIconKind.Trash, L("删除规则", "Delete rule"));
+                remove.Click += async (_, _) =>
                 {
-                    ScheduleToggle(fields, enabled, w.Enabled, v => w.Enabled = v);
-                    ScheduleChoice(fields, L("操作","Action"), w.Action, [L("开服","Start"),L("关服","Stop")], v => w.Action = v);
-                    ScheduleChoice(fields, L("周期","Period"), w.ScheduleMode, [L("每周","Weekly"),L("日期范围","Date range")],
-                        v => { w.ScheduleMode = v; rebuild(); });
-                    if (w.ScheduleMode == AutomationScheduleMode.Weekly)
-                    {
-                        ScheduleNumber(fields, L("开始星期 (1–7)","First weekday (1–7)"), w.StartDayOfWeek, 1, 7, v => w.StartDayOfWeek = v);
-                        ScheduleNumber(fields, L("结束星期 (1–7)","Last weekday (1–7)"), w.EndDayOfWeek, 1, 7, v => w.EndDayOfWeek = v);
-                    }
-                    else
-                    {
-                        ScheduleText(fields, L("开始日期","Start date"), w.StartDate, v => w.StartDate = v);
-                        ScheduleText(fields, L("结束日期","End date"), w.EndDate, v => w.EndDate = v);
-                    }
-                    ScheduleText(fields, L("开始时间","Start time"), w.StartTime, v => w.StartTime = v);
-                    ScheduleText(fields, L("结束时间","End time"), w.EndTime, v => w.EndTime = v);
-                }, rebuild);
-                break;
-            case 1:
-                ScheduleToggle(panel, L("定时备份","Scheduled backups"), s.BackupEnabled, v => s.BackupEnabled = v);
-                ScheduleToggle(panel, L("计划关服前备份","Before scheduled stop"), s.BackupBeforeShutdown, v => s.BackupBeforeShutdown = v);
-                ScheduleNumber(panel, L("保留份数（0 为不限）","Retention (0 = unlimited)"), s.BackupRetentionCount, 0, 100000, v => s.BackupRetentionCount = v);
-                ScheduleRules(panel, s.BackupSchedules, () => new(), (fields, b) =>
-                {
-                    ScheduleToggle(fields, enabled, b.Enabled, v => b.Enabled = v);
-                    BuildPeriod(fields, b, rebuild);
-                }, rebuild);
-                break;
-            case 2:
-                ScheduleToggle(panel, L("定时广播","Scheduled broadcasts"), s.BroadcastEnabled, v => s.BroadcastEnabled = v);
-                ScheduleRules(panel, s.BroadcastMessages, () => new(), (fields, b) =>
-                {
-                    ScheduleToggle(fields, enabled, b.Enabled, v => b.Enabled = v);
-                    ScheduleText(fields, L("时间","Time"), b.Time, v => b.Time = v);
-                    ScheduleText(fields, L("广播内容","Message"), b.Message, v => b.Message = v);
-                }, rebuild);
-                break;
-            case 3:
-                ScheduleToggle(panel, L("定时命令","Scheduled commands"), s.CommandEnabled, v => s.CommandEnabled = v);
-                ScheduleRules(panel, s.ScheduledCommands, () => new(), (fields, c) =>
-                {
-                    var period = c.Schedule ??= new BackupSchedule { Time = c.Time };
-                    ScheduleToggle(fields, enabled, c.Enabled && period.Enabled, v => period.Enabled = c.Enabled = v);
-                    ScheduleText(fields, L("服务器命令","Server command"), c.Command, v => c.Command = v);
-                    BuildPeriod(fields, period, rebuild);
-                }, rebuild);
-                break;
-            case 4:
-                ScheduleToggle(panel, L("定时导出","Scheduled export"), s.ExportLogEnabled, v => s.ExportLogEnabled = v);
-                ScheduleToggle(panel, L("计划关服前导出","Before scheduled stop"), s.ExportBeforeShutdown, v => s.ExportBeforeShutdown = v);
-                ScheduleToggle(panel, L("包含聊天","Include chat"), s.ExportIncludeChat, v => s.ExportIncludeChat = v);
-                ScheduleToggle(panel, L("包含服务器信息","Include server info"), s.ExportIncludeServerInfo, v => s.ExportIncludeServerInfo = v);
-                ScheduleText(panel, L("导出时间（逗号分隔）","Export times (CSV)"), string.Join(", ", s.ExportTimes),
-                    v => s.ExportTimes = v.Split([',','，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList());
-                break;
-            case 5:
-                ScheduleToggle(panel, L("开服前清理缓存","Clear cache before start"), s.ClearCacheBeforeStart, v => s.ClearCacheBeforeStart = v);
-                break;
-            case 6:
-                ScheduleToggle(panel, L("执行生命周期脚本","Run lifecycle scripts"), s.AutomationScriptsEnabled, v => s.AutomationScriptsEnabled = v);
-                ScheduleRules(panel, s.AutomationScripts, () => new(), (fields, script) =>
-                {
-                    ScheduleToggle(fields, enabled, script.Enabled, v => script.Enabled = v);
-                    ScheduleChoice(fields, L("触发时机","Trigger"), script.Trigger,
-                        [L("开服前","Before start"),L("开服后","After start"),L("关服前","Before stop"),L("关服后","After stop")], v => script.Trigger = v);
-                    var path = new TextBox { Text = script.ScriptPath };
-                    path.TextChanged += (_, _) => script.ScriptPath = path.Text?.Trim() ?? "";
-                    var browse = TableIconButton(LucideIconKind.FolderOpen, L("选择批处理脚本","Choose a batch script"));
-                    browse.Click += async (_, _) => await RunAction(L("选择脚本", "Choose script"), async () =>
-                    {
-                        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
-                            FileTypeFilter = [new("Windows batch") { Patterns = ["*.cmd","*.bat"] }] });
-                        if (files.FirstOrDefault()?.TryGetLocalPath() is { } selected) path.Text = selected;
-                    }, showSuccessToast: false);
-                    var input = new DockPanel();
-                    DockPanel.SetDock(browse, Dock.Right);
-                    input.Children.Add(browse);
-                    input.Children.Add(path);
-                    ScheduleField(fields, L("脚本路径","Script path"), input);
-                }, rebuild);
-                break;
+                    var description = section.Title + " · " + L("规则 ", "Rule ") + (index + 1);
+                    if (!await ConfirmationWindow.Ask(this, L("删除规则", "Delete rule"), description, L("删除", "Delete"), true)) return;
+                    rules.RemoveAt(index);
+                    BuildRows();
+                    changed(section, false);
+                };
+                var fields = inputs(rule, index, SizeColumns);
+                var actions = preview == null ? Actions(remove) : Actions(preview(rule), remove);
+                var cells = AddDetailRow(table, [.. fields, actions]);
+                foreach (var cell in cells) cell.Padding = new Thickness(5, 3);
+                section.Rows.Add(cells);
+            }
+            if (rules.Count == 0) AddTableMessage(table, L("暂无规则", "No rules"));
+            SizeColumns();
         }
-    }
-
-    private void BuildPeriod(ConfigSection fields, BackupSchedule b, Action rebuild)
-    {
-        ScheduleChoice(fields, L("周期","Period"), b.Type,
-            [L("每月","Monthly"),L("每周","Weekly"),L("每日","Daily"),L("每小时","Hourly"),
-             L("每 N 天","Every N days"),L("每 N 小时","Every N hours"),L("每 N 分钟","Every N minutes")],
-            v => { b.Type = v; rebuild(); });
-        if (b.Type == BackupScheduleType.Hourly)
-            ScheduleNumber(fields, L("分钟","Minute"), b.MinuteOfHour, 0, 59, v => b.MinuteOfHour = v);
-        else ScheduleText(fields, L("时间","Time"), b.Time, v => b.Time = v);
-        if (b.Type == BackupScheduleType.Weekly)
-            ScheduleNumber(fields, L("星期 (1–7)","Weekday (1–7)"), b.DayOfWeek, 1, 7, v => b.DayOfWeek = v);
-        if (b.Type == BackupScheduleType.Monthly)
-            ScheduleNumber(fields, L("每月第几天","Day of month"), b.DayOfMonth, 1, 31, v => b.DayOfMonth = v);
-        if (b.Type is BackupScheduleType.EveryNDays or BackupScheduleType.EveryNHours or BackupScheduleType.EveryNMinutes)
-        {
-            if (b.AnchorDate.Length == 0) b.AnchorDate = DateTime.Today.ToString("yyyy-MM-dd");
-            ScheduleText(fields, L("起始日期","Anchor date"), b.AnchorDate, v => b.AnchorDate = v);
-            ScheduleNumber(fields, L("间隔","Interval"), b.Interval, 1, 100000, v => b.Interval = v);
-        }
-        var preview = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        var show = TableIconButton(LucideIconKind.CalendarClock, L("预览执行时间", "Preview run times"));
-        show.Click += (_, _) => preview.Text = string.Join("   ·   ", BackupScheduleCalculator.GetNextOccurrences(b, DateTime.Now, 3).Select(t => t.ToString("MM-dd HH:mm")));
-        var content = new DockPanel();
-        content.Children.Add(show);
-        content.Children.Add(preview);
-        ScheduleField(fields, L("执行时间预览", "Upcoming runs"), content);
+        section.Add = () => { rules.Add(create()); BuildRows(); changed(section, true); };
+        BuildRows();
     }
 
     private void ValidateSchedules(AutomationSettings s)
