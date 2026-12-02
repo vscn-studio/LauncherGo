@@ -18,10 +18,6 @@ audit notes.
 Package-specific copyright metadata and original license/notice documents are
 preserved in THIRD-PARTY-LICENSES/nuget-packages.json, packages/ and upstream/.
 
-ServerMap's client-supplied game icons, head meshes and textures are runtime
-data under their original asset terms, not first-party MIT-licensed artwork.
-See the separate mod and WebRoot THIRD_PARTY_NOTICES.txt files.
-
 Project-owned materials
 
 The first-party embedded mods, application icons, and `guidance_interface.gif`
@@ -29,9 +25,6 @@ are owned by HansJack for the LauncherGo project. Embedded mods are authored by
 VSCN-Studio and are licensed under MIT together with the project source.
 
 Copyright (C) 2026 HansJack, LauncherGo project owner
-
-Font Awesome Free 7.2.0 icons used by the UI remain copyright 2026 Fonticons,
-Inc. and are licensed under CC BY 4.0. See THIRD-PARTY-LICENSES/CC-BY-4.0.txt.
 
 LauncherGo is a community tool for Vintage Story server administration. It is
 not affiliated with, sponsored by, or endorsed by Vintage Story's developers

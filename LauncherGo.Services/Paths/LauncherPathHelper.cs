@@ -73,15 +73,12 @@ public static class LauncherPathHelper
             AutoStartServerOnLaunch = false,
             AutoRestartServerAfterCrash = false,
             AutoStartServerProfileId = string.Empty,
-            AutoStartGatewayOnLaunch = false,
-            AutoStartOpenApiOnLaunch = false,
             Robot = new RobotIntegrationSettings
             {
                 DatabasePath = Path.Combine(DefaultQqBotDirectory, "vs2qq.db")
             },
             Frp = new FrpIntegrationSettings(),
-            EasyTier = new EasyTierIntegrationSettings(),
-            TcpGateway = new TcpGatewaySettings()
+            EasyTier = new EasyTierIntegrationSettings()
         };
     }
 

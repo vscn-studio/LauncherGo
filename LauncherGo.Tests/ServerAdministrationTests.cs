@@ -249,6 +249,8 @@ public sealed class ServerAdministrationTests : IDisposable
         public IReadOnlyList<ServerRuntimeStatus> Statuses = [];
         public readonly List<(string, string)> Commands = [];
         private EventHandler<ServerOutputLine>? _output;
+        private event EventHandler<ServerRuntimeStatus>? StatusChanged;
+        public void Publish(ServerRuntimeStatus status) => StatusChanged?.Invoke(this, status);
         public void Emit(string id, string line) => _output?.Invoke(this, new() { ProfileId = id, Line = line });
         protected override object? Invoke(MethodInfo? m, object?[]? args)
         {
@@ -257,7 +259,9 @@ public sealed class ServerAdministrationTests : IDisposable
                 case "add_ProfileOutputReceived": _output += (EventHandler<ServerOutputLine>)args![0]!; return null;
                 case "remove_ProfileOutputReceived": _output -= (EventHandler<ServerOutputLine>)args![0]!; return null;
                 case "GetOnlinePlayers": return Array.Empty<ServerOnlinePlayerInfo>();
-                case "add_StatusChanged": case "remove_StatusChanged": return null;
+                case "add_StatusChanged": StatusChanged += (EventHandler<ServerRuntimeStatus>)args![0]!; return null;
+                case "remove_StatusChanged": StatusChanged -= (EventHandler<ServerRuntimeStatus>)args![0]!; return null;
+                case "GetCachedStatuses": return Statuses;
                 case "GetOnlinePlayerNames": return Array.Empty<string>();
                 case "GetCurrentStatuses": return Statuses;
                 case "RefreshStatusesAsync": return Task.FromResult(Statuses);

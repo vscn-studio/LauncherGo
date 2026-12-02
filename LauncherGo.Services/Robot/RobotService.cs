@@ -8,7 +8,7 @@ namespace LauncherGo.Services;
 /// <summary>
 ///     VS2QQ 机器人服务默认实现
 /// </summary>
-public class RobotService : IRobotService
+public class RobotService : IRobotService, IAsyncDisposable
 {
     private const int MaxConsoleLines = 3000;
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -19,11 +19,14 @@ public class RobotService : IRobotService
     private readonly Vs2QQProcessService _processService;
     private readonly object _consoleGate = new();
     private readonly List<string> _consoleLines = [];
-    private RobotRuntimeStatus _status = new();
+    private volatile RobotRuntimeStatus _status = new();
     private RobotSettings _lastLoadedSettings = new();
 
-    public RobotService(Vs2QQProcessService processService)
+    private readonly ILauncherPreferencesService _preferences;
+
+    public RobotService(Vs2QQProcessService processService, ILauncherPreferencesService preferences)
     {
+        _preferences = preferences;
         _processService = processService;
         _status = processService.CurrentStatus;
         _processService.OutputReceived += OnProcessOutputReceived;
@@ -38,26 +41,15 @@ public class RobotService : IRobotService
 
         if (!File.Exists(WorkspacePathHelper.RobotSettingsPath))
         {
-            var defaults = BuildDefaultSettings();
-            await SaveSettingsAsync(defaults, cancellationToken);
+            var defaults = NormalizeSettings(BuildDefaultSettings());
             _lastLoadedSettings = defaults;
             return defaults;
         }
 
-        try
-        {
-            var json = await File.ReadAllTextAsync(WorkspacePathHelper.RobotSettingsPath, cancellationToken);
-            var settings = JsonSerializer.Deserialize<RobotSettings>(json) ?? BuildDefaultSettings();
-            var normalized = NormalizeSettings(settings);
-            _lastLoadedSettings = normalized;
-            return normalized;
-        }
-        catch
-        {
-            var fallback = BuildDefaultSettings();
-            _lastLoadedSettings = fallback;
-            return fallback;
-        }
+        var json = await File.ReadAllTextAsync(WorkspacePathHelper.RobotSettingsPath, cancellationToken).ConfigureAwait(false);
+        var settings = JsonSerializer.Deserialize<RobotSettings>(json) ?? throw new InvalidDataException("无效的 OneBot 配置文件。");
+        _lastLoadedSettings = NormalizeSettings(settings);
+        return _lastLoadedSettings;
     }
 
     /// <inheritdoc />
@@ -68,14 +60,21 @@ public class RobotService : IRobotService
 
         var normalized = NormalizeSettings(settings);
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
-        await File.WriteAllTextAsync(WorkspacePathHelper.RobotSettingsPath, json, cancellationToken);
+        var file = WorkspacePathHelper.RobotSettingsPath;
+        var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temporary, json, cancellationToken).ConfigureAwait(false);
+            File.Move(temporary, file, true);
+        }
+        finally { File.Delete(temporary); }
         _lastLoadedSettings = normalized;
     }
 
     /// <inheritdoc />
     public RobotRuntimeStatus GetCurrentStatus()
     {
-        return _status;
+        return _status with { IsConnected = _processService.IsConnected };
     }
 
     /// <inheritdoc />
@@ -100,9 +99,9 @@ public class RobotService : IRobotService
     public async Task StartAsync(RobotSettings settings, CancellationToken cancellationToken = default)
     {
         var normalized = NormalizeSettings(settings);
-        await SaveSettingsAsync(normalized, cancellationToken);
+        await SaveSettingsAsync(normalized, cancellationToken).ConfigureAwait(false);
 
-        var result = await _processService.StartAsync(normalized, cancellationToken);
+        var result = await _processService.StartAsync(normalized, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
             throw new InvalidOperationException(result.Message ?? "启动 VS2QQ 失败。", result.Exception);
     }
@@ -110,31 +109,26 @@ public class RobotService : IRobotService
     /// <inheritdoc />
     public async Task StopAsync(TimeSpan gracefulTimeout, CancellationToken cancellationToken = default)
     {
-        var result = await _processService.StopAsync(gracefulTimeout, cancellationToken);
+        var result = await _processService.StopAsync(gracefulTimeout, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
             throw new InvalidOperationException(result.Message ?? "停止 VS2QQ 失败。", result.Exception);
     }
 
-    private static RobotSettings BuildDefaultSettings()
+    private RobotSettings BuildDefaultSettings()
     {
+        var saved = _preferences.Load().Robot;
+        static long[] Ids(string text) => text.Split(['\r', '\n', ';', ',', ' '], StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => long.TryParse(s, out var id) ? id : 0).Where(id => id > 0).Distinct().ToArray();
         return new RobotSettings
         {
-            OneBotWsUrl = "ws://127.0.0.1:3001/",
-            AccessToken = string.Empty,
-            BoundGroupIds = [],
-            ProfileBindings = [],
-            CustomCommands = [],
-            TeleportPoints = [],
-            ReconnectIntervalSec = 5,
-            DatabasePath = Path.Combine(WorkspacePathHelper.RobotRoot, "vs2qq.db"),
-            DefaultEncoding = "utf-8",
-            FallbackEncoding = "gbk",
-            SuperUsers = [],
-            RelayChatMessages = true,
-            RelayGroupChatToServer = true,
-            RelayPlayerEvents = true,
-            RelayServerNotifications = true,
-            EnablePlayerBinding = true,
+            OneBotWsUrl = saved.OneBotWsUrl, AccessToken = saved.AccessToken,
+            BoundGroupIds = Ids(saved.BoundGroupIdsText), SuperUsers = Ids(saved.SuperUsersText),
+            ProfileBindings = saved.ProfileBindings, CustomCommands = saved.CustomCommands,
+            TeleportPoints = saved.TeleportPoints, ReconnectIntervalSec = saved.ReconnectIntervalSec,
+            DatabasePath = saved.DatabasePath, DefaultEncoding = saved.DefaultEncoding, FallbackEncoding = saved.FallbackEncoding,
+            RelayChatMessages = saved.RelayChatMessages, RelayGroupChatToServer = saved.RelayGroupChatToServer,
+            RelayPlayerEvents = saved.RelayPlayerEvents, RelayServerNotifications = saved.RelayServerNotifications,
+            EnablePlayerBinding = saved.EnablePlayerBinding
         };
     }
 
@@ -164,36 +158,15 @@ public class RobotService : IRobotService
             ? "gbk"
             : settings.FallbackEncoding.Trim();
 
-        var superUsers = (settings.SuperUsers ?? [])
-            .Where(id => id > 0)
-            .Distinct()
-            .ToList();
-        var boundGroupIds = (settings.BoundGroupIds ?? [])
-            .Where(id => id > 0)
-            .Distinct()
-            .ToList();
         var profileBindings = NormalizeProfileBindings(settings.ProfileBindings);
         var customCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands);
         var teleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints);
-        foreach (var groupId in profileBindings
-                     .Select(static binding => ParsePositiveInt64(binding.GroupId))
-                     .Where(static id => id > 0))
-        {
-            if (!boundGroupIds.Contains(groupId))
-            {
-                boundGroupIds.Add(groupId);
-            }
-        }
-
-        foreach (var superUserId in profileBindings
-                     .Select(static binding => ParsePositiveInt64(binding.SuperUserId))
-                     .Where(static id => id > 0))
-        {
-            if (!superUsers.Contains(superUserId))
-            {
-                superUsers.Add(superUserId);
-            }
-        }
+        // Older files also list instance-scoped IDs in the global lists. Persist them only
+        // in their binding so removing the last binding revokes that group's or user's access.
+        var boundGroupIds = (settings.BoundGroupIds ?? []).Where(id => id > 0)
+            .Except(profileBindings.Select(b => ParsePositiveInt64(b.GroupId))).ToArray();
+        var superUsers = (settings.SuperUsers ?? []).Where(id => id > 0)
+            .Except(profileBindings.Select(b => ParsePositiveInt64(b.SuperUserId))).ToArray();
         return new RobotSettings
         {
             OneBotWsUrl = wsUrl,
@@ -255,76 +228,14 @@ public class RobotService : IRobotService
             : 0;
     }
 
-    private static string NormalizeListenPrefix(string? value)
+    public async ValueTask DisposeAsync()
     {
-        var raw = string.IsNullOrWhiteSpace(value)
-            ? "http://127.0.0.1:18089/"
-            : value.Trim();
-
-        if (IsWildcardListenPrefix(raw))
+        try { await StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); }
+        finally
         {
-            return NormalizeWildcardListenPrefix(raw);
+            _processService.StatusChanged -= OnProcessStatusChanged;
+            _processService.OutputReceived -= OnProcessOutputReceived;
         }
-
-        if (!raw.EndsWith('/'))
-        {
-            raw += "/";
-        }
-
-        if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri))
-        {
-            return "http://127.0.0.1:18089/";
-        }
-
-        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-        {
-            return "http://127.0.0.1:18089/";
-        }
-
-        if (string.IsNullOrWhiteSpace(uri.Host))
-        {
-            return "http://127.0.0.1:18089/";
-        }
-
-        var prefix = uri.GetLeftPart(UriPartial.Path);
-        if (!prefix.EndsWith('/'))
-        {
-            prefix += "/";
-        }
-
-        return prefix;
-    }
-
-    private static bool IsWildcardListenPrefix(string value)
-    {
-        return value.StartsWith("http://+:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("http://*:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("http://0.0.0.0:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://+:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://*:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://0.0.0.0:", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string NormalizeWildcardListenPrefix(string value)
-    {
-        string prefix = value.Trim();
-        if (!prefix.EndsWith('/'))
-        {
-            prefix += "/";
-        }
-
-        if (prefix.StartsWith("http://0.0.0.0:", StringComparison.OrdinalIgnoreCase))
-        {
-            return "http://+:" + prefix["http://0.0.0.0:".Length..];
-        }
-
-        if (prefix.StartsWith("https://0.0.0.0:", StringComparison.OrdinalIgnoreCase))
-        {
-            return "https://+:" + prefix["https://0.0.0.0:".Length..];
-        }
-
-        return prefix;
     }
 
     private void OnProcessOutputReceived(object? sender, string line)

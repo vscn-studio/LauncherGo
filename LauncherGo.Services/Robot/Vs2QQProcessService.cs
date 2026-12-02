@@ -7,7 +7,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Text.Json.Serialization;
-using Microsoft.Data.Sqlite;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
@@ -20,7 +19,6 @@ public sealed class Vs2QQProcessService
     private const string TemporalGearCode = "game:gear-temporal";
     private static int _encodingProviderRegistered;
 
-    private const int MaxServerStatusQueryCount = 10;
     private const int MaxOneBotMessageLength = 1800;
     private static readonly TimeSpan RecentRelaySignatureWindow = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan GroupMemberDisplayNameCacheDuration = TimeSpan.FromMinutes(10);
@@ -56,6 +54,8 @@ public sealed class Vs2QQProcessService
 
     public event EventHandler<RobotRuntimeStatus>? StatusChanged;
 
+    public bool IsConnected => _runtime?.OneBot.IsConnected == true;
+
     public RobotRuntimeStatus CurrentStatus { get; private set; } = new();
 
     public Vs2QQProcessService(
@@ -90,7 +90,7 @@ public sealed class Vs2QQProcessService
 
     public async Task<OperationResult> StartAsync(RobotSettings settings, CancellationToken cancellationToken = default)
     {
-        await _runtimeGate.WaitAsync(cancellationToken);
+        await _runtimeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (_runtime is not null && CurrentStatus.IsRunning)
@@ -105,8 +105,7 @@ public sealed class Vs2QQProcessService
             }
 
             var normalized = normalizeResult.Value;
-            var storage = new Vs2QQStorage(normalized.DatabasePath);
-            Vs2QQRuntimeContext runtime = new(normalized, storage);
+            var runtime = new Vs2QQRuntimeContext(normalized);
             var oneBot = new Vs2QQOneBotClient(
                 normalized.OneBotWsUrl,
                 normalized.AccessToken,
@@ -139,7 +138,7 @@ public sealed class Vs2QQProcessService
                 OneBotWsUrl = normalized.OneBotWsUrl
             };
             StatusChanged?.Invoke(this, CurrentStatus);
-            EmitOutput($"[system] VS2QQ 已启动。OneBot={normalized.OneBotWsUrl}");
+            EmitOutput("[system] VS2QQ 已启动。");
             EmitOutput($"[system] VS2QQ 数据库：{normalized.DatabasePath}");
 
             return OperationResult.Success("VS2QQ 已启动。");
@@ -159,7 +158,7 @@ public sealed class Vs2QQProcessService
         Task? runTask;
         Vs2QQRuntimeContext? runtime;
 
-        await _runtimeGate.WaitAsync(cancellationToken);
+        await _runtimeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (_runtime is null || _runTask is null || !CurrentStatus.IsRunning)
@@ -179,7 +178,7 @@ public sealed class Vs2QQProcessService
         try
         {
             var timeoutTask = Task.Delay(gracefulTimeout, cancellationToken);
-            var completed = await Task.WhenAny(runTask!, timeoutTask);
+            var completed = await Task.WhenAny(runTask!, timeoutTask).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
             if (!ReferenceEquals(completed, runTask))
@@ -187,7 +186,7 @@ public sealed class Vs2QQProcessService
                 return OperationResult.Failed("停止 VS2QQ 超时。");
             }
 
-            await runTask!;
+            await runTask!.ConfigureAwait(false);
             return OperationResult.Success("VS2QQ 已停止。");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -889,20 +888,20 @@ public sealed class Vs2QQProcessService
         var parts = args.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0)
         {
-            await ReplyAsync(runtime, eventPayload, "Usage: /server status [n] | /server players [n] | /server start [档案名或ID] | /server stop [档案名或ID] | /server password get | /server password set <new_password>", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, "Usage: /server status | /server players | /server start [档案名或ID] | /server stop [档案名或ID] | /server password get | /server password set <new_password>", cancellationToken);
             return;
         }
 
         var subCommand = parts[0].ToLowerInvariant();
         if (subCommand == "status")
         {
-            await HandleServerStatusCommandAsync(runtime, eventPayload, parts, cancellationToken);
+            await HandleServerStatusCommandAsync(runtime, eventPayload, cancellationToken);
             return;
         }
 
         if (subCommand == "players")
         {
-            await HandleServerPlayersCommandAsync(runtime, eventPayload, parts, cancellationToken);
+            await HandleServerPlayersCommandAsync(runtime, eventPayload, cancellationToken);
             return;
         }
 
@@ -932,21 +931,14 @@ public sealed class Vs2QQProcessService
             return;
         }
 
-        await ReplyAsync(runtime, eventPayload, "Only /server status [n], /server players [n], /server start [档案名或ID], /server stop [档案名或ID], and /server password get|set are supported.", cancellationToken);
+        await ReplyAsync(runtime, eventPayload, "Only /server status, /server players, /server start [档案名或ID], /server stop [档案名或ID], and /server password get|set are supported.", cancellationToken);
     }
 
     private async Task HandleServerStatusCommandAsync(
         Vs2QQRuntimeContext runtime,
         JsonObject eventPayload,
-        IReadOnlyList<string> parts,
         CancellationToken cancellationToken)
     {
-        var index = 1;
-        if (parts.Count > 1 && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
-        {
-            index = parsed;
-        }
-
         var groupId = GetInt64(eventPayload, "group_id");
         if (groupId <= 0)
         {
@@ -973,7 +965,7 @@ public sealed class Vs2QQProcessService
             return;
         }
 
-        await ReplyAsync(runtime, eventPayload, "服务器桥接不可用，无法读取服务器状态。", cancellationToken);
+        await ReplyLocalStatusAsync(runtime, eventPayload, groupId, playersOnly: false, cancellationToken);
     }
 
     private async Task HandleServerPasswordCommandAsync(
@@ -1071,15 +1063,8 @@ public sealed class Vs2QQProcessService
     private async Task HandleServerPlayersCommandAsync(
         Vs2QQRuntimeContext runtime,
         JsonObject eventPayload,
-        IReadOnlyList<string> parts,
         CancellationToken cancellationToken)
     {
-        var index = 1;
-        if (parts.Count > 1 && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
-        {
-            index = parsed;
-        }
-
         var groupId = GetInt64(eventPayload, "group_id");
         if (groupId <= 0)
         {
@@ -1100,7 +1085,21 @@ public sealed class Vs2QQProcessService
             return;
         }
 
-        await ReplyAsync(runtime, eventPayload, "服务器桥接不可用，无法读取在线玩家。", cancellationToken);
+        await ReplyLocalStatusAsync(runtime, eventPayload, groupId, playersOnly: true, cancellationToken);
+    }
+
+    private async Task ReplyLocalStatusAsync(Vs2QQRuntimeContext runtime, JsonObject message, long groupId, bool playersOnly, CancellationToken token)
+    {
+        var rows = new List<string>();
+        foreach (var profile in GetReadableProfilesForGroup(runtime, groupId))
+        {
+            var status = _serverProcessService.GetCurrentStatus(profile.Id);
+            var players = string.Join("、", status.OnlinePlayerNames);
+            var description = playersOnly ? $"在线 {status.OnlinePlayers} 人 {players}".TrimEnd() :
+                status.IsRunning ? $"运行中 · CPU {status.CpuPercent:F1}% · RAM {status.MemoryBytes / 1048576d:F0} MB · 在线 {status.OnlinePlayers} 人" : "已停止";
+            rows.Add($"{profile.Name} · {description}");
+        }
+        await ReplyAsync(runtime, message, rows.Count == 0 ? "请先为此群绑定实例。" : string.Join(Environment.NewLine, rows), token);
     }
 
     private async Task HandleServerStartCommandAsync(
@@ -1301,10 +1300,13 @@ public sealed class Vs2QQProcessService
         InstanceProfile profile,
         CancellationToken cancellationToken)
     {
+        string? lastFailure = null;
         while (!cancellationToken.IsCancellationRequested && _serverBridgeService is not null)
         {
             try
             {
+                if (!await _serverBridgeService.GetServerBridgeModEnabledAsync(profile, cancellationToken).ConfigureAwait(false) ||
+                    !(await _serverBridgeService.LoadSettingsAsync(profile, cancellationToken).ConfigureAwait(false)).Enabled) return;
                 var subscription = await _serverBridgeService.SubscribeAsync(profile,
                     new ServerBridgeSubscriptionOptions { Events = ["player.joined", "player.left", "player.died", "chat", "server.notification"], StartFromLatest = true },
                     evt => HandleBridgeEventAsync(runtime, profile.Id, evt, cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -1314,11 +1316,20 @@ public sealed class Vs2QQProcessService
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
             catch (Exception ex)
             {
-                EmitOutput($"[warn] server bridge subscription failed ({profile.Id}): {ex.Message}");
+                if (lastFailure != ex.Message) EmitOutput($"[warn] server bridge subscription failed ({profile.Id}): {ex.Message}");
+                lastFailure = ex.Message;
                 try { await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
             }
         }
+    }
+
+    private IReadOnlyList<InstanceProfile> GetReadableProfilesForGroup(Vs2QQRuntimeContext runtime, long groupId)
+    {
+        var ids = runtime.CommandScope.GetProfileIdsForGroup(groupId);
+        var profiles = _instanceProfileService.GetProfiles();
+        return profiles.Where(p => ids.Contains(p.Id, StringComparer.OrdinalIgnoreCase) ||
+            (ids.Count == 0 && !runtime.HasProfileBindings && profiles.Count == 1)).ToArray();
     }
 
     private async Task<ServerBridgeQueryResult?> QueryBridgeForGroupAsync(
@@ -1328,10 +1339,8 @@ public sealed class Vs2QQProcessService
         CancellationToken cancellationToken)
     {
         if (_serverBridgeService is null) return null;
-        var profileId = runtime.GetPrimaryProfileIdForGroup(groupId);
-        var profile = !string.IsNullOrWhiteSpace(profileId)
-            ? _instanceProfileService.GetProfileById(profileId)
-            : _serverProcessService.GetCurrentStatuses().Where(x => x.IsRunning).Select(x => x.ProfileId).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => _instanceProfileService.GetProfileById(x!)).FirstOrDefault(x => x is not null);
+        var profiles = GetReadableProfilesForGroup(runtime, groupId);
+        var profile = profiles.Count == 1 ? profiles[0] : null;
         if (profile is null) return null;
         return await QueryBridgeForProfileAsync(profile, method, cancellationToken).ConfigureAwait(false);
     }
@@ -1343,7 +1352,11 @@ public sealed class Vs2QQProcessService
         JsonObject? arguments = null)
     {
         if (_serverBridgeService is null) return null;
-        try { return await _serverBridgeService.QueryAsync(profile, method, arguments, cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            if (!await _serverBridgeService.GetServerBridgeModEnabledAsync(profile, cancellationToken).ConfigureAwait(false)) return null;
+            return await _serverBridgeService.QueryAsync(profile, method, arguments, cancellationToken).ConfigureAwait(false);
+        }
         catch (Exception ex)
         {
             EmitOutput($"[warn] server bridge query failed ({method}): {ex.Message}");
@@ -2051,8 +2064,8 @@ public sealed class Vs2QQProcessService
             /modslist txt|pdf|md|xlsx|csv - 输出已绑定服务器档案的模组清单（仅超级管理员）
             /modfile - 打包并发送已绑定服务器档案的 Universal 模组（仅群聊超级管理员）
             /modfileall - 打包并发送已绑定服务器档案的全部模组（仅群聊超级管理员）
-            /server status [n] - 获取最近第 n 次服务器状态（默认1）
-            /server players [n] - 获取最近第 n 次在线玩家列表（默认1）
+            /server status - 查询绑定实例的运行状态
+            /server players - 查询绑定实例的在线玩家
             /server start [档案名或ID] - 启动指定或唯一绑定的服务器档案（仅超级管理员）
             /server stop [档案名或ID] - 停止指定或唯一绑定的服务器档案（仅超级管理员）
             /server password get - 获取服务器密码
@@ -2367,7 +2380,8 @@ public sealed class Vs2QQProcessService
 
         var reconnectInterval = settings.ReconnectIntervalSec <= 0 ? 5 : settings.ReconnectIntervalSec;
         var defaultEncoding = string.IsNullOrWhiteSpace(settings.DefaultEncoding) ? "utf-8" : settings.DefaultEncoding.Trim();
-        var fallbackEncoding = string.IsNullOrWhiteSpace(settings.FallbackEncoding) ? "gbk" : settings.FallbackEncoding.Trim();        var normalizedSuperUsers = (settings.SuperUsers ?? [])
+        var fallbackEncoding = string.IsNullOrWhiteSpace(settings.FallbackEncoding) ? "gbk" : settings.FallbackEncoding.Trim();
+        var normalizedSuperUsers = (settings.SuperUsers ?? [])
             .Where(x => x > 0)
             .Distinct()
             .ToList();
@@ -2459,88 +2473,13 @@ public sealed class Vs2QQProcessService
             : 0;
     }
 
-    private static string NormalizeListenPrefix(string? value)
-    {
-        var raw = string.IsNullOrWhiteSpace(value)
-            ? "http://127.0.0.1:18089/"
-            : value.Trim();
-
-        if (IsWildcardListenPrefix(raw))
-        {
-            return NormalizeWildcardListenPrefix(raw);
-        }
-
-        if (!raw.EndsWith('/'))
-        {
-            raw += "/";
-        }
-
-        if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri))
-        {
-            return "http://127.0.0.1:18089/";
-        }
-
-        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-        {
-            return "http://127.0.0.1:18089/";
-        }
-
-        if (string.IsNullOrWhiteSpace(uri.Host))
-        {
-            return "http://127.0.0.1:18089/";
-        }
-
-        var prefix = uri.GetLeftPart(UriPartial.Path);
-        if (!prefix.EndsWith('/'))
-        {
-            prefix += "/";
-        }
-
-        return prefix;
-    }
-
-    private static bool IsWildcardListenPrefix(string value)
-    {
-        return value.StartsWith("http://+:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("http://*:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("http://0.0.0.0:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://+:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://*:", StringComparison.OrdinalIgnoreCase)
-            || value.StartsWith("https://0.0.0.0:", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string NormalizeWildcardListenPrefix(string value)
-    {
-        var prefix = value.Trim();
-        if (!prefix.EndsWith('/'))
-        {
-            prefix += "/";
-        }
-
-        if (prefix.StartsWith("http://0.0.0.0:", StringComparison.OrdinalIgnoreCase))
-        {
-            return "http://+:" + prefix["http://0.0.0.0:".Length..];
-        }
-
-        if (prefix.StartsWith("https://0.0.0.0:", StringComparison.OrdinalIgnoreCase))
-        {
-            return "https://+:" + prefix["https://0.0.0.0:".Length..];
-        }
-
-        return prefix;
-    }
-
     private sealed class Vs2QQRuntimeContext : IAsyncDisposable
     {
         private int _disposedFlag;
 
-        public Vs2QQRuntimeContext(
-            RobotSettings settings,
-            Vs2QQStorage storage)
+        public Vs2QQRuntimeContext(RobotSettings settings)
         {
             Settings = settings;
-            Storage = storage;
             BoundGroupIds = settings.BoundGroupIds?.Where(id => id > 0).ToHashSet() ?? [];
             CommandScope = new RobotCommandScope(settings.SuperUsers, BoundGroupIds, settings.ProfileBindings);
             CustomCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands)
@@ -2568,13 +2507,11 @@ public sealed class Vs2QQProcessService
 
         private IReadOnlyDictionary<string, HashSet<long>> GroupsByProfileId { get; }
 
-        public Vs2QQStorage Storage { get; }
-
         public RobotPlayerBindingStore PlayerBindings { get; }
 
         public Vs2QQOneBotClient OneBot { get; set; } = null!;
 
-        public List<ServerBridgeSubscription> BridgeSubscriptions { get; } = [];
+        public ConcurrentBag<ServerBridgeSubscription> BridgeSubscriptions { get; } = [];
         public List<Task> BridgeConnectionTasks { get; } = [];
 
         public string GetPrimaryProfileIdForGroup(long groupId)
@@ -2599,7 +2536,6 @@ public sealed class Vs2QQProcessService
 
             await OneBot.DisposeAsync();
             PlayerBindings.Dispose();
-            Storage.Dispose();
         }
 
         private static IReadOnlyList<Vs2QQProfileBinding> BuildRuntimeProfileBindings(IEnumerable<RobotProfileBinding>? bindings)
@@ -2688,6 +2624,8 @@ public sealed class Vs2QQProcessService
             _eventHandler = eventHandler;
         }
 
+        public bool IsConnected => GetSocket()?.State == WebSocketState.Open;
+
         public async Task RunForeverAsync(CancellationToken cancellationToken)
         {
             while (!cancellationToken.IsCancellationRequested)
@@ -2700,7 +2638,7 @@ public sealed class Vs2QQProcessService
 
                 try
                 {
-                    _log($"[onebot] Connecting {_wsUri} ...");
+                    _log($"[onebot] Connecting {_wsUri.Host}:{_wsUri.Port} ...");
                     await socket.ConnectAsync(_wsUri, cancellationToken);
                     SetSocket(socket);
                     _log("[onebot] Connected.");
@@ -3054,43 +2992,5 @@ public sealed class Vs2QQProcessService
 
             _echoWaiters.Clear();
         }
-    }
-
-    private sealed class Vs2QQStorage : IDisposable
-    {
-        private readonly object _sync = new();
-        private readonly SqliteConnection _connection;
-        private bool _disposed;
-        public Vs2QQStorage(string dbPath)
-        {
-            var directory = Path.GetDirectoryName(dbPath);
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            _connection = new SqliteConnection($"Data Source={dbPath}");
-            _connection.Open();
-            using (var pragma = _connection.CreateCommand())
-            {
-                pragma.CommandText = "PRAGMA foreign_keys = ON;";
-                pragma.ExecuteNonQuery();
-            }
-        }
-
-        public void Dispose()
-        {
-            lock (_sync)
-            {
-                if (_disposed)
-                {
-                    return;
-                }
-
-                _disposed = true;
-                _connection.Dispose();
-            }
-        }
-
     }
 }

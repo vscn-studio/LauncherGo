@@ -40,7 +40,10 @@ public partial class LauncherMainWindow : Window
             ServiceLocator.GetRequiredService<IAutomationHistory>(),
             ServiceLocator.GetRequiredService<IPlayerReviewService>(),
             ServiceLocator.GetRequiredService<IFrpService>(),
-            ServiceLocator.GetRequiredService<IEasyTierService>())
+            ServiceLocator.GetRequiredService<IEasyTierService>(),
+            ServiceLocator.GetRequiredService<IMcpService>(),
+            ServiceLocator.GetRequiredService<IInstanceHookService>(),
+            ServiceLocator.GetRequiredService<IRobotService>())
     {
     }
 
@@ -54,7 +57,7 @@ public partial class LauncherMainWindow : Window
         IInstanceModService mods, IModUpdateService modUpdates,
         IAutomationSettingsService automationSettings, IAutomationService automation,
         IAutomationHistory automationHistory, IPlayerReviewService playerReview,
-        IFrpService frp, IEasyTierService easyTier)
+        IFrpService frp, IEasyTierService easyTier, IMcpService mcp, IInstanceHookService hooks, IRobotService robot)
     {
         _preferencesService = preferencesService;
         _profileService = profileService;
@@ -70,6 +73,9 @@ public partial class LauncherMainWindow : Window
         _automation = automation;
         _automationHistory = automationHistory;
         _playerReview = playerReview;
+        _mcp = mcp;
+        _hooks = hooks;
+        _robot = robot;
         _frp = frp;
         _easyTier = easyTier;
 
@@ -147,12 +153,15 @@ public partial class LauncherMainWindow : Window
             AppendLog($"[系统] 恢复服务器状态失败：{ex.Message}");
         }
 
+        if (_networkClosed) return;
         if (preferences.StartHiddenOnLaunch)
         {
             ShowInTaskbar = false;
             Hide();
         }
         LoadSettings();
+        await InitializeIntegrationsAsync(preferences);
+        if (_networkClosed) return;
         StartNetworkServicesOnLaunch(preferences);
         if (preferences.AutoCheckUpdates)
             _ = CheckUpdatesAsync(false);

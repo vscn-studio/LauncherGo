@@ -154,8 +154,8 @@ public partial class LauncherMainWindow
                 await using var writer = new StreamWriter(stream);
                 await writer.WriteLineAsync(text);
             }
-            Report(L("诊断报告已导出", "Diagnostic report exported"), file.Name);
-        }, showSuccessToast: false);
+            SetMaintenanceResult(L("诊断报告已导出", "Diagnostic report exported") + " · " + file.Name);
+        });
     }
 
     private void OnTroubleLogs(object? sender, RoutedEventArgs e)

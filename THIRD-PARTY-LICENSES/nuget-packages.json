@@ -26,6 +26,26 @@
     ]
   },
   {
+    "package": "Avalonia.AvaloniaEdit/12.0.0",
+    "copyright": "Copyright 2017-2026 © The AvaloniaUI Project",
+    "license": "MIT",
+    "licenseUrl": "https://licenses.nuget.org/MIT",
+    "repository": "https://github.com/AvaloniaUI/AvaloniaEdit/",
+    "commit": "86fdebec4cff7affb0e14c7885df71d28edce777",
+    "project": "",
+    "documents": []
+  },
+  {
+    "package": "Avalonia.Controls.DataGrid/12.0.0",
+    "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
+    "license": "MIT",
+    "licenseUrl": "https://licenses.nuget.org/MIT",
+    "repository": "https://github.com/AvaloniaUI/Avalonia.Controls.DataGrid",
+    "commit": "3d2cf024d6f15d4e770f655246185ad417f93f51",
+    "project": "https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link",
+    "documents": []
+  },
+  {
     "package": "Avalonia.Desktop/12.2.0",
     "copyright": "Copyright 2013-2026 © The AvaloniaUI Project",
     "license": "MIT",
@@ -251,12 +271,38 @@
     "documents": []
   },
   {
-    "package": "Microsoft.Extensions.Configuration.Abstractions/10.0.1",
+    "package": "Microsoft.Extensions.AI.Abstractions/10.5.2",
+    "copyright": "© Microsoft Corporation. All rights reserved.",
+    "license": "MIT",
+    "licenseUrl": "https://licenses.nuget.org/MIT",
+    "repository": "https://github.com/dotnet/extensions",
+    "commit": "2a86d759c251eee39274c191bd9f8e14c58f875a",
+    "project": "https://dot.net/",
+    "documents": []
+  },
+  {
+    "package": "Microsoft.Extensions.Caching.Abstractions/10.0.7",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
+    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
+    "project": "https://dot.net/",
+    "documents": [
+      {
+        "source": "THIRD-PARTY-NOTICES.TXT",
+        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
+        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
+      }
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Abstractions/10.0.7",
+    "copyright": "© Microsoft Corporation. All rights reserved.",
+    "license": "MIT",
+    "licenseUrl": "https://licenses.nuget.org/MIT",
+    "repository": "https://github.com/dotnet/dotnet",
+    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
     "project": "https://dot.net/",
     "documents": [
       {
@@ -379,12 +425,12 @@
     ]
   },
   {
-    "package": "Microsoft.Extensions.DependencyInjection.Abstractions/10.0.1",
+    "package": "Microsoft.Extensions.DependencyInjection.Abstractions/10.0.7",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
+    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
     "project": "https://dot.net/",
     "documents": [
       {
@@ -411,12 +457,12 @@
     ]
   },
   {
-    "package": "Microsoft.Extensions.Diagnostics.Abstractions/10.0.1",
+    "package": "Microsoft.Extensions.Diagnostics.Abstractions/10.0.7",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
+    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
     "project": "https://dot.net/",
     "documents": [
       {
@@ -443,12 +489,12 @@
     ]
   },
   {
-    "package": "Microsoft.Extensions.FileProviders.Abstractions/10.0.1",
+    "package": "Microsoft.Extensions.FileProviders.Abstractions/10.0.7",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
+    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
     "project": "https://dot.net/",
     "documents": [
       {
@@ -491,12 +537,12 @@
     ]
   },
   {
-    "package": "Microsoft.Extensions.Hosting.Abstractions/10.0.1",
+    "package": "Microsoft.Extensions.Hosting.Abstractions/10.0.7",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
+    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
     "project": "https://dot.net/",
     "documents": [
       {
@@ -523,12 +569,12 @@
     ]
   },
   {
-    "package": "Microsoft.Extensions.Logging.Abstractions/10.0.1",
+    "package": "Microsoft.Extensions.Logging.Abstractions/10.0.7",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
+    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
     "project": "https://dot.net/",
     "documents": [
       {
@@ -667,12 +713,12 @@
     ]
   },
   {
-    "package": "Microsoft.Extensions.Options/10.0.1",
+    "package": "Microsoft.Extensions.Options/10.0.7",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
+    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
     "project": "https://dot.net/",
     "documents": [
       {
@@ -683,12 +729,12 @@
     ]
   },
   {
-    "package": "Microsoft.Extensions.Primitives/10.0.1",
+    "package": "Microsoft.Extensions.Primitives/10.0.7",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
+    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
     "project": "https://dot.net/",
     "documents": [
       {
@@ -713,6 +759,36 @@
         "sha256": "b41966cd7e2f0de93e95e85905bbedea928acbcc03655bac565b67db41613fe0"
       }
     ]
+  },
+  {
+    "package": "ModelContextProtocol.AspNetCore/1.4.2",
+    "copyright": "© Model Context Protocol a Series of LF Projects, LLC.",
+    "license": "Apache-2.0",
+    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
+    "repository": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "commit": "bb2d6938cfc405b9067455065b6f8ce78af9614e",
+    "project": "https://csharp.sdk.modelcontextprotocol.io/",
+    "documents": []
+  },
+  {
+    "package": "ModelContextProtocol.Core/1.4.2",
+    "copyright": "© Model Context Protocol a Series of LF Projects, LLC.",
+    "license": "Apache-2.0",
+    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
+    "repository": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "commit": "bb2d6938cfc405b9067455065b6f8ce78af9614e",
+    "project": "https://csharp.sdk.modelcontextprotocol.io/",
+    "documents": []
+  },
+  {
+    "package": "ModelContextProtocol/1.4.2",
+    "copyright": "© Model Context Protocol a Series of LF Projects, LLC.",
+    "license": "Apache-2.0",
+    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
+    "repository": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "commit": "bb2d6938cfc405b9067455065b6f8ce78af9614e",
+    "project": "https://csharp.sdk.modelcontextprotocol.io/",
+    "documents": []
   },
   {
     "package": "NaCl.Net/0.1.13",
@@ -749,6 +825,22 @@
     "commit": "69fc0a3448d6e825413dda097efcb905a8e9e7a7",
     "project": "https://github.com/zeromq/netmq",
     "documents": []
+  },
+  {
+    "package": "Newtonsoft.Json/13.0.4",
+    "copyright": "Copyright © James Newton-King 2008",
+    "license": "MIT",
+    "licenseUrl": "https://licenses.nuget.org/MIT",
+    "repository": "https://github.com/JamesNK/Newtonsoft.Json",
+    "commit": "4e13299d4b0ec96bd4df9954ef646bd2d1b5bf2a",
+    "project": "https://www.newtonsoft.com/json",
+    "documents": [
+      {
+        "source": "LICENSE.md",
+        "file": "packages/b98a397897ff55f76cddc380041507a95a896b2946e0188703bf0496793d6516.txt",
+        "sha256": "b98a397897ff55f76cddc380041507a95a896b2946e0188703bf0496793d6516"
+      }
+    ]
   },
   {
     "package": "PDFsharp-MigraDoc/6.2.4",
@@ -799,6 +891,22 @@
     "commit": "dfdfce61a739cfd76f05fcdacf8a4b3b9e94e684",
     "project": "https://github.com/protobuf-net/protobuf-net",
     "documents": []
+  },
+  {
+    "package": "Semi.Avalonia.DataGrid/12.0.0",
+    "copyright": "",
+    "license": "MIT",
+    "licenseUrl": "https://licenses.nuget.org/MIT",
+    "repository": "https://github.com/irihitech/Semi.Avalonia",
+    "commit": "4447475f18b206c7ac9af041909b377903a13670",
+    "project": "https://github.com/irihitech/Semi.Avalonia",
+    "documents": [
+      {
+        "source": "LICENSE",
+        "file": "packages/ed829fc24561e453700d3b617321a1af37c5000d64ba4ae0085955eb87d6b688.txt",
+        "sha256": "ed829fc24561e453700d3b617321a1af37c5000d64ba4ae0085955eb87d6b688"
+      }
+    ]
   },
   {
     "package": "Semi.Avalonia/12.1.0.2",
@@ -1084,6 +1192,16 @@
     "repository": "https://github.com/tmds/Tmds.DBus.git",
     "commit": "b4a7fed0b878f74cb54f7cca84d2889af4e596ba",
     "project": "",
+    "documents": []
+  },
+  {
+    "package": "Tomlyn/2.11.1",
+    "copyright": "Alexandre Mutel",
+    "license": "BSD-2-Clause",
+    "licenseUrl": "https://licenses.nuget.org/BSD-2-Clause",
+    "repository": "https://github.com/xoofx/Tomlyn",
+    "commit": "aad5eb369cf6790d7dbf493aa7dd191b4dbd876b",
+    "project": "https://xoofx.github.io/Tomlyn/",
     "documents": []
   },
   {

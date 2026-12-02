@@ -1047,75 +1047,6 @@
   <data name="InstanceManageDescription" xml:space="preserve">
     <value>Manage page content coming soon.</value>
   </data>
-  <data name="MapPreviewMenuTitle" xml:space="preserve">
-    <value>Map Preview</value>
-  </data>
-  <data name="MapPreviewProfileLabel" xml:space="preserve">
-    <value>Profile:</value>
-  </data>
-  <data name="MapPreviewSaveLabel" xml:space="preserve">
-    <value>Save:</value>
-  </data>
-  <data name="MapPreviewLoadButtonText" xml:space="preserve">
-    <value>Load Preview</value>
-  </data>
-  <data name="MapPreviewRefreshProfilesButtonText" xml:space="preserve">
-    <value>Refresh Profiles</value>
-  </data>
-  <data name="MapPreviewRefreshSavesButtonText" xml:space="preserve">
-    <value>Refresh Saves</value>
-  </data>
-  <data name="MapPreviewColorTabTitle" xml:space="preserve">
-    <value>Color Map</value>
-  </data>
-  <data name="MapPreviewGrayscaleTabTitle" xml:space="preserve">
-    <value>Grayscale Map</value>
-  </data>
-  <data name="MapPreviewNoPreviewText" xml:space="preserve">
-    <value>No map preview yet. Click Load Preview.</value>
-  </data>
-  <data name="MapPreviewCoordinatePlaceholder" xml:space="preserve">
-    <value>Coordinates: -</value>
-  </data>
-  <data name="MapPreviewCoordinateFormat" xml:space="preserve">
-    <value>Dim {0} | X:{1} Z:{2} | Chunk:{3},{4}</value>
-  </data>
-  <data name="MapPreviewSourcePathFormat" xml:space="preserve">
-    <value>Source: {0}</value>
-  </data>
-  <data name="MapPreviewSummaryEmpty" xml:space="preserve">
-    <value>No map preview loaded.</value>
-  </data>
-  <data name="MapPreviewSummaryFormat" xml:space="preserve">
-    <value>Dim {0} | Chunks {1} | X[{2},{3}] Z[{4},{5}] | Resolution {6}x{7} | Height {8}-{9} | Sampling x{10}</value>
-  </data>
-  <data name="MapPreviewStatusNoProfile" xml:space="preserve">
-    <value>No profile found. Please create one first.</value>
-  </data>
-  <data name="MapPreviewStatusLoading" xml:space="preserve">
-    <value>Loading map and generating preview...</value>
-  </data>
-  <data name="MapPreviewStatusLoaded" xml:space="preserve">
-    <value>Map preview loaded.</value>
-  </data>
-  <data name="MapPreviewStatusLoadFailedFormat" xml:space="preserve">
-    <value>Failed to load map preview: {0}</value>
-  </data>
-  <data name="MapPreviewStatusRefreshProfilesFailedFormat" xml:space="preserve">
-    <value>Failed to refresh profiles: {0}</value>
-  </data>
-  <data name="MapPreviewStatusRefreshSavesFailedFormat" xml:space="preserve">
-    <value>Failed to refresh saves: {0}</value>
-  </data>
-  <data name="MapPreviewStatusLoadedProfilesFormat" xml:space="preserve">
-    <value>Loaded {0} profile(s).</value>
-  </data>
-  <data name="MapPreviewStatusLoadedSavesFormat" xml:space="preserve">
-    <value>Loaded {0} save file(s).</value>
-  </data>
-  <data name="MapPreviewStatusInvalidPixels" xml:space="preserve">
-    <value>Invalid map pixel data.</value>
-  </data>
   <data name="AutomationHintText" xml:space="preserve">
     <value>Weekly uses 1-7, date range uses yyyy-MM-dd, time uses HH:mm.</value>
   </data>
@@ -1451,11 +1382,5 @@
   </data>
   <data name="AutomationBackupHintText" xml:space="preserve">
     <value>Backs up the active savegame. Online servers use /genbackup, offline servers copy the current vcdbs.</value>
-  </data>
-  <data name="DirectorySettingsAutoStartOpenApiOnLaunch" xml:space="preserve">
-    <value>Auto-start Open API on launch</value>
-  </data>
-  <data name="DirectorySettingsAutoStartOpenApiHint" xml:space="preserve">
-    <value>Uses the auto-start server profiles, or the default launch profiles when none are selected, with each profile's saved API port.</value>
   </data>
 </root>

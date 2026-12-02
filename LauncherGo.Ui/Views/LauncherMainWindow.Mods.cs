@@ -116,6 +116,7 @@ public partial class LauncherMainWindow
         {
             await RunAction(label, async () =>
             {
+                var failures = new List<string>();
                 foreach (var mod in page.Mods.Where(m => !string.IsNullOrEmpty(m.ModId)))
                 {
                     try
@@ -129,12 +130,13 @@ public partial class LauncherMainWindow
                     {
                         if (_instancePage != page) return;
                         page.VersionChecks[(mod.FilePath, mod.Version)] = null;
-                        Report(mod.Name, ex.Message);
+                        failures.Add($"{mod.Name} · {ex.Message}");
                     }
                 }
                 RenderMods(page);
-                Report(L("操作已完成", "Completed"), label);
-            }, page, showSuccessToast: false);
+                if (failures.Count > 0)
+                    Report(label, L($"{failures.Count} 个模组检查失败", $"Checks failed for {failures.Count} mods") + " · " + failures[0], true);
+            }, page);
         }
         finally
         {

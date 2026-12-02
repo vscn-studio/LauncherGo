@@ -88,7 +88,7 @@ public partial class LauncherMainWindow
     {
         if (sender is not Button { Tag: TextBox input } button) return;
         string title = AutomationProperties.GetName(button) ?? L("选择目录", "Choose folder");
-        await RunAction(title, () => PickDirectory(input, title), button, showSuccessToast: false);
+        await RunAction(title, () => PickDirectory(input, title), button);
     }
 
     private async Task PickDirectory(TextBox input, string title, string? baseDirectory = null)
@@ -137,7 +137,7 @@ public partial class LauncherMainWindow
         {
             bool switching = !draft.Workspace.Equals(Path.TrimEndingDirectorySeparator(_preferencesService.Load().WorkspaceRoot),
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-            if (switching && _networkBusy)
+            if (switching && (_networkBusy || _integrationBusy))
             {
                 UpdateMessage.Text = L("网络服务操作进行中，请在完成后应用。", "A network service operation is in progress. Apply once it finishes.");
                 return;
@@ -158,6 +158,9 @@ public partial class LauncherMainWindow
                     RefreshVersions();
                     _selectedProfile = null;
                     RefreshProfiles();
+                    _robot.ClearConsole();
+                    await OpenHooksAsync(prefs.WorkspaceRoot);
+                    if (IntegrationsPage.IsVisible) ShowIntegrationPane();
                     if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());
                     if (AdministrationPage.IsVisible) _ = RefreshAdministrationAsync();
                 }
@@ -169,7 +172,6 @@ public partial class LauncherMainWindow
                     };
                 LoadSettings();
                 UpdateMessage.Text = L("设置已应用", "Settings applied");
-                Report(L("设置", "Settings"), UpdateMessage.Text);
             }
             if (switching) await NetworkAction(Save, propagateErrors: true);
             else await Save();

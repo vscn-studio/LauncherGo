@@ -166,7 +166,7 @@ public partial class LauncherMainWindow
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
                 FileTypeFilter = [new("Windows batch") { Patterns = ["*.cmd", "*.bat"] }] });
             if (files.FirstOrDefault()?.TryGetLocalPath() is { } selected) path.Text = selected;
-        }, showSuccessToast: false);
+        });
         var cell = new DockPanel();
         DockPanel.SetDock(browse, Dock.Right);
         cell.Children.Add(browse);

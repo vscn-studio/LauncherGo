@@ -24,59 +24,6 @@
   <ItemGroup>
     <ProjectReference Include="..\LauncherGo.Services\LauncherGo.Services.csproj" />
     <ProjectReference Include="..\LauncherGo.Ui\LauncherGo.Ui.csproj" />
-    <ProjectReference Include="..\LauncherGo.ServerMapHost\LauncherGo.ServerMapHost.csproj" ReferenceOutputAssembly="false" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\MapCacheState.cs" Link="ServerMap\MapCacheState.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\SurfaceRegion.cs" Link="ServerMap\SurfaceRegion.cs" />
-    <!-- Test the actual map scheduling/query helpers without redistributing game assemblies. -->
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\TranslocatorIndex.cs" Link="ServerMap\TranslocatorIndex.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\TileColorStamp.cs" Link="ServerMap\TileColorStamp.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\WebPageMetadata.cs" Link="ServerMap\WebPageMetadata.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\PlayerTeleportSettings.cs" Link="ServerMap\PlayerTeleportSettings.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\AnnouncementStore.cs" Link="ServerMap\AnnouncementStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\MapManagementSettings.cs" Link="ServerMap\MapManagementSettings.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\RoadIndex.Geometry.cs" Link="ServerMap\RoadIndex.Geometry.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\TeleportAccess.cs" Link="ServerMap\TeleportAccess.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Network\MapExplorationSync.cs" Link="ServerMap\MapExplorationSync.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Network\MapHistorySync.cs" Link="ServerMap\MapHistorySync.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\DailyTeleportQuota.cs" Link="ServerMap\DailyTeleportQuota.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\PlayerTrackStore.cs" Link="ServerMap\PlayerTrackStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Util\LruCache.cs" Link="ServerMap\LruCache.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Util\ResettableCache.cs" Link="ServerMap\ResettableCache.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Util\BackgroundMapWork.cs" Link="ServerMap\BackgroundMapWork.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\World\SavedWorldQueries.cs" Link="ServerMap\SavedWorldQueries.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Util\AtomicFile.cs" Link="ServerMap\AtomicFile.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\MapNotebookStore.cs" Link="ServerMap\MapNotebookStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\AllianceStore.cs" Link="ServerMap\AllianceStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\AreaMarkerStore.cs" Link="ServerMap\AreaMarkerStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\AreaMarkerVisibility.cs" Link="ServerMap\AreaMarkerVisibility.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\PoiStore.cs" Link="ServerMap\PoiStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\MapVisibility.cs" Link="ServerMap\MapVisibility.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\GameWaypointSnapshot.cs" Link="ServerMap\GameWaypointSnapshot.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\NotebookSearch.cs" Link="ServerMap\NotebookSearch.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\WaypointShareStore.cs" Link="ServerMap\WaypointShareStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\GameThreadCall.cs" Link="ServerMap\GameThreadCall.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\LocalAvatarRenderer.cs" Link="ServerMap\LocalAvatarRenderer.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\LocalAvatarCache.cs" Link="ServerMap\LocalAvatarCache.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\ClientAvatarStore.cs" Link="ServerMap\ClientAvatarStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\AvatarScene.cs" Link="ServerMap\AvatarScene.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\TopDownMountRenderer.cs" Link="ServerMap\TopDownMountRenderer.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\MountSnapshotStore.cs" Link="ServerMap\MountSnapshotStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\MountVisibility.cs" Link="ServerMap\MountVisibility.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\AvatarTexturePacking.cs" Link="ServerMap\AvatarTexturePacking.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Web\WaypointIconStore.cs" Link="ServerMap\WaypointIconStore.cs" />
-    <Compile Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\src\Render\PngEncoder.cs" Link="ServerMap\PngEncoder.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Include="..\LICENSE" Link="LicenseFixtures\LauncherGo.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\LICENSE.txt" Link="LicenseFixtures\MapMod.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\LauncherGo.ServerMapHost\WebRoot\LICENSE.txt" Link="LicenseFixtures\MapWeb.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\LauncherGo.Services\EmbeddedMods\ServerMapMod\VS-LiveMap-Revival-LICENSE.txt" Link="LicenseFixtures\LiveMapMod.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\LauncherGo.ServerMapHost\WebRoot\vendor\VS-LiveMap-Revival-LICENSE.txt" Link="LicenseFixtures\LiveMapWeb.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\LauncherGo.ServerMapHost\WebRoot\assets\icons\spawn.png" Link="LicenseFixtures\spawn.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

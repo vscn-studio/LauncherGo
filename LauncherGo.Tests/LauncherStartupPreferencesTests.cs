@@ -9,11 +9,10 @@ namespace LauncherGo.Tests;
 public sealed class LauncherStartupPreferencesTests
 {
     [Fact]
-    public void OpenApiAutoStart_SurvivesPreferenceNormalizationAndSerialization()
+    public void ServerAutoStartProfiles_SurvivePreferenceNormalizationAndSerialization()
     {
         var preferences = new LauncherPreferences
         {
-            AutoStartOpenApiOnLaunch = true,
             AutoStartServerProfileIds = ["first", "second"]
         };
         var normalize = typeof(LauncherPreferencesService).GetMethod("Normalize", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -21,16 +20,14 @@ public sealed class LauncherStartupPreferencesTests
         var normalized = (LauncherPreferences)normalize.Invoke(null, [preferences])!;
         var loaded = JsonSerializer.Deserialize<LauncherPreferences>(JsonSerializer.Serialize(normalized))!;
 
-        Assert.True(loaded.AutoStartOpenApiOnLaunch);
         Assert.Equal(new[] { "first", "second" }, loaded.AutoStartServerProfileIds);
     }
 
     [Fact]
-    public void LegacyPreferences_DefaultToManualOpenApiStartupAndEmptyPeers()
+    public void LegacyPreferences_DefaultToEmptyPeers()
     {
         var preferences = JsonSerializer.Deserialize<LauncherPreferences>("{}")!;
 
-        Assert.False(preferences.AutoStartOpenApiOnLaunch);
         Assert.Empty(preferences.EasyTier.PeerNodesText);
     }
 }

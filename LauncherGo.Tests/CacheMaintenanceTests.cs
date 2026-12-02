@@ -1,8 +1,4 @@
 using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
-using System.Text.Json;
-using LauncherGo.Domains.Models;
 using LauncherGo.Services;
 using Xunit;
 
@@ -73,61 +69,6 @@ public sealed class CacheMaintenanceTests
             Assert.True(Directory.Exists(directory));
         }
         finally { release.Set(); await staging; Directory.Delete(root, true); }
-    }
-
-    [Fact]
-    public async Task GatewayProcess_ProtectsRuntimeAfterLauncherLeaseEndsAndReleasesOnCrash()
-    {
-        var projectOutput = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            "..", "..", "..", "..", "LauncherGo.GatewayHost", "bin", "Release", "net10.0"));
-        var root = Path.Combine(Path.GetTempPath(), "launchergo-cache-test-" + Guid.NewGuid().ToString("N"));
-        var cache = Path.Combine(root, "cache");
-        Directory.CreateDirectory(root);
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var backendPort = ((IPEndPoint)listener.LocalEndpoint).Port;
-        using var reservation = new TcpListener(IPAddress.Loopback, 0);
-        reservation.Start();
-        var port = ((IPEndPoint)reservation.LocalEndpoint).Port;
-        reservation.Stop();
-        Process? process = null;
-        try
-        {
-            var config = Path.Combine(root, "config.json");
-            var state = Path.Combine(root, "state.json");
-            await File.WriteAllTextAsync(config, JsonSerializer.Serialize(new TcpGatewaySettings
-            {
-                ListenHost = "127.0.0.1", ListenPort = port,
-                Backends = [new TcpGatewayBackend { Id = "test", Host = "127.0.0.1", Port = backendPort }]
-            }));
-            using var prepared = ServerHostRuntimeStager.Prepare(Path.Combine(projectOutput, "LauncherGo.GatewayHost.exe"), cache);
-            var start = new ProcessStartInfo(prepared.ExecutablePath) { UseShellExecute = false, CreateNoWindow = true };
-            foreach (var arg in new[] { "--config", config, "--state", state, "--stop-signal", Path.Combine(root, "stop"), "--reload-signal", Path.Combine(root, "reload") })
-                start.ArgumentList.Add(arg);
-            process = Process.Start(start)!;
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-            while (!File.Exists(state) || JsonSerializer.Deserialize<TcpGatewayRuntimeStatus>(await File.ReadAllTextAsync(state), options)?.IsListening != true)
-            {
-                Assert.False(process.HasExited);
-                await Task.Delay(50, timeout.Token);
-            }
-            prepared.Dispose();
-            File.SetLastWriteTimeUtc(Path.Combine(Path.GetDirectoryName(prepared.ExecutablePath)!, ".complete"), DateTime.UtcNow.AddMinutes(-10));
-            await CacheMaintenance.CleanAsync(cache, CacheKind.Host, default);
-            Assert.True(File.Exists(prepared.ExecutablePath));
-            Assert.False(process.HasExited);
-            process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync();
-            await CacheMaintenance.CleanAsync(cache, CacheKind.Host, default);
-            Assert.Empty(Directory.EnumerateDirectories(cache));
-        }
-        finally
-        {
-            if (process is { HasExited: false }) { process.Kill(true); await process.WaitForExitAsync(); }
-            process?.Dispose();
-            Directory.Delete(root, true);
-        }
     }
 
     [Fact]

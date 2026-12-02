@@ -50,7 +50,7 @@ public partial class LauncherMainWindow
     private readonly Dictionary<string, int?> _profilePorts = new(StringComparer.OrdinalIgnoreCase);
     private int _portReadNumber;
 
-    private enum ToastSeverity { Information, Success, Error }
+    private enum ToastSeverity { Information, Error }
 
     private sealed record NotificationEntry(string Category, string Message, DateTime Timestamp, int RepeatCount, bool IsError)
     {
@@ -79,7 +79,7 @@ public partial class LauncherMainWindow
     private void OnToggleSidebar(object? sender, RoutedEventArgs e)
     {
         _keepSidebarToggleVisible = true;
-        _restoreScheduleSidebar = _restoreNetworkSidebar = false;
+        _restoreScheduleSidebar = _restoreNetworkSidebar = _restoreIntegrationSidebar = false;
         if (_instancePage is { } page) page.RestoreSidebarOnLeave = false;
         SetSidebarCollapsed(!_sidebarCollapsed);
     }
@@ -91,10 +91,11 @@ public partial class LauncherMainWindow
         ((Grid)GlobalServerPanel.Parent!).ColumnDefinitions[0].Width = new GridLength(_sidebarCollapsed ? 60 : 258);
         GlobalServerStatus.IsVisible = !_sidebarCollapsed;
         InstancesLabel.IsVisible = VersionsLabel.IsVisible = LogsLabel.IsVisible =
-            SchedulesLabel.IsVisible = PlayersLabel.IsVisible = NetworkLabel.IsVisible = !_sidebarCollapsed;
+            SchedulesLabel.IsVisible = PlayersLabel.IsVisible = NetworkLabel.IsVisible =
+            McpLabel.IsVisible = HooksLabel.IsVisible = RobotsLabel.IsVisible = !_sidebarCollapsed;
         SidebarToggleIcon.Kind = _sidebarCollapsed ? Lucide.Avalonia.LucideIconKind.PanelLeftOpen : Lucide.Avalonia.LucideIconKind.PanelLeftClose;
         AutomationProperties.SetName(ToggleSidebar, (string?)Resources[_sidebarCollapsed ? "ShellExpandSidebar" : "ShellCollapseSidebar"]);
-        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav })
+        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav, McpNav, HooksNav, RobotsNav })
         {
             button.Classes.Set("sidebarCollapsed", _sidebarCollapsed);
             ButtonToolTips.Refresh(button);
@@ -105,13 +106,17 @@ public partial class LauncherMainWindow
     {
         CloseInstanceDrawers();
         LeaveInstancePage();
+        var integration = sender == McpNav ? IntegrationGroup.Mcp : sender == HooksNav ? IntegrationGroup.Hooks :
+            sender == RobotsNav ? IntegrationGroup.Robots : IntegrationGroup.None;
+        if (integration == IntegrationGroup.None) NavigateIntegration(integration);
         NavigateNetwork(sender == NetworkNav);
+        if (integration != IntegrationGroup.None) NavigateIntegration(integration);
         InstancesPage.IsVisible = sender == InstancesNav;
         InstanceContentPage.IsVisible = false;
         VersionsPage.IsVisible = sender == VersionsNav;
         LogsPage.IsVisible = sender == LogsNav;
         OpenAdministrationPage(sender);
-        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav })
+        foreach (var button in new[] { InstancesNav, VersionsNav, SchedulesNav, PlayersNav, LogsNav, NetworkNav, McpNav, HooksNav, RobotsNav })
             button.Classes.Set("active", sender == button);
         if (VersionsPage.IsVisible)
         {
@@ -725,7 +730,7 @@ public partial class LauncherMainWindow
         for (var index = 0; index < _notifications.Count; index++)
         {
             var existing = _notifications[index];
-            if (now - existing.Timestamp > TimeSpan.FromMinutes(1) || existing.IsError != isError ||
+            if (now - existing.Timestamp > TimeSpan.FromMinutes(30) || existing.IsError != isError ||
                 !string.Equals(existing.Category, category, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(existing.Message, message, StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -763,7 +768,6 @@ public partial class LauncherMainWindow
         ToastMessage.Text = message;
         ToastIcon.Kind = severity switch
         {
-            ToastSeverity.Success => LucideIconKind.CircleCheck,
             ToastSeverity.Error => LucideIconKind.CircleX,
             _ => LucideIconKind.Info
         };
@@ -775,15 +779,13 @@ public partial class LauncherMainWindow
         _toastTimer.Start();
     }
 
-    private async Task RunAction(string name, Func<Task> action, object? key = null, bool showSuccessToast = true)
+    private async Task RunAction(string name, Func<Task> action, object? key = null)
     {
         key ??= name;
         if (!_activeTasks.Add(key)) return;
         try
         {
             await action();
-            if (showSuccessToast)
-                Report(L("操作已完成", "Completed"), name);
         }
         catch (Exception ex)
         {
@@ -795,11 +797,10 @@ public partial class LauncherMainWindow
 
     private void OnServerOutput(object? sender, ServerOutputLine output)
     {
-        if (output.Line.Contains("[Error]", StringComparison.OrdinalIgnoreCase) ||
-            output.Line.Contains("[Fatal]", StringComparison.OrdinalIgnoreCase))
+        if (output.Line.Contains("[Fatal]", StringComparison.OrdinalIgnoreCase))
             Dispatcher.UIThread.Post(() => Report(
                 output.ProfileName,
-                L("服务端日志检测到错误，请查看终端。", "Server log reported an error. Check the terminal."),
+                L("服务端发生严重错误，请查看终端。", "The server reported a fatal error. Check the terminal."),
                 isError: true,
                 showToast: false));
     }
@@ -956,6 +957,7 @@ public partial class LauncherMainWindow
 
     private void OnStatusTimer(object? sender, EventArgs e)
     {
+        if (IntegrationsPage.IsEffectivelyVisible) _refreshIntegration?.Invoke();
         if (TroubleshootPage.IsEffectivelyVisible) UpdateTroubleshootingActions();
         if (NetworkPage.IsEffectivelyVisible && !_easySelected) _paintNetworkStatus?.Invoke();
         var runningServers = _serverProcessService.GetCurrentStatuses().Where(status => status.IsRunning).ToArray();
@@ -1385,7 +1387,7 @@ public partial class LauncherMainWindow
     }
 
     private async void OnCompressBackups(object? sender, RoutedEventArgs e) =>
-        await RunAction("压缩已有备份", async () => Report("存档", $"已压缩 {await Task.Run(() => _saves.CompressExistingBackupsAsync())} 个备份"), showSuccessToast: false);
+        await RunAction("压缩已有备份", async () => UpdateMessage.Text = $"已压缩 {await Task.Run(() => _saves.CompressExistingBackupsAsync())} 个备份");
 
     private async void OnCheckUpdates(object? sender, RoutedEventArgs e) => await CheckUpdatesAsync(true);
     private Task CheckUpdatesAsync(bool prerelease) => RunAction("检查软件更新", async () => {
@@ -1398,12 +1400,12 @@ public partial class LauncherMainWindow
             _availableUpdate = result;
             UpdateMessage.Text = result.IsUpdateAvailable ? $"可更新至 {result.LatestVersion}" : "当前已是最新版本";
             UpdateVersionTooltip();
-            Report("软件更新", UpdateMessage.Text);
+            if (result.IsUpdateAvailable) Report("软件更新", UpdateMessage.Text);
         }
         catch (Exception ex)
         {
             UpdateMessage.Text = ex.Message;
-            throw;
+            if (prerelease) throw;
         }
         finally
         {
@@ -1411,7 +1413,7 @@ public partial class LauncherMainWindow
             SoftwareCheckIcon.IsVisible = false;
             SoftwareCheckIcon.Classes.Remove("spinning");
         }
-    }, showSuccessToast: false);
+    });
 
     private static void OpenPath(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
 
@@ -1457,9 +1459,9 @@ public partial class LauncherMainWindow
         if (!await ConfirmationWindow.Ask(this, L("清理服务端下载缓存", "Clear server download cache"), root, L("清理", "Clear"), true)) return;
         await RunAction("清理服务端下载缓存", async () => {
             var count = await Task.Run(() => _packages.ClearDownloadCacheAsync(root));
-            Report(L("清理缓存", "Clear cache"), L($"已清理 {count} 个服务端安装包", $"Removed {count} server archives"));
+            SetMaintenanceResult(L($"已清理 {count} 个服务端安装包", $"Removed {count} server archives"));
             RefreshVersions();
-        }, showSuccessToast: false);
+        });
     }
 
 }

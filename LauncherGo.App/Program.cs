@@ -76,7 +76,7 @@ internal static class Program
             .MinimumLevel.Debug()
             .Enrich.WithThreadId()
             .Enrich.WithThreadName()
-            .WriteTo.Sink(new NotificationSink(), restrictedToMinimumLevel: LogEventLevel.Warning)
+            .WriteTo.Sink(new NotificationSink(), restrictedToMinimumLevel: LogEventLevel.Fatal)
             .WriteTo.File(
                 Path.Combine(LauncherPathHelper.LogDirectory, "LauncherGo-.log"),
                 rollingInterval: RollingInterval.Day,
@@ -100,7 +100,7 @@ internal static class Program
             {
                 if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
                     { MainWindow: LauncherMainWindow window })
-                    window.Report(entry.Level >= LogEventLevel.Error ? "应用错误" : "应用警告", message);
+                    window.Report("应用严重错误", message, isError: true);
             });
         }
     }

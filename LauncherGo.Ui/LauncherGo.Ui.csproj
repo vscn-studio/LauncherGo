@@ -22,8 +22,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Views\FirstLaunchGuideWindow.axaml.cs;Views\Gateway*.axaml.cs;Views\Mod*.axaml.cs;Views\ServerPlayerDetailsWindow.axaml.cs;Views\LauncherUpdateWindow.axaml.cs;Views\LauncherExitConfirmationWindow.axaml.cs" />
-    <AvaloniaXaml Remove="Views\FirstLaunchGuideWindow.axaml;Views\Gateway*.axaml;Views\Mod*.axaml;Views\ServerPlayerDetailsWindow.axaml;Views\LauncherUpdateWindow.axaml;Views\LauncherExitConfirmationWindow.axaml" />
+    <Compile Remove="Views\FirstLaunchGuideWindow.axaml.cs;Views\Mod*.axaml.cs;Views\ServerPlayerDetailsWindow.axaml.cs;Views\LauncherUpdateWindow.axaml.cs;Views\LauncherExitConfirmationWindow.axaml.cs" />
+    <AvaloniaXaml Remove="Views\FirstLaunchGuideWindow.axaml;Views\Mod*.axaml;Views\ServerPlayerDetailsWindow.axaml;Views\LauncherUpdateWindow.axaml;Views\LauncherExitConfirmationWindow.axaml" />
     <Compile Include="Views\ModConfigEditorWindow.axaml.cs" />
     <AvaloniaXaml Include="Views\ModConfigEditorWindow.axaml" />
   </ItemGroup>

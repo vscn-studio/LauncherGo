@@ -31,6 +31,8 @@ public partial class LauncherMainWindow
     private readonly Dictionary<string, Md5CacheEntry> _serverPackageMd5Cache = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<ServerDownloadEntry> _serverCatalogEntries = [];
     private string? _loadedServerCatalogUrl;
+    private string? _serverCatalogError;
+    private string? _serverPackageReadError;
     private int _serverPackageRefreshRequest;
     private bool _serverCatalogLoaded;
     private bool _serverCatalogLoading;
@@ -52,11 +54,12 @@ public partial class LauncherMainWindow
                 return;
 
             _versionRows = CreateServerPackageRows(localPackages);
+            _serverPackageReadError = null;
             RenderServerPackageTable();
         }
         catch (Exception ex)
         {
-            Report("版本列表加载失败", ex.Message);
+            _serverPackageReadError = L("读取本地服务端包失败", "Could not read local packages") + " · " + ex.Message;
             _versionRows = [];
             RenderServerPackageTable();
         }
@@ -234,7 +237,9 @@ public partial class LauncherMainWindow
                 Actions(packageAction));
         }
 
-        if (rows.Length == 0)
+        if (_serverPackageReadError is { } localError) AddTableMessage(table, localError);
+        if (_serverCatalogError is { } catalogError) AddTableMessage(table, catalogError);
+        if (rows.Length == 0 && _serverPackageReadError == null && _serverCatalogError == null)
             AddTableMessage(table, _serverCatalogLoading
                 ? L("正在获取服务端列表…", "Loading server packages…")
                 : query.Length > 0 ? L("没有匹配的服务端包", "No matching packages") : L("暂无服务端包", "No server packages"));
@@ -252,6 +257,7 @@ public partial class LauncherMainWindow
         _serverCatalogEntries = [];
         _serverCatalogLoaded = false;
         _serverCatalogLoading = true;
+        _serverCatalogError = null;
         try
         {
             _serverCatalogEntries = await _packages.GetServerDownloadEntriesAsync();
@@ -260,7 +266,7 @@ public partial class LauncherMainWindow
         }
         catch (Exception ex)
         {
-            Report("错误", $"获取服务端版本目录：{ex.Message}", isError: true);
+            _serverCatalogError = L("获取服务端版本目录失败", "Could not load the server catalog") + " · " + ex.Message;
         }
         finally
         {

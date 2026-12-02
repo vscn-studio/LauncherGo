@@ -347,6 +347,15 @@
                                 <Button x:Name="NetworkNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellNetworkServices}" Click="OnNavigate">
                                     <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Network" Size="18" Foreground="#171717" /><TextBlock x:Name="NetworkLabel" Text="{DynamicResource ShellNetworkServices}" Foreground="#171717" /></StackPanel>
                                 </Button>
+                                <Button x:Name="McpNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellMcp}" Click="OnNavigate">
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Plug" Size="18" Foreground="#171717" /><TextBlock x:Name="McpLabel" Text="{DynamicResource ShellMcp}" Foreground="#171717" /></StackPanel>
+                                </Button>
+                                <Button x:Name="HooksNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellHooks}" Click="OnNavigate">
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Webhook" Size="18" Foreground="#171717" /><TextBlock x:Name="HooksLabel" Text="{DynamicResource ShellHooks}" Foreground="#171717" /></StackPanel>
+                                </Button>
+                                <Button x:Name="RobotsNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellRobots}" Click="OnNavigate">
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Bot" Size="18" Foreground="#171717" /><TextBlock x:Name="RobotsLabel" Text="{DynamicResource ShellRobots}" Foreground="#171717" /></StackPanel>
+                                </Button>
                             </StackPanel>
                         </Border>
                         <Grid x:Name="SidebarToggleSurface" Width="36" Height="36" VerticalAlignment="Top" Grid.ColumnSpan="2" HorizontalAlignment="Right" Margin="0,40,0,0" IsVisible="False">
@@ -533,6 +542,16 @@
                             </ScrollViewer>
                         </Grid>
                         <views:LogBrowserView x:Name="LogsPage" IsVisible="False" />
+                        <Grid x:Name="IntegrationsPage" IsVisible="False" ColumnDefinitions="136,*" ColumnSpacing="16">
+                            <StackPanel>
+                                <TextBlock x:Name="IntegrationGroupTitle" Classes="heading" Margin="6,0,0,12" />
+                                <StackPanel x:Name="IntegrationTabs" />
+                            </StackPanel>
+                            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="12">
+                                <TextBlock x:Name="IntegrationTitle" Classes="heading" />
+                                <ContentControl x:Name="IntegrationBody" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                            </Grid>
+                        </Grid>
                         <Grid x:Name="NetworkPage" IsVisible="False" ColumnDefinitions="136,*" ColumnSpacing="16">
                             <StackPanel Spacing="0">
                                 <TextBlock Classes="heading" Text="{DynamicResource ShellNetworkServices}" Margin="6,0,0,12" />

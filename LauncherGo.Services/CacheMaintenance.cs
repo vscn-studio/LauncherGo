@@ -15,7 +15,6 @@ internal static class CacheMaintenance
     internal static void RegisterWorkspace(string root)
     {
         Request(Path.Combine(root, ".runtime", "server-host"), CacheKind.Host);
-        Request(Path.Combine(root, ".runtime", "gateway-host"), CacheKind.Host);
     }
 
     internal static async Task<CacheCleanupResult> CleanAsync(string root, CacheKind kind, CancellationToken token)
@@ -159,22 +158,19 @@ internal static class CacheMaintenance
     private static HashSet<string> GetLegacyHostDirectories()
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in new[] { "LauncherGo.ServerHost", "LauncherGo.GatewayHost" })
+        foreach (var process in Process.GetProcessesByName("LauncherGo.ServerHost"))
         {
-            foreach (var process in Process.GetProcessesByName(name))
+            using (process)
             {
-                using (process)
+                try
                 {
-                    try
+                    if (!process.HasExited)
                     {
-                        if (!process.HasExited)
-                        {
-                            if (process.MainModule?.FileName is { } path) result.Add(Path.GetDirectoryName(path)!);
-                            else result.Add("*");
-                        }
+                        if (process.MainModule?.FileName is { } path) result.Add(Path.GetDirectoryName(path)!);
+                        else result.Add("*");
                     }
-                    catch { result.Add("*"); }
                 }
+                catch { result.Add("*"); }
             }
         }
         return result;

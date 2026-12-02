@@ -3,7 +3,7 @@ namespace LauncherGo.Domains.Models;
 /// <summary>
 ///     VS2QQ 机器人配置
 /// </summary>
-public class RobotSettings
+public sealed record RobotSettings
 {
     public string OneBotWsUrl { get; init; } = "ws://127.0.0.1:3001/";
 

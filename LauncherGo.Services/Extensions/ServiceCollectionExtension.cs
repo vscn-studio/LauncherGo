@@ -19,6 +19,15 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IAutomationLifecycleService, AutomationLifecycleService>();
         services.AddSingleton<IAutomationService, AutomationService>();
         services.AddSingleton<IPlayerReviewService, PlayerReviewService>();
+        services.AddSingleton<IMcpService, McpService>();
+        services.AddSingleton<IInstanceHookService, InstanceHookService>();
+        services.AddSingleton<IServerTransport, LocalServerTransport>();
+        services.AddSingleton<IModListExportService, ModListExportService>();
+        services.AddSingleton<IModFileArchiveService, ModFileArchiveService>();
+        services.AddSingleton<ServerBridgeStateStore>();
+        services.AddSingleton<IServerBridgeService, ServerBridgeService>();
+        services.AddSingleton<Vs2QQProcessService>();
+        services.AddSingleton<IRobotService, RobotService>();
         services.AddSingleton<IFrpService, FrpService>();
         services.AddSingleton<IEasyTierService, EasyTierService>();
         services.AddSingleton<IServerPackageService, ServerPackageService>();

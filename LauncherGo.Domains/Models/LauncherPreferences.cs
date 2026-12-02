@@ -73,17 +73,13 @@ public class LauncherPreferences
 
     public bool AutoStartEasyTierOnLaunch { get; set; }
 
-    public bool AutoStartGatewayOnLaunch { get; set; }
-
-    public bool AutoStartOpenApiOnLaunch { get; set; }
+    public McpSettings Mcp { get; set; } = new();
 
     public RobotIntegrationSettings Robot { get; set; } = new();
 
     public FrpIntegrationSettings Frp { get; set; } = new();
 
     public EasyTierIntegrationSettings EasyTier { get; set; } = new();
-
-    public TcpGatewaySettings TcpGateway { get; set; } = new();
 
     public SaveCompressionSettings SaveCompression { get; set; } = new();
 }

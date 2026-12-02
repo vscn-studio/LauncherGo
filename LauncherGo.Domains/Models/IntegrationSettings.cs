@@ -1,0 +1,38 @@
+using System.Text.Json.Serialization;
+
+namespace LauncherGo.Domains.Models;
+
+public sealed class McpSettings
+{
+    public int Port { get; set; } = 18765;
+    public string Token { get; set; } = "";
+    public bool StartOnLaunch { get; set; }
+
+    [JsonIgnore]
+    public string Endpoint => $"http://127.0.0.1:{Port}/mcp";
+}
+
+public enum PushChannel { Webhook, Smtp }
+
+[Flags]
+public enum InstanceEventKind { None = 0, ServerStarted = 1, ServerStopped = 2, PlayerJoined = 4, PlayerLeft = 8 }
+
+public sealed record InstanceHook
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Name { get; init; } = "";
+    public bool Enabled { get; init; } = true;
+    public PushChannel Channel { get; init; }
+    public string ProfileId { get; init; } = "";
+    public InstanceEventKind Events { get; init; } = InstanceEventKind.ServerStarted | InstanceEventKind.ServerStopped;
+    public string Url { get; init; } = "";
+    public string MailHost { get; init; } = "";
+    public int MailPort { get; init; } = 587;
+    public bool StartTls { get; init; } = true;
+    public string Username { get; init; } = "";
+    public string Password { get; init; } = "";
+    public string From { get; init; } = "";
+    public string To { get; init; } = "";
+}
+
+public sealed record InstancePushEvent(string Event, string InstanceId, string InstanceName, DateTimeOffset Timestamp, string? Player = null);

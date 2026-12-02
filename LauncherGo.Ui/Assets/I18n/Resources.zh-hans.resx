@@ -1041,9 +1041,6 @@
   <data name="HomeUptimeFormat" xml:space="preserve">
     <value>运行时间：{0}</value>
   </data>
-  <data name="MapPreviewMenuTitle" xml:space="preserve">
-    <value>地图预览</value>
-  </data>
   <data name="AutomationMenuTitle" xml:space="preserve">
     <value>自动化</value>
   </data>
@@ -1272,72 +1269,6 @@
   <data name="AutomationActionLabel" xml:space="preserve">
     <value>操作</value>
   </data>
-  <data name="MapPreviewProfileLabel" xml:space="preserve">
-    <value>档案：</value>
-  </data>
-  <data name="MapPreviewSaveLabel" xml:space="preserve">
-    <value>存档：</value>
-  </data>
-  <data name="MapPreviewLoadButtonText" xml:space="preserve">
-    <value>加载预览</value>
-  </data>
-  <data name="MapPreviewRefreshProfilesButtonText" xml:space="preserve">
-    <value>刷新档案</value>
-  </data>
-  <data name="MapPreviewRefreshSavesButtonText" xml:space="preserve">
-    <value>刷新存档</value>
-  </data>
-  <data name="MapPreviewColorTabTitle" xml:space="preserve">
-    <value>彩色地图</value>
-  </data>
-  <data name="MapPreviewGrayscaleTabTitle" xml:space="preserve">
-    <value>灰度地图</value>
-  </data>
-  <data name="MapPreviewNoPreviewText" xml:space="preserve">
-    <value>暂无地图预览，点击“加载预览”。</value>
-  </data>
-  <data name="MapPreviewCoordinatePlaceholder" xml:space="preserve">
-    <value>坐标：-</value>
-  </data>
-  <data name="MapPreviewCoordinateFormat" xml:space="preserve">
-    <value>维度 {0} | X:{1} Z:{2} | 区块:{3},{4}</value>
-  </data>
-  <data name="MapPreviewSourcePathFormat" xml:space="preserve">
-    <value>来源：{0}</value>
-  </data>
-  <data name="MapPreviewSummaryEmpty" xml:space="preserve">
-    <value>尚未加载地图预览。</value>
-  </data>
-  <data name="MapPreviewSummaryFormat" xml:space="preserve">
-    <value>维度 {0} | 区块数 {1} | X[{2},{3}] Z[{4},{5}] | 分辨率 {6}x{7} | 高度 {8}-{9} | 采样 x{10}</value>
-  </data>
-  <data name="MapPreviewStatusNoProfile" xml:space="preserve">
-    <value>未找到档案，请先创建档案。</value>
-  </data>
-  <data name="MapPreviewStatusLoading" xml:space="preserve">
-    <value>正在读取地图并生成预览...</value>
-  </data>
-  <data name="MapPreviewStatusLoaded" xml:space="preserve">
-    <value>地图预览已加载。</value>
-  </data>
-  <data name="MapPreviewStatusLoadFailedFormat" xml:space="preserve">
-    <value>加载地图预览失败：{0}</value>
-  </data>
-  <data name="MapPreviewStatusRefreshProfilesFailedFormat" xml:space="preserve">
-    <value>刷新档案失败：{0}</value>
-  </data>
-  <data name="MapPreviewStatusRefreshSavesFailedFormat" xml:space="preserve">
-    <value>刷新存档失败：{0}</value>
-  </data>
-  <data name="MapPreviewStatusLoadedProfilesFormat" xml:space="preserve">
-    <value>已加载 {0} 个档案。</value>
-  </data>
-  <data name="MapPreviewStatusLoadedSavesFormat" xml:space="preserve">
-    <value>已加载 {0} 个存档文件。</value>
-  </data>
-  <data name="MapPreviewStatusInvalidPixels" xml:space="preserve">
-    <value>地图像素数据无效。</value>
-  </data>
   <data name="OverviewAuthMenuTitle" xml:space="preserve">
     <value>认证</value>
   </data>
@@ -1451,11 +1382,5 @@
   </data>
   <data name="ModStatusDeleteFailedFormat" xml:space="preserve">
     <value>删除模组失败：{0}</value>
-  </data>
-  <data name="DirectorySettingsAutoStartOpenApiOnLaunch" xml:space="preserve">
-    <value>启动时自动启动开放API</value>
-  </data>
-  <data name="DirectorySettingsAutoStartOpenApiHint" xml:space="preserve">
-    <value>使用下方自启动服务器档案；未选择时使用默认启动档案，并使用各档案保存的 API 端口。</value>
   </data>
 </root>

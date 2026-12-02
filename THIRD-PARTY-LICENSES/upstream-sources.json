@@ -213,13 +213,6 @@
   },
   {
     "packages": [
-      "Feather"
-    ],
-    "url": "https://raw.githubusercontent.com/feathericons/feather/v4.29.2/LICENSE",
-    "file": "LauncherGo.ServerMapHost/WebRoot/vendor/Feather-LICENSE.txt"
-  },
-  {
-    "packages": [
       "System.Security.Cryptography.Pkcs/10.0.6",
       "System.Security.Cryptography.Xml/10.0.6"
     ],
@@ -253,5 +246,59 @@
     ],
     "url": "https://raw.githubusercontent.com/lucide-icons/lucide/main/LICENSE",
     "file": "THIRD-PARTY-LICENSES/upstream/Lucide-ISC.txt"
+  },
+  {
+    "packages": [
+      "ModelContextProtocol.AspNetCore/1.4.2",
+      "ModelContextProtocol.Core/1.4.2",
+      "ModelContextProtocol/1.4.2"
+    ],
+    "url": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/bb2d6938cfc405b9067455065b6f8ce78af9614e/LICENSE",
+    "file": "THIRD-PARTY-LICENSES/upstream/ModelContextProtocol-1.4.2.txt"
+  },
+  {
+    "packages": [
+      "ModelContextProtocol.AspNetCore/1.4.2",
+      "ModelContextProtocol.Core/1.4.2",
+      "ModelContextProtocol/1.4.2"
+    ],
+    "url": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/bb2d6938cfc405b9067455065b6f8ce78af9614e/THIRD-PARTY-NOTICES.txt",
+    "file": "THIRD-PARTY-LICENSES/upstream/ModelContextProtocol-1.4.2-notices.txt"
+  },
+  {
+    "packages": [
+      "Microsoft.Extensions.Caching.Abstractions/10.0.7",
+      "Microsoft.Extensions.Configuration.Abstractions/10.0.7",
+      "Microsoft.Extensions.DependencyInjection.Abstractions/10.0.7",
+      "Microsoft.Extensions.Diagnostics.Abstractions/10.0.7",
+      "Microsoft.Extensions.FileProviders.Abstractions/10.0.7",
+      "Microsoft.Extensions.Hosting.Abstractions/10.0.7",
+      "Microsoft.Extensions.Logging.Abstractions/10.0.7",
+      "Microsoft.Extensions.Options/10.0.7",
+      "Microsoft.Extensions.Primitives/10.0.7"
+    ],
+    "url": "https://raw.githubusercontent.com/dotnet/dotnet/b16286c2284fecf303dbc12a0bb152476d662e44/LICENSE.TXT",
+    "file": "THIRD-PARTY-LICENSES/upstream/Microsoft.Extensions-10.0.7.txt"
+  },
+  {
+    "packages": [
+      "Microsoft.Extensions.AI.Abstractions/10.5.2"
+    ],
+    "url": "https://raw.githubusercontent.com/dotnet/extensions/2a86d759c251eee39274c191bd9f8e14c58f875a/LICENSE",
+    "file": "THIRD-PARTY-LICENSES/upstream/Microsoft.Extensions.AI-10.5.2.txt"
+  },
+  {
+    "packages": [
+      "Avalonia.Controls.DataGrid/12.0.0"
+    ],
+    "url": "https://raw.githubusercontent.com/AvaloniaUI/Avalonia.Controls.DataGrid/3d2cf024d6f15d4e770f655246185ad417f93f51/licence.md",
+    "file": "THIRD-PARTY-LICENSES/upstream/Avalonia.Controls.DataGrid-12.0.0.txt"
+  },
+  {
+    "packages": [
+      "Tomlyn/2.11.1"
+    ],
+    "url": "https://raw.githubusercontent.com/xoofx/Tomlyn/aad5eb369cf6790d7dbf493aa7dd191b4dbd876b/license.txt",
+    "file": "THIRD-PARTY-LICENSES/upstream/Tomlyn-2.11.1.txt"
   }
 ]
