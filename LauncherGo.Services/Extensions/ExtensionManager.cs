@@ -64,6 +64,8 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         var descriptors = new List<ExtensionDescriptor>();
         foreach (var directory in Directory.EnumerateDirectories(Root).Where(path => !Path.GetFileName(path).StartsWith(".", StringComparison.Ordinal)))
         {
+            if (!File.Exists(Path.Combine(directory, ManifestFileName)))
+                continue;
             var id = Path.GetFileName(directory);
             try
             {
@@ -387,16 +389,27 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         Directory.CreateDirectory(destination);
         foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
         {
-            if (directory.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains(".git", StringComparer.OrdinalIgnoreCase)) continue;
+            if (ShouldSkipCopiedPath(directory, source)) continue;
             Directory.CreateDirectory(Path.Combine(destination, Path.GetRelativePath(source, directory)));
         }
         foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
-            if (file.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains(".git", StringComparer.OrdinalIgnoreCase)) continue;
+            if (ShouldSkipCopiedPath(file, source)) continue;
             string target = Path.Combine(destination, Path.GetRelativePath(source, file));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(file, target);
         }
+    }
+
+    private static bool ShouldSkipCopiedPath(string path, string source)
+    {
+        var relative = Path.GetRelativePath(source, path);
+        return relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            .Any(segment => segment.Equals(".git", StringComparison.OrdinalIgnoreCase) ||
+                            segment.Equals("bin", StringComparison.OrdinalIgnoreCase) ||
+                            segment.Equals("obj", StringComparison.OrdinalIgnoreCase) ||
+                            segment.Equals("publish", StringComparison.OrdinalIgnoreCase) ||
+                            segment.Equals(".launchergo-publish", StringComparison.OrdinalIgnoreCase));
     }
 
     private static async Task RunProcessAsync(string fileName, IEnumerable<string> arguments, string workingDirectory, CancellationToken cancellationToken)
