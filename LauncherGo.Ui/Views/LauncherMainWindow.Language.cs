@@ -194,6 +194,7 @@ public partial class LauncherMainWindow
         RefreshSettingsSearchText();
         if (NetworkPage.IsVisible) ShowNetworkPane();
         if (IntegrationsPage.IsVisible) ShowIntegrationPane();
+        if (ExtensionsPage.IsVisible) ShowExtensions();
         UtilityTitle.Text = SettingsLayout.IsVisible ? (string?)Resources["ShellSettings"] : (string?)Resources["ShellTroubleshooting"];
         UpdateStatus();
     }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.Loader;
@@ -13,30 +14,44 @@ namespace LauncherGo.Services.Extensions;
 public sealed class ExtensionManager(IServiceProvider services) : IExtensionManager
 {
     public const string ManifestFileName = "launchergo-extension.json";
+    private const string WorkspaceMarker = ".workspace-layout";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
     private static readonly Regex IdPattern = new("^[a-z0-9][a-z0-9.-]{1,63}$", RegexOptions.CultureInvariant);
+    private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly Dictionary<string, Runtime> _running = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _errors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Runtime> _running = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string> _errors = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<ExtensionLogEntry> _logs = new();
-    private readonly Dictionary<string, bool> _enabled = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _sources = new(StringComparer.OrdinalIgnoreCase);
-    private bool _initialized;
+    private readonly ConcurrentDictionary<string, bool> _enabled = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string> _sources = new(StringComparer.OrdinalIgnoreCase);
+    private string? _root;
 
-    private static string Root => Path.Combine(LauncherPathHelper.AppRoot, "extensions");
-    private static string StatePath => Path.Combine(Root, "state.json");
+    internal string LegacyRoot { get; init; } = Path.Combine(LauncherPathHelper.AppRoot, "extensions");
+    public string InstallDirectory => _root ?? Path.Combine(WorkspacePathHelper.WorkspaceRoot, "extensions");
+    private string Root => InstallDirectory;
+    private string StatePath => Path.Combine(Root, "state.json");
 
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    public Task InitializeAsync(CancellationToken cancellationToken = default) =>
+        OpenWorkspaceAsync(WorkspacePathHelper.WorkspaceRoot, cancellationToken);
+
+    internal async Task OpenWorkspaceAsync(string workspaceRoot, CancellationToken cancellationToken = default)
     {
+        string root = Path.Combine(LauncherPathHelper.GetWorkspaceRootOrDefault(workspaceRoot), "extensions");
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_initialized) return;
-            Directory.CreateDirectory(Root);
+            if (PathComparer.Equals(root, _root)) return;
+            bool migrated = MigrateLegacyRoot(root, cancellationToken);
+            Directory.CreateDirectory(root);
+            if (PathComparer.Equals(root, LegacyRoot)) MarkWorkspaceLayout(root);
+            await StopAllLockedAsync(cancellationToken).ConfigureAwait(false);
+            _root = root;
+            _errors.Clear();
+            lock (_logs) _logs.Clear();
+            if (migrated) Log("host", "Information", $"已将旧扩展复制到 {Root}。");
             CleanupPendingDeletes();
             LoadState();
             PruneMissingExtensions();
-            _initialized = true;
             foreach (var id in _enabled.Where(pair => pair.Value).Select(pair => pair.Key).ToArray())
             {
                 try { await StartLockedAsync(id, cancellationToken).ConfigureAwait(false); }
@@ -51,27 +66,34 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            foreach (string id in _running.Keys.ToArray())
-            {
-                try { await StopLockedAsync(id, cancellationToken).ConfigureAwait(false); }
-                catch (Exception ex) { Log(id, "Error", ex.Message); }
-            }
+            await StopAllLockedAsync(cancellationToken).ConfigureAwait(false);
+            _root = null;
         }
         finally { _gate.Release(); }
     }
 
+    private async Task StopAllLockedAsync(CancellationToken cancellationToken)
+    {
+        foreach (string id in _running.Keys)
+        {
+            try { await StopLockedAsync(id, cancellationToken).ConfigureAwait(false); }
+            catch (Exception ex) { Log(id, "Error", ex.Message); }
+        }
+    }
+
     public IReadOnlyList<ExtensionDescriptor> GetInstalled()
     {
-        Directory.CreateDirectory(Root);
+        string root = Root;
+        if (!Directory.Exists(root)) return [];
         var descriptors = new List<ExtensionDescriptor>();
-        foreach (var directory in Directory.EnumerateDirectories(Root).Where(path => !Path.GetFileName(path).StartsWith(".", StringComparison.Ordinal)))
+        foreach (var directory in Directory.EnumerateDirectories(root))
         {
-            if (FindManifestPath(directory) is null)
-                continue;
             var id = Path.GetFileName(directory);
+            string? manifestPath = FindManifestPath(directory);
+            if (!IsExtensionId(id) || manifestPath is null) continue;
             try
             {
-                var manifest = ReadManifest(directory);
+                var manifest = ReadManifest(manifestPath);
                 bool enabled = _enabled.GetValueOrDefault(manifest.Id);
                 descriptors.Add(new(manifest.Id, manifest.Name, manifest.Version, manifest.Description, manifest.Author,
                     _sources.GetValueOrDefault(manifest.Id, ""), enabled, _running.ContainsKey(manifest.Id), _errors.GetValueOrDefault(manifest.Id)));
@@ -114,12 +136,13 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         {
             Directory.CreateDirectory(Root);
             staging = Path.Combine(Root, ".staging-" + Guid.NewGuid().ToString("N"));
-            var arguments = new List<string> { "clone", "--depth", "1" };
+            var arguments = new List<string> { "clone", "--no-local", "--depth", "1" };
             if (!string.IsNullOrWhiteSpace(branch))
             {
                 arguments.Add("--branch");
                 arguments.Add(branch.Trim());
             }
+            arguments.Add("--");
             arguments.Add(repository.Trim());
             arguments.Add(staging);
             await RunProcessAsync("git", arguments, Root, cancellationToken).ConfigureAwait(false);
@@ -128,29 +151,31 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         }
         finally
         {
-            if (staging != null && Directory.Exists(staging)) Directory.Delete(staging, true);
+            if (staging is not null) TryDeleteDirectory(staging);
             _gate.Release();
         }
     }
 
     public async Task InstallFromDirectoryAsync(string directory, CancellationToken cancellationToken = default)
     {
-        if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(directory);
+        string source = Path.GetFullPath(directory);
+        string sourceManifest = Path.Combine(source, ManifestFileName);
+        if (!Directory.Exists(source)) throw new DirectoryNotFoundException(source);
+        var manifest = ReadManifest(sourceManifest);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         string? staging = null;
         try
         {
             Directory.CreateDirectory(Root);
             staging = Path.Combine(Root, ".staging-" + Guid.NewGuid().ToString("N"));
-            CopyDirectory(directory, staging);
-            if (!File.Exists(Path.Combine(staging, ManifestFileName)))
-                throw new FileNotFoundException($"缺少 {ManifestFileName} 扩展清单。", Path.Combine(directory, ManifestFileName));
-            await InstallStagedAsync(staging, Path.GetFullPath(directory), cancellationToken).ConfigureAwait(false);
+            bool buildFromSource = !string.IsNullOrWhiteSpace(manifest.ProjectFile);
+            CopyDirectory(source, staging, cancellationToken, skipBuildOutputs: buildFromSource);
+            await InstallStagedAsync(staging, source, cancellationToken).ConfigureAwait(false);
             staging = null;
         }
         finally
         {
-            if (staging != null && Directory.Exists(staging)) Directory.Delete(staging, true);
+            if (staging is not null) TryDeleteDirectory(staging);
             _gate.Release();
         }
     }
@@ -220,9 +245,9 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
                     Log(id, "Warning", "扩展文件仍被系统占用，已安排在下次启动时清理。 ");
                 }
             }
-            _enabled.Remove(id);
-            _sources.Remove(id);
-            _errors.Remove(id);
+            _enabled.TryRemove(id, out _);
+            _sources.TryRemove(id, out _);
+            _errors.TryRemove(id, out _);
             SaveState();
             Log(id, "Information", "扩展已卸载。");
         }
@@ -231,7 +256,11 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
 
     private async Task InstallStagedAsync(string staging, string source, CancellationToken cancellationToken)
     {
-        var manifest = ReadManifest(staging);
+        string manifestPath = Path.Combine(staging, ManifestFileName);
+        var manifest = ReadManifest(manifestPath);
+        string destination = PluginPath(manifest.Id);
+        if (FindManifestPath(destination) is not null || _running.ContainsKey(manifest.Id))
+            throw new InvalidOperationException($"扩展已安装：{manifest.Id}");
         if (!string.IsNullOrWhiteSpace(manifest.ProjectFile))
         {
             string project = ResolveInside(staging, manifest.ProjectFile);
@@ -239,20 +268,22 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
             string publishDirectory = Path.Combine(staging, ".launchergo-publish");
             string feed = Path.Combine(Root, "packages");
             EnsureSdkPackages(feed);
-            await RunProcessAsync("dotnet", ["publish", project, "--configuration", "Release", "--output", publishDirectory,
-                "--source", feed, "--source", "https://api.nuget.org/v3/index.json"],
+            await RunProcessAsync("dotnet", ["restore", project, "-p:Configuration=Release", "--source", feed,
+                "--source", "https://api.nuget.org/v3/index.json"], staging, cancellationToken).ConfigureAwait(false);
+            await RunProcessAsync("dotnet", ["publish", project, "--no-restore", "--configuration", "Release", "--output", publishDirectory],
                 staging, cancellationToken).ConfigureAwait(false);
-            File.Copy(Path.Combine(staging, ManifestFileName), Path.Combine(publishDirectory, ManifestFileName), overwrite: true);
+            File.Copy(manifestPath, Path.Combine(publishDirectory, ManifestFileName), overwrite: true);
         }
         string assemblyRoot = GetAssemblyRoot(staging, manifest);
         string assemblyPath = ResolveInside(assemblyRoot, manifest.EntryAssembly);
         if (!File.Exists(assemblyPath)) throw new FileNotFoundException("扩展入口程序集不存在。", assemblyPath);
 
-        string destination = PluginPath(manifest.Id);
+        string gitDirectory = Path.Combine(staging, ".git");
+        if (Directory.Exists(gitDirectory)) DeleteCopiedDirectory(gitDirectory);
         if (Directory.Exists(destination))
         {
-            if (FindManifestPath(destination) is not null || _running.ContainsKey(manifest.Id))
-                throw new InvalidOperationException($"扩展已安装：{manifest.Id}");
+            if (!Directory.Exists(Path.Combine(destination, ".launchergo-publish")))
+                throw new IOException($"安装目录已被占用：{destination}");
             await DeleteDirectoryWithRetryAsync(destination, cancellationToken).ConfigureAwait(false);
         }
         Directory.Move(staging, destination);
@@ -266,7 +297,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
     {
         if (_running.ContainsKey(id)) return;
         string pluginPath = PluginPath(id);
-        var manifest = ReadManifest(pluginPath);
+        var manifest = ReadManifest(FindManifestPath(pluginPath) ?? Path.Combine(pluginPath, ManifestFileName));
         if (!string.Equals(manifest.Id, id, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("扩展目录名称与清单 ID 不一致。");
 
@@ -292,7 +323,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
                 pages.Select(page => page.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != pages.Count)
                 throw new InvalidDataException("扩展页面 ID 必须唯一，且页面标题不能为空。");
             _running[id] = new Runtime(id, manifest.Name, loadContext, extension, api, pages.ToArray());
-            _errors.Remove(id);
+            _errors.TryRemove(id, out _);
             Log(id, "Information", "扩展已启动。");
         }
         catch (Exception ex)
@@ -311,7 +342,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
 
     private async Task StopLockedAsync(string id, CancellationToken cancellationToken)
     {
-        if (!_running.Remove(id, out var runtime)) return;
+        if (!_running.TryRemove(id, out var runtime)) return;
         try
         {
             await runtime.Extension.StopAsync(cancellationToken).ConfigureAwait(false);
@@ -328,21 +359,23 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
 
     private string NormalizeInstalledId(string extensionId)
     {
-        if (!IdPattern.IsMatch(extensionId)) throw new ArgumentException("扩展 ID 格式无效。", nameof(extensionId));
+        if (!IsExtensionId(extensionId)) throw new ArgumentException("扩展 ID 格式无效。", nameof(extensionId));
         if (FindManifestPath(PluginPath(extensionId)) is null)
             throw new DirectoryNotFoundException($"扩展未安装：{extensionId}");
         return extensionId;
     }
 
-    private static ExtensionManifest ReadManifest(string directory)
+    private static bool IsExtensionId(string id) =>
+        id is not ("data" or "packages") && !id.EndsWith('.') && IdPattern.IsMatch(id);
+
+    private static ExtensionManifest ReadManifest(string path)
     {
-        string path = FindManifestPath(directory)
-            ?? throw new FileNotFoundException($"缺少 {ManifestFileName} 扩展清单。", Path.Combine(directory, ManifestFileName));
+        if (!File.Exists(path)) throw new FileNotFoundException($"缺少 {ManifestFileName} 扩展清单。", path);
         if (new FileInfo(path).Length > 64 * 1024) throw new InvalidDataException("扩展清单超过 64 KiB。");
         var manifest = JsonSerializer.Deserialize<ExtensionManifest>(File.ReadAllText(path), JsonOptions)
             ?? throw new InvalidDataException("扩展清单为空。");
         if (manifest.ApiVersion != 1) throw new InvalidDataException($"不支持扩展 API 版本：{manifest.ApiVersion}");
-        if (!IdPattern.IsMatch(manifest.Id) || string.IsNullOrWhiteSpace(manifest.Name) || string.IsNullOrWhiteSpace(manifest.Version) ||
+        if (string.IsNullOrEmpty(manifest.Id) || !IsExtensionId(manifest.Id) || string.IsNullOrWhiteSpace(manifest.Name) || string.IsNullOrWhiteSpace(manifest.Version) ||
             string.IsNullOrWhiteSpace(manifest.EntryAssembly))
             throw new InvalidDataException("扩展清单需要有效的 id、name、version 和 entryAssembly。");
         return manifest;
@@ -363,7 +396,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
     {
         Directory.CreateDirectory(feed);
         string bundledFeed = Path.Combine(AppContext.BaseDirectory, "extensions", "packages");
-        if (!Directory.Exists(bundledFeed)) return;
+        if (!Directory.Exists(bundledFeed) || PathComparer.Equals(bundledFeed, feed)) return;
         foreach (string package in Directory.EnumerateFiles(bundledFeed, "LauncherGo.*.nupkg"))
             File.Copy(package, Path.Combine(feed, Path.GetFileName(package)), overwrite: true);
     }
@@ -384,13 +417,11 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
     {
         _enabled.Clear();
         _sources.Clear();
-        if (!File.Exists(StatePath)) return;
         try
         {
-            var state = JsonSerializer.Deserialize<StoreState>(File.ReadAllText(StatePath), JsonOptions);
-            if (state == null) return;
-            foreach (var pair in state.Enabled) _enabled[pair.Key] = pair.Value;
-            foreach (var pair in state.Sources) _sources[pair.Key] = pair.Value;
+            var state = ReadState(StatePath);
+            foreach (var pair in state.Enabled.Where(pair => IsExtensionId(pair.Key))) _enabled[pair.Key] = pair.Value;
+            foreach (var pair in state.Sources.Where(pair => IsExtensionId(pair.Key))) _sources[pair.Key] = pair.Value;
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
@@ -398,23 +429,70 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         }
     }
 
-    private void SaveState()
+    private static StoreState ReadState(string path) =>
+        File.Exists(path) ? JsonSerializer.Deserialize<StoreState>(File.ReadAllText(path), JsonOptions)
+            ?? throw new JsonException($"扩展状态为空：{path}") : new([], []);
+
+    private void SaveState() => WriteState(StatePath, new(new(_enabled), new(_sources)));
+
+    private static void WriteState(string path, StoreState state)
     {
-        Directory.CreateDirectory(Root);
-        string temporary = StatePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(new StoreState(_enabled, _sources), JsonOptions));
-        File.Move(temporary, StatePath, true);
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(state, JsonOptions));
+        File.Move(temporary, path, true);
     }
 
-    private static void CleanupPendingDeletes()
+    private void CleanupPendingDeletes()
     {
         if (!Directory.Exists(Root)) return;
         foreach (string directory in Directory.EnumerateDirectories(Root, ".pending-delete-*", SearchOption.TopDirectoryOnly))
         {
-            try { Directory.Delete(directory, recursive: true); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            TryDeleteDirectory(directory);
         }
+    }
+
+    private bool MigrateLegacyRoot(string root, CancellationToken cancellationToken)
+    {
+        if (PathComparer.Equals(root, LegacyRoot) || !Directory.Exists(LegacyRoot) ||
+            File.Exists(Path.Combine(LegacyRoot, WorkspaceMarker))) return false;
+
+        Directory.CreateDirectory(root);
+        var oldState = ReadState(Path.Combine(LegacyRoot, "state.json"));
+        string statePath = Path.Combine(root, "state.json");
+        var state = ReadState(statePath);
+        foreach (string directory in Directory.EnumerateDirectories(LegacyRoot))
+        {
+            string id = Path.GetFileName(directory);
+            if (!IsExtensionId(id) || FindManifestPath(directory) is null) continue;
+            CopyMissingDirectory(directory, Path.Combine(root, id), cancellationToken);
+            if (oldState.Enabled.TryGetValue(id, out bool enabled)) state.Enabled.TryAdd(id, enabled);
+            if (oldState.Sources.TryGetValue(id, out var source)) state.Sources.TryAdd(id, source);
+        }
+        string oldData = Path.Combine(LegacyRoot, "data");
+        if (Directory.Exists(oldData))
+            foreach (string directory in Directory.EnumerateDirectories(oldData))
+                CopyMissingDirectory(directory, Path.Combine(root, "data", Path.GetFileName(directory)), cancellationToken);
+        WriteState(statePath, state);
+        MarkWorkspaceLayout(LegacyRoot);
+        return true;
+    }
+
+    private static void MarkWorkspaceLayout(string root)
+    {
+        string marker = Path.Combine(root, WorkspaceMarker);
+        if (!File.Exists(marker)) File.WriteAllText(marker, "1");
+    }
+
+    private static void CopyMissingDirectory(string source, string destination, CancellationToken cancellationToken)
+    {
+        if (Directory.Exists(destination)) return;
+        string staging = Path.Combine(Path.GetDirectoryName(destination)!, ".staging-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            CopyDirectory(source, staging, cancellationToken);
+            Directory.Move(staging, destination);
+        }
+        finally { TryDeleteDirectory(staging); }
     }
 
     private void PruneMissingExtensions()
@@ -423,9 +501,9 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         foreach (string id in _enabled.Keys.ToArray())
         {
             if (FindManifestPath(PluginPath(id)) is not null) continue;
-            _enabled.Remove(id);
-            _sources.Remove(id);
-            _errors.Remove(id);
+            _enabled.TryRemove(id, out _);
+            _sources.TryRemove(id, out _);
+            _errors.TryRemove(id, out _);
             changed = true;
         }
         if (changed) SaveState();
@@ -439,7 +517,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
             try
             {
                 if (!Directory.Exists(directory)) return;
-                Directory.Delete(directory, recursive: true);
+                DeleteCopiedDirectory(directory);
                 return;
             }
             catch (IOException ex) { last = ex; }
@@ -454,7 +532,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         throw last ?? new IOException($"无法删除扩展目录：{directory}");
     }
 
-    private static bool TryMoveToPendingDelete(string directory, string extensionId)
+    private bool TryMoveToPendingDelete(string directory, string extensionId)
     {
         string pending = Path.Combine(Root, $".pending-delete-{extensionId}-{Guid.NewGuid():N}");
         try
@@ -476,33 +554,56 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         }
     }
 
-    private static void CopyDirectory(string source, string destination)
+    private static void TryDeleteDirectory(string directory)
     {
-        Directory.CreateDirectory(destination);
-        foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
+        try { if (Directory.Exists(directory)) DeleteCopiedDirectory(directory); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private static void DeleteCopiedDirectory(string directory)
+    {
+        try { Directory.Delete(directory, recursive: true); }
+        catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows())
         {
-            if (ShouldSkipCopiedPath(directory, source)) continue;
-            Directory.CreateDirectory(Path.Combine(destination, Path.GetRelativePath(source, directory)));
-        }
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            if (ShouldSkipCopiedPath(file, source)) continue;
-            string target = Path.Combine(destination, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target);
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*", options))
+                if (file.IsReadOnly) file.IsReadOnly = false;
+            Directory.Delete(directory, recursive: true);
         }
     }
 
-    private static bool ShouldSkipCopiedPath(string path, string source)
+    private static void CopyDirectory(string source, string destination, CancellationToken cancellationToken,
+        bool skipBuildOutputs = false)
     {
-        var relative = Path.GetRelativePath(source, path);
-        return relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            .Any(segment => segment.Equals(".git", StringComparison.OrdinalIgnoreCase) ||
-                            segment.Equals("bin", StringComparison.OrdinalIgnoreCase) ||
-                            segment.Equals("obj", StringComparison.OrdinalIgnoreCase) ||
-                            segment.Equals("publish", StringComparison.OrdinalIgnoreCase) ||
-                            segment.Equals(".launchergo-publish", StringComparison.OrdinalIgnoreCase));
+        string relative = Path.GetRelativePath(source, destination);
+        if (!Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new IOException("扩展安装位置不能位于导入目录内。");
+        CopyContents(new DirectoryInfo(source), destination);
+
+        void CopyContents(DirectoryInfo directory, string target)
+        {
+            Directory.CreateDirectory(target);
+            foreach (var entry in directory.EnumerateFileSystemInfos())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (entry.Name.Equals(".git", StringComparison.OrdinalIgnoreCase)) continue;
+                string path = Path.Combine(target, entry.Name);
+                if (entry is DirectoryInfo child)
+                {
+                    if (skipBuildOutputs && IsBuildDirectory(child.Name)) continue;
+                    if (child.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                        throw new IOException($"扩展目录包含目录链接：{child.FullName}");
+                    CopyContents(child, path);
+                }
+                else File.Copy(entry.FullName, path);
+            }
+        }
     }
+
+    private static bool IsBuildDirectory(string name) =>
+        name.Equals("bin", StringComparison.OrdinalIgnoreCase) || name.Equals("obj", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("publish", StringComparison.OrdinalIgnoreCase) || name.Equals(".launchergo-publish", StringComparison.OrdinalIgnoreCase);
 
     private static async Task RunProcessAsync(string fileName, IEnumerable<string> arguments, string workingDirectory, CancellationToken cancellationToken)
     {

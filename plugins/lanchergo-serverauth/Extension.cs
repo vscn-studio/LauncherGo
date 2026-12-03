@@ -3,6 +3,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.ServerAuth;
 
@@ -32,7 +33,6 @@ public sealed class ServerAuthExtension : ILauncherGoExtension
         if (pageId != "serverauth") throw new ArgumentException($"未知页面：{pageId}", nameof(pageId));
 
         var profiles = api.Instances.GetProfiles();
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 14 };
         var profilePicker = new ComboBox
         {
             ItemsSource = profiles,
@@ -41,33 +41,18 @@ public sealed class ServerAuthExtension : ILauncherGoExtension
         };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var body = new StackPanel { Spacing = 12 };
-        var reload = new Button { Content = "刷新", MinWidth = 72 };
-        var settings = new Button { Content = "配置", MinWidth = 72 };
-        var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
-        heading.Children.Add(new TextBlock { Text = "ServerAuth", FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(reload, 1);
-        Grid.SetColumn(settings, 2);
-        heading.Children.Add(reload);
-        heading.Children.Add(settings);
-
-        var header = new StackPanel { Spacing = 8, Children =
-        {
-            heading,
-            Caption("实例", profilePicker),
-            status
-        }};
-        root.Children.Add(header);
-        Grid.SetRow(body, 1);
-        root.Children.Add(new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        var reload = ui.AddPageAction("RefreshCw", "刷新");
+        var settings = ui.AddPageAction("Settings", "配置 ServerAuth");
 
         InstanceProfile? Selected() => profilePicker.SelectedItem as InstanceProfile;
 
         async Task RenderAsync()
         {
-            body.Children.Clear();
             var profile = Selected();
+            settings.IsEnabled = profile != null;
             if (profile is null)
             {
+                body.Children.Clear();
                 status.Text = "没有可用实例。";
                 body.Children.Add(Message("请先在启动器的实例页面创建或导入实例。"));
                 return;
@@ -79,6 +64,8 @@ public sealed class ServerAuthExtension : ILauncherGoExtension
                 var saved = await auth.LoadSettingsAsync(profile);
                 var enabled = await auth.GetAuthModEnabledAsync(profile);
                 var players = await auth.GetPlayersAsync(profile);
+                if (Selected() != profile) return;
+                body.Children.Clear();
                 status.Text = $"{profile.Name} · {(enabled ? "模组已启用" : "模组未启用")} · 玩家 {players.Count}";
 
                 var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -134,7 +121,7 @@ public sealed class ServerAuthExtension : ILauncherGoExtension
         reload.Click += async (_, _) => await RenderAsync();
         profilePicker.SelectionChanged += async (_, _) => await RenderAsync();
         _ = RenderAsync();
-        return root;
+        return Page(Caption("实例", profilePicker), status, body);
     }
 
     private static async Task OpenSettingsAsync(InstanceProfile profile, ILauncherGoExtensionApi api,
@@ -211,7 +198,7 @@ public sealed class ServerAuthExtension : ILauncherGoExtension
         var cancel = new Button { Content = "取消", MinWidth = 72 };
         cancel.Click += (_, _) => ui.CloseDrawer();
         form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, save } });
-        ui.OpenDrawer($"ServerAuth · {profile.Name}", new ScrollViewer { Content = form, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        ui.OpenDrawer($"ServerAuth · {profile.Name}", form);
     }
 
     private static Control BuildPlayersTable(InstanceProfile profile, IReadOnlyList<ServerAuthPlayerSummary> players,
@@ -239,10 +226,9 @@ public sealed class ServerAuthExtension : ILauncherGoExtension
                 finally { clear.IsEnabled = true; }
             };
             Grid.SetColumn(clear, 3); Grid.SetRow(clear, row); grid.Children.Add(clear);
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         }
         if (players.Count == 0) AddCell(grid, "暂无认证玩家", 0, 1);
-        return new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        return grid;
     }
 
     private static NumericUpDown Number(int value, double min, double max) =>
@@ -251,27 +237,6 @@ public sealed class ServerAuthExtension : ILauncherGoExtension
     private static TextBox Secret(string value) => new() { Text = value, PasswordChar = '●' };
 
     private static string Text(TextBox box) => box.Text?.Trim() ?? string.Empty;
-
-    private static StackPanel Caption(string title, Control control) => new()
-    {
-        Spacing = 4,
-        Children = { new TextBlock { Text = title, Foreground = Brushes.Gray }, control }
-    };
-
-    private static StackPanel Fields(params (string Label, Control Control)[] fields)
-    {
-        var stack = new StackPanel { Spacing = 8 };
-        foreach (var field in fields) stack.Children.Add(Caption(field.Label, field.Control));
-        return stack;
-    }
-
-    private static DockPanel Heading(string title, Control? trailing)
-    {
-        var panel = new DockPanel { LastChildFill = true };
-        if (trailing is not null) { DockPanel.SetDock(trailing, Dock.Right); panel.Children.Add(trailing); }
-        panel.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        return panel;
-    }
 
     private static TextBlock Message(string text) => new() { Text = text, Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap };
 

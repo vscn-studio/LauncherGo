@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.ServerMap;
 
@@ -51,36 +52,33 @@ public sealed class ServerMapExtension : ILauncherGoExtension
         var picker = new ComboBox { ItemsSource = profiles, SelectedIndex = profiles.Count > 0 ? 0 : -1, HorizontalAlignment = HorizontalAlignment.Stretch };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var url = new TextBox { IsReadOnly = true };
+        var addressField = Caption("地图地址", url);
         var players = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 160 };
         var logs = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 140 };
         var body = new StackPanel { Spacing = 12 };
-        var refresh = new Button { Content = "刷新", MinWidth = 72 };
-        var configure = new Button { Content = "配置", MinWidth = 72 };
-        var start = new Button { Content = "启动", MinWidth = 80 };
-        var stop = new Button { Content = "停止", MinWidth = 80 };
-        var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), ColumnSpacing = 8 };
-        heading.Children.Add(new TextBlock { Text = "服务器地图", FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(refresh, 1); Grid.SetColumn(configure, 2); Grid.SetColumn(start, 3); Grid.SetColumn(stop, 4);
-        heading.Children.Add(refresh); heading.Children.Add(configure); heading.Children.Add(start); heading.Children.Add(stop);
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 14 };
-        root.Children.Add(new StackPanel { Spacing = 8, Children = { heading, Caption("实例", picker), status } });
-        Grid.SetRow(body, 1); root.Children.Add(new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        var refresh = ui.AddPageAction("RefreshCw", "刷新");
+        var configure = ui.AddPageAction("Settings", "配置地图服务");
+        var start = ui.AddPageAction("Play", "启动地图服务");
+        var stop = ui.AddPageAction("Square", "停止地图服务");
 
         InstanceProfile? Selected() => picker.SelectedItem as InstanceProfile;
         async Task RenderAsync()
         {
-            body.Children.Clear();
             var profile = Selected();
+            configure.IsEnabled = profile != null;
             var running = _mapTask is { IsCompleted: false } && _profile is not null;
             start.IsEnabled = !running && profile is not null;
             stop.IsEnabled = running;
             if (profile is null)
             {
+                body.Children.Clear();
                 status.Text = "没有可用实例。";
                 body.Children.Add(Message("请先创建或导入实例。"));
                 return;
             }
             var settings = await LoadSettingsAsync(profile);
+            if (Selected() != profile) return;
+            body.Children.Clear();
             status.Text = running && _profile?.Id.Equals(profile.Id, StringComparison.OrdinalIgnoreCase) == true
                 ? $"{profile.Name} · 运行中 · {BuildUrl(settings)}"
                 : $"{profile.Name} · 已停止 · 监听 {settings.ListenAddress}:{settings.ListenPort}";
@@ -89,7 +87,7 @@ public sealed class ServerMapExtension : ILauncherGoExtension
             players.Text = snapshot.Length == 0 ? "当前没有在线玩家。" : string.Join(Environment.NewLine, snapshot.Select(x => $"{x.PlayerName}  {FormatPosition(x)}  Ping {x.PingMilliseconds?.ToString() ?? "-"}ms"));
             lock (_logGate) logs.Text = string.Join(Environment.NewLine, _logLines);
             body.Children.Add(Heading("运行状态", null));
-            body.Children.Add(Caption("地图地址", url));
+            body.Children.Add(addressField);
             body.Children.Add(Heading("在线玩家", null));
             body.Children.Add(players);
             body.Children.Add(Heading("运行日志", null));
@@ -109,7 +107,7 @@ public sealed class ServerMapExtension : ILauncherGoExtension
         picker.SelectionChanged += async (_, _) => await RenderAsync();
         configure.Click += (_, _) => { if (Selected() is { } profile) _ = OpenSettingsAsync(profile, api, ui, status, RenderAsync); };
         _ = RenderAsync();
-        return root;
+        return Page(Caption("实例", picker), status, body);
     }
 
     private async Task StartMapAsync(InstanceProfile profile, MapSettings settings, CancellationToken cancellationToken = default)
@@ -234,7 +232,7 @@ public sealed class ServerMapExtension : ILauncherGoExtension
             finally { save.IsEnabled = true; }
         };
         form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, save } });
-        ui.OpenDrawer($"服务器地图 · {profile.Name}", new ScrollViewer { Content = form, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        ui.OpenDrawer($"服务器地图 · {profile.Name}", form);
     }
 
     private async Task<MapSettingsStore> LoadStoreAsync(CancellationToken cancellationToken = default)
@@ -257,9 +255,6 @@ public sealed class ServerMapExtension : ILauncherGoExtension
     private static string FormatPosition(ServerOnlinePlayerInfo player) => player.X.HasValue ? $"({player.X:0}, {player.Y:0}, {player.Z:0})" : "位置未知";
     private void Log(string message, string level = "Information") { _api?.Log(message, level); lock (_logGate) { if (_logLines.Count >= 300) _logLines.Dequeue(); _logLines.Enqueue($"[{DateTime.Now:HH:mm:ss}] {message}"); } }
     private static string Text(TextBox box) => box.Text?.Trim() ?? string.Empty;
-    private static StackPanel Caption(string title, Control control) => new() { Spacing = 4, Children = { new TextBlock { Text = title, Foreground = Brushes.Gray }, control } };
-    private static StackPanel Fields(params (string Label, Control Control)[] fields) { var stack = new StackPanel { Spacing = 8 }; foreach (var field in fields) stack.Children.Add(Caption(field.Label, field.Control)); return stack; }
-    private static DockPanel Heading(string title, Control? trailing) { var panel = new DockPanel { LastChildFill = true }; if (trailing is not null) { DockPanel.SetDock(trailing, Dock.Right); panel.Children.Add(trailing); } panel.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold }); return panel; }
     private static TextBlock Message(string text) => new() { Text = text, Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap };
 
     private const string HtmlPage = """

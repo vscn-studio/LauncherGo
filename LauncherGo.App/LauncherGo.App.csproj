@@ -67,7 +67,7 @@
     <ItemGroup>
       <_ExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.Abstractions\bin\$(Configuration)\LauncherGo.Abstractions.1.0.0.nupkg" Condition="Exists('$(MSBuildProjectDirectory)\..\LauncherGo.Abstractions\bin\$(Configuration)\LauncherGo.Abstractions.1.0.0.nupkg')" />
       <_ExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.Domains\bin\$(Configuration)\LauncherGo.Domains.1.0.0.nupkg" Condition="Exists('$(MSBuildProjectDirectory)\..\LauncherGo.Domains\bin\$(Configuration)\LauncherGo.Domains.1.0.0.nupkg')" />
-      <_ExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.PluginSdk\bin\$(Configuration)\LauncherGo.PluginSdk.1.0.0.nupkg" Condition="Exists('$(MSBuildProjectDirectory)\..\LauncherGo.PluginSdk\bin\$(Configuration)\LauncherGo.PluginSdk.1.0.0.nupkg')" />
+      <_ExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.PluginSdk\bin\$(Configuration)\LauncherGo.PluginSdk.*.nupkg" />
     </ItemGroup>
     <Copy SourceFiles="@(_ExtensionSdkPackage)" DestinationFolder="$(_ExtensionPackageOutput)" SkipUnchangedFiles="true" />
   </Target>
@@ -76,7 +76,7 @@
     <ItemGroup>
       <_PublishedExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.Abstractions\bin\$(Configuration)\LauncherGo.Abstractions.1.0.0.nupkg" Condition="Exists('$(MSBuildProjectDirectory)\..\LauncherGo.Abstractions\bin\$(Configuration)\LauncherGo.Abstractions.1.0.0.nupkg')" />
       <_PublishedExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.Domains\bin\$(Configuration)\LauncherGo.Domains.1.0.0.nupkg" Condition="Exists('$(MSBuildProjectDirectory)\..\LauncherGo.Domains\bin\$(Configuration)\LauncherGo.Domains.1.0.0.nupkg')" />
-      <_PublishedExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.PluginSdk\bin\$(Configuration)\LauncherGo.PluginSdk.1.0.0.nupkg" Condition="Exists('$(MSBuildProjectDirectory)\..\LauncherGo.PluginSdk\bin\$(Configuration)\LauncherGo.PluginSdk.1.0.0.nupkg')" />
+      <_PublishedExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.PluginSdk\bin\$(Configuration)\LauncherGo.PluginSdk.*.nupkg" />
     </ItemGroup>
     <Copy SourceFiles="@(_PublishedExtensionSdkPackage)" DestinationFolder="$(PublishDir)extensions\packages" SkipUnchangedFiles="true" />
   </Target>

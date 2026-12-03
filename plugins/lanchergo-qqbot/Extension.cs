@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.QQBot;
 
@@ -47,44 +48,23 @@ public sealed class QQBotExtension : ILauncherGoExtension
     public Control CreatePage(string pageId, ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui)
     {
         if (pageId != "qqbot") throw new ArgumentException("未知页面。", nameof(pageId));
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 14 };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var logBox = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 260 };
-        var body = new StackPanel { Spacing = 12 };
-        var reload = new Button { Content = "刷新", MinWidth = 72 };
-        var configure = new Button { Content = "配置", MinWidth = 72 };
-        var start = new Button { Content = "启动", MinWidth = 80 };
-        var stop = new Button { Content = "停止", MinWidth = 80 };
-        var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), ColumnSpacing = 8 };
-        heading.Children.Add(new TextBlock { Text = "QQ 机器人", FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(reload, 1); Grid.SetColumn(configure, 2); Grid.SetColumn(start, 3); Grid.SetColumn(stop, 4);
-        heading.Children.Add(reload); heading.Children.Add(configure); heading.Children.Add(start); heading.Children.Add(stop);
-        var header = new StackPanel { Spacing = 8, Children = { heading, status } };
-        root.Children.Add(header);
-        Grid.SetRow(body, 1);
-        root.Children.Add(new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
-
-        void Render()
-        {
-            var running = _runTask is { IsCompleted: false };
-            status.Text = running ? $"运行中 · {( _client?.IsConnected == true ? "OneBot 已连接" : "等待 OneBot 连接")}" : "未运行";
-            start.IsEnabled = !running;
-            stop.IsEnabled = running;
-            lock (_logGate) logBox.Text = string.Join(Environment.NewLine, _output);
-            body.Children.Clear();
-            body.Children.Add(Heading("运行状态", null));
-            body.Children.Add(new TextBlock { Text = "OneBot WebSocket 客户端会在断开后按配置间隔自动重连。", Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap });
-            body.Children.Add(Heading("机器人日志", null));
-            body.Children.Add(logBox);
-        }
+        var reload = ui.AddPageAction("RefreshCw", "刷新");
+        var configure = ui.AddPageAction("Settings", "配置机器人");
+        var start = ui.AddPageAction("Play", "启动机器人");
+        var stop = ui.AddPageAction("Square", "停止机器人");
 
         async Task RefreshAsync()
         {
             var settings = await LoadSettingsAsync();
-            status.Text = _runTask is { IsCompleted: false }
+            var running = _runTask is { IsCompleted: false };
+            start.IsEnabled = !running;
+            stop.IsEnabled = running;
+            status.Text = running
                 ? $"运行中 · {(_client?.IsConnected == true ? "OneBot 已连接" : "等待 OneBot 连接")} · 群 {settings.GroupIds.Count}"
                 : $"未运行 · WebSocket {settings.WebSocketUrl}";
-            Render();
+            lock (_logGate) logBox.Text = string.Join(Environment.NewLine, _output);
         }
 
         start.Click += async (_, _) =>
@@ -92,20 +72,19 @@ public sealed class QQBotExtension : ILauncherGoExtension
             start.IsEnabled = false;
             try { await StartBotAsync(await LoadSettingsAsync()); }
             catch (Exception ex) { status.Text = ex.Message; Log(ex.Message, "Error"); }
-            finally { Render(); }
+            finally { await RefreshAsync(); }
         };
         stop.Click += async (_, _) =>
         {
             stop.IsEnabled = false;
             try { await StopBotAsync(); }
             catch (Exception ex) { status.Text = ex.Message; Log(ex.Message, "Error"); }
-            finally { Render(); }
+            finally { await RefreshAsync(); }
         };
         reload.Click += async (_, _) => await RefreshAsync();
         configure.Click += (_, _) => _ = OpenSettingsAsync(api, ui, status, RefreshAsync);
         _ = RefreshAsync();
-        Render();
-        return root;
+        return Page(Heading("运行状态"), status, Heading("机器人日志"), logBox);
     }
 
     private async Task StartBotAsync(BotSettings settings, CancellationToken cancellationToken = default)
@@ -338,7 +317,7 @@ public sealed class QQBotExtension : ILauncherGoExtension
             finally { save.IsEnabled = true; }
         };
         form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, save } });
-        ui.OpenDrawer("QQ 机器人配置", new ScrollViewer { Content = form, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        ui.OpenDrawer("QQ 机器人配置", form);
     }
 
     private async Task<BotSettings> LoadSettingsAsync(CancellationToken cancellationToken = default)
@@ -401,9 +380,6 @@ public sealed class QQBotExtension : ILauncherGoExtension
     private static string Text(TextBox box) => box.Text?.Trim() ?? string.Empty;
     private static IReadOnlyList<long> ParseLongs(string text) => text.Split([',', '，', ';', '；', '\n', '\r', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => long.TryParse(x, out var id) ? id : 0).Where(x => x > 0).Distinct().ToArray();
     private static List<BindingSetting> ParseBindings(string text) => text.Split(['\n', '\r', ';', '；'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(line => line.Split('=', 2)).Where(parts => parts.Length == 2 && long.TryParse(parts[1].Trim(), out var group) && group > 0 && !string.IsNullOrWhiteSpace(parts[0])).Select(parts => new BindingSetting { ProfileId = parts[0].Trim(), GroupId = long.Parse(parts[1].Trim()) }).ToList();
-    private static StackPanel Caption(string title, Control control) => new() { Spacing = 4, Children = { new TextBlock { Text = title, Foreground = Brushes.Gray }, control } };
-    private static StackPanel Fields(params (string Label, Control Control)[] fields) { var stack = new StackPanel { Spacing = 8 }; foreach (var field in fields) stack.Children.Add(Caption(field.Label, field.Control)); return stack; }
-    private static DockPanel Heading(string title, Control? trailing) { var panel = new DockPanel { LastChildFill = true }; if (trailing is not null) { DockPanel.SetDock(trailing, Dock.Right); panel.Children.Add(trailing); } panel.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold }); return panel; }
 
     private sealed class BotSettings
     {

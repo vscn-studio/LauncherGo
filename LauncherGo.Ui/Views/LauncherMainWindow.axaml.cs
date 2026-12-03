@@ -174,6 +174,7 @@ public partial class LauncherMainWindow : Window
         if (_networkClosed) return;
         await RunExtensionAction(L("启动扩展", "Start extensions"), () => _extensions.InitializeAsync(_networkLifetime.Token));
         if (_networkClosed) return;
+        if (ExtensionsPage.IsVisible) ShowExtensions();
         StartNetworkServicesOnLaunch(preferences);
         if (preferences.AutoCheckUpdates)
             _ = CheckUpdatesAsync(false);

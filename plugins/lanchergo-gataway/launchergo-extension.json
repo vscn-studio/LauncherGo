@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "id": "gateway",
   "name": "TCP 网关",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "多后端 TCP 网关，支持健康检查、限流、黑白名单和双向转发。",
   "author": "VSCN-Studio",
   "entryAssembly": "LauncherGo.GatewayExtension.dll",

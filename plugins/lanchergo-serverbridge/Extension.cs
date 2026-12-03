@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.ServerBridge;
 
@@ -45,16 +46,11 @@ public sealed class ServerBridgeExtension : ILauncherGoExtension
         var events = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 140 };
         var method = new TextBox { Text = "server.status" };
         var arguments = new TextBox { Text = "{}", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 72 };
+        var queryFields = Fields(("方法", method), ("参数 JSON", arguments));
         var command = new TextBox { PlaceholderText = "例如 /announce Hello" };
         var body = new StackPanel { Spacing = 12 };
-        var reload = new Button { Content = "刷新", MinWidth = 72 };
-        var configure = new Button { Content = "配置", MinWidth = 72 };
-        var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
-        heading.Children.Add(new TextBlock { Text = "ServerBridge", FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(reload, 1); Grid.SetColumn(configure, 2); heading.Children.Add(reload); heading.Children.Add(configure);
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 14 };
-        root.Children.Add(new StackPanel { Spacing = 8, Children = { heading, Caption("实例", picker), status } });
-        Grid.SetRow(body, 1); root.Children.Add(new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        var reload = ui.AddPageAction("RefreshCw", "刷新");
+        var configure = ui.AddPageAction("Settings", "配置 ServerBridge");
 
         InstanceProfile? Selected() => picker.SelectedItem as InstanceProfile;
 
@@ -81,9 +77,9 @@ public sealed class ServerBridgeExtension : ILauncherGoExtension
 
         async Task RenderAsync()
         {
-            body.Children.Clear();
             var profile = Selected();
-            if (profile is null) { status.Text = "没有可用实例。"; body.Children.Add(Message("请先创建或导入实例。")); return; }
+            configure.IsEnabled = profile != null;
+            if (profile is null) { body.Children.Clear(); status.Text = "请先创建或导入实例。"; return; }
             try
             {
                 var bridge = api.ServerBridge;
@@ -91,6 +87,8 @@ public sealed class ServerBridgeExtension : ILauncherGoExtension
                 var runtime = await bridge.GetRuntimeStatusAsync(profile);
                 var installed = bridge.IsServerBridgeModInstalled(profile);
                 var enabled = installed && await bridge.GetServerBridgeModEnabledAsync(profile);
+                if (Selected() != profile) return;
+                body.Children.Clear();
                 status.Text = $"{profile.Name} · {runtime.State} · {runtime.Message} · 端口 {settings.Port}";
 
                 var deploy = new Button { Content = installed ? "重新部署" : "部署并启用", MinWidth = 110 };
@@ -123,8 +121,7 @@ public sealed class ServerBridgeExtension : ILauncherGoExtension
                     catch (Exception ex) { output.Text = ex.Message; }
                 };
                 body.Children.Add(Heading("查询服务器", query));
-                body.Children.Add(Caption("方法", method));
-                body.Children.Add(Caption("参数 JSON", arguments));
+                body.Children.Add(queryFields);
                 body.Children.Add(output);
 
                 var send = new Button { Content = "发送指令", MinWidth = 92 };
@@ -149,7 +146,7 @@ public sealed class ServerBridgeExtension : ILauncherGoExtension
         reload.Click += async (_, _) => await RenderAsync();
         picker.SelectionChanged += async (_, _) => await RenderAsync();
         _ = RenderAsync();
-        return root;
+        return Page(Caption("实例", picker), status, body);
     }
 
     private static async Task OpenSettingsAsync(InstanceProfile profile, ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui,
@@ -198,7 +195,7 @@ public sealed class ServerBridgeExtension : ILauncherGoExtension
         var cancel = new Button { Content = "取消", MinWidth = 72 };
         cancel.Click += (_, _) => ui.CloseDrawer();
         form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, save } });
-        ui.OpenDrawer($"ServerBridge · {profile.Name}", new ScrollViewer { Content = form, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        ui.OpenDrawer($"ServerBridge · {profile.Name}", form);
     }
 
     private static string[] Split(string value) => value.Split([',', '，', ';', '；', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -206,8 +203,5 @@ public sealed class ServerBridgeExtension : ILauncherGoExtension
     private static NumericUpDown Number(int value, double min, double max) => new() { Minimum = (decimal)min, Maximum = (decimal)max, Value = value, FormatString = "0", Width = 140 };
     private static string Append(string? existing, string line, int max) => string.Join(Environment.NewLine, (existing ?? "").Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Append(line).TakeLast(max));
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private static StackPanel Caption(string title, Control control) => new() { Spacing = 4, Children = { new TextBlock { Text = title, Foreground = Brushes.Gray }, control } };
-    private static StackPanel Fields(params (string Label, Control Control)[] fields) { var stack = new StackPanel { Spacing = 8 }; foreach (var field in fields) stack.Children.Add(Caption(field.Label, field.Control)); return stack; }
-    private static DockPanel Heading(string title, Control? trailing) { var panel = new DockPanel { LastChildFill = true }; if (trailing is not null) { DockPanel.SetDock(trailing, Dock.Right); panel.Children.Add(trailing); } panel.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }); return panel; }
     private static TextBlock Message(string text) => new() { Text = text, Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap };
 }

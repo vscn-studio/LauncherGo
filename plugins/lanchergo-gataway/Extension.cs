@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using LauncherGo.PluginSdk;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.Gateway;
 
@@ -60,17 +61,10 @@ public sealed class GatewayExtension : ILauncherGoExtension
         var logBox = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 180 };
         var historyBox = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 140 };
         var body = new StackPanel { Spacing = 12 };
-        var refresh = new Button { Content = "刷新", MinWidth = 72 };
-        var configure = new Button { Content = "配置", MinWidth = 72 };
-        var start = new Button { Content = "启动", MinWidth = 80 };
-        var stop = new Button { Content = "停止", MinWidth = 80 };
-        var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), ColumnSpacing = 8 };
-        heading.Children.Add(new TextBlock { Text = "TCP 网关", FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(refresh, 1); Grid.SetColumn(configure, 2); Grid.SetColumn(start, 3); Grid.SetColumn(stop, 4);
-        heading.Children.Add(refresh); heading.Children.Add(configure); heading.Children.Add(start); heading.Children.Add(stop);
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 14 };
-        root.Children.Add(new StackPanel { Spacing = 8, Children = { heading, status } });
-        Grid.SetRow(body, 1); root.Children.Add(new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        var refresh = ui.AddPageAction("RefreshCw", "刷新");
+        var configure = ui.AddPageAction("Settings", "配置网关");
+        var start = ui.AddPageAction("Play", "启动网关");
+        var stop = ui.AddPageAction("Square", "停止网关");
 
         async Task RenderAsync()
         {
@@ -105,7 +99,7 @@ public sealed class GatewayExtension : ILauncherGoExtension
         refresh.Click += async (_, _) => await RenderAsync();
         configure.Click += (_, _) => _ = OpenSettingsAsync(api, ui, status, RenderAsync);
         _ = RenderAsync();
-        return root;
+        return Page(status, body);
     }
 
     private async Task StartGatewayAsync(GatewaySettings settings, CancellationToken cancellationToken = default)
@@ -394,7 +388,7 @@ public sealed class GatewayExtension : ILauncherGoExtension
             finally { save.IsEnabled = true; }
         };
         form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { cancel, save } });
-        ui.OpenDrawer("TCP 网关配置", new ScrollViewer { Content = form, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        ui.OpenDrawer("TCP 网关配置", form);
     }
 
     private static string FormatBackend(BackendSetting backend) => string.Join('|', backend.Name, backend.Host, backend.Port, backend.Weight, backend.State, backend.ProfileId);
@@ -407,9 +401,6 @@ public sealed class GatewayExtension : ILauncherGoExtension
     }).ToList();
     private static string Text(TextBox box) => box.Text?.Trim() ?? string.Empty;
     private static string FormatBytes(long value) => value switch { < 1024 => value + " B", < 1024 * 1024 => $"{value / 1024d:0.0} KiB", _ => $"{value / 1024d / 1024d:0.0} MiB" };
-    private static StackPanel Caption(string title, Control control) => new() { Spacing = 4, Children = { new TextBlock { Text = title, Foreground = Brushes.Gray }, control } };
-    private static StackPanel Fields(params (string Label, Control Control)[] fields) { var stack = new StackPanel { Spacing = 8 }; foreach (var field in fields) stack.Children.Add(Caption(field.Label, field.Control)); return stack; }
-    private static DockPanel Heading(string title, Control? trailing) { var panel = new DockPanel { LastChildFill = true }; if (trailing is not null) { DockPanel.SetDock(trailing, Dock.Right); panel.Children.Add(trailing); } panel.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold }); return panel; }
 
     private sealed class GatewaySettings
     {

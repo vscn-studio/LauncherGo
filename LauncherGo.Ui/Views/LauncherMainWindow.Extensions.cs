@@ -1,9 +1,8 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
-using Avalonia.Threading;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk;
 using LauncherGo.Ui.Controls;
@@ -44,6 +43,7 @@ public partial class LauncherMainWindow
     {
         _extensionLogView?.Close();
         _extensionLogView = null;
+        ExtensionPageActions.Children.Clear();
     }
 
     private void ShowExtensions()
@@ -53,61 +53,53 @@ public partial class LauncherMainWindow
         ExtensionTabs.Children.Clear();
         ExtensionContributionTabs.Children.Clear();
 
-        void AddTab(string key, string title, LucideIconKind icon, Action action, StackPanel host)
+        var pages = _extensions.GetPages();
+        if (_selectedExtensionPage != null && !pages.Contains(_selectedExtensionPage)) _selectedExtensionPage = null;
+        void AddTab(StackPanel host, string title, LucideIconKind icon, bool selected, Action select)
         {
-            var button = new Button
+            var button = CategoryButton(title, icon);
+            button.Classes.Add("extensionNav");
+            button.Classes.Set("active", selected);
+            ButtonToolTips.SetCustomTip(button, title, PlacementMode.Right);
+            button.Click += (_, _) =>
             {
-                Classes = { "nav", "settingsNav" },
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 10,
-                    Children = { new LucideIcon { Kind = icon, Size = 17 }, LabeledText(title) }
-                }
+                if (selected) return;
+                select();
+                ShowExtensions();
             };
-            button.Classes.Set("active", _selectedExtensionPage == null && _extensionSection == key);
-            button.Click += (_, _) => action();
             host.Children.Add(button);
         }
 
-        AddTab("library", L("扩展库", "Extension library"), LucideIconKind.PackageSearch,
-            () => { _extensionSection = "library"; _selectedExtensionPage = null; ShowExtensions(); }, ExtensionTabs);
-        AddTab("installed", L("已安装", "Installed"), LucideIconKind.PackageCheck,
-            () => { _extensionSection = "installed"; _selectedExtensionPage = null; ShowExtensions(); }, ExtensionTabs);
-        AddTab("logs", L("日志", "Logs"), LucideIconKind.ScrollText,
-            () => { _extensionSection = "logs"; _selectedExtensionPage = null; ShowExtensions(); }, ExtensionTabs);
+        void Section(string key, string title, LucideIconKind icon) =>
+            AddTab(ExtensionTabs, title, icon, _selectedExtensionPage == null && _extensionSection == key,
+                () => { _extensionSection = key; _selectedExtensionPage = null; });
 
-        var pages = _extensions.GetPages();
+        Section("library", L("扩展库", "Extension library"), LucideIconKind.PackageSearch);
+        Section("installed", L("已安装", "Installed"), LucideIconKind.PackageCheck);
+        Section("logs", L("日志", "Logs"), LucideIconKind.ScrollText);
+        ExtensionContributionsTitle.Text = L("扩展页面", "Extension pages");
         ExtensionContributionsTitle.IsVisible = pages.Count > 0;
         foreach (var page in pages)
         {
-            var selected = _selectedExtensionPage == page;
             var icon = Enum.TryParse(page.Page.Icon, true, out LucideIconKind parsed) ? parsed : LucideIconKind.Puzzle;
-            var button = new Button
-            {
-                Classes = { "nav", "settingsNav" },
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 10,
-                    Children = { new LucideIcon { Kind = icon, Size = 17 }, LabeledText(page.Page.Title) }
-                }
-            };
-            button.Classes.Set("active", selected);
-            ToolTip.SetTip(button, page.ExtensionName);
-            button.Click += (_, _) => { _selectedExtensionPage = page; ShowExtensions(); };
-            ExtensionContributionTabs.Children.Add(button);
+            AddTab(ExtensionContributionTabs, page.Page.Title, icon, _selectedExtensionPage == page, () => _selectedExtensionPage = page);
         }
 
-        if (_selectedExtensionPage is { } selectedPage && pages.Contains(selectedPage))
+        if (_selectedExtensionPage is { } selectedPage)
         {
             ExtensionTitle.Text = selectedPage.Page.Title;
-            try { ExtensionBody.Content = _extensions.CreatePage(selectedPage.ExtensionId, selectedPage.Page.Id, new ExtensionUi(this)); }
+            try
+            {
+                var ui = new ExtensionUi(this);
+                var content = _extensions.CreatePage(selectedPage.ExtensionId, selectedPage.Page.Id, ui);
+                content.Classes.Add("extensionForm");
+                ExtensionBody.Content = content;
+                foreach (var action in ui.Actions) ExtensionPageActions.Children.Add(action);
+            }
             catch (Exception ex) { ExtensionBody.Content = LabeledText(ex.Message); }
             return;
         }
 
-        _selectedExtensionPage = null;
         ExtensionTitle.Text = _extensionSection switch
         {
             "installed" => L("已安装", "Installed"),
@@ -128,10 +120,17 @@ public partial class LauncherMainWindow
         git.Click += (_, _) => OpenExtensionGitInstall();
         var local = TableIconButton(LucideIconKind.FolderOpen, L("从本地目录安装", "Install from local folder"));
         local.Click += async (_, _) => await InstallLocalExtensionAsync();
-        var page = new StackPanel { Spacing = 12 };
-        page.Children.Add(ListHeading(L("扩展库", "Extension library"), git, local));
-        page.Children.Add(LabeledText(L("通过 Git 仓库或本地扩展目录安装。", "Install an extension from a Git repository or a local extension directory.")));
-        ExtensionBody.Content = page;
+        ExtensionPageActions.Children.Add(git);
+        ExtensionPageActions.Children.Add(local);
+        var location = _extensions.InstallDirectory;
+        var open = TableIconButton(LucideIconKind.FolderOpen, L("打开安装目录", "Open installation folder"));
+        open.Tag = location;
+        open.Click += OnOpenDirectory;
+        ExtensionBody.Content = new StackPanel { Spacing = 4, Children =
+        {
+            ListHeading(L("安装位置", "Install location"), open),
+            new SelectableTextBlock { Text = location, TextWrapping = TextWrapping.Wrap }
+        } };
     }
 
     private void BuildInstalledExtensions()
@@ -139,8 +138,7 @@ public partial class LauncherMainWindow
         var installed = _extensions.GetInstalled();
         var refresh = TableIconButton(LucideIconKind.RefreshCw, L("刷新扩展", "Refresh extensions"));
         refresh.Click += (_, _) => ShowExtensions();
-        var page = new StackPanel { Spacing = 12 };
-        page.Children.Add(ListHeading(L("已安装扩展", "Installed extensions"), refresh));
+        ExtensionPageActions.Children.Add(refresh);
         var table = CreateDetailTable((L("名称", "Name"), 135), (L("版本", "Version"), 75),
             (L("来源", "Source"), 180), (L("状态", "Status"), 110), (L("启用", "Enabled"), 58), (L("操作", "Actions"), 90));
         foreach (var extension in installed)
@@ -173,8 +171,8 @@ public partial class LauncherMainWindow
                 CreateProfileText(extension.Source), statusText, enabled, Actions(restart, remove));
         }
         if (installed.Count == 0) AddTableMessage(table, L("尚未安装扩展", "No extensions installed"));
-        page.Children.Add(EditTable(table, 2));
-        ExtensionBody.Content = page;
+        ExtensionBody.Content = new ScrollViewer { Content = EditTable(table, 2),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
     private void BuildExtensionLogs()
@@ -251,9 +249,28 @@ public partial class LauncherMainWindow
 
     private sealed class ExtensionUi(LauncherMainWindow window) : ILauncherGoExtensionUi
     {
-        public void OpenDrawer(string title, Control content) => window.OpenAdministrationDrawer(title,
-            new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        public List<Button> Actions { get; } = [];
+
+        public Button AddPageAction(string icon, string label)
+        {
+            var kind = Enum.TryParse<LucideIconKind>(icon, true, out var parsed) ? parsed : LucideIconKind.Puzzle;
+            var button = window.TableIconButton(kind, label);
+            Actions.Add(button);
+            return button;
+        }
+
+        public void OpenDrawer(string title, Control content)
+        {
+            var drawerContent = content as ScrollViewer ?? new ScrollViewer
+            {
+                Content = content,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            };
+            drawerContent.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            drawerContent.Classes.Add("extensionForm");
+            window.OpenAdministrationDrawer(title, drawerContent);
+        }
 
         public void CloseDrawer() => window.CloseAdministrationDrawer();
     }

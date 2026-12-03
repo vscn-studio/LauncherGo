@@ -12,7 +12,7 @@
 
 ## 安装
 
-在 LauncherGo 的「扩展 / 扩展库」中安装本目录或 Git 仓库，宿主会使用 `QQBotExtension.csproj` 构建扩展。扩展依赖 `LauncherGo.PluginSdk` 1.0.0。
+在 LauncherGo 的「扩展 / 扩展库」中安装本目录或 Git 仓库，宿主会使用 `QQBotExtension.csproj` 构建扩展。扩展依赖 `LauncherGo.PluginSdk` 1.1.0。
 
 启用扩展后，在页面中填写 OneBot WebSocket 地址、群号和实例绑定，再启动机器人。机器人运行在 LauncherGo 进程内，请只安装可信来源。
 

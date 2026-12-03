@@ -148,7 +148,16 @@ public partial class LauncherMainWindow
                 var prefs = _preferencesService.Load();
                 if (OperatingSystem.IsWindows() && prefs.StartWithWindows != draft.WindowsStartup) SetWindowsStartup(draft.WindowsStartup);
                 draft.WriteTo(prefs);
-                _preferencesService.Save(prefs);
+                if (switching) await _extensions.ShutdownAsync();
+                try { _preferencesService.Save(prefs); }
+                finally
+                {
+                    if (switching)
+                    {
+                        _preferencesService.Load();
+                        await _extensions.InitializeAsync(_networkLifetime.Token);
+                    }
+                }
                 if (switching)
                 {
                     _ownedFrp.Clear();
@@ -160,6 +169,7 @@ public partial class LauncherMainWindow
                     RefreshProfiles();
                     await OpenHooksAsync(prefs.WorkspaceRoot);
                     if (IntegrationsPage.IsVisible) ShowIntegrationPane();
+                    if (ExtensionsPage.IsVisible) ShowExtensions();
                     if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());
                     if (AdministrationPage.IsVisible) _ = RefreshAdministrationAsync();
                 }

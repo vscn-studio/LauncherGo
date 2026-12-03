@@ -41,12 +41,14 @@ MyExtension/
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.0.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.1.0" />
   </ItemGroup>
 </Project>
 ```
 
-安装器从启动器内置的本地 NuGet 源还原 LauncherGo SDK，并从 NuGet.org 还原其他依赖。Git 安装要求系统可运行 `git`。源码构建要求安装 .NET 10 SDK。只包含编译结果的扩展目录无需安装 .NET SDK。
+安装器使用启动器自带的 NuGet 源还原 LauncherGo SDK，从 NuGet.org 还原其他依赖。Git 安装需要 `git`，源码编译需要 .NET 10 SDK。预编译扩展只需提供清单、入口 DLL 和依赖文件。
+
+安装器将仓库或文件夹复制到当前工作目录，验证成功后从 `extensions/<id>/` 加载。扩展的持久化数据放在 `extensions/data/<id>/`。“扩展库”显示安装位置，可直接打开目录。首次使用新版本时，启动器将旧版全局目录中的有效安装、启用状态和扩展数据复制到当前工作目录，保留原始文件。之后各工作目录独立管理扩展。
 
 ## 生命周期和页面
 
@@ -79,12 +81,14 @@ public sealed class ServerToolsExtension : ILauncherGoExtension
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap
             });
         }
-        return page;
+        return ExtensionLayout.Page(page);
     }
 }
 ```
 
 `StartAsync` 在扩展启用或启动器启动时调用。`StopAsync` 在扩展停用、重启或启动器退出时调用。安装器会为每个扩展创建独立的 `DataDirectory`。页面在扩展运行时出现在“扩展”二级侧栏中。`ILauncherGoExtensionUi.OpenDrawer` 和 `CloseDrawer` 可以调用启动器右侧抽屉来展示复杂配置。
+
+宿主根据 `GetPages()` 显示侧栏入口和页面标题。在 `CreatePage` 中调用 `ui.AddPageAction("RefreshCw", "刷新")` 可在标题右侧添加图标按钮，返回的 Avalonia `Button` 支持绑定点击事件和设置启用状态。`ExtensionLayout.Page` 为正文提供垂直滚动，`Heading`、`Caption` 和 `Fields` 用于组织分节与表单。将表单传给 `OpenDrawer` 即可在抽屉中滚动。
 
 ## 宿主 API
 

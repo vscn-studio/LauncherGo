@@ -106,12 +106,12 @@ public partial class LauncherMainWindow
     {
         CloseInstanceDrawers();
         LeaveInstancePage();
-        NavigateExtensions(false);
+        if (sender != ExtensionsNav) NavigateExtensions(false);
         var integration = sender == McpNav ? IntegrationGroup.Mcp : sender == HooksNav ? IntegrationGroup.Hooks : IntegrationGroup.None;
         if (integration == IntegrationGroup.None) NavigateIntegration(integration);
         NavigateNetwork(sender == NetworkNav);
         if (integration != IntegrationGroup.None) NavigateIntegration(integration);
-        NavigateExtensions(sender == ExtensionsNav);
+        if (sender == ExtensionsNav) NavigateExtensions(true);
         InstancesPage.IsVisible = sender == InstancesNav;
         InstanceContentPage.IsVisible = false;
         VersionsPage.IsVisible = sender == VersionsNav;
@@ -127,7 +127,6 @@ public partial class LauncherMainWindow
         if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());
         else LogsPage.Stop();
         if (InstancesPage.IsVisible) _ = RefreshProfilePorts();
-        if (ExtensionsPage.IsVisible) ShowExtensions();
     }
 
     private void OnShowCreateInstance(object? sender, RoutedEventArgs e)

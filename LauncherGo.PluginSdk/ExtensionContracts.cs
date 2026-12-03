@@ -43,6 +43,7 @@ public interface ILauncherGoExtension
 
 public interface ILauncherGoExtensionUi
 {
+    Button AddPageAction(string icon, string label);
     void OpenDrawer(string title, Control content);
     void CloseDrawer();
 }
@@ -74,6 +75,7 @@ public interface ILauncherGoExtensionApi
 
 public interface IExtensionManager
 {
+    string InstallDirectory { get; }
     Task InitializeAsync(CancellationToken cancellationToken = default);
     Task ShutdownAsync(CancellationToken cancellationToken = default);
     IReadOnlyList<ExtensionDescriptor> GetInstalled();
