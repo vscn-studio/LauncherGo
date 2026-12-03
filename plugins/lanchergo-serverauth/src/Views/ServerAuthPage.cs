@@ -97,7 +97,8 @@ internal static class ServerAuthPage
         search.TextChanged += (_,_) => ShowPlayers();
         picker.SelectionChanged += async (_,_) => { try { await ReadPlayers(); } catch(Exception ex) { status.Text = ex.Message; } };
         ui.AddPageAction("RefreshCw","刷新",Refresh);
-        var page = Tabs(("实例", Page(Heading("认证配置",clear),instances,status)), ("玩家", Page(Caption("实例",picker),search,playerTable)), ("日志",ui.LogView()));
+        var page = IconTabs(("实例", "Server", Page(Heading("认证配置",clear),instances,status)),
+            ("玩家", "Users", Page(Caption("实例",picker),search,playerTable)), ("日志", "ScrollText", ui.LogView()));
         page.AttachedToVisualTree += async (_,_) => { try { await Refresh(); } catch(Exception ex) { status.Text = ex.Message; } };
         return page;
     }

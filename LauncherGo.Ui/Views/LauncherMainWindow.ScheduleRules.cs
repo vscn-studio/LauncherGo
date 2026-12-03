@@ -79,8 +79,8 @@ public partial class LauncherMainWindow
 
     private Control[] PowerRule(AutomationActionWindow w, Action fit, Action dateChanged)
     {
-        var start = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        var end = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var start = new ContentControl { Classes = { "tableEditor" }, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var end = new ContentControl { Classes = { "tableEditor" }, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         void SetConditions()
         {
             bool weekly = w.ScheduleMode == AutomationScheduleMode.Weekly;
@@ -102,6 +102,7 @@ public partial class LauncherMainWindow
     private Control[] PeriodCells(BackupSchedule b, Action fit, Action dateChanged)
     {
         var settings = Actions();
+        settings.Classes.Add("tableEditor");
         settings.Spacing = 6;
         void SetInputs()
         {

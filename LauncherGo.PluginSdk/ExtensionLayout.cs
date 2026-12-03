@@ -8,11 +8,29 @@ using Avalonia.VisualTree;
 
 namespace LauncherGo.PluginSdk;
 
+public sealed record ExtensionTabHeader(string Title, string Icon)
+{
+    public override string ToString() => Title;
+}
+
 public static class ExtensionLayout
 {
     public static TabControl Tabs(params (string Title, Control Content)[] pages) => new()
     {
         ItemsSource = pages.Select(page => new TabItem { Header = page.Title, Content = page.Content }).ToArray(),
+        SelectedIndex = 0
+    };
+
+    public static TabControl IconTabs(params (string Title, string Icon, Control Content)[] pages) => new()
+    {
+        Classes = { "iconTabs" },
+        ItemsSource = pages.Select(page =>
+        {
+            var tab = new TabItem { Header = new ExtensionTabHeader(page.Title, page.Icon), Content = page.Content };
+            AutomationProperties.SetName(tab, page.Title);
+            tab.Classes.Add("iconTab");
+            return tab;
+        }).ToArray(),
         SelectedIndex = 0
     };
 
@@ -151,7 +169,9 @@ public static class ExtensionLayout
                     Render();
                     return Task.CompletedTask;
                 });
-                return (object?[])[.. fields(item), remove];
+                var editors = fields(item);
+                foreach (var editor in editors) editor.Classes.Add("tableEditor");
+                return (object?[])[.. editors, remove];
             }), 0, "暂无记录");
         }
         var add = ui.IconButton("Plus", "添加" + title, () =>

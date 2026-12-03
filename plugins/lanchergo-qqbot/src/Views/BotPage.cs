@@ -15,7 +15,8 @@ internal static class BotPage
         var bindings = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var commands = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var teleports = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        var page = Tabs(("实例联动", Page(summary, bindings)), ("指令帮助", Page(commands, Heading("传送点"), teleports)), ("日志", ui.LogView()));
+        var page = IconTabs(("实例联动", "Link", Page(summary, bindings)), ("指令帮助", "BookOpen", Page(commands, Heading("传送点"), teleports)),
+            ("日志", "ScrollText", ui.LogView()));
         Action updateStatus = null!;
         var start = ui.AddPageAction("Play", "启动机器人", async () => { await bot.StartAsync(await bot.LoadSettingsAsync()); updateStatus(); });
         var stop = ui.AddPageAction("Square", "停止机器人", async () => { await bot.StopAsync(TimeSpan.FromSeconds(5)); updateStatus(); });

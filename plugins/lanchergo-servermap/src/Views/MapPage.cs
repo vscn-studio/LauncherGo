@@ -76,8 +76,8 @@ internal static class MapPage
             picker.SelectedIndex = profiles.ToList().FindIndex(p => p.Id == target.Id);
             page.SelectedIndex = 0;
         });
-        page = Tabs(("地图", Page(Caption("实例", picker), Heading("地图服务", Actions(open, deploy, reset)), summary, address, mod, notice,
-            Heading("渲染进度", rebuild), progress, Heading("在线玩家"), players)), ("实例", list), ("日志", ui.LogView()));
+        page = IconTabs(("地图", "Map", Page(Caption("实例", picker), Heading("地图服务", Actions(open, deploy, reset)), summary, address, mod, notice,
+            Heading("渲染进度", rebuild), progress, Heading("在线玩家"), players)), ("实例", "Server", list), ("日志", "ScrollText", ui.LogView()));
         DateTime nextRefresh = DateTime.MinValue;
         int generation = 0;
         string? inspectedProfile = null;

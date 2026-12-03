@@ -6,6 +6,7 @@
     xmlns:edit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:semi="https://irihi.tech/semi"
+    xmlns:sdk="using:LauncherGo.PluginSdk"
     RequestedThemeVariant="Default">
 
     <Application.Resources>
@@ -62,8 +63,17 @@
             <StaticResource x:Key="ComboBoxSelectorDisabledBorderBrush" ResourceKey="TextBoxDefaultBorderBrush" />
         </ResourceDictionary>
     </Application.Resources>
+    <Application.DataTemplates>
+        <DataTemplate DataType="{x:Type sdk:ExtensionTabHeader}" x:DataType="sdk:ExtensionTabHeader">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                <LucideIcon Classes="tabIcon" Kind="{Binding Icon}" Size="16" VerticalAlignment="Center" />
+                <TextBlock Classes="tabLabel" Text="{Binding Title}" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
+    </Application.DataTemplates>
     <Application.Styles>
         <semi:SemiTheme Locale="zh-CN" />
+        <StyleInclude Source="avares://LauncherGo.Ui/Controls/PageTabs.axaml" />
         <Style Selector="CheckBox">
             <Setter Property="Height" Value="32" />
             <Setter Property="VerticalAlignment" Value="Center" />

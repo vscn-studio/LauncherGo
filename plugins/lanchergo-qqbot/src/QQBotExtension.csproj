@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.3.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.4.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.7" />
   </ItemGroup>
 </Project>

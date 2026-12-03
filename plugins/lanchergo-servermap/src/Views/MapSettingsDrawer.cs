@@ -25,7 +25,7 @@ internal static class MapSettingsDrawer
         tls.Children.Insert(0, schema);
         var backend = Fields(("游戏后端端口", Integer(draft.BackendPort, 1, 65535, v => draft.BackendPort = v)),
             ("后端令牌", Input(draft.BackendToken, v => draft.BackendToken = v.Trim(), true)));
-        ui.OpenForm("地图设置 · " + profile.Name, Tabs(("网页", web), ("HTTPS", tls), ("游戏后端", backend)), async () =>
+        ui.OpenForm("地图设置 · " + profile.Name, IconTabs(("网页", "Globe", web), ("HTTPS", "Lock", tls), ("游戏后端", "Server", backend)), async () =>
         {
             if (!System.Net.IPAddress.TryParse(draft.ListenAddress, out _)) throw new InvalidDataException("请输入有效的监听 IP 地址。");
             if (draft.BackendPort == draft.ListenPort) throw new InvalidDataException("网页和游戏后端需要使用不同端口。");

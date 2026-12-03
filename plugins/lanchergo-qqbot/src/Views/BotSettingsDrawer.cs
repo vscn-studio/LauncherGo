@@ -44,7 +44,8 @@ internal static class BotSettingsDrawer
         var points = draft.TeleportPoints.ToList();
         var pointEditor = EditableRows(ui, "传送点", points, [("名称",110),("X",96),("Y",96),("Z",96)], p =>
             [Input(p.Name, v => p.Name = v.Trim()), Coordinate(p.X,v => p.X = v), Coordinate(p.Y,v => p.Y = v), Coordinate(p.Z,v => p.Z = v)], () => new());
-        ui.OpenForm("机器人设置", Tabs(("连接", general), ("实例联动", bindingEditor), ("指令", commandEditor), ("传送点", pointEditor)), async () =>
+        ui.OpenForm("机器人设置", IconTabs(("连接", "Plug", general), ("实例联动", "Link", bindingEditor),
+            ("指令", "Terminal", commandEditor), ("传送点", "MapPin", pointEditor)), async () =>
         {
             if (!Uri.TryCreate(draft.OneBotWsUrl, UriKind.Absolute, out var address) || address.Scheme is not ("ws" or "wss"))
                 throw new InvalidDataException("请输入 ws:// 或 wss:// 的 OneBot 地址。");

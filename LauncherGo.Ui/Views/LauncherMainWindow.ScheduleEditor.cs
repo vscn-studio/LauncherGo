@@ -211,7 +211,7 @@ public partial class LauncherMainWindow
         {
             for (var i = 0; i < columns.Length; i++)
             {
-                var inputWidth = section.Rows.Select(row => (row[i].Child?.MinWidth ?? 0) + 12).DefaultIfEmpty().Max();
+                var inputWidth = section.Rows.Select(row => (row[i].Child?.MinWidth ?? 0) + 14).DefaultIfEmpty().Max();
                 table.ColumnDefinitions[i].MinWidth = Math.Max(columns[i].Width, inputWidth);
             }
             Fit();
@@ -247,7 +247,7 @@ public partial class LauncherMainWindow
                 var fields = inputs(rule, index, SizeColumns);
                 var actions = preview == null ? Actions(remove) : Actions(preview(rule), remove);
                 var cells = AddDetailRow(table, [.. fields, actions]);
-                foreach (var cell in cells) cell.Padding = new Thickness(5, 3);
+                foreach (var cell in cells.Where(cell => !cell.Classes.Contains("editorCell"))) cell.Padding = new Thickness(5, 3);
                 section.Rows.Add(cells);
             }
             if (rules.Count == 0) AddTableMessage(table, L("暂无规则", "No rules"));

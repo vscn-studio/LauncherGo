@@ -43,7 +43,8 @@ internal static class ServerAuthSettingsDrawer
             ("客户端 ID", clientId), ("客户端密钥", clientSecret), ("Scope", scope), ("公开回调地址", oauthPublic), ("监听地址", oauthListen),
             ("用户 ID Claim", userIdClaim), ("用户名 Claim", usernameClaim), ("显示名 Claim", displayNameClaim), ("邮箱 Claim", emailClaim));
         oauth.Children.Insert(0, oauthEnabled);
-        ui.OpenForm("ServerAuth · " + profile.Name, Tabs(("基本", general), ("Discourse", discourse), ("OAuth2 / OIDC", oauth)), async () =>
+        ui.OpenForm("ServerAuth · " + profile.Name, IconTabs(("基本", "Settings", general), ("Discourse", "MessagesSquare", discourse),
+            ("OAuth2 / OIDC", "KeyRound", oauth)), async () =>
         {
             var settings = new ServerAuthSettings
             {

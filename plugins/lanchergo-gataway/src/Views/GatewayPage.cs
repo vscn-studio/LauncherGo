@@ -20,7 +20,8 @@ internal static class GatewayPage
         DateTimeOffset? lastHistoryEntry = null;
         Func<Task> redraw = null!;
         var add = ui.IconButton("Plus", "添加后端", () => Edit(null));
-        var page = Tabs(("后端", Page(summary, Heading("后端服务器", add), backends)), ("路由历史", Page(history)), ("日志", ui.LogView()));
+        var page = IconTabs(("后端", "Server", Page(summary, Heading("后端服务器", add), backends)),
+            ("路由历史", "ListClock", Page(history)), ("日志", "ScrollText", ui.LogView()));
         var start = ui.AddPageAction("Play", "启动网关", async () => { await service.StartAsync(); await redraw(); });
         var stop = ui.AddPageAction("Square", "停止网关", async () => { await service.StopAsync(); await redraw(); });
         ui.AddPageAction("Settings", "网关设置", () => { GatewaySettingsDrawer.Open(ui, service, redraw); return Task.CompletedTask; });

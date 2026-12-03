@@ -127,7 +127,8 @@ internal static class ServerBridgePage
             UpdateActions();
             result.Text = "";
         };
-        var page = Tabs(("实例", Page(Heading("桥接配置",clear),instances,status)), ("查询与指令",inspect), ("日志",ui.LogView()));
+        var page = IconTabs(("实例", "Server", Page(Heading("桥接配置",clear),instances,status)),
+            ("查询与指令", "Terminal", inspect), ("日志", "ScrollText", ui.LogView()));
         ui.AddPageAction("RefreshCw","刷新",Refresh);
         page.AttachedToVisualTree += async (_,_) => { attached = true; try { await Refresh(); } catch(Exception ex) { status.Text = ex.Message; } };
         page.DetachedFromVisualTree += async (_,_) =>

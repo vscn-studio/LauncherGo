@@ -50,7 +50,7 @@ MyExtension/
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.3.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.4.0" />
   </ItemGroup>
 </Project>
 ```
@@ -120,7 +120,7 @@ public sealed class ServerToolsExtension : ILauncherGoExtension
 
 宿主根据 `GetPages()` 显示侧栏入口和页面标题。页面只注册一次标题操作，例如 `ui.AddPageAction("RefreshCw", "刷新", RefreshAsync)`，返回的按钮支持绑定启用状态。图标名称使用 Lucide 名称。
 
-- 用 `ExtensionLayout.Tabs` 切换视图，在列表标签里使用 `Page` 提供纵向滚动。`ui.Table` 接受列名和宽度、每行的值或控件、填满剩余宽度的列下标和空列表文案。用 `ui.IconButton` 提供行操作，低频操作可以放在 `ui.MenuButton` 菜单里。
+- 用 `ExtensionLayout.IconTabs(("实例", "Server", instances), ("日志", "ScrollText", logs))` 创建带 Lucide 图标的圆角标签。窄窗口仅展开当前标签的名称。纯文本标签可继续使用 `ExtensionLayout.Tabs`，在列表标签里使用 `Page` 提供纵向滚动。`ui.Table` 接受列名和宽度、每行的值或控件、填满剩余宽度的列下标和空列表文案。用 `ui.IconButton` 提供行操作，低频操作可以放在 `ui.MenuButton` 菜单里。
 - 多字段表单使用 `ui.OpenForm(title, form, submit)`。宿主固定底部取消和保存按钮，保存异常显示在表单中。表单可组合 `Fields`、`Choice`、`Integer`、`PathField` 和 `EditableRows`。只读详情使用 `ui.OpenDrawer(title, content)`。
 - 用 `await ui.ConfirmAsync(title, message, accept, destructive: true)` 确认删除或重置。定时更新用 `RefreshWhileVisible`，事件订阅在页面移除或扩展停止时释放。
 - 将 `ui.LogView()` 直接作为日志标签内容，即可使用计划任务同款日志视图。该视图按扩展 ID 显示 `api.Log` 写入的记录。

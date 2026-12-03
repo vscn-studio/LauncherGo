@@ -1,0 +1,88 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="PageTabSurface">#F1F2F4</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabHover">#E8E9ED</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabSelected">#DDE3EF</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabText">#515660</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabSelectedText">#1C2330</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabBlue">#3268AB</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabGreen">#34764E</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabOrange">#A45730</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabViolet">#7160AC</SolidColorBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="PageTabSurface">#2B2C2F</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabHover">#36373B</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabSelected">#424347</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabText">#B4B4BA</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabSelectedText">#F3F3F5</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabBlue">#72A2DF</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabGreen">#72B68A</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabOrange">#D99A70</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabViolet">#A699DF</SolidColorBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Styles.Resources>
+    <Style Selector="TabControl[TabStripPlacement=Top], TabControl[TabStripPlacement=Bottom]">
+        <Setter Property="Theme" Value="{DynamicResource ButtonTabControl}" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="TabControl.iconTabs">
+        <Setter Property="Container.Name" Value="PageTabs" />
+        <Setter Property="Container.Sizing" Value="Width" />
+    </Style>
+    <Style Selector="TabControl[TabStripPlacement=Top] /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style Selector="TabControl[TabStripPlacement=Bottom] /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="Margin" Value="0,12,0,0" />
+    </Style>
+    <Style Selector="TabItem[TabStripPlacement=Top], TabItem[TabStripPlacement=Bottom]">
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="MinWidth" Value="36" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Style Selector="^ /template/ Border#PART_RootBorder">
+            <Setter Property="Background" Value="{DynamicResource PageTabSurface}" />
+        </Style>
+        <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource PageTabText}" />
+        </Style>
+        <Style Selector="^:pointerover /template/ Border#PART_RootBorder">
+            <Setter Property="Background" Value="{DynamicResource PageTabHover}" />
+        </Style>
+        <Style Selector="^:selected /template/ Border#PART_RootBorder">
+            <Setter Property="Background" Value="{DynamicResource PageTabSelected}" />
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter#PART_HeaderPresenter">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource PageTabSelectedText}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_RootBorder">
+            <Setter Property="BorderBrush" Value="{DynamicResource SemiColorPrimary}" />
+        </Style>
+        <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
+    </Style>
+    <Style Selector="LucideIcon.tabIcon"><Setter Property="Foreground" Value="{DynamicResource PageTabBlue}" /></Style>
+    <Style Selector="TabItem:nth-child(4n+2) LucideIcon.tabIcon"><Setter Property="Foreground" Value="{DynamicResource PageTabGreen}" /></Style>
+    <Style Selector="TabItem:nth-child(4n+3) LucideIcon.tabIcon"><Setter Property="Foreground" Value="{DynamicResource PageTabOrange}" /></Style>
+    <Style Selector="TabItem:nth-child(4n) LucideIcon.tabIcon"><Setter Property="Foreground" Value="{DynamicResource PageTabViolet}" /></Style>
+    <ContainerQuery Name="PageTabs" Query="max-width: 400">
+        <Style Selector="TabItem.iconTab:not(:selected)">
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="ToolTip.Tip" Value="{ReflectionBinding (AutomationProperties.Name), RelativeSource={RelativeSource Self}}" />
+        </Style>
+        <Style Selector="TabItem.iconTab:not(:selected) TextBlock.tabLabel"><Setter Property="IsVisible" Value="False" /></Style>
+    </ContainerQuery>
+</Styles>

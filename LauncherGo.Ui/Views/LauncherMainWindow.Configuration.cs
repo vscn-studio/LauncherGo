@@ -178,7 +178,6 @@ public partial class LauncherMainWindow
         {
             AutomationProperties.SetName(input, label);
             input.VerticalAlignment = VerticalAlignment.Center;
-            input.Margin = new Thickness(0, 3);
             help ??= ServerSettingHelp(key);
             var caption = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 0) };
             var info = new Border { Background = Brushes.Transparent, Padding = new Thickness(4), VerticalAlignment = VerticalAlignment.Center,

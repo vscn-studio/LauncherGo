@@ -33,7 +33,8 @@ internal static class ServerBridgeSettingsDrawer
             events.Children.Add(Check(evt, selected.Contains(evt), v => { if (v) selected.Add(evt); else selected.Remove(evt); }));
         var extra = new TextBox { Text = string.Join(", ", selected.Except(known, StringComparer.OrdinalIgnoreCase)) };
         events.Children.Add(Caption("其他事件类型",extra));
-        ui.OpenForm("ServerBridge · " + profile.Name, Tabs(("连接",general),("数据字段",fields),("订阅事件",events)), async () =>
+        ui.OpenForm("ServerBridge · " + profile.Name, IconTabs(("连接", "Plug", general), ("数据字段", "Database", fields),
+            ("订阅事件", "Radio", events)), async () =>
         {
             var current = await api.ServerBridge.LoadSettingsAsync(profile);
             var custom = (extra.Text ?? "").Split([',','，',';','\n'],StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
