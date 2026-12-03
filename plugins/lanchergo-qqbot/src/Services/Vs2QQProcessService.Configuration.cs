@@ -12,6 +12,7 @@ using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 
 using LauncherGo.QQBot.Configuration;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.QQBot.Services;
 
@@ -22,13 +23,13 @@ internal sealed partial class Vs2QQProcessService
         var wsUrl = (settings.OneBotWsUrl ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(wsUrl))
         {
-            return OperationResult<RobotSettings>.Failed("缺少 OneBot WebSocket 地址。");
+            return OperationResult<RobotSettings>.Failed(L("请填写 OneBot WebSocket 地址。", "Enter the OneBot WebSocket address."));
         }
 
         if (!Uri.TryCreate(wsUrl, UriKind.Absolute, out var wsUri)
             || (wsUri.Scheme != "ws" && wsUri.Scheme != "wss"))
         {
-            return OperationResult<RobotSettings>.Failed("OneBot WebSocket 地址格式无效，必须是 ws:// 或 wss://。");
+            return OperationResult<RobotSettings>.Failed(L("OneBot WebSocket 地址必须以 ws:// 或 wss:// 开头。", "The OneBot WebSocket address must start with ws:// or wss://."));
         }
 
         var dbPath = string.IsNullOrWhiteSpace(settings.DatabasePath)
@@ -76,6 +77,7 @@ internal sealed partial class Vs2QQProcessService
 
         return OperationResult<RobotSettings>.Success(new RobotSettings
         {
+            Ai = settings.Ai,
             OneBotWsUrl = wsUrl,
             AccessToken = string.IsNullOrWhiteSpace(settings.AccessToken) ? null : settings.AccessToken.Trim(),
             BoundGroupIds = normalizedBoundGroupIds,

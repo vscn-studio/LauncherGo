@@ -28,10 +28,10 @@ public sealed record ServerBridgeSettings
 
     public bool IncludeExtendedPlayerInfo { get; init; }
     public bool IncludeWorldDetails { get; init; }
-    public bool IncludePerformanceInfo { get; init; }
+    public bool IncludePerformanceInfo { get; init; } = true;
     public bool IncludeSensitiveFields { get; init; }
     public IReadOnlyCollection<string> EventTypes { get; init; } =
-        ["player.joined", "player.left", "player.died", "chat", "server.notification"];
+        ["player.joined", "player.left", "player.died", "chat", "server.notification", "serverauth.authenticated"];
 }
 
 public enum ServerBridgeRuntimeState

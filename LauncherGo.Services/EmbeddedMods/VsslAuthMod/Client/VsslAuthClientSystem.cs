@@ -4,6 +4,7 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.GameContent;
 using VsslAuth.Network;
+using static VsslAuth.VsslAuthModSystem;
 
 namespace VsslAuth.Client;
 
@@ -77,19 +78,19 @@ public sealed class VsslAuthClientSystem : ModSystem
 
         if (copied && opened)
         {
-            _clientApi.ShowChatMessage("认证链接已自动复制到剪贴板，浏览器已尝试打开。若浏览器没有打开，请粘贴链接到浏览器。");
+            _clientApi.ShowChatMessage(Text("认证链接已自动复制到剪贴板，浏览器已尝试打开。若浏览器没有打开，请粘贴链接到浏览器。", "The sign-in link was copied to the clipboard. Paste it into your browser if the page did not open."));
         }
         else if (copied)
         {
-            _clientApi.ShowChatMessage("认证链接已自动复制到剪贴板，请粘贴链接到浏览器完成认证。");
+            _clientApi.ShowChatMessage(Text("认证链接已自动复制到剪贴板，请粘贴链接到浏览器完成认证。", "The sign-in link was copied to the clipboard. Paste it into your browser to sign in."));
         }
         else if (opened)
         {
-            _clientApi.ShowChatMessage("浏览器已尝试打开认证页面，但自动复制失败，请手动复制链接：" + url);
+            _clientApi.ShowChatMessage(Text("浏览器已尝试打开认证页面，但自动复制失败，请手动复制链接：", "Copy this sign-in link manually if the page did not open: ") + url);
         }
         else
         {
-            _clientApi.ShowChatMessage("无法自动打开浏览器或复制链接，请手动复制链接：" + url);
+            _clientApi.ShowChatMessage(Text("无法自动打开浏览器或复制链接，请手动复制链接：", "Could not open the browser or copy the link. Copy this sign-in link manually: ") + url);
         }
     }
 
@@ -141,7 +142,7 @@ public sealed class VsslAuthClientSystem : ModSystem
         var modSystem = _clientApi.ModLoader.GetModSystem<CharacterSystem>(true);
         if (modSystem is null)
         {
-            _clientApi.ShowChatMessage("注册已完成，但无法打开职业选择界面，请输入 /charsel 再试一次。");
+            _clientApi.ShowChatMessage(Text("注册已完成，但无法打开职业选择界面，请输入 /charsel 再试一次。", "Registration is complete. Type /charsel to open character selection."));
             return;
         }
 

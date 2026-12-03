@@ -22,6 +22,8 @@ public sealed class ExtensionConfigurationTests : IDisposable
         _provider = new ServiceCollection()
             .AddSingleton<ILauncherPreferencesService>(new Preferences(_root.FullName))
             .AddSingleton<IInstanceProfileService, InstanceProfileService>()
+            .AddSingleton(System.Reflection.DispatchProxy.Create<IServerProcessService, ServerAdministrationTests.ServerProxy>())
+            .AddSingleton<IInstanceHookService, InstanceHookService>()
             .AddLogging().BuildServiceProvider();
     }
 
@@ -106,7 +108,7 @@ public sealed class ExtensionConfigurationTests : IDisposable
 
     public void Dispose()
     {
-        _provider.Dispose();
+        _provider.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _root.Delete(true);
     }
 

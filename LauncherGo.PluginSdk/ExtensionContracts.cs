@@ -18,7 +18,10 @@ public sealed record ExtensionManifest
     public string? ProjectFile { get; init; }
 }
 
-public sealed record LauncherGoExtensionPage(string Id, string Title, string Icon = "Puzzle");
+public sealed record LauncherGoExtensionPage(string Id, string Title, string Icon = "Puzzle")
+{
+    public string? ChineseTitle { get; init; }
+}
 
 public sealed record ExtensionDescriptor(
     string Id,

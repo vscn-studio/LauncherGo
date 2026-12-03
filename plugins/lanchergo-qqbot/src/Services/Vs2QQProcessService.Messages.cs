@@ -12,6 +12,7 @@ using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 
 using LauncherGo.QQBot.Configuration;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.QQBot.Services;
 
@@ -76,26 +77,26 @@ internal sealed partial class Vs2QQProcessService
                 case "mface":
                 case "face":
                 case "marketface":
-                    parts.Add("[图片]");
+                    parts.Add(L("[图片]", "[Image]"));
                     break;
                 case "at":
                     parts.Add(await FormatAtSegmentTextAsync(runtime, eventPayload, data, cancellationToken));
                     break;
                 case "record":
-                    parts.Add("[语音]");
+                    parts.Add(L("[语音]", "[Voice message]"));
                     break;
                 case "video":
-                    parts.Add("[视频]");
+                    parts.Add(L("[视频]", "[Video]"));
                     break;
                 case "file":
-                    parts.Add("[文件]");
+                    parts.Add(L("[文件]", "[File]"));
                     break;
                 case "reply":
                     break;
                 default:
                     if (!string.IsNullOrWhiteSpace(type))
                     {
-                        parts.Add("[消息]");
+                        parts.Add(L("[消息]", "[Message]"));
                     }
                     break;
             }
@@ -125,7 +126,7 @@ internal sealed partial class Vs2QQProcessService
             var qqMatch = CqAtQqParameterRegex.Match(match.Groups["params"].Value);
             if (!qqMatch.Success)
             {
-                result.Append("@用户");
+                result.Append(L("@用户", "@user"));
             }
             else
             {
@@ -151,13 +152,13 @@ internal sealed partial class Vs2QQProcessService
     {
         if (data is null)
         {
-            return "@用户";
+            return L("@用户", "@user");
         }
 
         var qq = GetString(data, "qq");
         if (string.Equals(qq, "all", StringComparison.OrdinalIgnoreCase))
         {
-            return "@全体成员";
+            return L("@全体成员", "@everyone");
         }
 
         var displayName = GetSafeAtDisplayName(data, qq);
@@ -181,13 +182,14 @@ internal sealed partial class Vs2QQProcessService
                 }
                 catch (Exception ex)
                 {
-                    EmitOutput($"[warn] OneBot 提及昵称查询失败 group={groupId}: {ex.Message}");
+                    EmitOutput(L($"[warn] 无法在群 {groupId} 查询被提及的昵称。{ex.Message}",
+                        $"[warn] Could not resolve a mentioned nickname in group {groupId}. {ex.Message}"));
                 }
             }
         }
 
         return string.IsNullOrWhiteSpace(displayName)
-            ? "@用户"
+            ? L("@用户", "@user")
             : "@" + Safe(displayName);
     }
 
@@ -242,7 +244,7 @@ internal sealed partial class Vs2QQProcessService
 
     private static string SanitizeOutboundMentionText(string text)
     {
-        return QqNumberMentionRegex.Replace(text ?? string.Empty, "@用户");
+        return QqNumberMentionRegex.Replace(text ?? string.Empty, L("@用户", "@user"));
     }
 
     private async Task ReplyAsync(Vs2QQRuntimeContext runtime, JsonObject eventPayload, string message, CancellationToken cancellationToken)
@@ -293,46 +295,40 @@ internal sealed partial class Vs2QQProcessService
         return runtime.CommandScope.IsAdmin(GetInt64(eventPayload, "user_id"));
     }
 
-    internal const string BuiltInCommands = """
-            VS2QQ Commands
-            /help - 帮助
-            /send <server_command> - 发送服务端指令（仅超级管理员）
-            /modslist txt|pdf|md|xlsx|csv - 输出已绑定服务器档案的模组清单（仅超级管理员）
-            /modfile - 打包并发送已绑定服务器档案的 Universal 模组（仅群聊超级管理员）
-            /modfileall - 打包并发送已绑定服务器档案的全部模组（仅群聊超级管理员）
-            /server status - 查询绑定实例的运行状态
-            /server players - 查询绑定实例的在线玩家
-            /server start [档案名或ID] - 启动指定或唯一绑定的服务器档案（仅超级管理员）
-            /server stop [档案名或ID] - 停止指定或唯一绑定的服务器档案（仅超级管理员）
-            /server password get - 获取服务器密码
-            /server password set <new_password> - 修改服务器密码（- 表示清空，仅超级管理员）
-            /bind <游戏玩家名> - 在群聊发起 QQ 与游戏玩家绑定
-            /myinfo - 私聊查看已绑定玩家的实时信息
-            /tp <设置点名称> - 将已绑定玩家传送到管理员配置的设置点（仅绑定群）
-            """;
+    internal static IReadOnlyList<(string Command, string Description)> BuiltInCommands(bool aiEnabled)
+    {
+        List<(string Command, string Description)> commands =
+        [
+            ("/help", L("显示指令帮助", "Show command help")),
+            ("/send <command>", L("发送服务端指令（管理员）", "Send a server command (admins)")),
+            ("/modslist txt|pdf|md|xlsx|csv", L("导出绑定实例的模组清单（管理员）", "Export the linked instance's mod list (admins)")),
+            ("/modfile", L("发送通用模组包（群聊管理员）", "Send universal mods (group admins)")),
+            ("/modfileall", L("发送全部模组（群聊管理员）", "Send all mods (group admins)")),
+            ("/server status", L("查看实例状态", "Show instance status")),
+            ("/server players", L("查看在线玩家", "Show online players")),
+            ("/server start [instance]", L("启动指定或唯一绑定的实例（管理员）", "Start the specified or only linked instance (admins)")),
+            ("/server stop [instance]", L("停止指定或唯一绑定的实例（管理员）", "Stop the specified or only linked instance (admins)")),
+            ("/server password get", L("私聊获取服务器密码", "Get the server password by private message")),
+            ("/server password set <password>", L("设置服务器密码，使用 - 清空（管理员）", "Set the password. Use - to clear it (admins)")),
+            ("/bind <player>", L("在群聊发起游戏玩家绑定", "Link a game player in a group chat")),
+            ("/myinfo", L("私聊查看已绑定玩家的信息", "Show linked player information in a private chat")),
+            ("/tp <point>", L("传送到配置好的位置（绑定群）", "Teleport to a configured point (linked groups)"))
+        ];
+        if (aiEnabled) commands.Add(("/ai <question>", L("向 AI 提问（管理员）", "Ask the AI assistant (admins)")));
+        return commands;
+    }
 
     private static string BuildHelpText(Vs2QQRuntimeContext runtime)
     {
 
+        var commands = BuiltInCommands(runtime.Settings.Ai.Enabled).Select(item => $"{item.Command} - {item.Description}");
         if (runtime.CustomCommands.Count == 0)
-        {
-            return BuiltInCommands;
-        }
-
-        var customCommands = runtime.CustomCommands.Values
+            return string.Join(Environment.NewLine, commands);
+        var custom = runtime.CustomCommands.Values
             .OrderBy(static item => item.Command, StringComparer.OrdinalIgnoreCase)
-            .Select(static item => $"{item.Command} - 自定义{FormatCustomMessageType(item.MessageType)}消息");
-        return BuiltInCommands + Environment.NewLine + "自定义指令" + Environment.NewLine + string.Join(Environment.NewLine, customCommands);
-    }
-
-    private static string FormatCustomMessageType(RobotCustomMessageType messageType)
-    {
-        return messageType switch
-        {
-            RobotCustomMessageType.Text => "文本",
-            RobotCustomMessageType.Image => "图片",
-            _ => string.Empty
-        };
+            .Select(static item => $"{item.Command} - " + (item.MessageType == RobotCustomMessageType.Image
+                ? L("自定义图片", "Custom image") : L("自定义文本", "Custom text")));
+        return string.Join(Environment.NewLine, commands.Append(L("自定义指令", "Custom commands")).Concat(custom));
     }
 
     private async Task<InstanceProfile> EnsureLaunchableProfileAsync(
@@ -349,7 +345,7 @@ internal sealed partial class Vs2QQProcessService
             if (preferredSave is not null)
             {
                 await PrepareProfileSaveForLaunchAsync(profile, preferredSave.FullPath, cancellationToken);
-                return _instanceProfileService.GetProfileById(profile.Id) ?? profile;
+                return GetScopedProfile(profile.Id) ?? profile;
             }
         }
 
@@ -364,7 +360,7 @@ internal sealed partial class Vs2QQProcessService
             await PrepareProfileSaveForLaunchAsync(profile, currentSavePath, cancellationToken);
         }
 
-        return _instanceProfileService.GetProfileById(profile.Id) ?? profile;
+        return GetScopedProfile(profile.Id) ?? profile;
     }
 
     private async Task PrepareProfileSaveForLaunchAsync(
@@ -539,8 +535,8 @@ internal sealed partial class Vs2QQProcessService
     {
         var text = WebUtility.HtmlDecode(rawText ?? string.Empty);
         text = HtmlTagRegex.Replace(text, string.Empty);
-        text = CqImageRegex.Replace(text, "[图片]");
-        text = CqCodeRegex.Replace(text, "[消息]");
+        text = CqImageRegex.Replace(text, L("[图片]", "[Image]"));
+        text = CqCodeRegex.Replace(text, L("[消息]", "[Message]"));
         text = text.Replace('\r', ' ').Replace('\n', ' ').Trim();
         text = MultiWhitespaceRegex.Replace(text, " ");
         return text;

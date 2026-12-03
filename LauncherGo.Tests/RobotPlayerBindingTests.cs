@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using LauncherGo.Domains.Models;
 using LauncherGo.Services;
@@ -98,8 +99,11 @@ public sealed class RobotPlayerBindingTests
         Assert.Equal(expectedMessage, deathMessage);
     }
 
-    [Fact]
-    public void MyInfo_FormatsInventoryAndRelativePositionWithoutPermissionData()
+    [Theory]
+    [InlineData("zh-CN", "玩家：Alice", "坐标：X=12.5, Y=110.0, Z=-8.2（相对出生点）", "生命值：13.5/15.0")]
+    [InlineData("en-US", "Player: Alice", "Position: X=12.5, Y=110.0, Z=-8.2 (relative to spawn)", "Health: 13.5/15.0")]
+    public void MyInfo_FormatsInventoryAndRelativePositionWithoutPermissionData(string language,
+        string expectedPlayer, string expectedPosition, string expectedHealth)
     {
         var player = new JsonObject
         {
@@ -120,11 +124,21 @@ public sealed class RobotPlayerBindingTests
             }
         };
 
-        var text = string.Join('\n', Vs2QQProcessService.BuildMyInfoLines("生存服", player));
+        var originalCulture = CultureInfo.CurrentUICulture;
+        string text;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            text = string.Join('\n', Vs2QQProcessService.BuildMyInfoLines("生存服", player));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
 
-        Assert.Contains("玩家：Alice", text);
-        Assert.Contains("坐标：X=12.5, Y=110.0, Z=-8.2（相对出生点）", text);
-        Assert.Contains("生命值：13.5/15.0", text);
+        Assert.Contains(expectedPlayer, text);
+        Assert.Contains(expectedPosition, text);
+        Assert.Contains(expectedHealth, text);
         Assert.Contains("- 黑麦面包 x3", text);
         Assert.DoesNotContain("权限", text);
         Assert.DoesNotContain("admin", text);

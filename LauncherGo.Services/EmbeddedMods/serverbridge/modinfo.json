@@ -1,0 +1,14 @@
+{
+  "type": "code",
+  "modid": "serverbridge",
+  "name": "Server Bridge",
+  "description": "Local LauncherGo integration, server events, health monitoring, and performance profiling.",
+  "authors": ["VSCN-Studio", "imtsubaki (tsu)"],
+  "version": "3.0.0",
+  "side": "server",
+  "requiredOnClient": false,
+  "requiredOnServer": true,
+  "dependencies": {
+    "game": "1.22.0"
+  }
+}

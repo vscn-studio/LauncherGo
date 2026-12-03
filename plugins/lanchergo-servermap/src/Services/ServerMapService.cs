@@ -1,3 +1,4 @@
+using static LauncherGo.PluginSdk.ExtensionLayout;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -93,7 +94,7 @@ internal sealed partial class ServerMapService
         using var archive = ZipFile.OpenRead(path);
         foreach (var name in new[] { "LICENSE.txt", "THIRD_PARTY_NOTICES.txt", "VS-LiveMap-Revival-LICENSE.txt" })
             if (archive.GetEntry(name) is not { Length: > 0 })
-                throw new InvalidDataException($"内置 ServerMap 模组包缺少版权文件 {name}，请重新构建或更新 LauncherGo。");
+                throw new InvalidDataException(L($"内置 ServerMap 模组包缺少版权文件 {name}，请重新构建或更新 LauncherGo。", $"The bundled ServerMap mod is missing {name}. Rebuild or update LauncherGo."));
     }
     private string? ResolveRunningDefaultWebRoot(InstanceProfile profile)
     {
@@ -122,7 +123,7 @@ internal sealed partial class ServerMapService
             var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDirectory));
             ValidateWebDirectories(source, target);
             if (!File.Exists(Path.Combine(source, "index.html")))
-                throw new FileNotFoundException("内置地图网页不存在，请重新安装 LauncherGo。 ", Path.Combine(source, "index.html"));
+                throw new FileNotFoundException(L("内置地图网页不存在，请重新安装 LauncherGo。 ", "The bundled map page is missing."), Path.Combine(source, "index.html"));
 
             var files = Directory.GetFiles(source, "*", SearchOption.AllDirectories)
                 .OrderBy(file => Path.GetRelativePath(source, file).Equals("index.html", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
@@ -180,8 +181,10 @@ internal sealed partial class ServerMapService
             var stages = new MapLifecycleLog(logger, profile.Id, "start");
             try
             {
+                var wasRunning = GetStatus(profile).IsRunning;
                 var result = await StartCoreAsync(profile, stages, cancellationToken).ConfigureAwait(false);
                 stages.Complete();
+                if (!wasRunning && result.IsRunning) api.Webhooks.PublishEvent("servermap.started", profile.Id);
                 return result;
             }
             catch (Exception error) { stages.Fail(error); throw; }
@@ -200,11 +203,11 @@ internal sealed partial class ServerMapService
         using (BackgroundHostFiles.AcquireHost(runtime)) { }
         stages.Stage("load-settings-and-certificate");
         var settings = await LoadSettingsAsync(profile, cancellationToken);
-        if (!settings.Enabled) throw new InvalidOperationException("请先启用服务器地图。");
+        if (!settings.Enabled) throw new InvalidOperationException(L("请先启用服务器地图。", "Enable Server Map first."));
         if (!string.IsNullOrWhiteSpace(settings.WebRoot) && !File.Exists(Path.Combine(settings.WebRoot, "index.html")))
-            throw new InvalidOperationException("自定义 WebRoot 缺少 index.html，请先重置网页。 / Custom WebRoot has no index.html; reset web files first.");
+            throw new InvalidOperationException(L("自定义 WebRoot 缺少 index.html，请先重置网页。", "Reset the web files to restore index.html in the custom WebRoot."));
         if (settings.UseHttps && !await ValidateCertificateAsync(profile, settings, cancellationToken))
-            throw new InvalidOperationException("HTTPS 证书或私钥无效、已过期，或两者不匹配。");
+            throw new InvalidOperationException(L("HTTPS 证书或私钥无效、已过期，或两者不匹配。", "The HTTPS certificate or private key is invalid, expired, or mismatched."));
         var sourceHost = hostExecutable;
         stages.Stage("write-host-config");
         var runtimeConfig = Path.Combine(runtime, "host.json");
@@ -229,7 +232,7 @@ internal sealed partial class ServerMapService
         stages.Stage("launch-host");
         cancellationToken.ThrowIfCancellationRequested();
         var hostPath = sourceHost;
-        if (!File.Exists(hostPath)) throw new FileNotFoundException("LauncherGo.ServerMapHost 未部署。", hostPath);
+        if (!File.Exists(hostPath)) throw new FileNotFoundException(L("LauncherGo.ServerMapHost 未部署。", "LauncherGo.ServerMapHost has not been deployed."), hostPath);
         var start = new ProcessStartInfo(hostPath)
         {
             UseShellExecute = false, CreateNoWindow = true,
@@ -238,7 +241,7 @@ internal sealed partial class ServerMapService
         start.ArgumentList.Add("--config"); start.ArgumentList.Add(runtimeConfig);
         start.ArgumentList.Add("--stop"); start.ArgumentList.Add(stop);
         start.ArgumentList.Add("--state"); start.ArgumentList.Add(statePath);
-        var process = Process.Start(start) ?? throw new InvalidOperationException("无法启动 ServerMap Host。");
+        var process = Process.Start(start) ?? throw new InvalidOperationException(L("无法启动 ServerMap Host。", "Could not start ServerMap Host."));
         try
         {
             stages.Stage("wait-listening");
@@ -247,7 +250,7 @@ internal sealed partial class ServerMapService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (process.HasExited)
-                    throw new InvalidOperationException($"ServerMap Host 启动失败，退出码 {process.ExitCode}。 " +
+                    throw new InvalidOperationException(L($"地图服务启动失败，退出码 {process.ExitCode}。", $"The map server exited with code {process.ExitCode}. ") +
                         BackgroundHostFiles.Read<BackgroundHostState>(statePath)?.Error);
                 var status = GetStatus(profile);
                 if (status.IsRunning && status.ProcessId == process.Id && string.IsNullOrEmpty(status.Error))
@@ -261,7 +264,7 @@ internal sealed partial class ServerMapService
                 }
                 await Task.Delay(100, cancellationToken);
             }
-            throw new TimeoutException("等待 ServerMap Host 监听端口超时。");
+            throw new TimeoutException(L("等待 ServerMap Host 监听端口超时。", "ServerMap Host did not begin listening before the timeout."));
         }
         catch
         {
@@ -308,6 +311,7 @@ internal sealed partial class ServerMapService
             await process.WaitForExitAsync(cancellationToken);
         }
         lock (gate) { if (processes.Remove(profileId, out var previous)) previous.Dispose(); }
+        api.Webhooks.PublishEvent("servermap.stopped", profileId);
     }
 
     public async Task StopAllAsync(CancellationToken cancellationToken = default)
@@ -330,7 +334,7 @@ internal sealed partial class ServerMapService
             return new ServerMapRuntimeStatus
             {
                 ProfileId = profile.Id, IsRunning = true, ProcessId = process.Id, Url = state.Url,
-                Error = healthy ? "" : "地图 Host 尚未就绪或心跳超时，请检查后停止并重新启动。"
+                Error = healthy ? "" : L("地图 Host 尚未就绪或心跳超时，请检查后停止并重新启动。", "ServerMap Host is starting or has stopped sending heartbeats.")
             };
         }
         var settings = BackgroundHostFiles.Read<ServerMapSettings>(GetSettingsPath(profile)) ?? new();

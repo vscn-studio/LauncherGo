@@ -75,8 +75,7 @@ jobs:
             Copy-Item (Join-Path $dotnetRoot "LICENSE.txt") (Join-Path $publishRoot "LICENSE.txt") -Force
             Copy-Item (Join-Path $dotnetRoot "ThirdPartyNotices.txt") (Join-Path $publishRoot "ThirdPartyNotices.txt") -Force
             if (!(Test-Path (Join-Path $publishRoot "LauncherGo.App.exe"))) { throw "Launcher executable is missing." }
-            if (Test-Path (Join-Path $publishRoot "EmbeddedMods")) { throw "Embedded mods must not be packaged." }
-            ./scripts/verify-dependency-licenses.ps1 -OutputRoot $publishRoot
+            ./scripts/verify-embedded-licenses.ps1 -OutputRoot $publishRoot
           }
           if (!(Test-Path "artifacts/publish/win-x64/LauncherGo.ServerHost.exe")) { throw "Server host executable is missing." }
 

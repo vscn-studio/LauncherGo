@@ -9,22 +9,24 @@ internal enum JoinEvent { Identify, Fail, Join, Leave }
 internal sealed partial record PlayerActivity(DateTime At, JoinEvent Kind, string Name, string? Uid, string? Client)
 {
     public bool Identified { get; init; }
-    [GeneratedRegex(@"^(?:Client (?<client>\d+) uid (?<uid>[\w-]+) attempting identification\. Name: (?<name>[\w-]+)|(?<name>[\w-]+) fails to join\b.*|(?<name>[\w-]+) joined\.|Client (?<name>[\w-]+) disconnected\.)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:Client (?<client>\d+) uid (?<uid>[\w-]+) attempting identification\. Name: (?<name>[\w-]+)|(?<name>[\w-]+) (?<fail>fails to join\b.*)|(?<name>[\w-]+) (?<join>joined\.)|Client (?<name>[\w-]+) disconnected\.)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Lifecycle();
 
-    public static PlayerActivity? Parse(string message, DateTime time)
+    public static PlayerActivity? Parse(string line, DateTime time)
     {
-        if (!message.StartsWith("Client ", StringComparison.OrdinalIgnoreCase) &&
-            !message.Contains(" joined.", StringComparison.OrdinalIgnoreCase) &&
-            !message.Contains(" fails to join", StringComparison.OrdinalIgnoreCase)) return null;
-        var newline = message.IndexOf('\n');
-        var m = Lifecycle().Match((newline < 0 ? message : message[..newline]).Trim());
+        if (!LogFileParser.TrySplitServerOutput(line, out var level, out var message)) return null;
+        var m = Lifecycle().Match(message.TrimEnd());
         if (!m.Success) return null;
         var name = m.Groups["name"].Value;
+        var audit = level.Equals("Audit", StringComparison.OrdinalIgnoreCase);
+        var gameplay = level.Equals("Event", StringComparison.OrdinalIgnoreCase);
         if (m.Groups["uid"].Success)
-            return new(time, JoinEvent.Identify, name, m.Groups["uid"].Value, m.Groups["client"].Value);
-        return new(time, message.StartsWith("Client ", StringComparison.OrdinalIgnoreCase) ? JoinEvent.Leave :
-            message.Contains(" fails to join", StringComparison.OrdinalIgnoreCase) ? JoinEvent.Fail : JoinEvent.Join, name, null, null);
+            return level.Equals("Notification", StringComparison.OrdinalIgnoreCase)
+                ? new(time, JoinEvent.Identify, name, m.Groups["uid"].Value, m.Groups["client"].Value) : null;
+        if (m.Groups["fail"].Success) return gameplay ? new(time, JoinEvent.Fail, name, null, null) : null;
+        if (m.Groups["join"].Success) return audit ? new(time, JoinEvent.Join, name, null, null) : null;
+        if (audit) return new(time, JoinEvent.Leave, name, null, null);
+        return gameplay && name.All(char.IsAsciiDigit) ? new(time, JoinEvent.Leave, "", null, name) : null;
     }
 }
 
@@ -69,9 +71,19 @@ internal sealed partial class PlayerTimeline
         for (var i = 0; i < _events.Count; i++)
         {
             var e = _events[i];
+            if (e is { Kind: JoinEvent.Leave, Client: { } disconnected })
+            {
+                if (byClient.Remove(disconnected, out var connection) && connection.End == null)
+                {
+                    connection.End = e.At;
+                    _events[i] = e with { Name = connection.Name, Uid = connection.Uid, Identified = true };
+                }
+                continue;
+            }
             byName.TryGetValue(e.Name, out var current);
             if (e.Client != null && byClient.TryGetValue(e.Client, out var reused) && reused.End == null)
                 reused.End = e.At;
+            if (e.Kind == JoinEvent.Leave && current is { End: not null }) continue;
             if (e.Kind == JoinEvent.Identify || current is not { End: null })
             {
                 if (current is { End: null }) current.End = e.At;
@@ -95,29 +107,43 @@ internal sealed partial class PlayerTimeline
     [GeneratedRegex(@"\bclient(?:\s+id)?\s*[#:=]?\s*(?<id>\d+)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ClientNumber();
 
+    [GeneratedRegex(@"\b(?:player(?:name)?\s*[:=]\s*|player\s+)[\x22']?(?<name>\d+)(?![\w-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NumericPlayerName();
+
     public Func<LogEntry, bool> Context(string? uid, IReadOnlyList<string> names, DateTime cutoff, Func<string, DateTime> nameCutoff)
     {
-        var tokens = names.Append(uid ?? "").Where(s => s.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(s => s.Length).Select(Regex.Escape);
-        var named = new Regex(@"(?<![\w-])(?:" + string.Join("|", tokens) + @")(?![\w-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var tokens = names.Append(uid ?? "").Where(s => s.Length > 0 && !s.All(char.IsDigit))
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(s => s.Length).Select(Regex.Escape).ToArray();
+        var named = tokens.Length == 0 ? null : new Regex(@"(?<![\w-])(?:" + string.Join("|", tokens) + @")(?![\w-])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         bool IsOwner(Session s) => s.Uid == uid && (uid != null || names.Contains(s.Name, StringComparer.OrdinalIgnoreCase));
         return entry =>
         {
             if (entry.Timestamp is not { } time || time <= cutoff) return false;
-            if (PlayerActivity.Parse(entry.Message, time) is { } e && e.Uid != null) return e.Uid == uid;
-            foreach (Match match in named.Matches(entry.Message))
+            var activity = PlayerActivity.Parse(entry.RawMessage, time);
+            if (activity?.Uid != null) return activity.Uid == uid;
+            var clientId = activity?.Client;
+            if (activity == null &&
+                LogFileParser.TrySplitServerOutput(entry.RawMessage, out var level, out _) &&
+                !level.Equals("Audit", StringComparison.OrdinalIgnoreCase) && !level.Equals("Chat", StringComparison.OrdinalIgnoreCase))
+                clientId = ClientNumber().Match(entry.Message).Groups["id"].Value;
+            if (!string.IsNullOrEmpty(clientId))
+                return _sessions.LastOrDefault(s => s.Client == clientId &&
+                    s.Start <= time && (s.End == null || time <= s.End)) is { } connection && IsOwner(connection);
+
+            var candidates = (named?.Matches(entry.Message).Select(m => m.Value) ?? [])
+                .Concat(NumericPlayerName().Matches(entry.Message).Select(m => m.Groups["name"].Value));
+            if (activity is { Name.Length: > 0 }) candidates = candidates.Append(activity.Name);
+            foreach (var name in candidates.Where(n => n == uid || names.Contains(n, StringComparer.OrdinalIgnoreCase)))
             {
-                if (match.Value == uid) return true;
-                var name = match.Value;
+                if (name == uid && !name.All(char.IsDigit)) return true;
                 var session = _sessions.LastOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase) &&
                     s.Start <= time && (s.End == null || time <= s.End));
                 if (session?.Client == null && time <= nameCutoff(name)) continue;
                 if (session != null ? IsOwner(session) : SoleOwner(name) == uid &&
                     (uid != null || !_owners.ContainsKey(name))) return true;
             }
-            var client = ClientNumber().Match(entry.Message);
-            return client.Success && _sessions.LastOrDefault(s => s.Client == client.Groups["id"].Value &&
-                s.Start <= time && (s.End == null || time <= s.End)) is { } connection && IsOwner(connection);
+            return false;
         };
     }
 }

@@ -55,7 +55,9 @@ To import an existing server, prepare the matching server version and choose **I
 
 The [extension development guide](./docs/extensions.md) covers the SDK, manifest, lifecycle, host APIs, and page conventions. Extensions run in the launcher process, so install extensions only from trusted sources.
 
-The five reference extensions under `plugins/` cover authentication, ServerBridge, OneBot, a tile map with POIs and a 3D view, and a TCP gateway with player transfers. In the extension library, open **Available** to install from the online catalog and **Installed** to manage extensions. You can also import from Git or a local directory containing `manifest.json`. Each project keeps its entry point, views, and services under `src/`. The installer copies the source to the current workspace’s `extensions/<id>/` before building it. Extension data lives in `extensions/data/<id>/`. Authentication, bridge, and map mod settings stay with the game instance. Uninstall and reimport to update an installed copy.
+The four reference extensions under `plugins/` are ServerAuth, QQ Bot, Server Map, and TCP Gateway, all at version 3.0.0. In the extension library, open **Available** to install from the catalog and **Installed** to manage extensions. You can also import from Git or a local directory containing `manifest.json`. The installer copies the source to `extensions/<id>/` and stores extension data in `extensions/data/<id>/` within the workspace. QQ Bot supports per-instance OneBot connections and AI settings, with optional instance queries through LauncherGo MCP.
+
+LauncherGo deploys the required Server Bridge 3.0.0 server mod when it creates or starts an instance. Open **Server Bridge** in the instance configuration to check its connection, choose the information it shares, or reset its settings. The bridge supplies server TPS, player information, and events, and includes LithosProbe health monitoring and profiling. Network hooks can deliver supported bridge and extension events per instance over HTTP or SMTP.
 
 ## Data and Runtime
 
@@ -78,17 +80,63 @@ Each server runs in the separate `LauncherGo.ServerHost` process. Servers can co
 
 ## Development
 
-Development requires the .NET 10 SDK. Windows x64 is the current official packaging target.
+Development requires the .NET 10 SDK. Windows x64 is the current official packaging target. Run the following PowerShell commands from the repository root.
+
+### Run Locally
 
 ```powershell
 dotnet restore .\LauncherGo.App\LauncherGo.App.csproj
 dotnet run --project .\LauncherGo.App\LauncherGo.App.csproj
-dotnet watch run --project .\LauncherGo.App\LauncherGo.App.csproj
-dotnet build .\LauncherGo.slnx -c Release
-dotnet test .\LauncherGo.slnx -c Release
 ```
 
-If hot reload encounters locked assemblies, stop the running `LauncherGo.App` process and run the command again.
+### Hot Reload
+
+When you save a supported C# edit, `dotnet watch` applies it to the running desktop app. Press `Ctrl+C` to end the session.
+
+```powershell
+dotnet watch run --project .\LauncherGo.App\LauncherGo.App.csproj
+```
+
+If the build reports a locked assembly, exit the running `LauncherGo.App` development instance and rerun the command.
+
+### Build and Test
+
+To build the desktop app and its dependencies, run the following command.
+
+```powershell
+dotnet build .\LauncherGo.App\LauncherGo.App.csproj -c Release
+```
+
+To build the full solution and run the tests against that build, use the following commands.
+
+```powershell
+dotnet restore .\LauncherGo.slnx
+dotnet build .\LauncherGo.slnx -c Release
+dotnet test .\LauncherGo.Tests\LauncherGo.Tests.csproj -c Release --no-build
+```
+
+You can also run `dotnet test .\LauncherGo.slnx -c Release` on its own to build and test in one step.
+
+### Build the ServerAuth Mod
+
+Replace the example path with your Vintage Story installation directory. The project reads `VintagestoryAPI.dll` and `VintagestoryLib.dll` from that directory, along with `Lib\protobuf-net.dll` and `Mods\VSSurvivalMod.dll`.
+
+```powershell
+$env:VINTAGE_STORY = 'C:\Games\VintageStory'
+dotnet build .\LauncherGo.Services\EmbeddedMods\VsslAuthMod\VsslAuthMod.csproj -c Release
+```
+
+After editing an instance’s `ModConfig/serverauth.json` manually, run `/serverauth reload` in the server console to reload its authentication settings. [ServerAuth configuration guide](./docs/serverauth-oauth2.md)
+
+### Publish the Windows x64 Small Package
+
+Restore the Windows x64 dependencies from the repository root, then publish with the small-package profile. The output goes to `artifacts\publish\small-package`. The target machine needs the .NET 10 and ASP.NET Core 10 x64 runtimes.
+
+```powershell
+dotnet restore .\LauncherGo.slnx -r win-x64
+$smallPackageProfile = "$PWD\LauncherGo.App\Properties\PublishProfiles\SmallPackage-win-x64.pubxml"
+dotnet publish .\LauncherGo.App\LauncherGo.App.csproj -c Release --no-restore "-p:PublishProfileFullPath=$smallPackageProfile" -o .\artifacts\publish\small-package
+```
 
 ## License and Notices
 

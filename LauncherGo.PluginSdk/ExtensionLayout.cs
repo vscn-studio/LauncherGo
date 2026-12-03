@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -15,6 +16,9 @@ public sealed record ExtensionTabHeader(string Title, string Icon)
 
 public static class ExtensionLayout
 {
+    public static string L(string chinese, string english) =>
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? chinese : english;
+
     public static TabControl Tabs(params (string Title, Control Content)[] pages) => new()
     {
         ItemsSource = pages.Select(page => new TabItem { Header = page.Title, Content = page.Content }).ToArray(),
@@ -105,7 +109,7 @@ public static class ExtensionLayout
     public static void OpenForm(this ILauncherGoExtensionUi ui, string title, Control fields, Func<Task> submit, string accept = "保存")
     {
         var error = new TextBlock { IsVisible = false, TextWrapping = TextWrapping.Wrap };
-        var save = new Button { Content = accept };
+        var save = new Button { Content = accept == "保存" ? L("保存", "Save") : accept };
         save.Click += async (_, _) =>
         {
             save.IsEnabled = false;
@@ -161,9 +165,9 @@ public static class ExtensionLayout
         var body = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         void Render()
         {
-            body.Content = ui.Table([.. columns, ("操作", 48)], items.Select(item =>
+            body.Content = ui.Table([.. columns, (L("操作", "Actions"), 58)], items.Select(item =>
             {
-                var remove = ui.IconButton("Trash", "移除行", () =>
+                var remove = ui.IconButton("Trash", L("移除行", "Remove row"), () =>
                 {
                     items.Remove(item);
                     Render();
@@ -172,9 +176,9 @@ public static class ExtensionLayout
                 var editors = fields(item);
                 foreach (var editor in editors) editor.Classes.Add("tableEditor");
                 return (object?[])[.. editors, remove];
-            }), 0, "暂无记录");
+            }), 0, L("暂无记录", "No entries"));
         }
-        var add = ui.IconButton("Plus", "添加" + title, () =>
+        var add = ui.IconButton("Plus", L("添加行", "Add row"), () =>
         {
             items.Add(create());
             Render();

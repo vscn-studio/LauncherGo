@@ -38,6 +38,9 @@ public static class ServiceCollectionExtension
         services.AddSingleton<ILauncherUpdateService, LauncherUpdateService>();
         services.AddSingleton<IServerProcessService>(provider => new ServerProcessService(
             provider.GetRequiredService<IInstanceProfileService>(),
+            serverAuthService: provider.GetRequiredService<IServerAuthService>(),
+            serverBridgeService: provider.GetRequiredService<IServerBridgeService>(),
+            serverBridgeStateStore: provider.GetRequiredService<ServerBridgeStateStore>(),
             preferencesService: provider.GetRequiredService<ILauncherPreferencesService>(),
             automationLifecycleService: provider.GetRequiredService<IAutomationLifecycleService>()));
         return services;

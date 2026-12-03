@@ -1,9 +1,9 @@
 {
   "apiVersion": 1,
   "id": "gateway",
-  "name": "TCP 网关",
-  "version": "3.1.1",
-  "description": "多后端 TCP 网关，支持流量转发、健康检查、玩家转移、维护疏散和路由统计。",
+  "name": "TCP Gateway",
+  "version": "3.0.0",
+  "description": "Multi-backend TCP gateway with health checks, player transfers, maintenance draining, and routing metrics.",
   "author": "VSCN-Studio",
   "entryAssembly": "LauncherGo.GatewayExtension.dll",
   "entryType": "LauncherGo.Gateway.GatewayExtension",

@@ -52,10 +52,17 @@ public partial class LauncherMainWindow
         {
             var rule = initial;
             var enabled = DetailSwitch(rule.Enabled, L("启用规则", "Enable rule") + " · " + rule.Name);
-            enabled.Click += (_, _) =>
+            enabled.Click += async (_, _) =>
             {
-                try { var next = rule with { Enabled = enabled.IsChecked == true }; _hooks.Save(next); rule = next; }
+                enabled.IsEnabled = false;
+                try
+                {
+                    var next = rule with { Enabled = enabled.IsChecked == true };
+                    await SaveAvailableHookAsync(next);
+                    rule = next;
+                }
                 catch (Exception ex) { enabled.IsChecked = rule.Enabled; Report(rule.Name, ex.Message, true); }
+                finally { enabled.IsEnabled = true; }
             };
             var edit = TableIconButton(LucideIconKind.Pencil, L("编辑规则", "Edit rule"));
             edit.Click += (_, _) => EditHook(rule, false);
@@ -73,11 +80,25 @@ public partial class LauncherMainWindow
                 return Task.CompletedTask;
             });
             string instance = rule.ProfileId.Length == 0 ? L("全部实例", "All instances") : _profiles.FirstOrDefault(p => p.Id == rule.ProfileId)?.Name ?? rule.ProfileId;
-            var events = string.Join(" · ", EventChoices().Where(e => rule.Events.HasFlag(e.Kind)).Select(e => e.Label));
+            var events = string.Join(" · ", EventChoices().Where(e => rule.Events.HasFlag(e.Kind)).Select(e => e.Label)
+                .Concat(rule.AdditionalEvents.Select(id => _hookEventTitles.GetValueOrDefault(id, id))));
             AddDetailRow(table, CreateProfileText(rule.Name), CreateProfileText(instance), CreateProfileText(events), enabled, Actions(edit, test, delete));
         }
         if (rules.Length == 0) AddTableMessage(table, L("暂无推送规则", "No delivery rules"));
         page.Children.Add(EditTable(table, 2));
+    }
+
+    private readonly Dictionary<string, string> _hookEventTitles = new(StringComparer.Ordinal);
+
+    private async Task SaveAvailableHookAsync(InstanceHook rule)
+    {
+        if (rule.Enabled && rule.AdditionalEvents.Count > 0)
+        {
+            var supported = await _hooks.GetAvailableEventsAsync(rule.ProfileId, _networkLifetime.Token);
+            if (rule.AdditionalEvents.Except(supported.Select(item => item.Id)).Any())
+                throw new InvalidOperationException(L("所选实例目前不支持其中一个事件。请检查桥接设置或启用对应扩展。", "The selected instance lacks support for an event. Check its bridge settings or enable the corresponding extension."));
+        }
+        _hooks.Save(rule);
     }
 
     private void EditHook(InstanceHook rule, bool creating)
@@ -90,12 +111,21 @@ public partial class LauncherMainWindow
         editor.Children.Add(EasyFields(2, 190, Caption(L("名称", "Name"), name), Caption(L("实例", "Instance"), instance)));
         var choices = EventChoices().Select(e => (e.Kind, Check: new CheckBox { Content = e.Label, IsChecked = rule.Events.HasFlag(e.Kind) })).ToArray();
         editor.Children.Add(EasyFields(4, 115, choices.Select(e => (Control)e.Check).ToArray()));
+        var additional = new StackPanel { Spacing = 4 };
+        var selected = rule.AdditionalEvents.ToHashSet(StringComparer.Ordinal);
+        var supported = new HashSet<string>(StringComparer.Ordinal);
+        int refreshNumber = 0;
+        editor.Children.Add(additional);
         Func<InstanceHook> destination;
         if (rule.Channel == PushChannel.Webhook)
         {
             var url = new TextBox { Text = rule.Url, PlaceholderText = "https://…" };
-            editor.Children.Add(Caption(L("接收地址（POST）", "Destination URL (POST)"), url));
-            destination = () => rule with { Url = url.Text?.Trim() ?? "" };
+            var method = new ComboBox { ItemsSource = new[] { "POST", "PUT", "PATCH" }, SelectedItem = rule.Method };
+            var token = new TextBox { Text = rule.BearerToken, PasswordChar = '●' };
+            editor.Children.Add(Caption(L("接收地址", "Destination URL"), url));
+            editor.Children.Add(EasyFields(2, 150, Caption(L("请求方法", "HTTP method"), method),
+                Caption("Bearer Token", token)));
+            destination = () => rule with { Url = url.Text?.Trim() ?? "", Method = method.SelectedItem as string ?? "POST", BearerToken = token.Text?.Trim() ?? "" };
         }
         else
         {
@@ -106,28 +136,73 @@ public partial class LauncherMainWindow
             var password = new TextBox { Text = rule.Password, PasswordChar = '●' };
             var from = new TextBox { Text = rule.From };
             var to = new TextBox { Text = rule.To };
+            var subject = new TextBox { Text = rule.Subject, PlaceholderText = "LauncherGo" };
             editor.Children.Add(EasyFields(2, 190, Caption(L("SMTP 主机", "SMTP host"), mailHost), Caption(L("端口", "Port"), port),
                 Caption(L("用户名", "Username"), user), Caption(L("密码", "Password"), password),
                 Caption(L("发件人", "From"), from), Caption(L("收件人", "To"), to)));
             editor.Children.Add(tls);
+            editor.Children.Add(Caption(L("邮件主题", "Email subject"), subject));
             destination = () => rule with { MailHost = mailHost.Text?.Trim() ?? "", MailPort = (int)(port.Value ?? 587), StartTls = tls.IsChecked == true,
-                Username = user.Text?.Trim() ?? "", Password = password.Text ?? "", From = from.Text?.Trim() ?? "", To = to.Text?.Trim() ?? "" };
+                Username = user.Text?.Trim() ?? "", Password = password.Text ?? "", From = from.Text?.Trim() ?? "", To = to.Text?.Trim() ?? "", Subject = subject.Text?.Trim() ?? "" };
         }
         InstanceHook Draft() => destination() with { Name = name.Text?.Trim() ?? "", ProfileId = ((ProfileChoice)instance.SelectedItem!).Id,
-            Events = choices.Where(o => o.Check.IsChecked == true).Aggregate(InstanceEventKind.None, (flags, o) => flags | o.Kind) };
-        var save = FormAction(L("保存", "Save"), () =>
+            Events = choices.Where(o => o.Check.IsChecked == true).Aggregate(InstanceEventKind.None, (flags, o) => flags | o.Kind),
+            AdditionalEvents = selected.Order(StringComparer.Ordinal).ToArray() };
+        var save = FormAction(L("保存", "Save"), async () =>
         {
             var draft = Draft();
             var current = _hooks.GetRules().FirstOrDefault(r => r.Id == rule.Id);
-            _hooks.Save(draft with { Enabled = current?.Enabled ?? draft.Enabled });
+            await SaveAvailableHookAsync(draft with { Enabled = current?.Enabled ?? draft.Enabled });
             CloseAdministrationDrawer();
             ShowIntegrationPane();
-            return Task.CompletedTask;
         });
-        void Update() => save.IsEnabled = !string.IsNullOrWhiteSpace(name.Text) && (creating || Draft() != rule);
+        bool loading = true;
+        void Update()
+        {
+            var draft = Draft();
+            save.IsEnabled = !loading && !string.IsNullOrWhiteSpace(name.Text) &&
+                (draft.Events != InstanceEventKind.None || selected.Count > 0) &&
+                (!draft.Enabled || selected.IsSubsetOf(supported));
+        }
+        async Task LoadEvents()
+        {
+            int request = ++refreshNumber;
+            loading = true;
+            Update();
+            additional.Children.Clear();
+            additional.Children.Add(LabeledText(L("正在读取可用事件…", "Loading available events…")));
+            IReadOnlyList<InstanceHookEvent> available = [];
+            string? error = null;
+            try { available = await _hooks.GetAvailableEventsAsync(Draft().ProfileId, _networkLifetime.Token); }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex) { error = ex.Message; }
+            if (request != refreshNumber) return;
+            loading = false;
+            supported = available.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            additional.Children.Clear();
+            foreach (var item in available) _hookEventTitles[item.Id] = L(item.TitleZh, item.Title);
+            var options = supported.Union(selected).Select(id =>
+            {
+                var label = _hookEventTitles.GetValueOrDefault(id, id);
+                if (!supported.Contains(id)) label += " · " + L("当前不可用", "Unavailable");
+                var check = new CheckBox { Content = label, IsChecked = selected.Contains(id) };
+                check.Click += (_, _) =>
+                {
+                    if (check.IsChecked == true && supported.Contains(id)) selected.Add(id);
+                    else { selected.Remove(id); check.IsChecked = false; }
+                    Update();
+                };
+                return (Control)check;
+            }).ToArray();
+            if (options.Length > 0) additional.Children.Add(EasyFields(3, 135, options));
+            if (error != null) additional.Children.Add(LabeledText(error));
+            Update();
+        }
         ObserveFormEditors(editor, Update);
+        instance.SelectionChanged += async (_, _) => await LoadEvents();
         Update();
         OpenAdministrationDrawer(creating ? L("添加推送规则", "Add delivery rule") : L("编辑推送规则", "Edit delivery rule"), content, save);
+        _ = LoadEvents();
         name.Focus();
     }
 }

@@ -12,6 +12,7 @@ using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 
 using LauncherGo.QQBot.Configuration;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.QQBot.Services;
 
@@ -20,6 +21,7 @@ internal sealed partial class Vs2QQProcessService
     private async Task HandleBridgeEventAsync(Vs2QQRuntimeContext runtime, string profileId, ServerBridgeEvent evt, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (!_acceptsProfile(profileId)) return;
         var name = NormalizeDisplayText(evt.Data["name"]?.GetValue<string>());
         var content = NormalizeInboundServerText(name, evt.Data["message"]?.GetValue<string>());
         if (evt.Event == "chat" && runtime.Settings.EnablePlayerBinding)
@@ -32,7 +34,8 @@ internal sealed partial class Vs2QQProcessService
             if (completed is not null)
             {
                 var profileName = _instanceProfileService.GetProfileById(profileId)?.Name ?? profileId;
-                var confirmation = $"绑定成功：QQ {completed.QqUserId} 已绑定玩家 {completed.PlayerName}（{profileName}）。";
+                var confirmation = L($"已将 QQ {completed.QqUserId} 绑定到 {profileName} 的玩家 {completed.PlayerName}。",
+                    $"Linked QQ {completed.QqUserId} to player {completed.PlayerName} on {profileName}.");
                 try { await runtime.OneBot.SendGroupMsgAsync(completed.GroupId, confirmation, cancellationToken).ConfigureAwait(false); } catch { }
                 cancellationToken.ThrowIfCancellationRequested();
                 try { await runtime.OneBot.SendPrivateMsgAsync(completed.QqUserId, confirmation, cancellationToken).ConfigureAwait(false); } catch { }
@@ -46,25 +49,22 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
 
-        var deathReason = evt.Event == "player.died" ? FormatDeathReason(evt.Data) : string.Empty;
-        var deathNotification = evt.Event == "player.died" ? FormatDeathNotification(evt.Data, name) : string.Empty;
         // The server may echo the bridge's own /announce payload back through
         // its notification logger. Do not send that group relay back to QQ.
         if (IsServerRelayEchoText(content) || GroupRelayEchoRegex.IsMatch(content)) return;
         if (!_api.CanRelayText(name, content)) return;
         var time = evt.TimestampUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        var message = evt.Event switch
+        var body = evt.Event switch
         {
-            "player.joined" => $"[服务器 {time}]{name} 进入服务器",
-            "player.left" => $"[服务器 {time}]{name} 离开服务器",
-            "player.died" => string.IsNullOrWhiteSpace(deathReason)
-                ? $"[服务器 {time}]{name} 死亡"
-                : $"[服务器 {time}]{deathNotification}",
-            "chat" => $"[服务器 {time}]{name}：{content}",
-            "server.notification" => $"[服务器 {time}]{content}",
+            "player.joined" => L($"{name} 进入服务器", $"{name} joined the server"),
+            "player.left" => L($"{name} 离开服务器", $"{name} left the server"),
+            "player.died" => FormatDeathNotification(evt.Data, name),
+            "chat" => $"{name}{L("：", ": ")}{content}",
+            "server.notification" => content,
             _ => string.Empty
         };
-        if (string.IsNullOrWhiteSpace(message)) return;
+        if (string.IsNullOrWhiteSpace(body)) return;
+        var message = L($"[服务器 {time}]{body}", $"[Server {time}] {body}");
         foreach (var groupId in runtime.ProfileBindings
                      .Where(x => string.Equals(x.ProfileId, profileId, StringComparison.OrdinalIgnoreCase) && x.GroupId > 0)
                      .Select(x => x.GroupId).Distinct())
@@ -117,9 +117,9 @@ internal sealed partial class Vs2QQProcessService
     private IReadOnlyList<InstanceProfile> GetReadableProfilesForGroup(Vs2QQRuntimeContext runtime, long groupId)
     {
         var ids = runtime.CommandScope.GetProfileIdsForGroup(groupId);
-        var profiles = _instanceProfileService.GetProfiles();
+        var profiles = GetScopedProfiles();
         return profiles.Where(p => ids.Contains(p.Id, StringComparer.OrdinalIgnoreCase) ||
-            (ids.Count == 0 && !runtime.HasProfileBindings && profiles.Count == 1)).ToArray();
+            (ids.Count == 0 && !runtime.HasProfileBindings && profiles.Length == 1)).ToArray();
     }
 
     private async Task<ServerBridgeQueryResult?> QueryBridgeForGroupAsync(
@@ -164,26 +164,26 @@ internal sealed partial class Vs2QQProcessService
         var address = Safe(ReadString(data, "address"));
         var lines = new List<string>
         {
-            $"服务器：{Safe(ReadString(data, "name"))}",
-            $"状态：{FormatBridgeServerStatus(ReadString(data, "status"))}",
-            $"版本：{Safe(ReadString(data, "version"))}",
-            $"API版本：{Safe(ReadString(data, "apiVersion"))}",
-            $"人数：{(onlinePlayers?.ToString(CultureInfo.InvariantCulture) ?? "-")}/{(maxPlayers?.ToString(CultureInfo.InvariantCulture) ?? "-")}",
-            $"世界：{Safe(ReadString(data, "worldName"))}",
-            $"世界时间：{Safe(ReadString(data, "worldTime"))}",
-            $"季节：{FormatSeason(ReadString(data, "season"))}",
-            $"地址：{address}",
-            $"描述：{Safe(ReadString(data, "description"))}",
-            $"欢迎语：{Safe(ReadString(data, "welcomeMessage"))}",
-            $"白名单：{FormatBoolean(data, "whitelistEnabled")}",
-            $"密码：{FormatBoolean(data, "passwordProtected")}",
-            $"运行时间：{FormatDuration(ReadDouble(data, "uptimeSeconds"))}"
+            Field("服务器", "Server", Safe(ReadString(data, "name"))),
+            Field("状态", "Status", FormatBridgeServerStatus(ReadString(data, "status"))),
+            Field("版本", "Version", Safe(ReadString(data, "version"))),
+            Field("API 版本", "API version", Safe(ReadString(data, "apiVersion"))),
+            Field("人数", "Players", $"{(onlinePlayers?.ToString(CultureInfo.InvariantCulture) ?? "-")}/{(maxPlayers?.ToString(CultureInfo.InvariantCulture) ?? "-")}"),
+            Field("世界", "World", Safe(ReadString(data, "worldName"))),
+            Field("世界时间", "World time", Safe(ReadString(data, "worldTime"))),
+            Field("季节", "Season", FormatSeason(ReadString(data, "season"))),
+            Field("地址", "Address", address),
+            Field("描述", "Description", Safe(ReadString(data, "description"))),
+            Field("欢迎语", "Welcome message", Safe(ReadString(data, "welcomeMessage"))),
+            Field("白名单", "Whitelist", FormatBoolean(data, "whitelistEnabled")),
+            Field("密码保护", "Password protected", FormatBoolean(data, "passwordProtected")),
+            Field("运行时间", "Uptime", FormatDuration(ReadDouble(data, "uptimeSeconds")))
         };
 
         if (data["performance"] is JsonObject performance && performance.Count > 0)
         {
             var metrics = performance.Select(item => $"{item.Key}={item.Value}").ToList();
-            lines.Add("性能：" + string.Join(", ", metrics));
+            lines.Add(Field("性能", "Performance", string.Join(", ", metrics)));
         }
 
         if (playersData?["players"] is JsonArray players)
@@ -195,7 +195,8 @@ internal sealed partial class Vs2QQProcessService
                 .Take(12)
                 .ToList();
             if (names.Count > 0)
-                lines.Add("玩家：" + string.Join("、", names) + (onlinePlayers > names.Count ? $" 等 {onlinePlayers} 人" : string.Empty));
+                lines.Add(Field("在线", "Online", string.Join(L("、", ", "), names) +
+                    (onlinePlayers > names.Count ? L($" 等 {onlinePlayers} 人", $" ({onlinePlayers} total)") : string.Empty)));
         }
 
         if (recentEvents is { Count: > 0 })
@@ -207,9 +208,9 @@ internal sealed partial class Vs2QQProcessService
                 {
                     var eventName = evt.Event switch
                     {
-                        "player.joined" => "join",
-                        "player.left" => "leave",
-                        "player.died" => "death",
+                        "player.joined" => L("加入", "joined"),
+                        "player.left" => L("离开", "left"),
+                        "player.died" => L("死亡", "died"),
                         _ => evt.Event
                     };
                     var playerName = Safe(ReadString(evt.Data, "name"));
@@ -218,13 +219,13 @@ internal sealed partial class Vs2QQProcessService
                         ? FormatDeathReason(evt.Data)
                         : string.Empty;
                     var entry = connectionState == "-"
-                        ? $"{playerName}-{eventName}"
-                        : $"{playerName}-{eventName}-{connectionState}";
-                    return string.IsNullOrWhiteSpace(reason) || reason == "-" ? entry : $"{entry}：{reason}";
+                        ? $"{playerName} {eventName}"
+                        : $"{playerName} {eventName} ({connectionState})";
+                    return string.IsNullOrWhiteSpace(reason) || reason == "-" ? entry : $"{entry}{L("：", ": ")}{reason}";
                 })
                 .ToList();
             if (eventSummary.Count > 0)
-                lines.Add("连接事件：" + string.Join("；", eventSummary));
+                lines.Add(Field("连接事件", "Recent player events", string.Join(L("；", "; "), eventSummary)));
 
             var chatSummary = recentEvents
                 .Where(evt => evt.Event == "chat")
@@ -240,11 +241,11 @@ internal sealed partial class Vs2QQProcessService
                 .Where(text => !string.IsNullOrWhiteSpace(text))
                 .ToList();
             if (chatSummary.Count > 0)
-                lines.Add("聊天：" + string.Join(" | ", chatSummary));
+                lines.Add(Field("聊天", "Chat", string.Join(" | ", chatSummary)));
         }
 
         var body = LimitText(string.Join('\n', lines), MaxOneBotMessageLength - 32);
-        return LimitText($"[服务器状态 {DateTime.Now:HH:mm:ss}]\n{body}", MaxOneBotMessageLength);
+        return LimitText($"[{L("服务器状态", "Server status")} {DateTime.Now:HH:mm:ss}]\n{body}", MaxOneBotMessageLength);
     }
 
     private static string BuildBridgePlayersMessage(JsonObject data)
@@ -256,8 +257,8 @@ internal sealed partial class Vs2QQProcessService
             .ToList() ?? [];
         var time = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
         var maxPlayers = ReadInt(data, "maxPlayers");
-        var header = $"[在线玩家 {time}] {online.Count}/{(maxPlayers?.ToString(CultureInfo.InvariantCulture) ?? "?")}";
-        if (online.Count == 0) return $"{header}\n当前无在线玩家。";
+        var header = $"[{L("在线玩家", "Online players")} {time}] {online.Count}/{(maxPlayers?.ToString(CultureInfo.InvariantCulture) ?? "?")}";
+        if (online.Count == 0) return $"{header}\n{L("当前无在线玩家。", "No players online.")}";
 
         var lines = new List<string> { header };
         foreach (var player in online)
@@ -274,32 +275,32 @@ internal sealed partial class Vs2QQProcessService
     {
         var lines = new List<string>
         {
-            $"[我的玩家信息 {DateTime.Now:HH:mm:ss}]",
-            $"服务器：{Safe(profileName)}",
-            $"玩家：{Safe(ReadString(player, "name"))}",
-            $"状态：{Safe(ReadString(player, "connectionState"))}",
-            $"延迟：{FormatNumber(ReadInt(player, "pingMs"), "ms")}",
-            $"坐标：{FormatPlayerPosition(player)}",
-            $"维度：{FormatNumber(ReadInt(player, "dimension"))}",
-            $"游戏模式：{Safe(ReadString(player, "gameMode"))}",
-            $"生命值：{FormatRange(ReadDouble(player, "health"), ReadDouble(player, "maxHealth"))}",
-            $"饱食度：{FormatRange(ReadDouble(player, "hunger"), ReadDouble(player, "maxHunger"))}",
-            $"加入时间：{FormatPlayerTimestamp(ReadString(player, "joinedAtUtc"))}",
-            $"最近活动：{FormatPlayerTimestamp(ReadString(player, "lastActivityUtc"))}"
+            $"[{L("我的玩家信息", "My player information")} {DateTime.Now:HH:mm:ss}]",
+            Field("服务器", "Server", Safe(profileName)),
+            Field("玩家", "Player", Safe(ReadString(player, "name"))),
+            Field("状态", "Status", Safe(ReadString(player, "connectionState"))),
+            Field("延迟", "Latency", FormatNumber(ReadInt(player, "pingMs"), "ms")),
+            Field("坐标", "Position", FormatPlayerPosition(player)),
+            Field("维度", "Dimension", FormatNumber(ReadInt(player, "dimension"))),
+            Field("游戏模式", "Game mode", Safe(ReadString(player, "gameMode"))),
+            Field("生命值", "Health", FormatRange(ReadDouble(player, "health"), ReadDouble(player, "maxHealth"))),
+            Field("饱食度", "Satiety", FormatRange(ReadDouble(player, "hunger"), ReadDouble(player, "maxHunger"))),
+            Field("加入时间", "Joined", FormatPlayerTimestamp(ReadString(player, "joinedAtUtc"))),
+            Field("最近活动", "Last active", FormatPlayerTimestamp(ReadString(player, "lastActivityUtc")))
         };
 
         if (player["inventory"] is not JsonArray inventory)
         {
-            lines.Add("背包：未启用扩展玩家信息或当前版本不支持");
+            lines.Add(Field("背包", "Inventory", L("未启用扩展玩家信息或当前版本不支持", "Extended player information is off or unavailable")));
             return lines;
         }
         if (inventory.Count == 0)
         {
-            lines.Add("背包：空");
+            lines.Add(Field("背包", "Inventory", L("空", "Empty")));
             return lines;
         }
 
-        lines.Add($"背包物品（{inventory.Count} 类）：");
+        lines.Add(L($"背包物品（{inventory.Count} 类）：", $"Inventory ({inventory.Count} item types):"));
         foreach (var item in inventory.OfType<JsonObject>())
         {
             var quantity = ReadInt(item, "quantity") ?? 0;
@@ -328,7 +329,7 @@ internal sealed partial class Vs2QQProcessService
             return exactMessage.StartsWith(playerName, StringComparison.OrdinalIgnoreCase)
                 ? exactMessage
                 : $"{playerName}{exactMessage}";
-        return $"{playerName} 死亡";
+        return L($"{playerName} 死亡", $"{playerName} died");
     }
 
     private static string FormatPlayerPosition(JsonObject player)
@@ -337,8 +338,11 @@ internal sealed partial class Vs2QQProcessService
         var y = ReadDouble(player, "y");
         var z = ReadDouble(player, "z");
         if (x is null || y is null || z is null) return "-";
-        return $"X={x.Value:F1}, Y={y.Value:F1}, Z={z.Value:F1}（相对出生点）";
+        return $"X={x.Value:F1}, Y={y.Value:F1}, Z={z.Value:F1}{L("（相对出生点）", " (relative to spawn)")}";
     }
+
+    private static string Field(string chinese, string english, string value) =>
+        L($"{chinese}：{value}", $"{english}: {value}");
 
     private static string FormatRange(double? current, double? maximum) =>
         current is null ? "-" : maximum is null ? $"{current.Value:F1}" : $"{current.Value:F1}/{maximum.Value:F1}";
@@ -386,30 +390,30 @@ internal sealed partial class Vs2QQProcessService
     private static string FormatBoolean(JsonObject data, string name) =>
         ReadBool(data, name) switch
         {
-            true => "是",
-            false => "否",
+            true => L("是", "Yes"),
+            false => L("否", "No"),
             _ => "-"
         };
 
     private static string FormatBridgeServerStatus(string? status) =>
         Safe(status).ToLowerInvariant() switch
         {
-            "rungame" or "running" or "run" => "运行中",
-            "standby" => "待机",
-            "starting" => "启动中",
-            "stopping" => "停止中",
-            "stopped" => "已停止",
-            "offline" => "离线",
+            "rungame" or "running" or "run" => L("运行中", "Running"),
+            "standby" => L("待机", "Standby"),
+            "starting" => L("启动中", "Starting"),
+            "stopping" => L("停止中", "Stopping"),
+            "stopped" => L("已停止", "Stopped"),
+            "offline" => L("离线", "Offline"),
             var value => value
         };
 
     private static string FormatSeason(string? season) =>
         Safe(season).ToLowerInvariant() switch
         {
-            "spring" => "春季",
-            "summer" => "夏季",
-            "autumn" or "fall" => "秋季",
-            "winter" => "冬季",
+            "spring" => L("春季", "Spring"),
+            "summer" => L("夏季", "Summer"),
+            "autumn" or "fall" => L("秋季", "Autumn"),
+            "winter" => L("冬季", "Winter"),
             var value => value
         };
 
@@ -418,8 +422,8 @@ internal sealed partial class Vs2QQProcessService
         if (seconds is null || seconds < 0) return "-";
         var span = TimeSpan.FromSeconds(seconds.Value);
         return span.TotalDays >= 1
-            ? $"{(int)span.TotalDays}天{span.Hours:00}时{span.Minutes:00}分"
-            : $"{span.Hours:00}时{span.Minutes:00}分{span.Seconds:00}秒";
+            ? L($"{(int)span.TotalDays}天{span.Hours:00}时{span.Minutes:00}分", $"{(int)span.TotalDays}d {span.Hours:00}h {span.Minutes:00}m")
+            : L($"{span.Hours:00}时{span.Minutes:00}分{span.Seconds:00}秒", $"{span.Hours:00}h {span.Minutes:00}m {span.Seconds:00}s");
     }
 
     private static string LimitText(string value, int maxLength)
@@ -444,7 +448,7 @@ internal sealed partial class Vs2QQProcessService
         var boundProfileIds = runtime.CommandScope.GetProfileIdsForGroup(groupId);
         if (boundProfileIds.Count > 1)
         {
-            EmitOutput($"[warn] 群绑定了多个服务器档案，已拒绝转发群消息 group={groupId}");
+            EmitOutput(L($"[warn] 群 {groupId} 绑定了多个实例，无法转发消息。", $"[warn] Could not relay chat for group {groupId}: it is linked to multiple instances."));
             return;
         }
 
@@ -454,6 +458,7 @@ internal sealed partial class Vs2QQProcessService
         }
 
         var boundProfileId = boundProfileIds.Count == 1 ? boundProfileIds[0] : string.Empty;
+        if (boundProfileId.Length > 0 && !_acceptsProfile(boundProfileId)) return;
 
         Exception? lastError = null;
         for (var attempt = 1; attempt <= 2; attempt++)
@@ -464,8 +469,9 @@ internal sealed partial class Vs2QQProcessService
             {
                 if (string.IsNullOrWhiteSpace(boundProfileId))
                 {
-                    _serverProcessService.GetCurrentStatus();
-                    await _serverTransport.SendGroupMessageToServerAsync(groupId, outbound, cancellationToken);
+                    var active = _serverProcessService.GetCurrentStatus();
+                    if (active.ProfileId == null || !_acceptsProfile(active.ProfileId)) return;
+                    await _serverProcessService.SendCommandAsync(active.ProfileId, $"/announce {outbound}", cancellationToken);
                 }
                 else
                 {
@@ -473,7 +479,7 @@ internal sealed partial class Vs2QQProcessService
                 }
                 if (attempt > 1)
                 {
-                    EmitOutput($"[vs2qq] 群消息补发成功 group={groupId}");
+                    EmitOutput(L($"[vs2qq] 群 {groupId} 消息补发成功。", $"[vs2qq] Relayed the message for group {groupId} after retrying."));
                 }
 
                 return;
@@ -485,7 +491,8 @@ internal sealed partial class Vs2QQProcessService
             catch (Exception ex)
             {
                 lastError = ex;
-                EmitOutput($"[warn] 群消息转发到服务器失败 group={groupId} attempt={attempt}: {ex.Message}");
+                EmitOutput(L($"[warn] 群 {groupId} 消息第 {attempt} 次转发失败。{ex.Message}",
+                    $"[warn] Chat relay for group {groupId} failed on attempt {attempt}. {ex.Message}"));
                 if (attempt < 2)
                 {
                     await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
@@ -493,7 +500,7 @@ internal sealed partial class Vs2QQProcessService
             }
         }
 
-        throw new InvalidOperationException($"群消息转发到服务器失败 group={groupId}", lastError);
+        throw new InvalidOperationException(L($"群 {groupId} 的消息转发失败。", $"Could not relay chat from group {groupId}."), lastError);
     }
 
     private static bool TryBuildOutboundGroupMessage(Vs2QQRuntimeContext runtime, JsonObject eventPayload, string rawMessage, out string outboundMessage)
@@ -528,15 +535,15 @@ internal sealed partial class Vs2QQProcessService
         }
 
         var timeLabel = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        outboundMessage = $"[群聊 {timeLabel}]{Safe(senderName)}：{plain}";
+        outboundMessage = L($"[群聊 {timeLabel}]{Safe(senderName)}：{plain}", $"[Group {timeLabel}] {Safe(senderName)}: {plain}");
         return true;
     }
 
     private static string NormalizeOutboundText(string rawMessage)
     {
         var text = NormalizeDisplayText(rawMessage);
-        text = CqImageRegex.Replace(text, "[图片]");
-        text = CqCodeRegex.Replace(text, "[消息]");
+        text = CqImageRegex.Replace(text, L("[图片]", "[Image]"));
+        text = CqCodeRegex.Replace(text, L("[消息]", "[Message]"));
         text = text.Replace('\r', ' ').Replace('\n', ' ').Trim();
         text = MultiWhitespaceRegex.Replace(text, " ");
         text = SanitizeOutboundMentionText(text);

@@ -15,7 +15,7 @@ public sealed class ExtensionCatalogTests
         using var services = new ServiceCollection().BuildServiceProvider();
         var manager = new ExtensionManager(services);
         var bundled = manager.GetBundledCatalog();
-        Assert.Equal(new[] { "gateway", "qqbot", "serverauth", "serverbridge", "servermap" }, bundled.Select(item => item.Id).Order());
+        Assert.Equal(new[] { "gateway", "qqbot", "serverauth", "servermap" }, bundled.Select(item => item.Id).Order());
         using var http = new HttpClient(new Handler(uri =>
         {
             if (uri.AbsolutePath.EndsWith("/catalog.json")) return null;

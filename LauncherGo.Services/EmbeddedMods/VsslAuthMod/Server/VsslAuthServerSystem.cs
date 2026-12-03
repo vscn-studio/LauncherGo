@@ -12,6 +12,7 @@ using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 using Vintagestory.API.Util;
 using VsslAuth.Network;
+using static VsslAuth.VsslAuthModSystem;
 
 namespace VsslAuth.Server;
 
@@ -69,23 +70,23 @@ public sealed class VsslAuthServerSystem : ModSystem
         _store = LoadStore();
 
         api.ChatCommands.Create("register")
-            .WithDescription("Register a ServerAuth password")
+            .WithDescription(Text("注册 ServerAuth 密码", "Register a ServerAuth password"))
             .RequiresPrivilege(Privilege.chat)
             .RequiresPlayer()
             .WithArgs(
-                api.ChatCommands.Parsers.Word("密码"),
-                api.ChatCommands.Parsers.Word("再确认密码"))
+                api.ChatCommands.Parsers.Word(Text("密码", "password")),
+                api.ChatCommands.Parsers.Word(Text("再确认密码", "confirm password")))
             .HandleWith(CmdRegister);
 
         api.ChatCommands.Create("login")
-            .WithDescription("Login with a ServerAuth password")
+            .WithDescription(Text("使用 ServerAuth 密码登录", "Login with a ServerAuth password"))
             .RequiresPrivilege(Privilege.chat)
             .RequiresPlayer()
-            .WithArgs(api.ChatCommands.Parsers.Word("密码"))
+            .WithArgs(api.ChatCommands.Parsers.Word(Text("密码", "password")))
             .HandleWith(CmdLogin);
 
         api.ChatCommands.Create("serverauth")
-            .WithDescription("ServerAuth admin commands")
+            .WithDescription(Text("ServerAuth 管理指令", "ServerAuth admin commands"))
             .RequiresPrivilege(Privilege.controlserver)
             .WithArgs(api.ChatCommands.Parsers.OptionalAll("args"))
             .HandleWith(CmdServerAuthAdmin);
@@ -112,13 +113,13 @@ public sealed class VsslAuthServerSystem : ModSystem
     private TextCommandResult CmdRegister(TextCommandCallingArgs args)
     {
         if (args.Caller.Player is not IServerPlayer player)
-            return TextCommandResult.Error("Only players can use this command.", "");
+            return TextCommandResult.Error(Text("仅玩家可以使用此指令。", "Only players can use this command."), "");
 
         if (!_settings.Enabled)
-            return TextCommandResult.Success("服务器未启用 ServerAuth。", null);
+            return TextCommandResult.Success(Text("服务器未启用 ServerAuth。", "ServerAuth is disabled on this server."), null);
 
         if (IsExternalAuthEnabled())
-            return TextCommandResult.Error("当前服务器使用外部账号认证，请在浏览器中完成认证。", "");
+            return TextCommandResult.Error(Text("当前服务器使用外部账号认证，请在浏览器中完成认证。", "This server uses an external account provider. Sign in through the browser."), "");
 
         var password = (args[0] as string ?? string.Empty).Trim();
         var confirmPassword = (args[1] as string ?? string.Empty).Trim();
@@ -127,19 +128,19 @@ public sealed class VsslAuthServerSystem : ModSystem
             return TextCommandResult.Error(error, "");
 
         if (!password.Equals(confirmPassword, StringComparison.Ordinal))
-            return TextCommandResult.Error("两次输入的密码不一致。", "");
+            return TextCommandResult.Error(Text("两次输入的密码不一致。", "The passwords do not match."), "");
 
         lock (_storeLock)
         {
             if (IsNicknameTakenByOtherUid(player))
-                return TextCommandResult.Error("该昵称已经被其他 UUID 注册，请联系管理员。", "");
+                return TextCommandResult.Error(Text("该昵称已经被其他 UUID 注册，请联系管理员。", "Another player UUID has already registered this name. Contact a server administrator."), "");
 
             var existing = FindPlayer(player.PlayerUID);
             if (existing is not null &&
                 !string.IsNullOrWhiteSpace(existing.PasswordHash) &&
                 !existing.PasswordResetRequired)
             {
-                return TextCommandResult.Error("你已经注册过，请使用 /login <密码> 登录。", "");
+                return TextCommandResult.Error(Text("你已经注册过，请使用 /login <密码> 登录。", "You are already registered. Use /login <password>."), "");
             }
 
             var now = DateTimeOffset.UtcNow;
@@ -169,7 +170,7 @@ public sealed class VsslAuthServerSystem : ModSystem
 
         var finalMessage = Authenticate(
             player,
-            "注册成功！现在可以移动了！",
+            Text("注册成功！现在可以移动了！", "Registration complete. You can now move."),
             sendChatMessage: false,
             appendCharacterSelectionHint: false);
         return TextCommandResult.Success(finalMessage, null);
@@ -178,13 +179,13 @@ public sealed class VsslAuthServerSystem : ModSystem
     private TextCommandResult CmdLogin(TextCommandCallingArgs args)
     {
         if (args.Caller.Player is not IServerPlayer player)
-            return TextCommandResult.Error("Only players can use this command.", "");
+            return TextCommandResult.Error(Text("仅玩家可以使用此指令。", "Only players can use this command."), "");
 
         if (!_settings.Enabled)
-            return TextCommandResult.Success("服务器未启用 ServerAuth。", null);
+            return TextCommandResult.Success(Text("服务器未启用 ServerAuth。", "ServerAuth is disabled on this server."), null);
 
         if (IsExternalAuthEnabled())
-            return TextCommandResult.Error("当前服务器使用外部账号认证，请在浏览器中完成认证。", "");
+            return TextCommandResult.Error(Text("当前服务器使用外部账号认证，请在浏览器中完成认证。", "This server uses an external account provider. Sign in through the browser."), "");
 
         var password = (args[0] as string ?? string.Empty).Trim();
 
@@ -195,11 +196,11 @@ public sealed class VsslAuthServerSystem : ModSystem
                 string.IsNullOrWhiteSpace(record.PasswordHash) ||
                 record.PasswordResetRequired)
             {
-                return TextCommandResult.Error("你还没有注册，请使用 /register <密码> <再确认密码>。", "");
+                return TextCommandResult.Error(Text("你还没有注册，请使用 /register <密码> <再确认密码>。", "Use /register <password> <confirm password> to register."), "");
             }
 
             if (!PasswordHasher.Verify(password, record.PasswordHash))
-                return TextCommandResult.Error("密码错误。", "");
+                return TextCommandResult.Error(Text("密码错误。", "Incorrect password."), "");
 
             var now = DateTimeOffset.UtcNow;
             record.LastIp = player.IpAddress ?? string.Empty;
@@ -208,7 +209,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             SaveStoreUnsafe();
         }
 
-        var finalMessage = Authenticate(player, "登录成功，已通过认证。", sendChatMessage: false);
+        var finalMessage = Authenticate(player, Text("登录成功，已通过认证。", "Signed in successfully."), sendChatMessage: false);
         return TextCommandResult.Success(finalMessage, null);
     }
 
@@ -225,17 +226,17 @@ public sealed class VsslAuthServerSystem : ModSystem
         {
             var requestId = parts.Length == 2 ? parts[1] : "manual";
             if (requestId.Length > 64 || requestId.Any(c => !char.IsAsciiLetterOrDigit(c)))
-                return TextCommandResult.Error("Invalid reload request ID.", "");
+                return TextCommandResult.Error(Text("重载请求 ID 无效。", "Invalid reload request ID."), "");
             try
             {
                 ReloadSettings();
                 _api?.Logger.Notification("{0} reload {1} OK", VsslAuthModSystem.LogPrefix, requestId);
-                return TextCommandResult.Success("ServerAuth configuration reloaded and applied.", null);
+                return TextCommandResult.Success(Text("已重载并应用 ServerAuth 设置。", "ServerAuth configuration reloaded and applied."), null);
             }
             catch (Exception ex)
             {
                 _api?.Logger.Error("{0} reload {1} ERROR {2}", VsslAuthModSystem.LogPrefix, requestId, ex.Message);
-                return TextCommandResult.Error("ServerAuth reload failed: " + ex.Message, "");
+                return TextCommandResult.Error(Text("ServerAuth 重载失败：", "ServerAuth reload failed: ") + ex.Message, "");
             }
         }
         if (parts.Length < 2 || !parts[0].Equals("admin", StringComparison.OrdinalIgnoreCase))
@@ -253,42 +254,42 @@ public sealed class VsslAuthServerSystem : ModSystem
                 case "clearpassword":
                 {
                     if (parts.Length < 3)
-                        return TextCommandResult.Error("Usage: /serverauth admin clearpassword <player>", "");
+                        return TextCommandResult.Error(Text("用法：/serverauth admin clearpassword <玩家>", "Usage: /serverauth admin clearpassword <player>"), "");
 
                     var record = FindPlayer(parts[2]);
                     if (record is null)
-                        return TextCommandResult.Error("Player not found.", "");
+                        return TextCommandResult.Error(Text("找不到该玩家。", "Player not found."), "");
 
                     record.PasswordHash = string.Empty;
                     record.PasswordResetRequired = true;
                     RemoveSessionsForPlayer(record.PlayerUid);
                     SaveStoreUnsafe();
-                    return TextCommandResult.Success("Password cleared.", null);
+                    return TextCommandResult.Success(Text("密码已清空。", "Password cleared."), null);
                 }
                 case "setpassword":
                 {
                     if (parts.Length < 4)
-                        return TextCommandResult.Error("Usage: /serverauth admin setpassword <player> <password>", "");
+                        return TextCommandResult.Error(Text("用法：/serverauth admin setpassword <玩家> <密码>", "Usage: /serverauth admin setpassword <player> <password>"), "");
 
                     if (!ValidatePasswordLength(parts[3], out var error))
                         return TextCommandResult.Error(error, "");
 
                     var record = FindPlayer(parts[2]);
                     if (record is null)
-                        return TextCommandResult.Error("Player not found.", "");
+                        return TextCommandResult.Error(Text("找不到该玩家。", "Player not found."), "");
 
                     record.PasswordHash = PasswordHasher.Hash(parts[3]);
                     record.PasswordResetRequired = false;
                     RemoveSessionsForPlayer(record.PlayerUid);
                     SaveStoreUnsafe();
-                    return TextCommandResult.Success("Password updated.", null);
+                    return TextCommandResult.Success(Text("密码已更新。", "Password updated."), null);
                 }
                 case "clearsessions":
                     _store.Sessions.Clear();
                     SaveStoreUnsafe();
-                    return TextCommandResult.Success("Remembered sessions cleared.", null);
+                    return TextCommandResult.Success(Text("已清除记住的会话。", "Remembered sessions cleared."), null);
                 default:
-                    return TextCommandResult.Error("Unknown ServerAuth admin command.", "");
+                    return TextCommandResult.Error(Text("未知的 ServerAuth 管理指令。", "Unknown ServerAuth admin command."), "");
             }
         }
     }
@@ -323,7 +324,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         {
             if (IsNicknameTakenByOtherUid(player))
             {
-                player.Disconnect("该昵称已经被其他 UUID 注册，请联系管理员。");
+                player.Disconnect(Text("该昵称已经被其他 UUID 注册，请联系管理员。", "Another player UUID has already registered this name. Contact a server administrator."));
                 return;
             }
 
@@ -337,7 +338,7 @@ public sealed class VsslAuthServerSystem : ModSystem
                     SaveStoreUnsafe();
                 }
 
-                Authenticate(player, "已使用同 IP 记住会话自动认证。");
+                Authenticate(player, Text("已使用同 IP 记住会话自动认证。", "Signed in using the remembered session for this IP address."));
                 return;
             }
         }
@@ -362,8 +363,8 @@ public sealed class VsslAuthServerSystem : ModSystem
         }
 
         var prompt = HasRegisteredPassword(player)
-            ? "请在聊天栏输入 /login <密码> 完成登录。"
-            : "请在聊天栏输入 /register <密码> <再确认密码> 完成注册。";
+            ? Text("请在聊天栏输入 /login <密码> 完成登录。", "Type /login <password> in chat to sign in.")
+            : Text("请在聊天栏输入 /register <密码> <再确认密码> 完成注册。", "Type /register <password> <confirm password> in chat to register.");
         player.SendMessage(GlobalConstants.GeneralChatGroup, prompt, SystemChatType, null);
     }
 
@@ -413,7 +414,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         }
 
         consumed.value = true;
-        byPlayer.SendMessage(GlobalConstants.GeneralChatGroup, "请先完成服务器认证。", SystemChatType, null);
+        byPlayer.SendMessage(GlobalConstants.GeneralChatGroup, Text("请先完成服务器认证。", "Sign in to the server first."), SystemChatType, null);
     }
 
     private bool OnCanPlaceOrBreakBlock(IServerPlayer byPlayer, BlockSelection blockSel, out string claimant)
@@ -427,7 +428,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         if (!_settings.Enabled || IsAuthenticated(byPlayer))
             return true;
 
-        byPlayer.SendIngameError("serverauth", "请先完成服务器认证。");
+        byPlayer.SendIngameError("serverauth", Text("请先完成服务器认证。", "Sign in to the server first."));
         return false;
     }
 
@@ -474,7 +475,7 @@ public sealed class VsslAuthServerSystem : ModSystem
                 if (now >= state.DeadlineUtc)
                 {
                     expired.Add(state.PlayerUid);
-                    player.Disconnect("认证超时，请重新进入服务器。");
+                    player.Disconnect(Text("认证超时，请重新进入服务器。", "Authentication timed out. Rejoin the server to try again."));
                     continue;
                 }
 
@@ -563,6 +564,8 @@ public sealed class VsslAuthServerSystem : ModSystem
             OpenCharacterSelection = openedCharacterSelection
         }, player);
 
+        if (_settings.Enabled)
+            _api?.Logger.Audit("ServerAuth authenticated player {0}", player.PlayerName);
         return finalMessage;
     }
 
@@ -574,7 +577,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         if (!openedCharacterSelection || !appendCharacterSelectionHint)
             return message;
 
-        return message + " 现在可以选择职业了，请完成角色创建。";
+        return message + Text(" 现在可以选择职业了，请完成角色创建。", " You can now choose a class and finish creating your character.");
     }
 
     private static bool HasDeferredCharacterSelection(IServerPlayer player)
@@ -619,7 +622,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             string.IsNullOrWhiteSpace(_settings.Discourse.SharedSecret) ||
             string.IsNullOrWhiteSpace(_settings.Discourse.PublicCallbackBaseUrl))
         {
-            player.SendMessage(GlobalConstants.GeneralChatGroup, "服务器社区认证配置不完整，请联系管理员。", SystemChatType, null);
+            player.SendMessage(GlobalConstants.GeneralChatGroup, Text("服务器社区认证配置不完整，请联系管理员。", "Community authentication is missing required settings. Contact a server administrator."), SystemChatType, null);
             return;
         }
 
@@ -642,7 +645,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             };
         }
 
-        var message = "已打开社区认证页面，请在浏览器中完成登录。";
+        var message = Text("已打开社区认证页面，请在浏览器中完成登录。", "Complete community sign-in in the browser.");
         player.SendMessage(GlobalConstants.GeneralChatGroup, message, SystemChatType, null);
         _channel?.SendPacket(new AuthChallengePacket
         {
@@ -801,7 +804,7 @@ public sealed class VsslAuthServerSystem : ModSystem
                 "serverauth-discourse-complete");
         }
 
-        await WriteAuthSuccessResponseAsync(context, "认证成功，已完成认证，请返回游戏。");
+        await WriteAuthSuccessResponseAsync(context, Text("认证成功，已完成认证，请返回游戏。", "Signed in successfully."));
     }
 
     private async Task HandleOAuth2CallbackAsync(HttpListenerContext context)
@@ -849,7 +852,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         {
             QueueAuthMessage(
                 challenge.PlayerUid,
-                "OAuth2 认证失败，请重新进入服务器后再试。",
+                Text("OAuth2 认证失败，请重新进入服务器后再试。", "OAuth2 sign-in failed. Rejoin the server to try again."),
                 "serverauth-oauth2-callback-error");
             throw;
         }
@@ -860,7 +863,7 @@ public sealed class VsslAuthServerSystem : ModSystem
                 "serverauth-oauth2-complete");
         }
 
-        await WriteAuthSuccessResponseAsync(context, "认证成功，已完成认证，请返回游戏。");
+        await WriteAuthSuccessResponseAsync(context, Text("认证成功，已完成认证，请返回游戏。", "Signed in successfully."));
     }
 
     private void CompleteDiscourseAuth(DiscourseChallengeState challenge, Dictionary<string, string> payload)
@@ -878,7 +881,7 @@ public sealed class VsslAuthServerSystem : ModSystem
 
         if (string.IsNullOrWhiteSpace(externalId))
         {
-            player.SendMessage(GlobalConstants.GeneralChatGroup, "社区认证缺少 external_id，请联系管理员。", SystemChatType, null);
+            player.SendMessage(GlobalConstants.GeneralChatGroup, Text("社区认证缺少 external_id，请联系管理员。", "Community authentication returned no external_id. Contact a server administrator."), SystemChatType, null);
             return;
         }
 
@@ -889,13 +892,13 @@ public sealed class VsslAuthServerSystem : ModSystem
                 !record.PlayerUid.Equals(player.PlayerUID, StringComparison.OrdinalIgnoreCase));
             if (conflictByExternalId is not null)
             {
-                player.Disconnect("该社区账号已经绑定其他玩家。");
+                player.Disconnect(Text("该社区账号已经绑定其他玩家。", "This community account is already linked to another player."));
                 return;
             }
 
             if (IsNicknameTakenByOtherUid(player))
             {
-                player.Disconnect("该昵称已经被其他 UUID 注册，请联系管理员。");
+                player.Disconnect(Text("该昵称已经被其他 UUID 注册，请联系管理员。", "Another player UUID has already registered this name. Contact a server administrator."));
                 return;
             }
 
@@ -920,7 +923,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             SaveStoreUnsafe();
         }
 
-        Authenticate(player, "社区认证成功，已通过服务器认证。");
+        Authenticate(player, Text("社区认证成功，已通过服务器认证。", "Signed in with your community account."));
     }
 
     private void CompleteOAuth2Auth(OAuth2ChallengeState challenge, OAuth2Identity identity)
@@ -934,7 +937,7 @@ public sealed class VsslAuthServerSystem : ModSystem
 
         if (string.IsNullOrWhiteSpace(identity.Subject))
         {
-            player.SendMessage(GlobalConstants.GeneralChatGroup, "OAuth2 认证缺少稳定用户标识，请联系管理员。", SystemChatType, null);
+            player.SendMessage(GlobalConstants.GeneralChatGroup, Text("OAuth2 认证缺少稳定用户标识，请联系管理员。", "OAuth2 returned no stable user ID. Contact a server administrator."), SystemChatType, null);
             return;
         }
 
@@ -945,13 +948,13 @@ public sealed class VsslAuthServerSystem : ModSystem
                 !record.PlayerUid.Equals(player.PlayerUID, StringComparison.OrdinalIgnoreCase));
             if (conflictBySubject is not null)
             {
-                player.Disconnect("该 OAuth2 账号已经绑定其他玩家。");
+                player.Disconnect(Text("该 OAuth2 账号已经绑定其他玩家。", "This OAuth2 account is already linked to another player."));
                 return;
             }
 
             if (IsNicknameTakenByOtherUid(player))
             {
-                player.Disconnect("该昵称已经被其他 UUID 注册，请联系管理员。");
+                player.Disconnect(Text("该昵称已经被其他 UUID 注册，请联系管理员。", "Another player UUID has already registered this name. Contact a server administrator."));
                 return;
             }
 
@@ -977,7 +980,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             SaveStoreUnsafe();
         }
 
-        Authenticate(player, "OAuth2 认证成功，已通过服务器认证。");
+        Authenticate(player, Text("OAuth2 认证成功，已通过服务器认证。", "Signed in with your OAuth2 account."));
     }
 
     private bool IsChallengeInactive(string playerUid)
@@ -1043,7 +1046,7 @@ public sealed class VsslAuthServerSystem : ModSystem
                 continue;
             }
             if (!next.Enabled)
-                Authenticate(player, "服务器认证已关闭。");
+                Authenticate(player, Text("服务器认证已关闭。", "Server authentication is disabled."));
             else
             {
                 state.DeadlineUtc = now.AddSeconds(next.LoginTimeoutSeconds);
@@ -1186,7 +1189,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         if (string.IsNullOrWhiteSpace(config.ClientId) ||
             string.IsNullOrWhiteSpace(config.PublicCallbackBaseUrl))
         {
-            QueueAuthMessage(player.PlayerUID, "OAuth2 认证配置不完整，请联系管理员。", "serverauth-oauth2-config");
+            QueueAuthMessage(player.PlayerUID, Text("OAuth2 认证配置不完整，请联系管理员。", "OAuth2 authentication is missing required settings. Contact a server administrator."), "serverauth-oauth2-config");
             return;
         }
 
@@ -1233,7 +1236,7 @@ public sealed class VsslAuthServerSystem : ModSystem
                 state,
                 authUrl,
                 "oauth2",
-                "已打开 OAuth2 登录页面，请在浏览器中完成登录。",
+                Text("已打开 OAuth2 登录页面，请在浏览器中完成登录。", "Complete OAuth2 sign-in in the browser."),
                 "serverauth-oauth2-challenge",
                 settings);
         }
@@ -1243,7 +1246,7 @@ public sealed class VsslAuthServerSystem : ModSystem
                 "{0} Failed to build OAuth2 challenge: {1}",
                 VsslAuthModSystem.LogPrefix,
                 ex.Message);
-            QueueAuthMessage(player.PlayerUID, "OAuth2 登录暂时不可用，请联系管理员。", "serverauth-oauth2-error");
+            QueueAuthMessage(player.PlayerUID, Text("OAuth2 登录暂时不可用，请联系管理员。", "OAuth2 sign-in is unavailable. Contact a server administrator."), "serverauth-oauth2-error");
         }
     }
 
@@ -1568,7 +1571,8 @@ public sealed class VsslAuthServerSystem : ModSystem
         error = string.Empty;
         if (password.Length < MinPasswordLength || password.Length > MaxPasswordLength)
         {
-            error = $"密码长度必须在 {MinPasswordLength} 到 {MaxPasswordLength} 个字符之间。";
+            error = Text($"密码长度必须在 {MinPasswordLength} 到 {MaxPasswordLength} 个字符之间。",
+                $"Passwords must be between {MinPasswordLength} and {MaxPasswordLength} characters long.");
             return false;
         }
 
@@ -1625,7 +1629,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         var html =
             "<!doctype html><html><head><meta charset=\"utf-8\"><title>ServerAuth</title></head><body>" +
             "<h3>" + WebUtility.HtmlEncode(message) + "</h3>" +
-            "<p style=\"color:#666;\">认证已完成，请返回游戏客户端。</p>" +
+            "<p style=\"color:#666;\">" + Text("认证已完成，请返回游戏客户端。", "Authentication is complete. You can return to the game.") + "</p>" +
             "</body></html>";
 
         var bytes = Encoding.UTF8.GetBytes(html);

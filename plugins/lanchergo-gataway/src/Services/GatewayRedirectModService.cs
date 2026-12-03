@@ -1,3 +1,4 @@
+using static LauncherGo.PluginSdk.ExtensionLayout;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -33,7 +34,7 @@ public sealed class GatewayRedirectModService(LauncherGo.PluginSdk.ILauncherGoEx
 
         if (string.IsNullOrWhiteSpace(settings.RedirectTicketSecret))
         {
-            throw new InvalidOperationException("网关转移凭证密钥不可用，请先保存网关配置。");
+            throw new InvalidOperationException(L("网关转移凭证密钥不可用，请先保存网关配置。", "Save the gateway settings to generate a transfer signing key."));
         }
 
         var profilesById = profiles.ToDictionary(profile => profile.Id, StringComparer.OrdinalIgnoreCase);
@@ -42,7 +43,7 @@ public sealed class GatewayRedirectModService(LauncherGo.PluginSdk.ILauncherGoEx
             .ToList();
         if (backends.Count == 0)
         {
-            throw new InvalidOperationException("请先为至少一个后端关联 LauncherGo 本地实例。");
+            throw new InvalidOperationException(L("请先为至少一个后端关联 LauncherGo 本地实例。", "Link at least one backend to a local LauncherGo instance."));
         }
 
         var unboundProfiles = backends
@@ -51,7 +52,7 @@ public sealed class GatewayRedirectModService(LauncherGo.PluginSdk.ILauncherGoEx
             .ToList();
         if (unboundProfiles.Count > 0)
         {
-            throw new InvalidOperationException("以下后端关联的本地实例不存在：" + string.Join("、", unboundProfiles));
+            throw new InvalidOperationException(L("以下后端关联的本地实例不存在：", "Missing local instances for these backends: ") + string.Join("、", unboundProfiles));
         }
 
         var sourceRoot = ResolveEmbeddedSourceRoot();
@@ -99,7 +100,7 @@ public sealed class GatewayRedirectModService(LauncherGo.PluginSdk.ILauncherGoEx
     {
         var rawJson = await api.Configurations.LoadRawJsonAsync(profile, cancellationToken).ConfigureAwait(false);
         var root = JsonNode.Parse(rawJson) as JsonObject
-                   ?? throw new InvalidOperationException("服务端配置格式错误。");
+                   ?? throw new InvalidOperationException(L("服务端配置格式错误。", "The server configuration is invalid."));
         if (root["WorldConfig"] is not JsonObject worldConfig)
         {
             worldConfig = new JsonObject();

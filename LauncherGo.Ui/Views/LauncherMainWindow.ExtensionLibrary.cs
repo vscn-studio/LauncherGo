@@ -34,11 +34,11 @@ public partial class LauncherMainWindow
             panel.Children.Add(status);
             var cards = new UniformGrid { Columns = 1, ColumnSpacing = 12, RowSpacing = 12, VerticalAlignment = VerticalAlignment.Top };
             cards.SizeChanged += (_, e) => cards.Columns = Math.Max(1, (int)((e.NewSize.Width + 12) / 308));
-            var empty = LabeledText(L("暂无可安装的扩展", "No extensions available to install"));
-            var content = new Panel { Children = { cards, empty } };
-            panel.Children.Add(new ScrollViewer { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            panel.Children.Add(new ScrollViewer { Content = cards, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            host.Content = panel;
+            var empty = new TextBlock { Text = L("暂无可安装的扩展", "No extensions available to install"),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            host.Content = new Panel { Children = { panel, empty } };
             void Render(IReadOnlyList<ExtensionCatalogEntry> entries)
             {
                 var installed = _extensions.GetInstalled().Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);

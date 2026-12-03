@@ -1,3 +1,4 @@
+using static LauncherGo.PluginSdk.ExtensionLayout;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
@@ -22,7 +23,7 @@ internal sealed partial class Vs2QQProcessService
         var parts = args.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0)
         {
-            await ReplyAsync(runtime, eventPayload, "Usage: /server status | /server players | /server start [档案名或ID] | /server stop [档案名或ID] | /server password get | /server password set <new_password>", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, ServerCommandUsage(), cancellationToken);
             return;
         }
 
@@ -65,8 +66,12 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
 
-        await ReplyAsync(runtime, eventPayload, "Only /server status, /server players, /server start [档案名或ID], /server stop [档案名或ID], and /server password get|set are supported.", cancellationToken);
+        await ReplyAsync(runtime, eventPayload, ServerCommandUsage(), cancellationToken);
     }
+
+    private static string ServerCommandUsage() => L(
+        "用法：/server status | /server players | /server start [实例名或 ID] | /server stop [实例名或 ID] | /server password get | /server password set <新密码>",
+        "Usage: /server status | /server players | /server start [instance name or ID] | /server stop [instance name or ID] | /server password get | /server password set <new password>");
 
     private async Task HandleServerStatusCommandAsync(
         Vs2QQRuntimeContext runtime,
@@ -76,13 +81,13 @@ internal sealed partial class Vs2QQProcessService
         var groupId = GetInt64(eventPayload, "group_id");
         if (groupId <= 0)
         {
-            await ReplyAsync(runtime, eventPayload, "Use in group chat.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("请在群聊中使用。", "Use in group chat."), cancellationToken);
             return;
         }
 
         if (!runtime.BoundGroupIds.Contains(groupId))
         {
-            await ReplyAsync(runtime, eventPayload, "This group is not bound in robot settings.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("请先在机器人设置中绑定此群。", "This group is not bound in robot settings."), cancellationToken);
             return;
         }
 
@@ -110,7 +115,7 @@ internal sealed partial class Vs2QQProcessService
     {
         if (parts.Count < 2)
         {
-            await ReplyAsync(runtime, eventPayload, "Usage: /server password get | /server password set <new_password>", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("用法：/server password get | /server password set <新密码>", "Usage: /server password get | /server password set <new_password>"), cancellationToken);
             return;
         }
 
@@ -119,13 +124,13 @@ internal sealed partial class Vs2QQProcessService
         var isSet = action == "set";
         if (!isGet && !isSet)
         {
-            await ReplyAsync(runtime, eventPayload, "Usage: /server password get | /server password set <new_password>", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("用法：/server password get | /server password set <新密码>", "Usage: /server password get | /server password set <new_password>"), cancellationToken);
             return;
         }
 
         if (!HasAdminPermission(runtime, eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, "Permission denied. Super admin only.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("权限不足。仅超级管理员可执行。", "Permission denied. Super admin only."), cancellationToken);
             return;
         }
 
@@ -139,14 +144,14 @@ internal sealed partial class Vs2QQProcessService
         var status = _serverProcessService.GetCurrentStatus(targetResolution.Profile.Id);
         if (!status.IsRunning)
         {
-            await ReplyAsync(runtime, eventPayload, "No local running profile. Password command only supports local bound server.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("绑定的本地实例未运行，无法使用密码指令。", "No local running profile. Password command only supports local bound server."), cancellationToken);
             return;
         }
 
-        var profile = _instanceProfileService.GetProfileById(targetResolution.Profile.Id);
+        var profile = GetScopedProfile(targetResolution.Profile.Id);
         if (profile is null)
         {
-            await ReplyAsync(runtime, eventPayload, "Cannot resolve local profile for password operation.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("找不到要修改密码的实例。", "Cannot resolve local profile for password operation."), cancellationToken);
             return;
         }
 
@@ -156,33 +161,33 @@ internal sealed partial class Vs2QQProcessService
 
         if (isGet)
         {
-            var passwordText = string.IsNullOrWhiteSpace(serverSettings.Password) ? "(empty)" : serverSettings.Password.Trim();
+            var passwordText = string.IsNullOrWhiteSpace(serverSettings.Password) ? L("（空）", "(empty)") : serverSettings.Password.Trim();
             var userId = GetInt64(eventPayload, "user_id");
             if (userId > 0)
             {
-                await runtime.OneBot.SendPrivateMsgAsync(userId, $"服务器加入密码：{passwordText}", cancellationToken);
+                await runtime.OneBot.SendPrivateMsgAsync(userId, L($"服务器加入密码：{passwordText}", $"Server password: {passwordText}"), cancellationToken);
                 if (IsGroupMessage(eventPayload))
                 {
-                    await ReplyAsync(runtime, eventPayload, "密码已通过私聊发送。", cancellationToken);
+                    await ReplyAsync(runtime, eventPayload, L("密码已通过私聊发送。", "The password was sent privately."), cancellationToken);
                 }
             }
             else
             {
-                await ReplyAsync(runtime, eventPayload, "无法识别用户，不能发送密码。", cancellationToken);
+                await ReplyAsync(runtime, eventPayload, L("无法识别用户，不能发送密码。", "Could not identify the recipient."), cancellationToken);
             }
             return;
         }
 
         if (parts.Count < 3)
         {
-            await ReplyAsync(runtime, eventPayload, "Usage: /server password set <new_password>", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("用法：/server password set <新密码>", "Usage: /server password set <new_password>"), cancellationToken);
             return;
         }
 
         var newPassword = string.Join(' ', parts.Skip(2)).Trim();
         if (newPassword.Length > 128)
         {
-            await ReplyAsync(runtime, eventPayload, "Password too long. Maximum 128 characters.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("密码最多可包含 128 个字符。", "Password too long. Maximum 128 characters."), cancellationToken);
             return;
         }
 
@@ -191,7 +196,7 @@ internal sealed partial class Vs2QQProcessService
             : newPassword;
         await _instanceServerConfigService.SaveSettingsAsync(profile, serverSettings, worldSettings, worldRules, cancellationToken);
 
-        await ReplyAsync(runtime, eventPayload, string.IsNullOrWhiteSpace(serverSettings.Password) ? "密码已清空。" : "密码已更新。", cancellationToken);
+        await ReplyAsync(runtime, eventPayload, string.IsNullOrWhiteSpace(serverSettings.Password) ? L("密码已清空。", "Password cleared.") : L("密码已更新。", "Password updated."), cancellationToken);
     }
 
     private async Task HandleServerPlayersCommandAsync(
@@ -202,13 +207,13 @@ internal sealed partial class Vs2QQProcessService
         var groupId = GetInt64(eventPayload, "group_id");
         if (groupId <= 0)
         {
-            await ReplyAsync(runtime, eventPayload, "Use in group chat.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("请在群聊中使用。", "Use in group chat."), cancellationToken);
             return;
         }
 
         if (!runtime.BoundGroupIds.Contains(groupId))
         {
-            await ReplyAsync(runtime, eventPayload, "This group is not bound in robot settings.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("请先在机器人设置中绑定此群。", "This group is not bound in robot settings."), cancellationToken);
             return;
         }
 
@@ -229,11 +234,11 @@ internal sealed partial class Vs2QQProcessService
         {
             var status = _serverProcessService.GetCurrentStatus(profile.Id);
             var players = string.Join("、", status.OnlinePlayerNames);
-            var description = playersOnly ? $"在线 {status.OnlinePlayers} 人 {players}".TrimEnd() :
-                status.IsRunning ? $"运行中 · CPU {status.CpuPercent:F1}% · RAM {status.MemoryBytes / 1048576d:F0} MB · 在线 {status.OnlinePlayers} 人" : "已停止";
+            var description = playersOnly ? L($"在线 {status.OnlinePlayers} 人 {players}", $"{status.OnlinePlayers} online {players}").TrimEnd() :
+                status.IsRunning ? L($"运行中 · CPU {status.CpuPercent:F1}% · RAM {status.MemoryBytes / 1048576d:F0} MB · 在线 {status.OnlinePlayers} 人", $"Running · CPU {status.CpuPercent:F1}% · RAM {status.MemoryBytes / 1048576d:F0} MB · {status.OnlinePlayers} online") : L("已停止", "Stopped");
             rows.Add($"{profile.Name} · {description}");
         }
-        await ReplyAsync(runtime, message, rows.Count == 0 ? "请先为此群绑定实例。" : string.Join(Environment.NewLine, rows), token);
+        await ReplyAsync(runtime, message, rows.Count == 0 ? L("请先为此群绑定实例。", "Link this group to an instance first.") : string.Join(Environment.NewLine, rows), token);
     }
 
     private async Task HandleServerStartCommandAsync(
@@ -244,7 +249,7 @@ internal sealed partial class Vs2QQProcessService
     {
         if (!HasAdminPermission(runtime, eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, "Permission denied. Super admin only.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("权限不足。仅超级管理员可执行。", "Permission denied. Super admin only."), cancellationToken);
             return;
         }
 
@@ -258,19 +263,19 @@ internal sealed partial class Vs2QQProcessService
         var profile = targetResolution.Profile;
         if (profile is null)
         {
-            await ReplyAsync(runtime, eventPayload, "未解析到可启动的服务器档案。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("未解析到可启动的服务器档案。", "No instance matched the start request."), cancellationToken);
             return;
         }
 
         if (_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
         {
-            await ReplyAsync(runtime, eventPayload, $"服务器已在运行：{profile.Name}", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L($"服务器已在运行：{profile.Name}", $"Server already running: {profile.Name}"), cancellationToken);
             return;
         }
 
         var launchableProfile = await EnsureLaunchableProfileAsync(profile, profile.ActiveSaveFile, cancellationToken);
         await _serverProcessService.StartAsync(launchableProfile, cancellationToken);
-        await ReplyAsync(runtime, eventPayload, $"已启动服务器：{launchableProfile.Name}", cancellationToken);
+        await ReplyAsync(runtime, eventPayload, L($"已启动服务器：{launchableProfile.Name}", $"Server started: {launchableProfile.Name}"), cancellationToken);
     }
 
     private async Task HandleServerStopCommandAsync(
@@ -281,7 +286,7 @@ internal sealed partial class Vs2QQProcessService
     {
         if (!HasAdminPermission(runtime, eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, "Permission denied. Super admin only.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("权限不足。仅超级管理员可执行。", "Permission denied. Super admin only."), cancellationToken);
             return;
         }
 
@@ -294,19 +299,19 @@ internal sealed partial class Vs2QQProcessService
 
         if (targetResolution.Profile is null)
         {
-            await ReplyAsync(runtime, eventPayload, "未解析到可停止的服务器档案。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("未解析到可停止的服务器档案。", "No instance matched the stop request."), cancellationToken);
             return;
         }
 
         var profile = targetResolution.Profile;
         if (!_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
         {
-            await ReplyAsync(runtime, eventPayload, $"服务器档案未运行：{profile.Name}", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L($"服务器档案未运行：{profile.Name}", $"Server stopped: {profile.Name}"), cancellationToken);
             return;
         }
 
         await _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(15), cancellationToken);
-        await ReplyAsync(runtime, eventPayload, $"已停止服务器：{profile.Name}", cancellationToken);
+        await ReplyAsync(runtime, eventPayload, L($"已停止服务器：{profile.Name}", $"Stopped server: {profile.Name}"), cancellationToken);
     }
 
     private RobotServerCommandTargetResolution ResolveServerCommandProfile(
@@ -329,7 +334,7 @@ internal sealed partial class Vs2QQProcessService
             ? GetInt64(eventPayload, "group_id")
             : 0;
         return RobotServerCommandTargetResolver.Resolve(
-            _instanceProfileService.GetProfiles(),
+            GetScopedProfiles(),
             fallbackProfileIds,
             runtime.CommandScope,
             GetInt64(eventPayload, "user_id"),

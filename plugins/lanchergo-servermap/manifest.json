@@ -1,9 +1,9 @@
 {
   "apiVersion": 1,
   "id": "servermap",
-  "name": "服务器地图",
-  "version": "3.1.1",
-  "description": "按实例管理网页地图、游戏后端、模组部署、渲染进度和缓存维护。",
+  "name": "Server Map",
+  "version": "3.0.0",
+  "description": "Manage web maps, game backends, mod deployment, rendering progress, and cache maintenance per instance.",
   "author": "VSCN-Studio",
   "entryAssembly": "LauncherGo.ServerMapExtension.dll",
   "entryType": "LauncherGo.ServerMap.ServerMapExtension",

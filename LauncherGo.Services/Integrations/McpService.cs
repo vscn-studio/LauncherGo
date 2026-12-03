@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using System.ComponentModel;
@@ -12,6 +13,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
+using ModelContextProtocol.Client;
 using ModelContextProtocol.Server;
 
 namespace LauncherGo.Services;
@@ -42,6 +44,8 @@ public sealed class McpService : IMcpService, IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1);
     private readonly IntegrationLog _log = new();
     private volatile WebApplication? _application;
+    private volatile LocalConnection? _connection;
+    private sealed record LocalConnection(Uri Endpoint, string Token);
 
     public bool IsRunning => _application != null;
     public IReadOnlyList<string> GetLog() => _log.Snapshot();
@@ -107,6 +111,7 @@ public sealed class McpService : IMcpService, IAsyncDisposable
                 });
                 app.MapMcp("/mcp");
                 await app.StartAsync(cancellationToken).ConfigureAwait(false);
+                _connection = new(new Uri(settings.Endpoint), settings.Token);
                 _application = app;
                 _log.Add($"MCP · {settings.Endpoint}");
             }
@@ -127,12 +132,30 @@ public sealed class McpService : IMcpService, IAsyncDisposable
     private static bool IsLocalHost(string host) =>
         host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1";
 
+    public async Task<string?> QueryInstanceToolAsync(string name, string instanceId, CancellationToken cancellationToken = default)
+    {
+        if (_connection is not { } connection || name is not ("instance_status" or "list_mods")) return null;
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", connection.Token);
+        await using var client = await McpClient.CreateAsync(new HttpClientTransport(new()
+        {
+            Endpoint = connection.Endpoint,
+            TransportMode = HttpTransportMode.StreamableHttp
+        }, http), cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = await client.CallToolAsync(name,
+            new Dictionary<string, object?> { ["instanceId"] = instanceId }, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.IsError == true) return null;
+        var json = JsonSerializer.Serialize(result.Content);
+        return json.Length <= 12000 ? json : json[..12000];
+    }
+
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (_application is not { } app) return;
+            _connection = null;
             try { await app.StopAsync(cancellationToken).ConfigureAwait(false); }
             finally
             {

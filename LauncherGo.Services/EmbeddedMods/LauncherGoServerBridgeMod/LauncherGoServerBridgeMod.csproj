@@ -5,12 +5,17 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <AssemblyName>serverbridge</AssemblyName>
+    <Version>3.0.0</Version>
     <RootNamespace>LauncherGoServerBridge</RootNamespace>
-    <VintageStoryDir Condition="'$(VINTAGE_STORY)' != ''">$(VINTAGE_STORY)</VintageStoryDir>
+    <VintageStoryDir Condition="'$(VintageStoryDir)' == '' and '$(VINTAGE_STORY)' != ''">$(VINTAGE_STORY)</VintageStoryDir>
     <VintageStoryDir Condition="'$(VintageStoryDir)' == '' and Exists('$(MSBuildThisFileDirectory)..\..\..\..\vs_client_linux-x64_1.22.2\vintagestory\VintagestoryAPI.dll')">$(MSBuildThisFileDirectory)..\..\..\..\vs_client_linux-x64_1.22.2\vintagestory</VintageStoryDir>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Diagnostics.NETCore.Client" Version="0.2.510501" />
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.6" />
+    <Reference Include="0Harmony" HintPath="$(VintageStoryDir)\Lib\0Harmony.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(VintageStoryDir)\Lib\Newtonsoft.Json.dll" Private="false" />
     <Compile Include="..\..\Shared\ServerDeathLogParser.cs" Link="Shared\ServerDeathLogParser.cs" />
     <Compile Include="..\..\Shared\ServerBroadcastLogParser.cs" Link="Shared\ServerBroadcastLogParser.cs" />
     <Reference Include="VintagestoryAPI">
@@ -26,6 +31,14 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <Target Name="EmbedProfilerDependencies" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <EmbeddedResource Include="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.Extension)' == '.dll'">
+        <LogicalName>LithosProbe.Deps.%(RuntimeCopyLocalItems.Filename)%(RuntimeCopyLocalItems.Extension)</LogicalName>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
 
   <Target Name="ValidateVintageStoryDir" BeforeTargets="BeforeBuild">
     <Error

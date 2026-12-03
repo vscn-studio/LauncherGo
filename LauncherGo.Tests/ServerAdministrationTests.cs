@@ -44,6 +44,30 @@ public sealed class ServerAdministrationTests : IDisposable
     }
 
     [Fact]
+    public void NumericPlayerNamesAreDistinctFromClientNumbersAndCounts()
+    {
+        var profile = Profile("numbers");
+        File.WriteAllText(Path.Combine(profile.DirectoryPath, "Logs", "server-main.log"), """
+            1.1.2025 09:00:00 [Server Notification] Client 7 uid uid-number attempting identification. Name: 1
+            1.1.2025 09:00:01 [Server Notification] Client 1 uid uid-other attempting identification. Name: Other
+            1.1.2025 09:00:02 [Server Audit] 1 joined.
+            1.1.2025 09:00:03 [Server Audit] Other joined.
+            1.1.2025 09:00:04 [Server Event] Client 1 disconnected.
+            1.1.2025 09:00:05 [Server Event] Loaded 1 chunk
+            1.1.2025 09:00:06 [Server Audit] Client 1 disconnected.
+            """);
+        using var review = Review();
+        var players = review.Read([profile], default);
+        var numeric = Assert.Single(players, p => p.Uid == "uid-number");
+        var other = Assert.Single(players, p => p.Uid == "uid-other");
+        Assert.Equal(TimeSpan.FromSeconds(4), numeric.GameTime);
+        Assert.Equal(TimeSpan.FromSeconds(1), other.GameTime);
+        var logs = review.ReadLogs(numeric, default);
+        Assert.Contains(logs, e => e.RawMessage.Contains("[Server Audit] Client 1 disconnected."));
+        Assert.DoesNotContain(logs, e => e.RawMessage.Contains("[Server Event] Client 1 disconnected.") || e.RawMessage.Contains("Loaded 1 chunk"));
+    }
+
+    [Fact]
     public async Task DeleteAcrossProfilesIsUidScopedAndArchivedHistoryStaysClearedAfterRestart()
     {
         var p = Profile("first");
@@ -229,9 +253,10 @@ public sealed class ServerAdministrationTests : IDisposable
         var statePath = Path.Combine(_root.FullName, PlayerReviewState.FileName);
         File.WriteAllText(statePath, JsonSerializer.Serialize(new PlayerReviewState { Bans = { ["blocked"] = ["OldName"] } }));
         var now = DateTime.Now;
-        string Line(string msg) => $"{now:dd.MM.yyyy HH:mm:ss} [Audit] {msg}\n";
+        string Line(string msg, string level = "Audit") => $"{now:dd.MM.yyyy HH:mm:ss} [{level}] {msg}\n";
         File.WriteAllText(Path.Combine(p.DirectoryPath, "Logs","server-main.log"),
-            Line("Client 1 uid other attempting identification. Name: OldName") + Line("Client 2 uid blocked attempting identification. Name: NewName"));
+            Line("Client 1 uid other attempting identification. Name: OldName", "Notification") +
+            Line("Client 2 uid blocked attempting identification. Name: NewName", "Notification"));
         File.WriteAllText(Path.Combine(p.DirectoryPath, "Logs","server-audit.log"), Line("OldName joined.") + Line("NewName joined."));
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var kicks = new List<string>();

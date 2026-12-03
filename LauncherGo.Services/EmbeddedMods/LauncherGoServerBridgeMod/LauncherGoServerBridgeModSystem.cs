@@ -21,7 +21,7 @@ namespace LauncherGoServerBridge;
 /// </summary>
 public sealed class LauncherGoServerBridgeModSystem : ModSystem
 {
-    private const string ConfigurationFileName = "launchergoserverbridge.json";
+    private const string ConfigurationFileName = "serverbridge.json";
     private const string BridgeVersion = "3.0.0";
     private const int MaximumRequestBytes = 32768;
     private const int MaximumEventHistory = 500;
@@ -34,7 +34,7 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
     private Task? _acceptLoop;
     private FileSystemWatcher? _configurationWatcher;
     private Timer? _configurationReloadTimer;
-    private ServerBridgeConfiguration _configuration = new();
+    private volatile ServerBridgeConfiguration _configuration = new();
     private readonly object _configurationLock = new();
     private readonly object _eventLock = new();
     private readonly Queue<ServerBridgeEventRecord> _eventHistory = new();
@@ -398,7 +398,8 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
                 if (extensionSubscription is not null) extensionSubscriptions.Add(extensionSubscription);
             }
             ServerBridgeEventRecord[] replay;
-            lock (_eventLock) replay = _eventHistory.Where(x => x.Sequence > request.Since && subscriber.Accepts(x.Event)).ToArray();
+            lock (_eventLock) replay = _eventHistory.Where(x => x.Sequence > request.Since &&
+                subscriber.Accepts(x.Event) && IsSharedEvent(x.Event)).ToArray();
             foreach (var value in replay)
                 if (!channel.Writer.TryWrite(value)) subscriber.RecordDropped();
 
@@ -411,7 +412,8 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
                 {
                     var value = await readTask;
                     await WriteOverflowNoticeAsync(subscriber, writer, cancellationToken);
-                    await writer.WriteLineAsync(JsonSerializer.Serialize(value, JsonOptions).AsMemory(), cancellationToken);
+                    if (IsSharedEvent(value.Event) || value.Event.StartsWith("ext.", StringComparison.OrdinalIgnoreCase))
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(value, JsonOptions).AsMemory(), cancellationToken);
                     readTask = channel.Reader.ReadAsync(cancellationToken).AsTask();
                 }
                 else
@@ -459,7 +461,7 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
 
     private void EmitEvent(string eventName, JsonObject data)
     {
-        if (_configuration.EventTypes.Length > 0 && !_configuration.EventTypes.Contains(eventName, StringComparer.OrdinalIgnoreCase)) return;
+        if (!IsSharedEvent(eventName)) return;
         var value = CreateEventRecord(eventName, data, DateTimeOffset.UtcNow);
         lock (_eventLock)
         {
@@ -470,6 +472,9 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
             if (subscriber.Accepts(eventName) && !subscriber.Channel.Writer.TryWrite(value))
                 subscriber.RecordDropped();
     }
+
+    private bool IsSharedEvent(string eventName) =>
+        _configuration.EventTypes.Contains(eventName, StringComparer.OrdinalIgnoreCase);
 
     private ServerBridgeEventRecord CreateEventRecord(string eventName, JsonObject data, DateTimeOffset timestampUtc) => new()
     {
@@ -508,6 +513,11 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
     private void OnLoggerEntryAdded(EnumLogType type, string message, params object[] args)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
+        if (type == EnumLogType.Audit && message == "ServerAuth authenticated player {0}" && args is [string playerName])
+        {
+            EmitEvent("serverauth.authenticated", new JsonObject { ["name"] = playerName });
+            return;
+        }
         string formatted;
         try { formatted = args.Length == 0 ? message : string.Format(message, args); }
         catch (FormatException) { formatted = message; }
@@ -786,7 +796,7 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
         if (!_configuration.IncludeExtendedPlayerInfo) return item;
 
         item["gameMode"] = player.WorldData.CurrentGameMode.ToString();
-        item["role"] = player.Role?.Code;
+        if (_configuration.IncludeSensitiveFields) item["role"] = player.Role?.Code;
         var entity = player.Entity;
         if (entity is not null)
         {
@@ -899,6 +909,15 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
             AddNumericProperty(performance, "averageTickTimeMs", api.Server, "AverageTickTimeMs", "AvgTickTimeMs");
             AddNumericProperty(performance, "loadedChunks", api.World, "LoadedChunkCount", "LoadedChunks");
             AddNumericProperty(performance, "entityCount", api.World, "EntityCount");
+            if (LithosProbe.ProbeModSystem.Collector is { IsMonitoring: true } collector)
+            {
+                var samples = collector.Series.Snapshot(0);
+                if (samples.Times.Length > 0)
+                {
+                    for (int index = 0; index < LithosProbe.MetricSeries.FieldCount; index++)
+                        performance[LithosProbe.MetricSeries.FieldNames[index]] = samples.Columns[index][^1];
+                }
+            }
             if (performance.Count > 0) status["performance"] = performance;
         }
         if (_configuration.IncludeWorldDetails)
@@ -1098,7 +1117,7 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
         public bool IncludeWorldDetails { get; set; }
         public bool IncludePerformanceInfo { get; set; }
         public bool IncludeSensitiveFields { get; set; }
-        public string[] EventTypes { get; set; } = ["player.joined", "player.left", "player.died", "chat", "server.notification"];
+        public string[] EventTypes { get; set; } = ["player.joined", "player.left", "player.died", "chat", "server.notification", "serverauth.authenticated"];
     }
 
     private sealed class ServerBridgeRequest

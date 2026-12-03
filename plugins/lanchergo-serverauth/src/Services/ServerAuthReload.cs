@@ -1,5 +1,6 @@
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.ServerAuth.Services;
 
@@ -16,7 +17,7 @@ public static class ServerAuthReload
         if (!status.IsRunning)
             return false;
         if (!status.CanSendCommands)
-            throw new InvalidOperationException("服务器命令通道不可用 / Server command channel unavailable.");
+            throw new InvalidOperationException(L("服务器命令通道不可用。", "The server command channel is unavailable."));
 
         var requestId = Guid.NewGuid().ToString("N");
         var marker = "[SERVER-AUTH] reload " + requestId + " ";
@@ -43,7 +44,8 @@ public static class ServerAuthReload
         }
         catch (TimeoutException)
         {
-            throw new TimeoutException("未收到认证重载结果；请确认 ServerAuth 1.1.1 已加载，首次更新需重启服务器 / No auth reload response; load ServerAuth 1.1.1 and restart the server after the initial update.");
+            throw new TimeoutException(L("未收到认证重载结果。请确认 ServerAuth 模组 1.1.1 或更新版本已加载，首次更新需要重启服务器。",
+                "The server did not acknowledge the reload. Check that ServerAuth mod 1.1.1 or later is loaded and restart the server after the initial update."));
         }
         finally
         {

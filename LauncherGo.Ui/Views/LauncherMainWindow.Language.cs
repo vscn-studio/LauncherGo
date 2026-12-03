@@ -74,6 +74,11 @@ public partial class LauncherMainWindow
         Resources["ShellMcp"] = L("MCP 服务器", "MCP server");
         Resources["ShellHooks"] = L("网络钩子", "Webhooks");
         Resources["ShellExtensions"] = L("扩展", "Extensions");
+        Resources["InstanceOverviewCount"] = L("运行实例", "Running instances");
+        Resources["InstanceOverviewPlayers"] = L("在线玩家", "Players online");
+        Resources["InstanceOverviewTicks"] = L("平均服务器 TPS", "Average server TPS");
+        Resources["InstanceOverviewApp"] = L("启动器内存", "Launcher memory");
+        Resources["InstanceOverviewHost"] = L("主机处理器", "Host processors");
         Resources["ShellNetworkServices"] = L("网络服务", "Network services");
         Resources["ShellServerCommand"] = _localization.Resolve("服务器命令", "Server command");
         Resources["ShellSend"] = _localization.Resolve("发送", "Send");

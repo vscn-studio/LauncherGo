@@ -11,6 +11,41 @@ namespace LauncherGo.Tests;
 
 public sealed class ServerBridgeServiceTests
 {
+    [Fact]
+    public async Task RequiredBridgeReplacesDamagedFilesAndMigratesLegacyInstall()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-required-bridge-");
+        var profile = new InstanceProfile { Id = "bridge-migration", DirectoryPath = root.FullName };
+        var destination = Path.Combine(root.FullName, "Mods", "Server Bridge-3.0.0");
+        var config = Path.Combine(root.FullName, "serverconfig.json");
+        var legacy = root.CreateSubdirectory(Path.Combine("Mods", "Old Bridge")).FullName;
+        var legacyConfig = Path.Combine(root.CreateSubdirectory("ModConfig").FullName, "launchergoserverbridge.json");
+        try
+        {
+            File.WriteAllText(config, """{"WorldConfig":{"DisabledMods":["other@1.0.0","launchergoserverbridge@1.0.0","serverbridge"]}}""");
+            await File.WriteAllTextAsync(Path.Combine(legacy, "modinfo.json"), """{"modid":"launchergoserverbridge"}""");
+            await File.WriteAllTextAsync(legacyConfig, """{"enabled":false,"port":28701,"includePerformanceInfo":false}""");
+            var service = new ServerBridgeService(new InstanceServerConfigService());
+            await service.EnsureServerBridgeModDeployedAsync(profile);
+            Assert.False(Directory.Exists(legacy));
+            Assert.Single(Directory.EnumerateFiles(Path.Combine(root.FullName, "Backups"), "modinfo.json", SearchOption.AllDirectories));
+            var settings = await service.LoadSettingsAsync(profile);
+            Assert.True(settings.Enabled);
+            Assert.Equal(28701, settings.Port);
+            Assert.False(settings.IncludePerformanceInfo);
+            Assert.Equal("other@1.0.0", JsonDocument.Parse(File.ReadAllText(config)).RootElement
+                .GetProperty("WorldConfig").GetProperty("DisabledMods").EnumerateArray().Single().GetString());
+
+            var dll = Path.Combine(destination, "serverbridge.dll");
+            var original = await File.ReadAllBytesAsync(dll);
+            await File.WriteAllBytesAsync(dll, [0]);
+            await Task.WhenAll(service.EnsureServerBridgeModDeployedAsync(profile), service.EnsureServerBridgeModDeployedAsync(profile));
+            Assert.Equal(original, await File.ReadAllBytesAsync(dll));
+            Assert.Single(Directory.EnumerateFileSystemEntries(Path.Combine(root.FullName, "Mods")));
+        }
+        finally { root.Delete(true); }
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, false)]

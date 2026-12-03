@@ -1,9 +1,9 @@
 {
   "apiVersion": 1,
   "id": "qqbot",
-  "name": "QQ 机器人",
-  "version": "3.1.1",
-  "description": "OneBot WebSocket QQ 机器人，提供群与实例联动、玩家绑定、服务器管理、模组上传和自定义指令。",
+  "name": "QQ Bot",
+  "version": "3.0.0",
+  "description": "OneBot WebSocket connections per instance, QQ and game chat relay, player binding, server administration, and AI.",
   "author": "VSCN-Studio",
   "entryAssembly": "LauncherGo.QQBotExtension.dll",
   "entryType": "LauncherGo.QQBot.QQBotExtension",

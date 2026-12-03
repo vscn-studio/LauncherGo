@@ -116,14 +116,16 @@ LauncherGo components:
 | Mod id | Package file | License |
 | --- | --- | --- |
 | launchergoauth | serverauth.dll | MIT |
-| launchergoserverbridge | serverbridge.dll | MIT |
+| serverbridge | serverbridge.dll | MIT |
 
 Each standalone embedded mod ZIP should include `LICENSE.txt` copied from the
 repository `LICENSE` file.
 
-The embedded mods list `VSCN-Studio` as their author. Copyright in these
-first-party mods belongs to HansJack, the LauncherGo project owner, who is a
-member of the VSCN-Studio team. The project distributes them under MIT.
+The LauncherGo portions are copyright HansJack of VSCN-Studio and distributed
+under MIT. Server Bridge incorporates the MIT-licensed LithosProbe by
+imtsubaki (tsu). Its copyright and license ship in `LithosProbe-LICENSE.txt`.
+`Diagnostics-NOTICES.txt` in the same package covers the Microsoft Diagnostics,
+TraceEvent and Microsoft.Extensions assemblies bundled for sampling.
 
 ## Release Audit Notes
 

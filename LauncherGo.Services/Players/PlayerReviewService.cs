@@ -19,6 +19,7 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
     private readonly Dictionary<string, ScopedFile> _scopedFiles = new(NativePlayerFiles.Paths);
     private sealed record ScopedFile(string Scope, ReviewLogFile Log);
     private readonly Dictionary<(string Profile, string Name), string> _liveUids = [];
+    private readonly Dictionary<(string Profile, string Client), string> _liveConnections = [];
     private readonly Dictionary<(string Profile, string Uid), DateTime> _lastKick = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _monitor;
@@ -34,6 +35,7 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
         _logger = logger;
         _workspace = workspace;
         servers.ProfileOutputReceived += OnOutput;
+        servers.StatusChanged += OnServerStatusChanged;
         _monitor = MonitorAsync(_stop.Token);
     }
 
@@ -44,6 +46,7 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
         _state = File.Exists(path) ? JsonSerializer.Deserialize<State>(File.ReadAllText(path)) ?? new() : new();
         _loadedState = path;
         _liveUids.Clear();
+        _liveConnections.Clear();
         _lastKick.Clear();
         return _state;
     }
@@ -105,8 +108,8 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
             if (Path.GetFileName(file).ToLowerInvariant() is not ("server-main.log" or "server-audit.log" or "server-debug.log")) continue;
             seen?.Add(file);
             if (!_activityFiles.TryGetValue(file, out var cached)) _activityFiles[file] = cached = new();
-            cached.Read(new(file, profile.Name, profile.Id), e => e.Timestamp is { } t && PlayerActivity.Parse(e.Message, t) != null, token);
-            events.AddRange(cached.Entries.Select(e => PlayerActivity.Parse(e.Message, e.Timestamp!.Value)!));
+            cached.Read(new(file, profile.Name, profile.Id), e => e.Timestamp is { } t && PlayerActivity.Parse(e.RawMessage, t) != null, token);
+            events.AddRange(cached.Entries.Select(e => PlayerActivity.Parse(e.RawMessage, e.Timestamp!.Value)!));
         }
         return new(native, events);
     }
@@ -140,6 +143,7 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
                     var joined = new Dictionary<string, DateTime>();
                     foreach (var e in Timeline(profile, dir, native, token, files).Events)
                     {
+                        if (e.Name.Length == 0) continue;
                         var key = Key(e.Uid, profile.Id, e.Name);
                         if (e.At <= state.Cleared.GetValueOrDefault(key) ||
                             !e.Identified && e.At <= state.Cleared.GetValueOrDefault(Key(null, profile.Id, e.Name)) || !counted.Add(e)) continue;
@@ -255,23 +259,54 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
 
     private void OnOutput(object? sender, ServerOutputLine line)
     {
-        var prefix = line.Line.LastIndexOf("] ", StringComparison.Ordinal);
-        var message = prefix < 0 ? line.Line : line.Line[(prefix + 2)..];
-        var e = PlayerActivity.Parse(message, line.TimestampUtc.LocalDateTime);
+        var e = PlayerActivity.Parse(line.Line, line.TimestampUtc.LocalDateTime);
         if (e == null) return;
-        string[] targets;
+        string? target;
         lock (_stateGate)
         {
             var bans = StateForWorkspace().Bans;
-            var key = (line.ProfileId, e.Name.ToUpperInvariant());
-            if (e.Uid != null) _liveUids[key] = e.Uid;
-            if (e.Kind is JoinEvent.Leave or JoinEvent.Fail) _liveUids.Remove(key);
+            var profile = line.ProfileId.ToUpperInvariant();
+            var name = e.Name.ToUpperInvariant();
+            var key = (profile, name);
+            if (e.Client is { } client)
+            {
+                if (_liveConnections.Remove((profile, client), out var previousName))
+                    _liveUids.Remove((profile, previousName));
+                if (e.Kind == JoinEvent.Identify)
+                {
+                    ForgetPlayer(key);
+                    _liveConnections[(profile, client)] = name;
+                    _liveUids[key] = e.Uid!;
+                }
+            }
+            else if (e.Kind is JoinEvent.Leave or JoinEvent.Fail)
+                ForgetPlayer(key);
             if (e.Kind != JoinEvent.Join) return;
-            targets = _liveUids.TryGetValue(key, out var uid) ? bans.ContainsKey(uid) ? [uid] : [] :
-                bans.Where(b => b.Value.Contains(e.Name, StringComparer.OrdinalIgnoreCase)).Select(b => b.Key).ToArray();
-            foreach (var target in targets) _lastKick.Remove((line.ProfileId, target));
+            target = _liveUids.GetValueOrDefault(key);
+            if (target == null || !bans.ContainsKey(target)) return;
+            _lastKick.Remove((line.ProfileId, target));
         }
-        foreach (var uid in targets) _ = KickAsync(line.ProfileId, uid);
+        _ = KickAsync(line.ProfileId, target);
+    }
+
+    private void ForgetPlayer((string Profile, string Name) key)
+    {
+        if (!_liveUids.Remove(key)) return;
+        foreach (var entry in _liveConnections.Where(pair => pair.Key.Profile == key.Profile && pair.Value == key.Name).ToArray())
+            _liveConnections.Remove(entry.Key);
+    }
+
+    private void OnServerStatusChanged(object? sender, ServerRuntimeStatus status)
+    {
+        if (status.IsRunning || status.ProfileId is not { } id) return;
+        lock (_stateGate)
+        {
+            var profile = id.ToUpperInvariant();
+            foreach (var key in _liveUids.Keys.Where(key => key.Profile == profile).ToArray())
+                ForgetPlayer(key);
+            foreach (var key in _lastKick.Keys.Where(key => key.Profile.Equals(id, StringComparison.OrdinalIgnoreCase)).ToArray())
+                _lastKick.Remove(key);
+        }
     }
 
     private async Task KickAsync(string profileId, string uid)
@@ -303,9 +338,8 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
                     if (state.Bans.Count == 0) continue;
                     foreach (var online in _servers.GetOnlinePlayers())
                     {
-                        foreach (var (uid, names) in state.Bans)
-                            if (online.PlayerUid == uid || (online.PlayerUid.Length == 0 && names.Contains(online.PlayerName, StringComparer.OrdinalIgnoreCase)))
-                                await KickAsync(online.ProfileId, uid).ConfigureAwait(false);
+                        if (state.Bans.ContainsKey(online.PlayerUid))
+                            await KickAsync(online.ProfileId, online.PlayerUid).ConfigureAwait(false);
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException) { _logger.LogError(ex, "Player review monitor failed"); }
@@ -369,6 +403,7 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
     public void Dispose()
     {
         _servers.ProfileOutputReceived -= OnOutput;
+        _servers.StatusChanged -= OnServerStatusChanged;
         _stop.Cancel();
         _monitor.GetAwaiter().GetResult();
         _stop.Dispose();

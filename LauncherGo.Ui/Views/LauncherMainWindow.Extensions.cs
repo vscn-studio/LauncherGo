@@ -167,9 +167,11 @@ public partial class LauncherMainWindow
                 ? L("运行中", "Running") : extension.Enabled ? L("已启用", "Enabled") : L("已停用", "Disabled");
             var statusText = CreateProfileText(status);
             if (extension.Error != null) ToolTip.SetTip(statusText, extension.Error);
-            var name = new DockPanel();
-            name.Children.Add(new ExtensionIcon(extension.Icon, 24) { Margin = new Avalonia.Thickness(0, 0, 8, 0) });
-            name.Children.Add(CreateProfileText(extension.Name));
+            var name = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
+            var title = CreateProfileText(extension.Name);
+            Grid.SetColumn(title, 1);
+            name.Children.Add(new ExtensionIcon(extension.Icon, 24));
+            name.Children.Add(title);
             AddDetailRow(table, name, CreateProfileText(extension.Version),
                 CreateProfileText(extension.Source), statusText, enabled, Actions(restart, remove));
         }

@@ -42,10 +42,10 @@ public partial class LauncherMainWindow
     private string _profileSortColumn = "CreatedAt";
     private bool _profileSortDescending = true;
     private const double MinProfileColumnWidth = 48;
-    // Name, actions, port, version, size, creation time, ID, directory.
-    private static readonly int[] ProfileColumnPriority = [1, 8, 2, 4, 5, 6, 3, 7];
+    // The actions keep their measured width. Allocate the remaining space to these columns in order.
+    private static readonly int[] ProfileColumnPriority = [2, 4, 5, 1, 6, 3, 7];
     private readonly double[] _preferredProfileWidths = new double[9];
-    private readonly HashSet<int> _hiddenProfileColumns = [];
+    private readonly HashSet<int> _hiddenProfileColumns = [3, 6];
     private readonly double[] _lastVisibleProfileWidths = new double[9];
     private readonly Dictionary<string, int?> _profilePorts = new(StringComparer.OrdinalIgnoreCase);
     private int _portReadNumber;
@@ -202,24 +202,32 @@ public partial class LauncherMainWindow
         var visible = Enumerable.Range(0, ProfilesTable.ColumnDefinitions.Count)
             .Where(i => !_hiddenProfileColumns.Contains(i)).ToArray();
         var widths = new double[_preferredProfileWidths.Length];
+        double MinimumWidth(int index) => index switch
+        {
+            0 => 40,
+            1 => 106,
+            8 => Math.Max(64, _preferredProfileWidths[index]),
+            _ => MinProfileColumnWidth
+        };
         if (_manualProfileWidths is { } manual)
         {
-            foreach (var i in visible) widths[i] = Math.Max(i == 0 ? 40 : MinProfileColumnWidth, manual[i]);
-            if (visible.Length > 0) widths[visible[^1]] += Math.Max(0, viewportWidth - widths.Sum());
+            foreach (var i in visible) widths[i] = Math.Max(MinimumWidth(i), manual[i]);
         }
         else
         {
-            foreach (var i in visible) widths[i] = i == 0 ? 40 : MinProfileColumnWidth;
+            foreach (var i in visible) widths[i] = MinimumWidth(i);
             var remaining = Math.Max(0, viewportWidth - widths.Sum());
             foreach (var index in ProfileColumnPriority)
             {
                 if (_hiddenProfileColumns.Contains(index)) continue;
-                var extra = Math.Clamp(_preferredProfileWidths[index] - widths[index], 0, remaining);
+                var preferred = index == 1 ? Math.Min(240, _preferredProfileWidths[index]) : _preferredProfileWidths[index];
+                var extra = Math.Clamp(preferred - widths[index], 0, remaining);
                 widths[index] += extra;
                 remaining -= extra;
             }
-            if (visible.Length > 0) widths[_hiddenProfileColumns.Contains(7) ? visible[^1] : 7] += remaining;
         }
+        if (visible.Length > 0)
+            widths[_hiddenProfileColumns.Contains(7) ? 1 : 7] += Math.Max(0, viewportWidth - widths.Sum());
         for (var index = 0; index < widths.Length; index++)
         {
             ProfilesTable.ColumnDefinitions[index].Width = new GridLength(widths[index]);
@@ -329,6 +337,7 @@ public partial class LauncherMainWindow
 
     private void RenderProfileRows(bool updateSizes = false)
     {
+        _profileIndicators.Clear();
         foreach (var row in ProfilesTable.Children.OfType<Control>()
                      .Where(control => Equals(control.Tag, "ProfileRow") || control.Classes.Contains("profileRowControl")).ToArray())
             ProfilesTable.Children.Remove(row);
@@ -350,7 +359,13 @@ public partial class LauncherMainWindow
             select.Click += OnProfileRowSelectionChanged;
             AddProfileCell(select, profile, 0, rowIndex);
 
-            AddProfileCell(CopyCell(CreateProfileText(profile.Name), (string)Resources["ShellCopyInstanceName"]!), profile, 1, rowIndex);
+            var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var instanceName = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(dot, Dock.Left);
+            dot.Margin = new Thickness(0, 0, 7, 0);
+            instanceName.Children.Add(dot);
+            instanceName.Children.Add(CopyCell(CreateProfileText(profile.Name), (string)Resources["ShellCopyInstanceName"]!));
+            AddProfileCell(instanceName, profile, 1, rowIndex);
             AddProfileCell(_profilePorts.TryGetValue(profile.Id, out var port) ? port?.ToString() ?? "—" : "…", profile, 2, rowIndex);
             AddProfileCell(CopyCell(CreateProfileText(profile.Id), (string)Resources["ShellCopyInstanceId"]!), profile, 3, rowIndex);
             AddProfileCell(profile.Version, profile, 4, rowIndex);
@@ -367,7 +382,10 @@ public partial class LauncherMainWindow
             AddProfileAction(actions, profile, "Saves", Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellSaves");
             AddProfileAction(actions, profile, "Mods", Lucide.Avalonia.LucideIconKind.Puzzle, "ShellMods");
             AddProfileAction(actions, profile, "Configuration", Lucide.Avalonia.LucideIconKind.Settings2, "ShellConfiguration");
-            AddProfileAction(actions, profile, "ToggleServer", Lucide.Avalonia.LucideIconKind.Power, "ShellToggleServer");
+            AddProfileAction(actions, profile, "ToggleServer", LucideIconKind.Play, "ShellToggleServer");
+            var toggle = (Button)actions.Children[^1];
+            _profileIndicators[profile.Id] = (dot, toggle);
+            PaintProfileIndicator(profile.Id, _serverProcessService.GetCurrentStatus(profile.Id));
             var delete = CreateProfileIconButton(profile, Lucide.Avalonia.LucideIconKind.Trash, "ShellRemoveInstance");
             delete.Click += OnDeleteProfileRow;
             actions.Children.Add(delete);
@@ -963,6 +981,9 @@ public partial class LauncherMainWindow
         if (NetworkPage.IsEffectivelyVisible && !_easySelected) _paintNetworkStatus?.Invoke();
         var runningServers = _serverProcessService.GetCurrentStatuses().Where(status => status.IsRunning).ToArray();
         var running = runningServers.Length;
+        var runningById = runningServers.Where(s => s.ProfileId != null).ToDictionary(s => s.ProfileId!, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in _profileIndicators.Keys) PaintProfileIndicator(id, runningById.GetValueOrDefault(id));
+        PaintInstanceOverview(runningServers);
         var starting = _serverOperations.Count(pair => pair.Value == "starting");
         var restarting = _serverOperations.Count(pair => pair.Value == "restarting");
         var stopping = _serverOperations.Count(pair => pair.Value == "stopping");
@@ -1133,6 +1154,7 @@ public partial class LauncherMainWindow
             }
             else
             {
+                if (!await ConfirmBridgeDeployment(L("全部实例", "All instances"), creating: false)) return;
                 foreach (var profile in profiles)
                 {
                     _serverOperations[profile.Id] = "starting";
@@ -1421,7 +1443,8 @@ public partial class LauncherMainWindow
     private async void OnRestartServer(object? sender, RoutedEventArgs e)
     {
         if (TroubleTarget.SelectedItem is not InstanceProfile profile || !CanRestartInstance(profile)) return;
-        if (!await ConfirmationWindow.Ask(this, L("重启服务器", "Restart server"), profile.Name, L("重启", "Restart")) ||
+        if (!await ConfirmationWindow.Ask(this, L("重启服务器", "Restart server"), profile.Name + Environment.NewLine +
+            L("启动前将检查并部署 Server Bridge 模组。", "Server Bridge will be verified and deployed before startup."), L("重启", "Restart")) ||
             !CanRestartInstance(profile)) return;
         _serverBusy = true;
         UpdateStatus();

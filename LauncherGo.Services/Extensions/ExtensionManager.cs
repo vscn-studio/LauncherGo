@@ -55,6 +55,11 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             CleanupPendingDeletes();
             LoadState();
             PruneMissingExtensions();
+            if (_enabled.GetValueOrDefault("serverbridge"))
+            {
+                _enabled["serverbridge"] = false;
+                SaveState();
+            }
             foreach (var id in _enabled.Where(pair => pair.Value).Select(pair => pair.Key).ToArray())
             {
                 try { await StartLockedAsync(id, cancellationToken).ConfigureAwait(false); }
@@ -112,7 +117,9 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
     }
 
     public IReadOnlyList<ExtensionPageLink> GetPages() => _running.Values
-        .SelectMany(runtime => runtime.Pages.Select(page => new ExtensionPageLink(runtime.Id, runtime.Name, page)))
+        .SelectMany(runtime => runtime.Pages.Select(page => new ExtensionPageLink(runtime.Id, runtime.Name,
+            page.ChineseTitle is { Length: > 0 } chinese && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
+                ? page with { Title = chinese } : page)))
         .OrderBy(page => page.ExtensionName, StringComparer.CurrentCultureIgnoreCase)
         .ThenBy(page => page.Page.Title, StringComparer.CurrentCultureIgnoreCase)
         .ToArray();
@@ -284,6 +291,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
     {
         string manifestPath = PackageManifestPath(staging);
         var manifest = ReadManifest(manifestPath);
+        EnsureInstallable(manifest.Id);
         if (expectedId != null && !string.Equals(expectedId, manifest.Id, StringComparison.Ordinal))
             throw new InvalidDataException($"列表中的扩展 ID {expectedId} 与清单中的 {manifest.Id} 不符。");
         string destination = PluginPath(manifest.Id);
@@ -334,6 +342,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
 
     private async Task StartLockedAsync(string id, CancellationToken cancellationToken)
     {
+        EnsureInstallable(id);
         if (_running.ContainsKey(id)) return;
         string pluginPath = PluginPath(id);
         string manifestPath = FindManifestPath(pluginPath) ?? Path.Combine(pluginPath, ManifestFileName);
@@ -381,6 +390,12 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             Log(id, "Error", ex.Message);
             throw;
         }
+    }
+
+    private static void EnsureInstallable(string id)
+    {
+        if (id.Equals("serverbridge", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(ExtensionLayout.L("Server Bridge 已移至实例配置。", "Server Bridge is now in instance settings."));
     }
 
     private async Task StopLockedAsync(string id, CancellationToken cancellationToken)

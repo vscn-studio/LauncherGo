@@ -5,7 +5,9 @@ namespace LauncherGo.QQBot.Configuration;
 /// </summary>
 public sealed record RobotSettings
 {
+    public bool Enabled { get; set; } = true;
     public bool AutoStart { get; set; }
+    public RobotAiSettings Ai { get; set; } = new();
     public string OneBotWsUrl { get; set; } = "ws://127.0.0.1:3001/";
 
     public string? AccessToken { get; set; }
@@ -42,4 +44,14 @@ public sealed record RobotSettings
 
     public IReadOnlyList<long> SuperUsers { get; set; } = [];
 
+}
+
+public sealed record RobotAiSettings
+{
+    public bool Enabled { get; set; }
+    public string BaseUrl { get; set; } = "";
+    public string Model { get; set; } = "";
+    public string ApiKey { get; set; } = "";
+    public string Instructions { get; set; } = "";
+    public bool UseMcp { get; set; }
 }

@@ -20,6 +20,11 @@ public enum PushChannel { Webhook, Smtp }
 [Flags]
 public enum InstanceEventKind { None = 0, ServerStarted = 1, ServerStopped = 2, PlayerJoined = 4, PlayerLeft = 8 }
 
+public sealed record InstanceHookEvent(string Id, string Title, string TitleZh)
+{
+    public bool FromServerBridge { get; init; }
+}
+
 public sealed record InstanceHook
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -28,7 +33,10 @@ public sealed record InstanceHook
     public PushChannel Channel { get; init; }
     public string ProfileId { get; init; } = "";
     public InstanceEventKind Events { get; init; } = InstanceEventKind.ServerStarted | InstanceEventKind.ServerStopped;
+    public IReadOnlyList<string> AdditionalEvents { get; init; } = [];
     public string Url { get; init; } = "";
+    public string Method { get; init; } = "POST";
+    public string BearerToken { get; init; } = "";
     public string MailHost { get; init; } = "";
     public int MailPort { get; init; } = 587;
     public bool StartTls { get; init; } = true;
@@ -36,6 +44,8 @@ public sealed record InstanceHook
     public string Password { get; init; } = "";
     public string From { get; init; } = "";
     public string To { get; init; } = "";
+    public string Subject { get; init; } = "";
 }
 
-public sealed record InstancePushEvent(string Event, string InstanceId, string InstanceName, DateTimeOffset Timestamp, string? Player = null);
+public sealed record InstancePushEvent(string Event, string InstanceId, string InstanceName, DateTimeOffset Timestamp,
+    string? Player = null, string? Message = null);

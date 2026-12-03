@@ -2,6 +2,7 @@ using System.Globalization;
 using LauncherGo.Domains.Models;
 
 using LauncherGo.QQBot.Configuration;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.QQBot.Services;
 
@@ -143,7 +144,7 @@ internal static class RobotServerCommandTargetResolver
 
         if (groupId is > 0 && !commandScope.IsGroupBound(groupId.Value))
         {
-            return Failed("当前群未绑定机器人，不能执行服务器管理指令。");
+            return Failed(L("当前群未绑定机器人，不能执行服务器管理指令。", "This group is not linked to the bot. Server administration commands are unavailable."));
         }
 
         var selector = targetSelector?.Trim() ?? string.Empty;
@@ -185,15 +186,16 @@ internal static class RobotServerCommandTargetResolver
         if (candidates.Count > 1)
         {
             return Failed(
-                $"可控制多个服务器档案，请使用档案名或 ID 明确选择：{FormatProfiles(candidates)}");
+                L($"请用名称或 ID 明确选择要管理的实例：{FormatProfiles(candidates)}",
+                    $"Specify the instance by name or ID: {FormatProfiles(candidates)}"));
         }
 
         if (contextProfileIds.Count > 0)
         {
-            return Failed("当前绑定的服务器档案不存在或无权控制，请检查机器人档案绑定。");
+            return Failed(L("找不到绑定的实例或没有管理权限，请检查机器人绑定。", "The linked instance is missing or you lack permission to manage it. Check the bot's instance link."));
         }
 
-        return Failed("未解析到唯一服务器档案，请使用档案名或 ID 明确选择。");
+        return Failed(L("请使用名称或 ID 明确选择要管理的实例。", "Specify the instance by name or ID."));
     }
 
     private static RobotServerCommandTargetResolution ResolveExplicitProfile(
@@ -213,8 +215,9 @@ internal static class RobotServerCommandTargetResolver
         return nameMatches.Count switch
         {
             1 => Succeeded(nameMatches[0]),
-            > 1 => Failed($"存在多个同名服务器档案，请使用档案 ID 明确选择：{FormatProfiles(nameMatches)}"),
-            _ => Failed($"未找到服务器档案：{selector}")
+            > 1 => Failed(L($"存在多个同名实例，请使用 ID 明确选择：{FormatProfiles(nameMatches)}",
+                $"Multiple instances have this name. Specify the instance by ID: {FormatProfiles(nameMatches)}")),
+            _ => Failed(L($"未找到实例：{selector}", $"Instance not found: {selector}"))
         };
     }
 
@@ -226,7 +229,7 @@ internal static class RobotServerCommandTargetResolver
     {
         return IsAuthorized(commandScope, userId, groupId, profile.Id)
             ? Succeeded(profile)
-            : Failed($"无权控制服务器档案：{profile.Name}");
+            : Failed(L($"无权控制实例：{profile.Name}", $"You lack permission to manage {profile.Name}."));
     }
 
     private static bool IsAuthorized(

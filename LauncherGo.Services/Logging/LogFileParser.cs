@@ -18,6 +18,17 @@ internal static partial class LogFileParser
     [GeneratedRegex(@"^(?<time>\d{1,2}\.\d{1,2}\.\d{4} \d{1,2}:\d\d:\d\d(?:\.\d+)?|\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?)\s+\[(?:Server )?(?<level>[^]]+)\]\s*(?<message>.*)$", RegexOptions.IgnoreCase)]
     private static partial Regex ServerHeader();
 
+    [GeneratedRegex(@"^(?:(?:\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d\d-\d\d) \d{1,2}:\d\d:\d\d(?:\.\d+)?\s+)?\[(?:Server )?(?<level>[^]\r\n]+)\]\s*(?<message>[^\r\n]*)", RegexOptions.IgnoreCase)]
+    private static partial Regex ServerOutputHeader();
+
+    internal static bool TrySplitServerOutput(string line, out string level, out string message)
+    {
+        var match = ServerOutputHeader().Match(line);
+        level = match.Groups["level"].Value;
+        message = match.Groups["message"].Value;
+        return match.Success;
+    }
+
     [GeneratedRegex(@"(?m)^[ \t]*(?:(?:--->\s*)?(?:[\w.+]+\.)*\w*Exception\b|at [\w.<]|在\s+[\w.]+\()")]
     private static partial Regex ExceptionStart();
 
@@ -32,6 +43,11 @@ internal static partial class LogFileParser
 
     private static readonly string[] DateFormats =
         ["d.M.yyyy H:mm:ss", "d.M.yyyy H:mm:ss.FFFFFFF", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.FFFFFFF"];
+
+    internal static DateTime? GetServerOutputTime(string line) => ParseTime(ServerHeader().Match(line).Groups["time"].Value);
+
+    private static DateTime? ParseTime(string? value) => DateTime.TryParseExact(value, DateFormats,
+        CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
 
     public static List<LogEntry> Read(Stream stream, LogFileSource file, long start, long end, CancellationToken token) =>
         Enumerate(stream, file, start, end, token).ToList();
@@ -48,8 +64,7 @@ internal static partial class LogFileParser
         {
             var text = raw.ToString();
             string? field(string name) => current?.Groups[name].Value is { Length: > 0 } value ? value : null;
-            var timestamp = DateTime.TryParseExact(field("time"), DateFormats, CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var parsed) ? parsed : (DateTime?)null;
+            var timestamp = ParseTime(field("time"));
             var message = current == null ? text : text[current.Groups["message"].Index..];
             var exception = ExceptionStart().Match(message);
             var stack = exception.Success ? message[exception.Index..] : null;

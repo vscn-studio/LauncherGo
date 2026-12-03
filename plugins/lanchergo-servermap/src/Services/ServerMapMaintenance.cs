@@ -4,6 +4,7 @@ using System.Text.Json;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk.Hosting;
 using LauncherGo.ServerMap.Configuration;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.ServerMap.Services;
 
@@ -83,13 +84,13 @@ internal sealed partial class ServerMapService
         cancellationToken.ThrowIfCancellationRequested();
         var current = InspectMapMod(source, target, cancellationToken);
         if (current.Conflicts.Count > 0)
-            throw new InvalidOperationException("请先处理模组冲突 / Resolve mod conflicts first:\n" + string.Join("\n", current.Conflicts));
+            throw new InvalidOperationException(L("请先处理模组冲突。", "Resolve these mod conflicts first.") + "\n" + string.Join("\n", current.Conflicts));
         if (current.SourcePath != confirmed.SourcePath || current.TargetPath != confirmed.TargetPath ||
             current.SourceHash != confirmed.SourceHash || current.TargetHash != confirmed.TargetHash)
-            throw new IOException("模组文件已变化，请重新确认部署。 / Mod files changed; confirm deployment again.");
+            throw new IOException(L("模组文件已变化，请重新确认部署。", "The mod files changed. Confirm deployment again."));
         ValidateMapModPackage(source);
         if (!ReadModMetadata(source).Id.Equals("servermap", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("内置模组包 modid 必须为 servermap。 / Expected modid servermap.");
+            throw new InvalidDataException(L("内置模组包的 modid 必须为 servermap。", "The bundled mod must use the servermap ID."));
         if (current.IsIdentical) return new(0);
         RejectLinkedPath(target);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -99,25 +100,25 @@ internal sealed partial class ServerMapService
         {
             File.Copy(source, temporary);
             if (HashFile(temporary) != current.SourceHash || HashFile(source) != current.SourceHash)
-                throw new IOException("模组包在复制期间变化，请重试。 / Mod package changed during copy; retry.");
+                throw new IOException(L("模组包在复制期间变化，请重试。", "The mod package changed while copying. Try again."));
             if (current.TargetHash is not null)
             {
                 backup = NewMaintenanceBackup(backupRoot, "mod", Path.GetDirectoryName(target)!);
                 var backupFile = Path.Combine(backup, "servermap.zip");
                 File.Copy(target, backupFile);
                 if (HashFile(backupFile) != current.TargetHash)
-                    throw new IOException("已安装模组在备份期间变化，请重试。 / Installed mod changed during backup; retry.");
+                    throw new IOException(L("已安装模组在备份期间变化，请重试。", "The installed mod changed during backup. Try again."));
             }
             cancellationToken.ThrowIfCancellationRequested();
             var latest = InspectMapMod(source, target, cancellationToken);
             if (latest.SourceHash != current.SourceHash || latest.TargetHash != current.TargetHash || latest.Conflicts.Count > 0)
-                throw new IOException("模组目录已变化，请重新确认。 / Mod directory changed; confirm again.");
+                throw new IOException(L("模组目录已变化，请重新确认。", "The mod folder changed. Confirm the operation again."));
             File.Move(temporary, target, overwrite: current.TargetHash is not null);
             return new(1, backup);
         }
         catch (Exception ex) when (backup is not null && ex is not OperationCanceledException)
         {
-            throw new IOException($"{ex.Message}\n备份 / Backup: {backup}", ex);
+            throw new IOException($"{ex.Message}\n{L("备份", "Backup")} · {backup}", ex);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
@@ -135,7 +136,7 @@ internal sealed partial class ServerMapService
             requiresRestart = active is null || !string.Equals(active.WebRoot, target, StringComparison.OrdinalIgnoreCase);
         }
         if (!File.Exists(Path.Combine(builtInWebRoot, "index.html")))
-            throw new FileNotFoundException("内置地图网页不存在，请重新安装 LauncherGo。 / Bundled map page is missing.");
+            throw new FileNotFoundException(L("内置地图网页不存在，请重新安装 Server Map。", "The bundled map page is missing. Reinstall Server Map."));
         return new(Path.GetFullPath(builtInWebRoot), target, requiresRestart);
     }
 
@@ -148,7 +149,7 @@ internal sealed partial class ServerMapService
             using var control = await BackgroundHostFiles.AcquireControlAsync(RuntimeDirectory(profile.Id), cancellationToken);
             var current = await InspectWebResetAsync(profile, cancellationToken);
             if (current != confirmed)
-                throw new IOException("网页目录或运行状态已变化，请重新确认。 / Web directory or runtime changed; confirm again.");
+                throw new IOException(L("网页目录或运行状态已变化，请重新确认。", "The web folder or server state changed. Confirm the operation again."));
             if (current.TargetPath is null) return new(0, AppliesOnNextStart: true);
             return await Task.Run(async () =>
             {
@@ -178,7 +179,7 @@ internal sealed partial class ServerMapService
                 }
                 catch (Exception ex)
                 {
-                    throw new IOException($"网页重置未完成，可重试。 / Web reset incomplete; retry.\n{ex.Message}\n备份 / Backup: {backup}", ex);
+                    throw new IOException($"{L("网页重置未完成，可重试。", "Resetting the web files failed. Try again.")}\n{ex.Message}\n{L("备份", "Backup")} · {backup}", ex);
                 }
             }, cancellationToken);
         }
@@ -189,7 +190,7 @@ internal sealed partial class ServerMapService
     {
         var path = Path.GetFullPath(Path.Combine(root, $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{kind}-{Guid.NewGuid():N}"));
         if (IsWithin(path, excludedRoot))
-            throw new IOException("备份目录不能位于网页或 Mods 目录内。 / Backup must be outside the web/Mods directory.");
+            throw new IOException(L("备份目录需位于网页和 Mods 目录之外。", "Choose a backup folder outside the web and Mods folders."));
         RejectLinkedPath(path);
         Directory.CreateDirectory(path);
         return path;
@@ -206,7 +207,7 @@ internal sealed partial class ServerMapService
     {
         for (var current = Path.GetFullPath(path); !string.IsNullOrEmpty(current); current = Path.GetDirectoryName(current))
             if ((File.Exists(current) || Directory.Exists(current)) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException($"不支持链接路径 / Linked paths are not supported: {current}");
+                throw new IOException(L($"请选择非链接目录。当前路径为 {current}。", $"Choose a folder without filesystem links. The current path is {current}."));
     }
 
     private static void ValidateWebDirectories(string source, string target)
@@ -214,7 +215,7 @@ internal sealed partial class ServerMapService
         source = Path.GetFullPath(source);
         target = Path.GetFullPath(target);
         if (target.Equals(Path.GetPathRoot(target), StringComparison.OrdinalIgnoreCase) || IsWithin(source, target) || IsWithin(target, source))
-            throw new InvalidOperationException("自定义 WebRoot 不能是根目录或与内置网页目录重叠。 / WebRoot cannot be a root or overlap bundled files.");
+            throw new InvalidOperationException(L("自定义 WebRoot 需使用独立的子目录。", "Choose a separate subfolder for the custom WebRoot."));
         RejectLinkedPath(source);
         RejectLinkedPath(target);
     }

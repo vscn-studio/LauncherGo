@@ -2,6 +2,7 @@ using LauncherGo.Domains.Models;
 using LauncherGo.QQBot.Services;
 using LauncherGo.QQBot.Configuration;
 using Xunit;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.Tests;
 
@@ -46,7 +47,7 @@ public sealed class RobotCommandScopeTests
         var result = Resolve(scope, userId: 42, groupId: null, selector: ProfileB.Name);
 
         Assert.Null(result.Profile);
-        Assert.Contains("无权控制", result.ErrorMessage);
+        Assert.Contains(L("无权控制", "lack permission to manage"), result.ErrorMessage);
     }
 
     [Fact]
@@ -57,7 +58,7 @@ public sealed class RobotCommandScopeTests
         var result = Resolve(scope, userId: 42, groupId: null, selector: string.Empty);
 
         Assert.Null(result.Profile);
-        Assert.Contains("明确选择", result.ErrorMessage);
+        Assert.Contains(L("明确选择", "Specify the instance"), result.ErrorMessage);
     }
 
     [Fact]
@@ -75,7 +76,7 @@ public sealed class RobotCommandScopeTests
         var explicitTarget = Resolve(scope, userId: 42, groupId: 10001, selector: ProfileB.Name);
 
         Assert.Null(ambiguous.Profile);
-        Assert.Contains("明确选择", ambiguous.ErrorMessage);
+        Assert.Contains(L("明确选择", "Specify the instance"), ambiguous.ErrorMessage);
         Assert.Same(ProfileB, explicitTarget.Profile);
     }
 
@@ -87,7 +88,7 @@ public sealed class RobotCommandScopeTests
         var result = Resolve(scope, userId: 42, groupId: 20002, selector: ProfileA.Name);
 
         Assert.Null(result.Profile);
-        Assert.Contains("当前群未绑定", result.ErrorMessage);
+        Assert.Contains(L("当前群未绑定", "This group is not linked"), result.ErrorMessage);
     }
 
     [Fact]

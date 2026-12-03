@@ -1,3 +1,4 @@
+using static LauncherGo.PluginSdk.ExtensionLayout;
 using System.Security.Cryptography;
 using System.Text.Json;
 using LauncherGo.Abstractions.Services;
@@ -14,6 +15,7 @@ internal sealed class GatewayService(ILauncherGoExtensionApi api)
     public GatewayRedirectModService Redirect { get; } = new(api);
     public int Revision { get; private set; }
     public string ListenAddress => $"{_settings.ListenHost}:{_settings.ListenPort}";
+    public bool Supports(string profileId) => _settings.Backends.Any(b => b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase));
     public TcpGatewaySettings Draft() => JsonSerializer.Deserialize<TcpGatewaySettings>(JsonSerializer.Serialize(_settings))!;
 
     public async Task InitializeAsync(CancellationToken token)
@@ -43,7 +45,7 @@ internal sealed class GatewayService(ILauncherGoExtensionApi api)
             var root = api.GetService<ILauncherPreferencesService>().Load().WorkspaceRoot;
             var legacy = Path.Combine(root, ".runtime", "tcp-gateway", "gateway-config.json");
             _settings = File.Exists(legacy) ? TcpGatewayHostRunner.LoadSettings(legacy) : new TcpGatewaySettings
-                { Backends = [new() { Name = "默认服务器", Host = "127.0.0.1", Port = 42420 }] };
+                { Backends = [new() { Name = L("默认服务器", "Default server"), Host = "127.0.0.1", Port = 42420 }] };
         }
         if (string.IsNullOrWhiteSpace(_settings.RedirectTicketSecret))
             _settings.RedirectTicketSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -54,13 +56,22 @@ internal sealed class GatewayService(ILauncherGoExtensionApi api)
     public async Task StartAsync(CancellationToken token = default)
     {
         await Host.StartAsync(_settings, token);
-        api.Log("已启动 TCP 网关 · " + ListenAddress);
+        Publish("gateway.started");
+        api.Log(L("已启动 TCP 网关 · ", "TCP gateway started · ") + ListenAddress);
     }
 
     public async Task StopAsync(CancellationToken token = default)
     {
+        bool running = (await Host.RefreshStatusAsync(token)).IsRunning;
         await Host.StopAsync(TimeSpan.FromSeconds(5), token);
-        api.Log("已停止 TCP 网关。");
+        if (running) Publish("gateway.stopped");
+        api.Log(L("已停止 TCP 网关。", "TCP gateway stopped."));
+    }
+
+    private void Publish(string eventId)
+    {
+        foreach (var id in _settings.Backends.Select(backend => backend.ProfileId).Where(id => id.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+            api.Webhooks.PublishEvent(eventId, id);
     }
 
     public async Task SaveAsync(TcpGatewaySettings draft)
@@ -70,6 +81,6 @@ internal sealed class GatewayService(ILauncherGoExtensionApi api)
         _settings = draft;
         Revision++;
         if ((await Host.RefreshStatusAsync()).IsRunning) await Host.ReloadAsync(draft);
-        api.Log("已保存网关配置。");
+        api.Log(L("已保存网关配置。", "Gateway settings saved."));
     }
 }

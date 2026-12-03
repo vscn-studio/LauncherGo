@@ -4,6 +4,7 @@ using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 
 using LauncherGo.QQBot.Configuration;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.QQBot.Services;
 
@@ -25,25 +26,37 @@ internal sealed class RobotService : IAsyncDisposable
     private RobotSettings _lastLoadedSettings = new();
 
     private readonly LauncherGo.PluginSdk.ILauncherGoExtensionApi _api;
-    private string SettingsPath => Path.Combine(_api.DataDirectory, "settings.json");
+    private readonly string _directory;
+    private readonly Func<CancellationToken, Task<RobotSettings>> _defaults;
+    public string? ProfileId { get; }
+    private string SettingsPath => Path.Combine(_directory, "settings.json");
+    internal bool HasSettings => File.Exists(SettingsPath);
 
-    public RobotService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api)
+    public RobotService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api,
+        string? profileId = null, Func<CancellationToken, Task<RobotSettings>>? defaults = null)
     {
         _api = api;
-        _processService = new Vs2QQProcessService(api);
+        ProfileId = profileId;
+        _directory = profileId == null ? api.DataDirectory : ProfileDirectory(api, profileId);
+        _defaults = defaults ?? ReadLegacyWorkspaceAsync;
+        _processService = new Vs2QQProcessService(api, profileId == null
+            ? id => !File.Exists(Path.Combine(ProfileDirectory(api, id), "settings.json"))
+            : id => id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
         _status = _processService.CurrentStatus;
         _processService.OutputReceived += OnProcessOutputReceived;
         _processService.StatusChanged += OnProcessStatusChanged;
     }
 
+    internal static string ProfileDirectory(LauncherGo.PluginSdk.ILauncherGoExtensionApi api, string profileId) =>
+        Path.Combine(api.DataDirectory, "instances", Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(profileId.ToUpperInvariant()))));
+
     /// <inheritdoc />
     public async Task<RobotSettings> LoadSettingsAsync(CancellationToken cancellationToken = default)
     {
-        Directory.CreateDirectory(_api.DataDirectory);
-
         if (!File.Exists(SettingsPath))
         {
-            var defaults = NormalizeSettings(await ReadLegacyWorkspaceAsync(cancellationToken));
+            var defaults = NormalizeSettings(await _defaults(cancellationToken).ConfigureAwait(false));
             _lastLoadedSettings = defaults;
             return defaults;
         }
@@ -62,7 +75,7 @@ internal sealed class RobotService : IAsyncDisposable
                 RelayPlayerEvents = old.RelayServerEvents, RelayServerNotifications = old.RelayServerEvents
             });
         }
-        var settings = JsonSerializer.Deserialize<RobotSettings>(json) ?? throw new InvalidDataException("无效的 OneBot 配置文件。");
+        var settings = JsonSerializer.Deserialize<RobotSettings>(json) ?? throw new InvalidDataException(L("无效的 OneBot 配置文件。", "Invalid OneBot configuration file."));
         _lastLoadedSettings = NormalizeSettings(settings);
         return _lastLoadedSettings;
     }
@@ -70,7 +83,7 @@ internal sealed class RobotService : IAsyncDisposable
     /// <inheritdoc />
     public async Task SaveSettingsAsync(RobotSettings settings, CancellationToken cancellationToken = default)
     {
-        Directory.CreateDirectory(_api.DataDirectory);
+        Directory.CreateDirectory(_directory);
 
         var normalized = NormalizeSettings(settings);
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
@@ -113,11 +126,12 @@ internal sealed class RobotService : IAsyncDisposable
     public async Task StartAsync(RobotSettings settings, CancellationToken cancellationToken = default)
     {
         var normalized = NormalizeSettings(settings);
+        if (!normalized.Enabled) throw new InvalidOperationException(L("请先启用这个实例的机器人。", "Enable the bot for this instance first."));
         await SaveSettingsAsync(normalized, cancellationToken).ConfigureAwait(false);
 
         var result = await _processService.StartAsync(normalized, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
-            throw new InvalidOperationException(result.Message ?? "启动 VS2QQ 失败。", result.Exception);
+            throw new InvalidOperationException(result.Message ?? L("QQ 机器人启动失败。", "Could not start the QQ bot."), result.Exception);
     }
 
     /// <inheritdoc />
@@ -125,7 +139,7 @@ internal sealed class RobotService : IAsyncDisposable
     {
         var result = await _processService.StopAsync(gracefulTimeout, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
-            throw new InvalidOperationException(result.Message ?? "停止 VS2QQ 失败。", result.Exception);
+            throw new InvalidOperationException(result.Message ?? L("QQ 机器人停止失败。", "Could not stop the QQ bot."), result.Exception);
     }
 
     private async Task<RobotSettings> ReadLegacyWorkspaceAsync(CancellationToken token)
@@ -151,11 +165,8 @@ internal sealed class RobotService : IAsyncDisposable
         }
 
         var dbPath = string.IsNullOrWhiteSpace(settings.DatabasePath)
-            ? Path.Combine(_api.DataDirectory, "vs2qq.db")
+            ? Path.Combine(_directory, "vs2qq.db")
             : Path.GetFullPath(settings.DatabasePath.Trim());
-        var dbDirectory = Path.GetDirectoryName(dbPath);
-        if (!string.IsNullOrWhiteSpace(dbDirectory))
-            Directory.CreateDirectory(dbDirectory);
 
         var reconnect = settings.ReconnectIntervalSec <= 0 ? 5 : settings.ReconnectIntervalSec;
         var defaultEncoding = string.IsNullOrWhiteSpace(settings.DefaultEncoding)
@@ -166,6 +177,15 @@ internal sealed class RobotService : IAsyncDisposable
             : settings.FallbackEncoding.Trim();
 
         var profileBindings = NormalizeProfileBindings(settings.ProfileBindings);
+        if (ProfileId != null)
+        {
+            profileBindings = profileBindings.Where(b => b.ProfileId.Equals(ProfileId, StringComparison.OrdinalIgnoreCase)).ToList();
+            profileBindings.AddRange((settings.BoundGroupIds ?? []).Where(id => id > 0)
+                .Select(id => new RobotProfileBinding { ProfileId = ProfileId, GroupId = id.ToString(CultureInfo.InvariantCulture) }));
+            profileBindings.AddRange((settings.SuperUsers ?? []).Where(id => id > 0)
+                .Select(id => new RobotProfileBinding { ProfileId = ProfileId, SuperUserId = id.ToString(CultureInfo.InvariantCulture) }));
+            profileBindings = NormalizeProfileBindings(profileBindings);
+        }
         var customCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands);
         var teleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints);
         // Older files also list instance-scoped IDs in the global lists. Persist them only
@@ -176,6 +196,8 @@ internal sealed class RobotService : IAsyncDisposable
             .Except(profileBindings.Select(b => ParsePositiveInt64(b.SuperUserId))).ToArray();
         return new RobotSettings
         {
+            Enabled = settings.Enabled,
+            Ai = settings.Ai ?? new(),
             AutoStart = settings.AutoStart,
             OneBotWsUrl = wsUrl,
             AccessToken = settings.AccessToken?.Trim() ?? string.Empty,
@@ -248,7 +270,7 @@ internal sealed class RobotService : IAsyncDisposable
 
     private void OnProcessOutputReceived(object? sender, string line)
     {
-        _api.Log(line);
+        _api.Log(ProfileId == null ? line : $"{_api.Instances.GetProfileById(ProfileId)?.Name ?? ProfileId} · {line}");
         lock (_consoleGate)
         {
             _consoleLines.Add(line);

@@ -10,4 +10,9 @@ public interface IInstanceHookService
     void Remove(Guid id);
     IReadOnlyList<string> GetLog();
     Task TestAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<InstanceHookEvent>> GetAvailableEventsAsync(string profileId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<InstanceHookEvent>>([]);
+    IDisposable RegisterEvent(InstanceHookEvent definition, Func<InstanceProfile, CancellationToken, Task<bool>> supports) =>
+        throw new NotSupportedException();
+    void PublishEvent(string eventId, string profileId, string? player = null, string? message = null) { }
 }

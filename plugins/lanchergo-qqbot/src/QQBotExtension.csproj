@@ -1,13 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <Version>3.0.0</Version>
     <AssemblyName>LauncherGo.QQBotExtension</AssemblyName>
     <RootNamespace>LauncherGo.QQBot</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.4.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.6.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.7" />
   </ItemGroup>
 </Project>

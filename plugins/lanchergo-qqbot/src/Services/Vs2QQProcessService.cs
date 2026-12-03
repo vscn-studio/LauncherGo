@@ -12,6 +12,7 @@ using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 
 using LauncherGo.QQBot.Configuration;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.QQBot.Services;
 
@@ -48,6 +49,7 @@ internal sealed partial class Vs2QQProcessService
     private readonly ILauncherPreferencesService _launcherPreferencesService;
     private readonly IServerBridgeService? _serverBridgeService;
     private readonly LauncherGo.PluginSdk.ILauncherGoExtensionApi _api;
+    private readonly Func<string, bool> _acceptsProfile;
     private CancellationTokenSource? _runCts;
     private Task? _runTask;
     private Vs2QQRuntimeContext? _runtime;
@@ -60,9 +62,10 @@ internal sealed partial class Vs2QQProcessService
 
     public RobotRuntimeStatus CurrentStatus { get; private set; } = new();
 
-    public Vs2QQProcessService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api)
+    public Vs2QQProcessService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api, Func<string, bool> acceptsProfile)
     {
         _api = api;
+        _acceptsProfile = acceptsProfile;
         _serverProcessService = api.Servers;
         _serverTransport = api.ServerTransport;
         _instanceProfileService = api.Instances;
@@ -86,13 +89,13 @@ internal sealed partial class Vs2QQProcessService
         {
             if (_runtime is not null && CurrentStatus.IsRunning)
             {
-                return OperationResult.Failed("VS2QQ 已在运行中。");
+                return OperationResult.Failed(L("QQ 机器人已在运行。", "The QQ bot is already running."));
             }
 
             var normalizeResult = NormalizeLaunchSettings(settings);
             if (!normalizeResult.IsSuccess || normalizeResult.Value is null)
             {
-                return OperationResult.Failed(normalizeResult.Message ?? "VS2QQ 配置无效。");
+                return OperationResult.Failed(normalizeResult.Message ?? L("QQ 机器人配置无效。", "Invalid QQ bot settings."));
             }
 
             var normalized = normalizeResult.Value;
@@ -102,7 +105,13 @@ internal sealed partial class Vs2QQProcessService
                 normalized.AccessToken,
                 normalized.ReconnectIntervalSec,
                 EmitOutput,
-                (eventPayload, token) => HandleOneBotEventAsync(runtime, eventPayload, token));
+                (eventPayload, token) => HandleOneBotEventAsync(runtime, eventPayload, token),
+                connected =>
+                {
+                    var eventId = connected ? "qqbot.connected" : "qqbot.disconnected";
+                    foreach (var id in normalized.ProfileBindings.Select(binding => binding.ProfileId).Distinct(StringComparer.OrdinalIgnoreCase))
+                        if (_acceptsProfile(id)) _api.Webhooks.PublishEvent(eventId, id);
+                });
             runtime.OneBot = oneBot;
             _runCts = new CancellationTokenSource();
             var runToken = _runCts.Token;
@@ -110,7 +119,7 @@ internal sealed partial class Vs2QQProcessService
             {
                 foreach (var profileId in normalized.ProfileBindings.Select(x => x.ProfileId).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    var profile = _instanceProfileService.GetProfileById(profileId);
+                    var profile = GetScopedProfile(profileId);
                     if (profile is null) continue;
                     runtime.BridgeConnectionTasks.Add(Task.Run(
                         () => MaintainBridgeSubscriptionAsync(runtime, profile, runToken),
@@ -129,20 +138,26 @@ internal sealed partial class Vs2QQProcessService
                 OneBotWsUrl = normalized.OneBotWsUrl
             };
             StatusChanged?.Invoke(this, CurrentStatus);
-            EmitOutput("[system] VS2QQ 已启动。");
-            EmitOutput($"[system] VS2QQ 数据库：{normalized.DatabasePath}");
+            EmitOutput(L("[system] QQ 机器人已启动。", "[system] QQ bot started."));
+            EmitOutput(L($"[system] QQ 机器人数据库：{normalized.DatabasePath}", $"[system] QQ bot database: {normalized.DatabasePath}"));
 
-            return OperationResult.Success("VS2QQ 已启动。");
+            return OperationResult.Success(L("QQ 机器人已启动。", "QQ bot started."));
         }
         catch (Exception ex)
         {
-            return OperationResult.Failed("启动 VS2QQ 失败。", ex);
+            return OperationResult.Failed(L("QQ 机器人启动失败。", "Could not start the QQ bot."), ex);
         }
         finally
         {
             _runtimeGate.Release();
         }
     }
+
+    private InstanceProfile? GetScopedProfile(string id) =>
+        _acceptsProfile(id) ? _instanceProfileService.GetProfileById(id) : null;
+
+    private InstanceProfile[] GetScopedProfiles() =>
+        _instanceProfileService.GetProfiles().Where(profile => _acceptsProfile(profile.Id)).ToArray();
 
     public async Task<OperationResult> StopAsync(TimeSpan gracefulTimeout, CancellationToken cancellationToken = default)
     {
@@ -154,7 +169,7 @@ internal sealed partial class Vs2QQProcessService
         {
             if (_runtime is null || _runTask is null || !CurrentStatus.IsRunning)
             {
-                return OperationResult.Success("VS2QQ 未运行。");
+                return OperationResult.Success(L("QQ 机器人未运行。", "The QQ bot is stopped."));
             }
 
             runTask = _runTask;
@@ -174,11 +189,11 @@ internal sealed partial class Vs2QQProcessService
 
             if (!ReferenceEquals(completed, runTask))
             {
-                return OperationResult.Failed("停止 VS2QQ 超时。");
+                return OperationResult.Failed(L("等待 QQ 机器人停止超时。", "Timed out waiting for the QQ bot to stop."));
             }
 
             await runTask!.ConfigureAwait(false);
-            return OperationResult.Success("VS2QQ 已停止。");
+            return OperationResult.Success(L("QQ 机器人已停止。", "QQ bot stopped."));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -186,7 +201,7 @@ internal sealed partial class Vs2QQProcessService
         }
         catch (Exception ex)
         {
-            return OperationResult.Failed("停止 VS2QQ 失败。", ex);
+            return OperationResult.Failed(L("QQ 机器人停止失败。", "Could not stop the QQ bot."), ex);
         }
     }
 
@@ -202,7 +217,7 @@ internal sealed partial class Vs2QQProcessService
         }
         catch (Exception ex)
         {
-            EmitOutput($"[system] VS2QQ 运行异常: {ex.Message}");
+            EmitOutput(L($"[system] QQ 机器人运行异常。{ex.Message}", $"[system] QQ bot error. {ex.Message}"));
         }
         finally
         {
@@ -257,7 +272,7 @@ internal sealed partial class Vs2QQProcessService
         if (shouldNotifyStopped)
         {
             StatusChanged?.Invoke(this, CurrentStatus);
-            EmitOutput("[system] VS2QQ 已停止。");
+            EmitOutput(L("[system] QQ 机器人已停止。", "[system] QQ bot stopped."));
         }
     }
 
@@ -289,14 +304,14 @@ internal sealed partial class Vs2QQProcessService
             }
             catch (Exception ex)
             {
-                EmitOutput($"[warn] 命令处理异常: {ex.Message}");
+                EmitOutput(L($"[warn] 命令处理失败。{ex.Message}", $"[warn] Command failed. {ex.Message}"));
                 try
                 {
-                    await ReplyAsync(runtime, eventPayload, $"命令执行异常：{ex.Message}", cancellationToken);
+                    await ReplyAsync(runtime, eventPayload, L($"命令执行失败。{ex.Message}", $"Command failed. {ex.Message}"), cancellationToken);
                 }
                 catch (Exception replyEx)
                 {
-                    EmitOutput($"[warn] 命令异常回包失败: {replyEx.Message}");
+                    EmitOutput(L($"[warn] 命令失败后无法发送回复。{replyEx.Message}", $"[warn] Could not send a reply after the command failed. {replyEx.Message}"));
                 }
             }
             return;
@@ -342,6 +357,9 @@ internal sealed partial class Vs2QQProcessService
                 return;
             case "/tp":
                 await HandleTeleportCommandAsync(runtime, eventPayload, args, cancellationToken);
+                return;
+            case "/ai":
+                await HandleAiCommandAsync(runtime, eventPayload, args, cancellationToken);
                 return;
             case "/modslist":
                 await HandleModsListCommandAsync(runtime, eventPayload, args, cancellationToken);

@@ -1,12 +1,15 @@
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using LauncherGo.Services.Paths;
 
 namespace LauncherGo.Services;
 
-public sealed class InstanceProfileService(ILauncherPreferencesService preferencesService) : IInstanceProfileService
+public sealed class InstanceProfileService(
+    ILauncherPreferencesService preferencesService,
+    IServerBridgeService? serverBridgeService = null) : IInstanceProfileService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -137,18 +140,60 @@ public sealed class InstanceProfileService(ILauncherPreferencesService preferenc
                 LastUpdatedUtc = DateTimeOffset.UtcNow
             };
 
-            Directory.CreateDirectory(profile.DirectoryPath);
-            Directory.CreateDirectory(profile.SaveDirectory);
-            Directory.CreateDirectory(Path.Combine(profile.DirectoryPath, "Mods"));
-            Directory.CreateDirectory(Path.Combine(profile.DirectoryPath, "Logs"));
-
-            ServerConfigBootstrapper.EnsureGenerated(installPath, profile);
-
-            var index = ReadIndex(preferences);
-            index.Profiles.Add(profile);
-            WriteIndex(preferences, index);
+            PrepareNewProfile(installPath, profile, () =>
+            {
+                var index = ReadIndex(preferences);
+                index.Profiles.Add(profile);
+                WriteIndex(preferences, index);
+            });
 
             return Clone(profile);
+        }
+    }
+
+    private void PrepareNewProfile(string installPath, InstanceProfile profile, Action register)
+    {
+        var staged = Clone(profile);
+        staged.DirectoryPath = Path.Combine(Path.GetFullPath(profile.DirectoryPath), ".launchergo-create-" + Guid.NewGuid().ToString("N"));
+        staged.SaveDirectory = Path.Combine(staged.DirectoryPath, "Saves");
+        Directory.CreateDirectory(staged.SaveDirectory);
+        Directory.CreateDirectory(Path.Combine(staged.DirectoryPath, "Mods"));
+        Directory.CreateDirectory(Path.Combine(staged.DirectoryPath, "Logs"));
+        var published = new Stack<(string Source, string Destination, bool IsDirectory)>();
+        try
+        {
+            ServerConfigBootstrapper.EnsureGenerated(installPath, staged);
+            (serverBridgeService ?? new ServerBridgeService(new InstanceServerConfigService()))
+                .EnsureServerBridgeModDeployedAsync(staged).GetAwaiter().GetResult();
+            ServerConfigFileIO.UpdateTextFile(LauncherWorkspacePathHelper.ProfileConfigPath(staged), json =>
+            {
+                var config = JsonNode.Parse(json)!.AsObject();
+                var paths = config["ModPaths"] as JsonArray ?? [];
+                var stagedMods = Path.Combine(staged.DirectoryPath, "Mods");
+                for (var i = 0; i < paths.Count; i++)
+                    if (string.Equals(paths[i]?.GetValue<string>(), stagedMods, StringComparison.OrdinalIgnoreCase))
+                        paths[i] = Path.Combine(profile.DirectoryPath, "Mods");
+                return config.ToJsonString(JsonOptions);
+            });
+            foreach (var source in Directory.GetFileSystemEntries(staged.DirectoryPath))
+            {
+                var destination = Path.Combine(profile.DirectoryPath, Path.GetFileName(source));
+                var isDirectory = Directory.Exists(source);
+                if (isDirectory) Directory.Move(source, destination); else File.Move(source, destination);
+                published.Push((source, destination, isDirectory));
+            }
+            register();
+        }
+        catch
+        {
+            while (published.TryPop(out var item))
+                if (item.IsDirectory) Directory.Move(item.Destination, item.Source); else File.Move(item.Destination, item.Source);
+            throw;
+        }
+        finally
+        {
+            if (LauncherWorkspacePathHelper.IsSameOrChildPath(staged.DirectoryPath, profile.DirectoryPath))
+                Directory.Delete(staged.DirectoryPath, true);
         }
     }
 
@@ -407,7 +452,7 @@ public sealed class InstanceProfileService(ILauncherPreferencesService preferenc
     {
         var path = LauncherWorkspacePathHelper.ProfilesIndexPath(preferences);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(index, JsonOptions));
+        ServerConfigFileIO.WriteAllTextAtomic(path, JsonSerializer.Serialize(index, JsonOptions));
     }
 
     private static bool NormalizeProfile(LauncherPreferences preferences, InstanceProfile profile)

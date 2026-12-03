@@ -17,17 +17,23 @@ internal static class ServerAuthPage
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var instances = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var playerTable = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        var search = new TextBox { PlaceholderText = "搜索玩家、UID 或外部账号" };
+        var search = new TextBox { PlaceholderText = L("搜索玩家、UID 或外部账号", "Search player, UID, or external account") };
         var selected = profiles.FirstOrDefault();
         IReadOnlyList<ServerAuthPlayerSummary> players = [];
         InstanceProfile? playersProfile = null;
         var picker = Choice(profiles.Select(p => (p.Name, p)), selected, p => selected = p);
+        picker.MinWidth = 110;
+        picker.MaxWidth = 200;
+        var filter = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
+        filter.Children.Add(picker);
+        Grid.SetColumn(search, 1);
+        filter.Children.Add(search);
         int reads = 0;
         Button clear = null!;
-        clear = ui.IconButton("Trash", "清空选中实例的认证配置", async () =>
+        clear = ui.IconButton("Trash", L("清空选中实例的认证配置", "Clear authentication settings for the selected instance"), async () =>
         {
             var targets = profiles.Where(p => checkedIds.Contains(p.Id)).ToList();
-            if (!await ui.ConfirmAsync("清空认证配置", string.Join("、", targets.Select(p => p.Name)), "清空", true)) return;
+            if (!await ui.ConfirmAsync(L("清空认证配置", "Clear authentication settings"), string.Join("、", targets.Select(p => p.Name)), L("清空", "Clear"), true)) return;
             foreach (var target in targets)
             {
                 await api.Authentication.SaveSettingsAsync(target, new ServerAuthSettings { RememberSessionMinutes = 0 });
@@ -55,27 +61,27 @@ internal static class ServerAuthPage
         {
             string query = search.Text?.Trim() ?? "";
             var target = playersProfile;
-            playerTable.Content = ui.Table([("玩家",106),("UID",120),("外部账号",100),("最近登录",135),("状态",76),("操作",66)],
+            playerTable.Content = ui.Table([(L("玩家", "Player"),106),("UID",120),(L("外部账号", "External account"),100),(L("最近登录", "Last login"),135),(L("状态", "Status"),76),(L("操作", "Actions"),66)],
                 players.Where(p => new[] {p.PlayerName,p.PlayerUid,p.DiscourseUsername,p.OAuth2Username}.Any(s => s.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 .Select(p =>
                 {
-                    var reset = ui.IconButton("KeyRound", "清除玩家密码", async () =>
+                    var reset = ui.IconButton("KeyRound", L("清除玩家密码", "Clear player password"), async () =>
                     {
-                        if (target == null || !await ui.ConfirmAsync("清除玩家密码", $"{target.Name} · {p.PlayerName} ({p.PlayerUid})", "清除", true)) return;
+                        if (target == null || !await ui.ConfirmAsync(L("清除玩家密码", "Clear player password"), $"{target.Name} · {p.PlayerName} ({p.PlayerUid})", L("清除", "Clear"), true)) return;
                         await api.Authentication.ClearPasswordAsync(target, p.PlayerUid);
                         await ReadPlayers();
                     });
                     reset.IsEnabled = p.HasPassword;
-                    var info = ui.IconButton("Info", "玩家认证详情", () =>
+                    var info = ui.IconButton("Info", L("玩家认证详情", "Player authentication details"), () =>
                     {
-                        ui.OpenDrawer(p.PlayerName, Fields(("UID", Text(p.PlayerUid)), ("注册时间", Text(p.RegisteredAtUtc.ToLocalTime().ToString("g"))),
-                            ("注册 IP", Text(p.RegisteredIp)), ("最近 IP", Text(p.LastIp)), ("Discourse", Text(p.DiscourseUsername)),
-                            ("OAuth2 / OIDC", Text(p.OAuth2DisplayName)), ("外部用户 ID",Text(p.OAuth2Subject))));
+                        ui.OpenDrawer(p.PlayerName, Fields(("UID", Text(p.PlayerUid)), (L("注册时间", "Registered at"), Text(p.RegisteredAtUtc.ToLocalTime().ToString("g"))),
+                            (L("注册 IP", "Registration IP"), Text(p.RegisteredIp)), (L("最近 IP", "Last IP"), Text(p.LastIp)), ("Discourse", Text(p.DiscourseUsername)),
+                            ("OAuth2 / OIDC", Text(p.OAuth2DisplayName)), (L("外部用户 ID", "External user ID"),Text(p.OAuth2Subject))));
                         return Task.CompletedTask;
                     });
                     return new object?[]{p.PlayerName,p.PlayerUid,string.Join(" / ", new[]{p.DiscourseUsername,p.OAuth2Username}.Where(v => v.Length > 0)),
-                        p.LastLoginAtUtc?.ToLocalTime().ToString("g"),p.PasswordResetRequired ? "待重置" : p.HasPassword ? "已注册" : "无密码",Actions(info,reset)};
-                }), 0, "没有匹配的玩家");
+                        p.LastLoginAtUtc?.ToLocalTime().ToString("g"),p.PasswordResetRequired ? L("待重置", "Reset pending") : p.HasPassword ? L("已注册", "Registered") : L("无密码", "No password"),Actions(info,reset)};
+                }), 0, L("没有匹配的玩家", "No matching players"));
         }
         async Task Refresh()
         {
@@ -84,21 +90,21 @@ internal static class ServerAuthPage
             {
                 var config = await api.Authentication.LoadSettingsAsync(p);
                 var enabled = await api.Authentication.GetAuthModEnabledAsync(p);
-                var deploy = ui.IconButton("Package", "部署并启用认证模组", async () => { await api.Authentication.EnsureAuthModDeployedAsync(p, enableMod:true); await Refresh(); });
-                var edit = ui.IconButton("Settings","认证设置", () => ServerAuthSettingsDrawer.OpenAsync(p,api,ui,Refresh));
-                rows.Add([SelectRow(p.Name,p.Id,checkedIds, () => clear.IsEnabled = checkedIds.Count > 0),p.Name,config.Enabled ? "已启用" : "已停用",
+                var deploy = ui.IconButton("Package", L("部署并启用认证模组", "Deploy and enable authentication mod"), async () => { await api.Authentication.EnsureAuthModDeployedAsync(p, enableMod:true); await Refresh(); });
+                var edit = ui.IconButton("Settings",L("认证设置", "Authentication settings"), () => ServerAuthSettingsDrawer.OpenAsync(p,api,ui,Refresh));
+                rows.Add([SelectRow(p.Name,p.Id,checkedIds, () => clear.IsEnabled = checkedIds.Count > 0),p.Name,config.Enabled ? L("已启用", "Enabled") : L("已停用", "Disabled"),
                     string.Join(" / ", new[] {config.Discourse.Enabled ? "Discourse" : "",config.OAuth2.Enabled ? "OAuth2 / OIDC" : ""}.Where(s => s.Length > 0)),
-                    Switch("启用认证模组 · " + p.Name,enabled, async v => { await api.Authentication.SetAuthModEnabledAsync(p,v); await Refresh(); }, ex => status.Text = ex.Message),
+                    Switch(L("启用认证模组 · ", "Enable authentication mod · ") + p.Name,enabled, async v => { await api.Authentication.SetAuthModEnabledAsync(p,v); await Refresh(); }, ex => status.Text = ex.Message),
                     Actions(edit,deploy)]);
             }
-            instances.Content = ui.Table([("",40),("实例",115),("认证",64),("认证方式",120),("模组",58),("操作",86)],rows,1,"暂无实例");
+            instances.Content = ui.Table([("",40),(L("实例", "Instance"),115),(L("认证", "Authentication"),64),(L("认证方式", "Authentication method"),120),(L("模组", "Mod"),58),(L("操作", "Actions"),86)],rows,1,L("暂无实例", "No instances"));
             await ReadPlayers();
         }
         search.TextChanged += (_,_) => ShowPlayers();
         picker.SelectionChanged += async (_,_) => { try { await ReadPlayers(); } catch(Exception ex) { status.Text = ex.Message; } };
-        ui.AddPageAction("RefreshCw","刷新",Refresh);
-        var page = IconTabs(("实例", "Server", Page(Heading("认证配置",clear),instances,status)),
-            ("玩家", "Users", Page(Caption("实例",picker),search,playerTable)), ("日志", "ScrollText", ui.LogView()));
+        ui.AddPageAction("RefreshCw",L("刷新", "Refresh"),Refresh);
+        var page = IconTabs((L("实例", "Instance"), "Server", Page(Heading(L("认证配置", "Authentication configuration"),clear),instances,status)),
+            (L("玩家", "Players"), "Users", Page(filter, playerTable)), (L("日志", "Logs"), "ScrollText", ui.LogView()));
         page.AttachedToVisualTree += async (_,_) => { try { await Refresh(); } catch(Exception ex) { status.Text = ex.Message; } };
         return page;
     }

@@ -271,6 +271,7 @@ public partial class LauncherMainWindow : Window
             return;
         }
 
+        if (!await ConfirmBridgeDeployment(name, creating: true)) return;
         await RunAction($"创建实例 {name}", async () =>
         {
             var profileDirectory = Path.GetDirectoryName(CreateSavesPathTextBox.Text) ?? _preferencesService.Load().ProfileDirectory;
@@ -316,6 +317,7 @@ public partial class LauncherMainWindow : Window
         OnStatusTimer(this, EventArgs.Empty);
         try
         {
+            if (!running && !await ConfirmBridgeDeployment(profile.Name, creating: false)) return;
             await RunAction($"{(running ? "停止" : "启动")} {profile.Name}", () => running
                 ? _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(20))
                 : _serverProcessService.StartAsync(profile));

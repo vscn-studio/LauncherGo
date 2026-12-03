@@ -55,7 +55,9 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 
 扩展 SDK、清单格式、生命周期、宿主 API 和页面规范见[扩展开发指南](./docs/extensions.md)。扩展在启动器进程内运行，请仅启用可信来源的扩展。
 
-`plugins/` 提供认证、ServerBridge、OneBot、含瓦片、POI 和 3D 视图的服务器地图，以及支持跨服转移的 TCP 网关五个参考扩展。在“扩展 → 扩展库 → 可安装”从在线列表安装，在“已安装”标签中管理。也可以从 Git 或含 `manifest.json` 的本地目录导入。每个项目的入口、页面和服务位于各自的 `src/`。安装器会复制源码到当前工作目录的 `extensions/<id>/`，扩展数据保存在 `extensions/data/<id>/`。认证、桥接和地图模组的配置随游戏实例保存。卸载后重新导入即可更新扩展。
+`plugins/` 提供 ServerAuth、QQ Bot、Server Map 和 TCP Gateway 四个 3.0.0 参考扩展。在“扩展 → 扩展库 → 可安装”从在线列表安装，在“已安装”标签中管理，也可以从 Git 或含 `manifest.json` 的本地目录导入。安装器将源码复制到当前工作目录的 `extensions/<id>/`，将扩展数据保存在 `extensions/data/<id>/`。QQ Bot 支持按实例配置 OneBot 连接和 AI，也可以通过 LauncherGo MCP 查询当前实例。
+
+创建或启动实例时会部署内置服务端模组 Server Bridge 3.0.0。实例配置中的“服务器桥接”页可查看连接状态、选择开放信息和重置配置。桥接从游戏服务端提供 TPS、玩家信息和事件，还集成了 LithosProbe 的健康监控与性能采样功能。网络钩子可按实例订阅可用的桥接和扩展事件，并通过 HTTP 或 SMTP 投递。
 
 ## 数据与运行方式
 
@@ -78,17 +80,63 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 
 ## 开发
 
-开发需要 .NET 10 SDK。Windows x64 是当前官方打包目标。
+开发需要 .NET 10 SDK。Windows x64 是当前官方打包目标。以下 PowerShell 命令均从仓库根目录执行。
+
+### 本地运行
 
 ```powershell
 dotnet restore .\LauncherGo.App\LauncherGo.App.csproj
 dotnet run --project .\LauncherGo.App\LauncherGo.App.csproj
-dotnet watch run --project .\LauncherGo.App\LauncherGo.App.csproj
-dotnet build .\LauncherGo.slnx -c Release
-dotnet test .\LauncherGo.slnx -c Release
 ```
 
-热重载遇到程序集占用时，先结束正在运行的 `LauncherGo.App` 进程，再重新执行命令。
+### 热重载开发
+
+保存受支持的 C# 修改后，`dotnet watch` 会将变更应用到运行中的桌面程序。按 `Ctrl+C` 结束会话。
+
+```powershell
+dotnet watch run --project .\LauncherGo.App\LauncherGo.App.csproj
+```
+
+如果提示程序集被占用，请退出正在运行的 `LauncherGo.App` 开发实例，再重新执行命令。
+
+### 构建与测试
+
+只构建桌面应用及其依赖时，执行以下命令。
+
+```powershell
+dotnet build .\LauncherGo.App\LauncherGo.App.csproj -c Release
+```
+
+构建完整解决方案并使用本次构建的产物运行测试。
+
+```powershell
+dotnet restore .\LauncherGo.slnx
+dotnet build .\LauncherGo.slnx -c Release
+dotnet test .\LauncherGo.Tests\LauncherGo.Tests.csproj -c Release --no-build
+```
+
+也可以单独运行 `dotnet test .\LauncherGo.slnx -c Release`，由测试命令自动构建。
+
+### 构建 ServerAuth 模组
+
+将示例路径换成 Vintage Story 安装目录。项目会读取根目录中的 `VintagestoryAPI.dll`、`VintagestoryLib.dll`，以及 `Lib\protobuf-net.dll` 和 `Mods\VSSurvivalMod.dll`。
+
+```powershell
+$env:VINTAGE_STORY = 'C:\Games\VintageStory'
+dotnet build .\LauncherGo.Services\EmbeddedMods\VsslAuthMod\VsslAuthMod.csproj -c Release
+```
+
+手动修改实例的 `ModConfig/serverauth.json` 后，可在服务器控制台执行 `/serverauth reload` 重载认证配置。[ServerAuth 配置说明](./docs/serverauth-oauth2.md)
+
+### 发布 Windows x64 小体积包
+
+从仓库根目录还原 Windows x64 依赖，再用小包配置发布。输出目录为 `artifacts\publish\small-package`。目标机器需安装 .NET 10 和 ASP.NET Core 10 的 x64 运行时。
+
+```powershell
+dotnet restore .\LauncherGo.slnx -r win-x64
+$smallPackageProfile = "$PWD\LauncherGo.App\Properties\PublishProfiles\SmallPackage-win-x64.pubxml"
+dotnet publish .\LauncherGo.App\LauncherGo.App.csproj -c Release --no-restore "-p:PublishProfileFullPath=$smallPackageProfile" -o .\artifacts\publish\small-package
+```
 
 ## 许可证与声明
 

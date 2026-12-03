@@ -97,6 +97,7 @@ public sealed partial class ExtensionManager
         {
             if (item == null || string.IsNullOrEmpty(item.Id) || !IsExtensionId(item.Id) || !ids.Add(item.Id))
                 throw new InvalidDataException("扩展列表中的 ID 无效或重复。");
+            if (item.Id.Equals("serverbridge", StringComparison.OrdinalIgnoreCase)) continue;
             string repository = string.IsNullOrWhiteSpace(item.Repository) ? catalog.Repository : item.Repository;
             string branch = string.IsNullOrWhiteSpace(item.Branch) ? catalog.Branch : item.Branch;
             if (!Uri.TryCreate(repository, UriKind.Absolute, out var repo) || repo.Scheme != Uri.UriSchemeHttps ||

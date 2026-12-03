@@ -205,6 +205,7 @@ public partial class LauncherMainWindow
     {
         var input = ScheduleText(label, value, change);
         input.PlaceholderText = "HH:mm";
+        input.MinWidth = 72;
         return input;
     }
 
@@ -232,7 +233,7 @@ public partial class LauncherMainWindow
     private static CalendarDatePicker ScheduleDate(string label, string value, Action<string> change, Action dateChanged)
     {
         var input = new CalendarDatePicker { SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "yyyy-MM-dd",
-            PlaceholderText = "yyyy-MM-dd", SelectedDate = DateTime.TryParse(value, out var date) ? date : null };
+            MinWidth = 130, PlaceholderText = "yyyy-MM-dd", SelectedDate = DateTime.TryParse(value, out var date) ? date : null };
         AutomationProperties.SetName(input, label);
         input.SelectedDateChanged += (_, _) =>
         {

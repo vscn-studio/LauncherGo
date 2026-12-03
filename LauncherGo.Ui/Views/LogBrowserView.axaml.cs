@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -31,6 +32,7 @@ public partial class LogBrowserView : UserControl
     private IReadOnlyList<InstanceProfile> _profiles = [];
     private IPointer? _pointer;
     private bool _refreshPending;
+    private long _lastManualScroll;
     private bool _reading, _earlier, _follow = true, _updatingFilters;
     private string _query = "", _readError = "", _searchError = "";
     private Regex? _regex;
@@ -56,6 +58,22 @@ public partial class LogBrowserView : UserControl
         _view.SortDescriptions.Add(DataGridSortDescription.FromPath(TimeSortPath));
         Table.ItemsSource = _view;
         Table.AddHandler(PointerPressedEvent, (_, e) => _pointer = e.Pointer, RoutingStrategies.Tunnel);
+        foreach (var surface in new Control[] { Table, Terminal })
+        {
+            surface.AddHandler(PointerWheelChangedEvent, (_, e) =>
+            {
+                if (e.Delta.Y != 0 && !e.KeyModifiers.HasFlag(KeyModifiers.Shift)) PauseFollowingForScroll();
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            surface.AddHandler(PointerPressedEvent, (_, e) =>
+            {
+                if (e.Source is Visual visual && (visual is ScrollBar || visual.FindAncestorOfType<ScrollBar>() != null))
+                    PauseFollowingForScroll();
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            surface.AddHandler(KeyDownEvent, (_, e) =>
+            {
+                if (e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End) PauseFollowingForScroll();
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        }
         _timer.Tick += async (_, _) => await ReadAsync();
         TableColumnMenu.Attach(ColumnsButton, _language,
             () => Table.Columns.OfType<DataGridTextColumn>().Select(c =>
@@ -191,7 +209,11 @@ public partial class LogBrowserView : UserControl
                 _refreshPending |= result.Changes.Count > 0;
             }
             // Refresh recycles the text controls. Keep collecting changes while the reader selects or copies.
-            if (!_refreshPending || IsSelectingText()) { ShowFeedback(); return; }
+            if (!_refreshPending || IsSelectingText() || Environment.TickCount64 - _lastManualScroll < 500)
+            {
+                ShowFeedback();
+                return;
+            }
             var anchor = !_follow ? FirstVisibleRow() : null;
             _rows.Clear();
             foreach (var rows in _files.Values) _rows.AddRange(rows);
@@ -200,7 +222,10 @@ public partial class LogBrowserView : UserControl
             _updatingFilters = false;
             RefreshView();
             _refreshPending = false;
-            if (anchor != null && _view.Contains(anchor)) Table.ScrollIntoView(anchor, null);
+            if (anchor != null && _files.TryGetValue(anchor.Entry.FilePath, out var anchorFile) &&
+                anchorFile.Find(row => row.Entry.Offset == anchor.Entry.Offset) is { } updatedAnchor &&
+                _view.Contains(updatedAnchor))
+                Table.ScrollIntoView(updatedAnchor, null);
         }
         catch (OperationCanceledException) when (_closed.IsCancellationRequested) { }
         catch (Exception ex) { _readError = ex.Message; ShowFeedback(); }
@@ -351,6 +376,12 @@ public partial class LogBrowserView : UserControl
         if (_follow) ScrollToLatest();
     }
 
+    private void PauseFollowingForScroll()
+    {
+        _lastManualScroll = Environment.TickCount64;
+        SetFollow(false);
+    }
+
     private void SetFollow(bool follow)
     {
         _follow = follow;
@@ -362,8 +393,10 @@ public partial class LogBrowserView : UserControl
         if (Terminal.IsVisible) { Terminal.ScrollToEnd(); return; }
         var latest = _view.Cast<LogTableRow>().MaxBy(r => (r.Entry.Timestamp, r.Entry.Offset));
         if (latest == null) return;
-        Table.UpdateLayout();
-        Table.ScrollIntoView(latest, null);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_follow && Table.IsEffectivelyVisible && _view.Contains(latest)) Table.ScrollIntoView(latest, null);
+        }, DispatcherPriority.Loaded);
     }
 
     private void OnExpand(object? sender, RoutedEventArgs e)

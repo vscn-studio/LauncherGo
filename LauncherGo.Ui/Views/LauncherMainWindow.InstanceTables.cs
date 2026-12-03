@@ -74,7 +74,11 @@ public partial class LauncherMainWindow
             var visible = Enumerable.Range(0, columns.Length).Where(i => !layout.Hidden.Contains(i)).ToArray();
             var widths = new double[columns.Length];
             foreach (int i in visible)
-                widths[i] = layout.ManualWidths?[i] ?? (columns[i].Header is CheckBox ? 40d : MinProfileColumnWidth);
+            {
+                var minimum = i == visible[^1] ? columns[i].Width : columns[i].Header is CheckBox
+                    ? 40d : Math.Max(MinProfileColumnWidth, Math.Min(92, columns[i].Width));
+                widths[i] = Math.Max(minimum, layout.ManualWidths?[i] ?? minimum);
+            }
             var free = Math.Max(0, viewport - widths.Sum());
             if (layout.ManualWidths == null)
             {
@@ -86,7 +90,7 @@ public partial class LauncherMainWindow
                     free -= add;
                 }
             }
-            int fill = layout.ManualWidths != null ? widths.Length - 1 : (columns[0].Header is CheckBox ? 1 : 0);
+            int fill = columns[0].Header is CheckBox ? 1 : 0;
             widths[fill] += free;
             for (int i = 0; i < widths.Length; i++) table.ColumnDefinitions[i].Width = new GridLength(widths[i]);
             table.Width = widths.Sum();
@@ -231,6 +235,7 @@ public partial class LauncherMainWindow
             if (table is DetailGrid detail) cell.IsVisible = detail.ColumnVisible(column);
             cell.Classes.Set("first", column == 0);
             bool editor = content is TextBox or ComboBox or NumericUpDown or CalendarDatePicker || content.Classes.Contains("tableEditor");
+            if (editor) content.VerticalAlignment = VerticalAlignment.Center;
             cell.Classes.Set("editorCell", editor);
             cell.Classes.Set("inlineAction", !editor && content is DockPanel);
             if (!editor && column == 0 && content is not (CheckBox or DockPanel)) cell.Padding = new Thickness(8, 0);

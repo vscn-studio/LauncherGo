@@ -435,7 +435,15 @@
                                     <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
                                 </Border>
                             </Grid>
-                            <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
+                            <Grid Grid.Row="2" RowDefinitions="Auto,*">
+                              <Grid x:Name="InstanceOverview" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8" Margin="0,0,0,10">
+                                <Border Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewCount}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="InstanceCountValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
+                                <Border Grid.Column="1" Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewPlayers}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="OnlinePlayersValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
+                                <Border Grid.Column="2" Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewTicks}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="InstanceTickValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
+                                <Border Grid.Column="3" Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewApp}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="ProcessUsageValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
+                                <Border Grid.Column="4" Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewHost}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="HostResourcesValue" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /></StackPanel></Border>
+                              </Grid>
+                              <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
                                 <controls:TableGrid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,48,48,48,48,48,48,48,48" RowDefinitions="32">
                                     <ContentControl Theme="{StaticResource ProfileHeaderCell}" Classes="first">
                                         <CheckBox x:Name="SelectAllProfiles" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource ShellMultiSelect}" Click="OnToggleAllProfiles" />
@@ -520,7 +528,8 @@
                                         </DockPanel>
                                     </ContentControl>
                                 </controls:TableGrid>
-                            </ScrollViewer>
+                              </ScrollViewer>
+                            </Grid>
                             <TextBlock x:Name="ProfileListMessage" Grid.Row="2" VerticalAlignment="Top" HorizontalAlignment="Left"
                                        Margin="8,40,0,0" Opacity="0.72" IsVisible="False" />
                             <ListBox x:Name="ProfilesListBox" IsVisible="False" SelectionChanged="OnProfileSelectionChanged" />

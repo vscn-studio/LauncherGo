@@ -12,6 +12,7 @@ using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 
 using LauncherGo.QQBot.Configuration;
+using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.QQBot.Services;
 
@@ -33,6 +34,7 @@ internal sealed partial class Vs2QQProcessService
         private readonly ConcurrentDictionary<(long GroupId, long UserId), GroupMemberDisplayNameCacheEntry> _groupMemberDisplayNames = new();
         private readonly SemaphoreSlim _sendGate = new(1, 1);
         private readonly object _socketGate = new();
+        private readonly Action<bool> _connectionChanged;
         private ClientWebSocket? _socket;
 
         public Vs2QQOneBotClient(
@@ -40,13 +42,15 @@ internal sealed partial class Vs2QQProcessService
             string? accessToken,
             int reconnectIntervalSec,
             Action<string> log,
-            Func<JsonObject, CancellationToken, Task> eventHandler)
+            Func<JsonObject, CancellationToken, Task> eventHandler,
+            Action<bool> connectionChanged)
         {
             _wsUri = new Uri(wsUrl, UriKind.Absolute);
             _accessToken = accessToken;
             _reconnectIntervalSec = reconnectIntervalSec;
             _log = log;
             _eventHandler = eventHandler;
+            _connectionChanged = connectionChanged;
         }
 
         public bool IsConnected => GetSocket()?.State == WebSocketState.Open;
@@ -61,11 +65,14 @@ internal sealed partial class Vs2QQProcessService
                     socket.Options.SetRequestHeader("Authorization", $"Bearer {_accessToken}");
                 }
 
+                bool connected = false;
                 try
                 {
                     _log($"[onebot] Connecting {_wsUri.Host}:{_wsUri.Port} ...");
                     await socket.ConnectAsync(_wsUri, cancellationToken);
                     SetSocket(socket);
+                    connected = true;
+                    _connectionChanged(true);
                     _log("[onebot] Connected.");
                     await ConsumeMessagesAsync(socket, cancellationToken);
                 }
@@ -80,6 +87,7 @@ internal sealed partial class Vs2QQProcessService
                 finally
                 {
                     SetSocket(null);
+                    if (connected) _connectionChanged(false);
                     FailPendingWaiters(new InvalidOperationException("OneBot connection closed."));
                 }
 
@@ -217,7 +225,8 @@ internal sealed partial class Vs2QQProcessService
                 {
                     throw new TimeoutException(
                         $"OneBot action timeout: {action}. " +
-                        "未收到动作回包，请检查 OneBot WS 地址/AccessToken/协议版本是否匹配。");
+                        L("OneBot 无响应，请检查 WebSocket 地址、Access Token 和协议版本。",
+                            "OneBot did not reply. Check the WebSocket address, access token and protocol version."));
                 }
 
                 var response = await waiter.Task;
@@ -357,7 +366,7 @@ internal sealed partial class Vs2QQProcessService
                         }
                         catch (Exception ex)
                         {
-                            _log($"[warn] OneBot 事件处理异常: {ex.Message}");
+                            _log(L($"[warn] OneBot 事件处理失败。{ex.Message}", $"[warn] Could not handle the OneBot event. {ex.Message}"));
                         }
                     }, cancellationToken);
                 }

@@ -53,14 +53,14 @@ MyExtension/
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.5.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.6.0" />
   </ItemGroup>
 </Project>
 ```
 
 ## 构建和安装
 
-Git 安装使用 `git`，编译源码需要支持 .NET 10 的 SDK。LauncherGo 安装目录下的 `extensions/packages` 包含 SDK 及其宿主依赖。在本仓库中，五个参考扩展通过 `plugins/Directory.Build.targets` 引用工作树中的 SDK，可以直接运行以下命令。
+Git 安装使用 `git`，编译源码需要支持 .NET 10 的 SDK。LauncherGo 安装目录下的 `extensions/packages` 包含 SDK 及其宿主依赖。本仓库的四个参考扩展通过 `plugins/Directory.Build.targets` 引用工作树中的 SDK，可以直接运行以下命令。
 
 ```powershell
 dotnet build LauncherGo.slnx -c Release
@@ -140,7 +140,8 @@ public sealed class ServerToolsExtension : ILauncherGoExtension
 - `GetProfileDataDirectory(profile)` 返回实例实际使用的数据目录。`GetBridgeEvents(profileId)` 可读取桥接事件历史，`CanRelayText(sender, text)` 使用启动器的聊天隐私过滤规则。
 - 认证由 `Authentication` 提供，可读取和更新 ServerAuth 设置、管理玩家密码及模组状态。
 - 服务器桥接由 `ServerBridge` 提供，支持查询、命令和事件订阅。扩展可订阅玩家和聊天事件，并将事件转发到自己的服务。
-- 通知推送和 MCP 分别由 `Webhooks`、`Mcp` 提供。
+- 扩展可通过 `Webhooks.RegisterEvent` 提供事件 ID、中英文名称和按实例判断可用性的回调。用 `Webhooks.PublishEvent` 发布指定实例的事件，并在 `StopAsync` 释放注册。
+- `Mcp.QueryInstanceToolAsync` 通过已启动的本机 MCP 服务读取指定实例的运行状态或模组清单。
 - 网络服务由 `Frp`、`EasyTier` 提供。
 - 自动化、模组、存档、更新、服务端包和本地传输由 `Automation`、`AutomationSettings`、`Mods`、`Saves`、`ModUpdates`、`ServerPackages`、`ServerTransport` 提供。
 - `Log` 写入扩展日志页面。日志项包含时间、级别、扩展 ID 和消息。
@@ -148,6 +149,6 @@ public sealed class ServerToolsExtension : ILauncherGoExtension
 - 自定义 HTTP 网关可在扩展生命周期内启动 ASP.NET Core 服务。项目需要添加 `Microsoft.AspNetCore.App` framework reference，并在 `StopAsync` 中停止服务。
 - 地图和管理界面通过 `GetPages` 与 `CreatePage` 实现。页面可组合 Avalonia 控件并调用实例、玩家和桥接 API。
 
-`plugins/` 下的参考扩展目录 `lanchergo-qqbot`、`lanchergo-serverauth`、`lanchergo-gataway`、`lanchergo-servermap` 和 `lanchergo-serverbridge` 已按此契约提供 QQ 机器人、认证、TCP 网关、地图 HTTP 服务和 ServerBridge 页面。每个目录都可以从“扩展库”按本地文件夹安装，也可以推送到 Git 仓库后按 Git 地址安装。复杂设置统一使用右侧抽屉，运行信息和事件输出写入扩展日志。
+`plugins/` 下的参考扩展目录 `lanchergo-qqbot`、`lanchergo-serverauth`、`lanchergo-gataway` 和 `lanchergo-servermap` 提供 QQ Bot、ServerAuth、TCP Gateway 和 Server Map。复杂设置使用右侧抽屉。清单中的扩展信息使用英文，界面可通过 `LauncherGoExtensionPage.ChineseTitle` 和 `ExtensionLayout.L` 提供中英文文本。Server Bridge 随启动器部署到每个实例，扩展可继续通过宿主桥接 API 获取数据。
 
 扩展在 LauncherGo 进程内运行，`AssemblyLoadContext` 用于管理依赖和重载，不提供安全沙箱。只安装和启用可信来源的扩展。

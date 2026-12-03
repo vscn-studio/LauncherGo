@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
+using LauncherGo.Services.Logging;
 using LauncherGo.Services.Paths;
 
 namespace LauncherGo.Services;
@@ -522,6 +523,7 @@ public sealed partial class ServerProcessService : IServerProcessService
         return new ServerRuntimeStatus
         {
             IsRunning = status.IsRunning,
+            IsReady = status.IsReady,
             ProcessId = status.ProcessId,
             StartedAtUtc = status.StartedAtUtc,
             ProfileId = status.ProfileId,
@@ -650,6 +652,7 @@ internal sealed partial class SingleServerProcessController
     private readonly object _playerCountGate = new();
     private readonly HashSet<string> _onlinePlayerNames = new(StringComparer.OrdinalIgnoreCase);
     private int _onlinePlayers;
+    private volatile bool _gameReady;
     private int _peakOnlinePlayers;
     private TimeSpan _lastProcessorTime;
     private DateTimeOffset _lastCpuSampleUtc = DateTimeOffset.UtcNow;
@@ -843,17 +846,18 @@ internal sealed partial class SingleServerProcessController
             }, cancellationToken).ConfigureAwait(false);
 
             // 缺失配置时自动生成；已有配置仅做必要的非破坏性归一化。
-            await stages.RunAsync("准备配置与存档 / Prepare configuration and save", ServerStartStages.StandardTimeout, ct =>
+            await stages.RunAsync("准备配置与存档 / Prepare configuration and save", ServerStartStages.StandardTimeout, async ct =>
             {
                 ct.ThrowIfCancellationRequested();
                 ServerConfigBootstrapper.EnsureGenerated(installPath, profile);
+                if (_serverBridgeService is not null)
+                    await _serverBridgeService.EnsureServerBridgeModDeployedAsync(profile, ct).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
                 RepairLaunchModPaths(profile);
                 ct.ThrowIfCancellationRequested();
                 PrepareSaveFileForStart(profile);
                 ct.ThrowIfCancellationRequested();
                 SqliteConnection.ClearAllPools();
-                return Task.CompletedTask;
             }, cancellationToken).ConfigureAwait(false);
 
             var relayState = await StartRelayAsync(profile, serverExe, installPath, stages, cancellationToken);
@@ -1261,6 +1265,7 @@ internal sealed partial class SingleServerProcessController
                 {
                     IsRunning = true,
                     ProcessId = TryGetProcessId(process),
+                    IsReady = _gameReady,
                     StartedAtUtc = startedAt,
                     ProfileId = _currentProfile?.Id,
                     CpuPercent = SampleCpuPercent(process),
@@ -1300,7 +1305,10 @@ internal sealed partial class SingleServerProcessController
         var changed = false;
         lock (_playerCountGate)
         {
+            var becameReady = !_gameReady && IsReadyLineForCurrentProcess(line);
+            if (becameReady) _gameReady = true;
             changed = TryApplyPlayerCountLine(line, _onlinePlayerNames, ref _onlinePlayers);
+            changed |= becameReady;
         }
 
         if (changed)
@@ -1317,6 +1325,7 @@ internal sealed partial class SingleServerProcessController
         {
             IsRunning = true,
             ProcessId = _currentStatus.ProcessId,
+            IsReady = _gameReady,
             StartedAtUtc = _currentStatus.StartedAtUtc,
             ProfileId = _currentStatus.ProfileId,
             CpuPercent = _currentStatus.CpuPercent,
@@ -1414,6 +1423,7 @@ internal sealed partial class SingleServerProcessController
                 if (string.IsNullOrWhiteSpace(line))
                     continue;
 
+                if (!_gameReady && IsReadyLineForCurrentProcess(line)) _gameReady = true;
                 detected |= TryApplyPlayerCountLine(line, names, ref count);
             }
 
@@ -1432,6 +1442,14 @@ internal sealed partial class SingleServerProcessController
         {
             // Keep runtime state stable if bootstrap parsing fails.
         }
+    }
+
+    private bool IsReadyLineForCurrentProcess(string line)
+    {
+        if (_process is not { } process || !ServerReadyPattern().IsMatch(line)) return false;
+        var timestamp = LogFileParser.GetServerOutputTime(line);
+        var started = TryGetStartTimeUtc(process);
+        return timestamp == null || started == null || new DateTimeOffset(timestamp.Value).AddSeconds(1) >= started;
     }
 
     private static bool TryApplyPlayerCountLine(string line, HashSet<string> onlinePlayerNames, ref int onlinePlayers)
@@ -1557,6 +1575,7 @@ internal sealed partial class SingleServerProcessController
         {
             _onlinePlayers = 0;
             _onlinePlayerNames.Clear();
+            _gameReady = false;
         }
     }
 
@@ -2878,6 +2897,7 @@ internal sealed partial class SingleServerProcessController
         {
             IsRunning = true,
             ProcessId = processId,
+            IsReady = _gameReady,
             StartedAtUtc = state.StartedAtUtc == default
                 ? TryGetStartTimeUtc(process) ?? DateTimeOffset.UtcNow
                 : state.StartedAtUtc,
@@ -2927,6 +2947,7 @@ internal sealed partial class SingleServerProcessController
         {
             IsRunning = true,
             ProcessId = processId,
+            IsReady = _gameReady,
             StartedAtUtc = TryGetStartTimeUtc(process) ?? DateTimeOffset.UtcNow,
             ProfileId = profile?.Id,
             CpuPercent = 0,
@@ -3236,6 +3257,7 @@ internal sealed partial class SingleServerProcessController
         {
             IsRunning = true,
             ProcessId = _currentStatus.ProcessId,
+            IsReady = _gameReady,
             StartedAtUtc = _currentStatus.StartedAtUtc,
             ProfileId = profile.Id,
             CpuPercent = _currentStatus.CpuPercent,
@@ -3292,6 +3314,7 @@ internal sealed partial class SingleServerProcessController
                     {
                         IsRunning = true,
                         ProcessId = _currentStatus.ProcessId,
+                        IsReady = _gameReady,
                         StartedAtUtc = _currentStatus.StartedAtUtc,
                         ProfileId = profile.Id,
                         CpuPercent = _currentStatus.CpuPercent,

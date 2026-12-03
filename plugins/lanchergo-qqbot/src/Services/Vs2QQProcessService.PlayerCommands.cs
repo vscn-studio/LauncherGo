@@ -1,3 +1,4 @@
+using static LauncherGo.PluginSdk.ExtensionLayout;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
@@ -25,7 +26,7 @@ internal sealed partial class Vs2QQProcessService
     {
         if (!HasAdminPermission(runtime, eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, "Permission denied. Super admin only.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("权限不足。仅超级管理员可执行。", "Permission denied. Super admin only."), cancellationToken);
             return;
         }
 
@@ -47,7 +48,7 @@ internal sealed partial class Vs2QQProcessService
             targetResolution.Profile.Id,
             commandText,
             cancellationToken);
-        await ReplyAsync(runtime, eventPayload, $"已发送服务端指令：{commandText}", cancellationToken);
+        await ReplyAsync(runtime, eventPayload, L($"已发送服务端指令：{commandText}", $"Server command sent: {commandText}"), cancellationToken);
     }
 
     private async Task HandleBindCommandAsync(
@@ -58,13 +59,13 @@ internal sealed partial class Vs2QQProcessService
     {
         if (!runtime.Settings.EnablePlayerBinding)
         {
-            await ReplyAsync(runtime, eventPayload, "QQ 玩家绑定已关闭。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("QQ 玩家绑定已关闭。", "QQ player linking is disabled."), cancellationToken);
             return;
         }
 
         if (!IsGroupMessage(eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, "请在已绑定服务器的 QQ 群中使用 /bind <游戏玩家名>。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("请在已绑定服务器的 QQ 群中使用 /bind <游戏玩家名>。", "Use /bind <player> in a group linked to a server."), cancellationToken);
             return;
         }
 
@@ -73,37 +74,37 @@ internal sealed partial class Vs2QQProcessService
         var normalizedName = NormalizeDisplayText(playerName);
         if (groupId <= 0 || !runtime.BoundGroupIds.Contains(groupId))
         {
-            await ReplyAsync(runtime, eventPayload, "当前群未绑定服务器档案。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("当前群未绑定服务器档案。", "This group is not linked to an instance."), cancellationToken);
             return;
         }
         if (qqUserId <= 0)
         {
-            await ReplyAsync(runtime, eventPayload, "无法识别当前 QQ 用户。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("无法识别当前 QQ 用户。", "Could not identify this QQ user."), cancellationToken);
             return;
         }
         if (string.IsNullOrWhiteSpace(normalizedName) || normalizedName.Length > 64 || normalizedName.Any(char.IsWhiteSpace))
         {
-            await ReplyAsync(runtime, eventPayload, "用法：/bind <游戏玩家名>", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("用法：/bind <游戏玩家名>", "Usage: /bind <player>"), cancellationToken);
             return;
         }
 
         var profileId = runtime.GetPrimaryProfileIdForGroup(groupId);
         if (string.IsNullOrWhiteSpace(profileId))
         {
-            await ReplyAsync(runtime, eventPayload, "当前群绑定了多个服务器档案，无法确定玩家所在服务器。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("当前群绑定了多个服务器档案，无法确定玩家所在服务器。", "This group is linked to several server instances."), cancellationToken);
             return;
         }
-        var profile = _instanceProfileService.GetProfileById(profileId);
+        var profile = GetScopedProfile(profileId);
         if (profile is null)
         {
-            await ReplyAsync(runtime, eventPayload, "绑定的服务器档案不存在。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("绑定的服务器档案不存在。", "The linked server instance is missing."), cancellationToken);
             return;
         }
 
         var result = await QueryBridgeForProfileAsync(profile, "players.list", cancellationToken);
         if (result?.Success != true || result.Data is null)
         {
-            await ReplyAsync(runtime, eventPayload, "服务器桥接不可用，暂时无法发起绑定验证。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("服务器桥接不可用，暂时无法发起绑定验证。", "Server Bridge is unavailable. Player linking cannot start."), cancellationToken);
             return;
         }
         var player = result.Data["players"] is JsonArray players
@@ -113,7 +114,7 @@ internal sealed partial class Vs2QQProcessService
             : null;
         if (player is null)
         {
-            await ReplyAsync(runtime, eventPayload, $"未在服务器 {profile.Name} 找到在线玩家：{normalizedName}", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L($"未在服务器 {profile.Name} 找到在线玩家：{normalizedName}", $"{normalizedName} is not online on {profile.Name}."), cancellationToken);
             return;
         }
 
@@ -127,7 +128,7 @@ internal sealed partial class Vs2QQProcessService
         await ReplyAsync(
             runtime,
             eventPayload,
-            $"绑定验证已开始：请使用游戏玩家 {canonicalName} 在服务器聊天中发送 QQ 号 {qqUserId}。验证在 10 分钟内有效。",
+            L($"绑定验证已开始：请使用游戏玩家 {canonicalName} 在服务器聊天中发送 QQ 号 {qqUserId}。验证在 10 分钟内有效。", $"As {canonicalName}, send your QQ ID {qqUserId} in the game chat within 10 minutes."),
             cancellationToken);
     }
 
@@ -139,12 +140,12 @@ internal sealed partial class Vs2QQProcessService
     {
         if (IsGroupMessage(eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, "该指令包含个人信息，请私聊机器人使用 /myinfo。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("该指令包含个人信息，请私聊机器人使用 /myinfo。", "Use /myinfo in a private chat."), cancellationToken);
             return;
         }
         if (!string.IsNullOrWhiteSpace(args))
         {
-            await ReplyAsync(runtime, eventPayload, "用法：/myinfo", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("用法：/myinfo", "Usage: /myinfo"), cancellationToken);
             return;
         }
 
@@ -152,13 +153,13 @@ internal sealed partial class Vs2QQProcessService
         var binding = qqUserId > 0 ? runtime.PlayerBindings.GetBinding(qqUserId) : null;
         if (binding is null)
         {
-            await ReplyAsync(runtime, eventPayload, "尚未绑定游戏玩家，请先在服务器绑定群使用 /bind <游戏玩家名>。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("尚未绑定游戏玩家，请先在服务器绑定群使用 /bind <游戏玩家名>。", "Use /bind <player> in a linked group first."), cancellationToken);
             return;
         }
-        var profile = _instanceProfileService.GetProfileById(binding.ProfileId);
+        var profile = GetScopedProfile(binding.ProfileId);
         if (profile is null)
         {
-            await ReplyAsync(runtime, eventPayload, "绑定的服务器档案已不存在，请重新绑定。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("绑定的服务器档案已不存在，请重新绑定。", "The linked instance is missing. Link the player again."), cancellationToken);
             return;
         }
 
@@ -171,12 +172,12 @@ internal sealed partial class Vs2QQProcessService
         if (player is null)
         {
             var message = result is null
-                ? "服务器桥接不可用，暂时无法读取玩家信息。"
+                ? L("服务器桥接不可用，暂时无法读取玩家信息。", "Server Bridge is unavailable. Player details could not be loaded.")
                 : string.Equals(result.ErrorCode, "unsupported-capability", StringComparison.OrdinalIgnoreCase)
-                    ? "服务器桥接未启用扩展玩家信息，请由管理员启用后重试。"
+                    ? L("服务器桥接未启用扩展玩家信息，请由管理员启用后重试。", "Ask an administrator to enable extended player details in Server Bridge.")
                     : string.Equals(result.ErrorCode, "player-not-online", StringComparison.OrdinalIgnoreCase)
-                        ? $"绑定玩家 {binding.PlayerName} 当前不在线，无法读取实时信息。"
-                        : $"玩家信息查询失败：{Safe(result.Error)}";
+                        ? L($"绑定玩家 {binding.PlayerName} 当前不在线，无法读取实时信息。", $"{binding.PlayerName} is offline. Live details are unavailable.")
+                        : L($"玩家信息查询失败：{Safe(result.Error)}", $"Could not read player details: {Safe(result.Error)}");
             await ReplyAsync(runtime, eventPayload, message, cancellationToken);
             return;
         }
@@ -193,7 +194,7 @@ internal sealed partial class Vs2QQProcessService
     {
         if (!IsGroupMessage(eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, "请在已绑定服务器的 QQ 群中使用 /tp <设置点名称>。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("请在已绑定服务器的 QQ 群中使用 /tp <设置点名称>。", "Use /tp <point> in a linked group."), cancellationToken);
             return;
         }
 
@@ -202,20 +203,20 @@ internal sealed partial class Vs2QQProcessService
         var boundProfileIds = runtime.CommandScope.GetProfileIdsForGroup(groupId);
         if (groupId <= 0 || boundProfileIds.Count == 0)
         {
-            await ReplyAsync(runtime, eventPayload, "当前群未绑定服务器档案。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("当前群未绑定服务器档案。", "This group is not linked to an instance."), cancellationToken);
             return;
         }
 
         var binding = qqUserId > 0 ? runtime.PlayerBindings.GetBinding(qqUserId) : null;
         if (binding is null)
         {
-            await ReplyAsync(runtime, eventPayload, "尚未绑定游戏玩家，请先使用 /bind <游戏玩家名> 完成绑定。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("尚未绑定游戏玩家，请先使用 /bind <游戏玩家名> 完成绑定。", "Use /bind <player> before teleporting."), cancellationToken);
             return;
         }
 
         if (!IsTeleportProfileBoundToGroup(binding.ProfileId, boundProfileIds))
         {
-            await ReplyAsync(runtime, eventPayload, "当前群未绑定你所绑定玩家所在的服务器档案。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("当前群未绑定你所绑定玩家所在的服务器档案。", "This group is not linked to the player's instance."), cancellationToken);
             return;
         }
 
@@ -228,20 +229,20 @@ internal sealed partial class Vs2QQProcessService
 
         if (!runtime.TeleportPoints.TryGetValue(requestedName, out var point))
         {
-            await ReplyAsync(runtime, eventPayload, $"未找到设置点：{requestedName}\n{BuildTeleportPointUsage(runtime)}", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L($"未找到设置点：{requestedName}\n{BuildTeleportPointUsage(runtime)}", $"Unknown teleport point: {requestedName}\n{BuildTeleportPointUsage(runtime)}"), cancellationToken);
             return;
         }
 
         if (!TryBuildTeleportServerCommand(binding.PlayerName, point, out var command))
         {
-            await ReplyAsync(runtime, eventPayload, "玩家绑定或设置点坐标无效，请重新绑定或联系管理员检查配置。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("玩家绑定或设置点坐标无效，请重新绑定或联系管理员检查配置。", "The player link or teleport coordinates are invalid. Relink the player or check the point."), cancellationToken);
             return;
         }
 
-        var profile = _instanceProfileService.GetProfileById(binding.ProfileId);
+        var profile = GetScopedProfile(binding.ProfileId);
         if (profile is null)
         {
-            await ReplyAsync(runtime, eventPayload, "绑定的服务器档案不存在。", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("绑定的服务器档案不存在。", "The linked server instance is missing."), cancellationToken);
             return;
         }
 
@@ -261,9 +262,9 @@ internal sealed partial class Vs2QQProcessService
         {
             var message = consumeResult?.ErrorCode switch
             {
-                "unsupported-capability" => "服务器桥接未启用扩展玩家信息，暂时无法验证时空齿轮。",
-                "player-not-online" => $"绑定玩家 {binding.PlayerName} 当前不在线。",
-                _ => "传送需要消耗 1 个时空齿轮，你的背包中没有该物品。"
+                "unsupported-capability" => L("服务器桥接未启用扩展玩家信息，暂时无法验证时空齿轮。", "Enable extended player details in Server Bridge to verify temporal gears."),
+                "player-not-online" => L($"绑定玩家 {binding.PlayerName} 当前不在线。", $"{binding.PlayerName} is offline."),
+                _ => L("传送需要消耗 1 个时空齿轮，你的背包中没有该物品。", "Teleporting costs one temporal gear. Your inventory has none.")
             };
             await ReplyAsync(runtime, eventPayload, message, cancellationToken);
             return;
@@ -273,7 +274,7 @@ internal sealed partial class Vs2QQProcessService
         await ReplyAsync(
             runtime,
             eventPayload,
-            $"已将 {binding.PlayerName} 传送到设置点 {point.Name}（{FormatTeleportCoordinate(point.X)}, {FormatTeleportCoordinate(point.Y)}, {FormatTeleportCoordinate(point.Z)}）。",
+            L($"已将 {binding.PlayerName} 传送到设置点 {point.Name}（{FormatTeleportCoordinate(point.X)}, {FormatTeleportCoordinate(point.Y)}, {FormatTeleportCoordinate(point.Z)}）。", $"Teleported {binding.PlayerName} to {point.Name} ({FormatTeleportCoordinate(point.X)}, {FormatTeleportCoordinate(point.Y)}, {FormatTeleportCoordinate(point.Z)})."),
             cancellationToken);
     }
 
@@ -284,8 +285,9 @@ internal sealed partial class Vs2QQProcessService
             .OrderBy(static name => name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         return names.Count == 0
-            ? "用法：/tp <设置点名称>。管理员尚未配置设置点。"
-            : LimitText($"用法：/tp <设置点名称>\n可用设置点：{string.Join("、", names)}", MaxOneBotMessageLength);
+            ? L("用法：/tp <设置点名称>。管理员尚未配置设置点。", "Usage: /tp <point>. No teleport points are configured.")
+            : LimitText(L($"用法：/tp <设置点名称>\n可用设置点：{string.Join("、", names)}",
+                $"Usage: /tp <point>\nAvailable points: {string.Join(", ", names)}"), MaxOneBotMessageLength);
     }
 
     internal static bool TryBuildTeleportServerCommand(
@@ -328,13 +330,13 @@ internal sealed partial class Vs2QQProcessService
     {
         if (!HasAdminPermission(runtime, eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, "Permission denied. Super admin only.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("权限不足。仅超级管理员可执行。", "Permission denied. Super admin only."), cancellationToken);
             return;
         }
 
         if (!TryParseModListExportFormat(args, out var format))
         {
-            await ReplyAsync(runtime, eventPayload, "Usage: /modslist txt|pdf|md|xlsx|csv", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("用法：/modslist txt|pdf|md|xlsx|csv", "Usage: /modslist txt|pdf|md|xlsx|csv"), cancellationToken);
             return;
         }
 
@@ -378,18 +380,18 @@ internal sealed partial class Vs2QQProcessService
             {
                 var groupId = GetInt64(eventPayload, "group_id");
                 if (groupId <= 0)
-                    throw new InvalidOperationException("Unable to identify the group.");
+                    throw new InvalidOperationException(L("无法识别此群。", "Unable to identify the group."));
                 await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken);
             }
             else
             {
                 var userId = GetInt64(eventPayload, "user_id");
                 if (userId <= 0)
-                    throw new InvalidOperationException("Unable to identify the user.");
+                    throw new InvalidOperationException(L("无法识别此用户。", "Unable to identify the user."));
                 await runtime.OneBot.UploadPrivateFileAsync(userId, outputPath, fileName, cancellationToken);
             }
 
-            await ReplyAsync(runtime, eventPayload, $"已输出模组清单：{fileName}", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L($"已输出模组清单：{fileName}", $"Mod list exported: {fileName}"), cancellationToken);
         }
         finally
         {
@@ -407,26 +409,26 @@ internal sealed partial class Vs2QQProcessService
         var commandName = scope == ModFileArchiveScope.All ? "/modfileall" : "/modfile";
         if (!HasAdminPermission(runtime, eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, "Permission denied. Super admin only.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("权限不足。仅超级管理员可执行。", "Permission denied. Super admin only."), cancellationToken);
             return;
         }
 
         if (!IsGroupMessage(eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, $"Use {commandName} in a group chat.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L($"请在群聊中使用 {commandName}。", $"Use {commandName} in a group chat."), cancellationToken);
             return;
         }
 
         if (!string.IsNullOrWhiteSpace(args))
         {
-            await ReplyAsync(runtime, eventPayload, $"Usage: {commandName}", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L($"用法：{commandName}", $"Usage: {commandName}"), cancellationToken);
             return;
         }
 
         var groupId = GetInt64(eventPayload, "group_id");
         if (groupId <= 0)
         {
-            await ReplyAsync(runtime, eventPayload, "Unable to identify the group.", cancellationToken);
+            await ReplyAsync(runtime, eventPayload, L("无法识别此群。", "Unable to identify the group."), cancellationToken);
             return;
         }
 
@@ -447,8 +449,8 @@ internal sealed partial class Vs2QQProcessService
                 runtime,
                 eventPayload,
                 scope == ModFileArchiveScope.All
-                    ? "当前档案没有可发送的模组。"
-                    : "当前档案没有可发送的 Universal 模组。",
+                    ? L("当前档案没有可发送的模组。", "The instance has no mods to send.")
+                    : L("当前档案没有可发送的 Universal 模组。", "The instance has no universal mods to send."),
                 cancellationToken);
             return;
         }
@@ -466,8 +468,8 @@ internal sealed partial class Vs2QQProcessService
             }
 
             await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken);
-            var scopeText = scope == ModFileArchiveScope.All ? "全部模组" : "Universal 模组";
-            await ReplyAsync(runtime, eventPayload, $"已发送模组压缩包：{fileName}（{includedCount} 个{scopeText}）", cancellationToken);
+            var scopeText = scope == ModFileArchiveScope.All ? L("全部模组", "all mods") : L("Universal 模组", "universal mods");
+            await ReplyAsync(runtime, eventPayload, L($"已发送模组压缩包：{fileName}（{includedCount} 个{scopeText}）", $"Sent mod archive: {fileName} ({includedCount}, {scopeText})"), cancellationToken);
         }
         finally
         {

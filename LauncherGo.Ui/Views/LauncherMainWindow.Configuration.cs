@@ -373,7 +373,18 @@ public partial class LauncherMainWindow
         if (data.Options.ReadErrors.Count > 0)
             groups.Children.Add(new Expander { Header = L("未能读取的模组配置", "Configuration sources that could not be read"),
                 Content = new SelectableTextBlock { Text = string.Join(Environment.NewLine, data.Options.ReadErrors), TextWrapping = TextWrapping.Wrap } });
-        if (page.ConfigCategory != "modfiles" && !sections.Any(section => section.Key == page.ConfigCategory))
+        var bridgeTitle = L("服务器桥接", "Server Bridge");
+        var bridgeButton = CategoryButton(bridgeTitle, LucideIconKind.Waypoints);
+        var bridgeHost = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        ConfigCategoryItems.Children.Add(bridgeButton);
+        groups.Children.Add(bridgeHost);
+        bridgeButton.Click += (_, _) =>
+        {
+            page.ConfigCategory = "serverbridge";
+            page.ConfigCategoryChosenForSearch = true;
+            form.Filter(ConfigSearch.Text?.Trim() ?? "");
+        };
+        if (page.ConfigCategory is not ("modfiles" or "serverbridge") && !sections.Any(section => section.Key == page.ConfigCategory))
             page.ConfigCategory = sections[0].Key;
         form.Filter = query =>
         {
@@ -385,10 +396,20 @@ public partial class LauncherMainWindow
             var matches = data.ModFiles.Where(f => matchAllFiles || new[] { f.RelativePath, f.Owner?.Name, f.Owner?.ModId }
                 .Any(term => term?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)).ToArray();
             bool filesMatch = matchAllFiles || matches.Length > 0;
-            bool showFiles = filesMatch && (page.ConfigCategory == "modfiles" || visible.Length == 0);
+            bool bridgeMatches = bridgeTitle.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || "serverbridge".Contains(query, StringComparison.OrdinalIgnoreCase);
+            bool showBridge = bridgeMatches && (page.ConfigCategory == "serverbridge" ||
+                visible.Length == 0 && (!filesMatch || query.Equals(bridgeTitle, StringComparison.OrdinalIgnoreCase)));
+            bool showFiles = !showBridge && filesMatch && (page.ConfigCategory == "modfiles" || visible.Length == 0);
             var selected = useExactMatch ? visible.FirstOrDefault(s => s.Names.Contains(categoryQuery, StringComparer.OrdinalIgnoreCase)) : null;
             if (selected != null) showFiles = false;
-            if (!showFiles) selected ??= visible.FirstOrDefault(s => s.Key == page.ConfigCategory) ?? visible.FirstOrDefault();
+            if (!showFiles && !showBridge) selected ??= visible.FirstOrDefault(s => s.Key == page.ConfigCategory) ?? visible.FirstOrDefault();
+            if (showBridge) selected = null;
+            bridgeButton.IsVisible = bridgeMatches;
+            bridgeButton.Classes.Set("active", showBridge);
+            bridgeHost.IsVisible = showBridge;
+            if (showBridge && bridgeHost.Content == null) bridgeHost.Content = BuildServerBridgeSettings(page);
+            SaveConfigButton.IsVisible = !showBridge;
             fileButton.IsVisible = filesMatch;
             fileButton.Classes.Set("active", showFiles);
             fileHost.IsVisible = showFiles;
@@ -400,9 +421,9 @@ public partial class LauncherMainWindow
                 section.Table.IsVisible = section == selected;
                 section.Navigation.Classes.Set("active", section == selected);
             }
-            ConfigSectionTitle.Text = showFiles ? filesTitle : selected?.Title;
-            ConfigSectionTitle.IsVisible = selected != null || showFiles;
-            noMatches.IsVisible = selected == null && !showFiles;
+            ConfigSectionTitle.Text = showBridge ? bridgeTitle : showFiles ? filesTitle : selected?.Title;
+            ConfigSectionTitle.IsVisible = selected != null || showFiles || showBridge;
+            noMatches.IsVisible = selected == null && !showFiles && !showBridge;
             form.UpdateWorldLock();
             ConfigScroll.ScrollToHome();
         };
