@@ -85,8 +85,6 @@ public partial class LauncherMainWindow
         var editor = new StackPanel { Spacing = 10 };
         var content = new ScrollViewer { Content = editor, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        OpenAdministrationDrawer(creating ? L("添加推送规则", "Add delivery rule") : L("编辑推送规则", "Edit delivery rule"), content);
-        editor.Children.Add(ListHeading(creating ? L("添加推送规则", "Add delivery rule") : L("编辑推送规则", "Edit delivery rule")));
         var name = new TextBox { Text = rule.Name };
         var instance = ProfilePicker(rule.ProfileId, L("全部实例", "All instances"));
         editor.Children.Add(EasyFields(2, 190, Caption(L("名称", "Name"), name), Caption(L("实例", "Instance"), instance)));
@@ -125,15 +123,11 @@ public partial class LauncherMainWindow
             CloseAdministrationDrawer();
             ShowIntegrationPane();
             return Task.CompletedTask;
-        }, primary: true);
-        var cancel = new Button { Content = L("取消", "Cancel") };
-        cancel.Click += (_, _) => CloseAdministrationDrawer();
-        var buttons = Actions(cancel, save);
-        buttons.HorizontalAlignment = HorizontalAlignment.Right;
-        editor.Children.Add(buttons);
+        });
         void Update() => save.IsEnabled = !string.IsNullOrWhiteSpace(name.Text) && (creating || Draft() != rule);
         ObserveFormEditors(editor, Update);
         Update();
+        OpenAdministrationDrawer(creating ? L("添加推送规则", "Add delivery rule") : L("编辑推送规则", "Edit delivery rule"), content, save);
         name.Focus();
     }
 }

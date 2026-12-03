@@ -55,7 +55,7 @@ To import an existing server, prepare the matching server version and choose **I
 
 The [extension development guide](./docs/extensions.md) covers the SDK, manifest, lifecycle, host APIs, and page conventions. Extensions run in the launcher process, so install extensions only from trusted sources.
 
-Five reference extensions are provided under `plugins/` for local installation: `lanchergo-serverauth`, `lanchergo-serverbridge`, `lanchergo-qqbot`, `lanchergo-servermap`, and `lanchergo-gataway`. They cover authentication, server bridging, OneBot, an HTTP map service, and a TCP gateway. Each directory contains its own manifest, SDK project, README, and `.gitignore`. Installed extensions are stored in the `extensions` directory under the current workspace. The installer copies a source directory before building and loading it.
+The five reference extensions under `plugins/` cover authentication, ServerBridge, OneBot, an HTTP map service, and a TCP gateway. In the extension library, select the individual directory containing `manifest.json`. Each project keeps its entry point, views, and services under `src/`. The installer copies the source to the current workspace’s `extensions/<id>/` before building it. Persistent data lives in `extensions/data/<id>/`.
 
 ## Data and Runtime
 

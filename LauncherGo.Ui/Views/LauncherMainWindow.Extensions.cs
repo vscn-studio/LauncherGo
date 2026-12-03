@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk;
@@ -44,6 +43,7 @@ public partial class LauncherMainWindow
         _extensionLogView?.Close();
         _extensionLogView = null;
         ExtensionPageActions.Children.Clear();
+        ExtensionLibraryLocation.IsVisible = false;
     }
 
     private void ShowExtensions()
@@ -60,7 +60,6 @@ public partial class LauncherMainWindow
             var button = CategoryButton(title, icon);
             button.Classes.Add("extensionNav");
             button.Classes.Set("active", selected);
-            ButtonToolTips.SetCustomTip(button, title, PlacementMode.Right);
             button.Click += (_, _) =>
             {
                 if (selected) return;
@@ -118,19 +117,14 @@ public partial class LauncherMainWindow
     {
         var git = TableIconButton(LucideIconKind.GitBranch, L("从 Git 安装", "Install from Git"));
         git.Click += (_, _) => OpenExtensionGitInstall();
-        var local = TableIconButton(LucideIconKind.FolderOpen, L("从本地目录安装", "Install from local folder"));
+        var local = TableIconButton(LucideIconKind.Import, L("从本地目录安装", "Install from local folder"));
         local.Click += async (_, _) => await InstallLocalExtensionAsync();
         ExtensionPageActions.Children.Add(git);
         ExtensionPageActions.Children.Add(local);
-        var location = _extensions.InstallDirectory;
-        var open = TableIconButton(LucideIconKind.FolderOpen, L("打开安装目录", "Open installation folder"));
-        open.Tag = location;
-        open.Click += OnOpenDirectory;
-        ExtensionBody.Content = new StackPanel { Spacing = 4, Children =
-        {
-            ListHeading(L("安装位置", "Install location"), open),
-            new SelectableTextBlock { Text = location, TextWrapping = TextWrapping.Wrap }
-        } };
+        ExtensionInstallPath.Text = _extensions.InstallDirectory;
+        ExtensionFolderButton.Tag = _extensions.InstallDirectory;
+        ExtensionLibraryLocation.IsVisible = true;
+        ExtensionBody.Content = null;
     }
 
     private void BuildInstalledExtensions()
@@ -196,8 +190,7 @@ public partial class LauncherMainWindow
         var fields = new StackPanel { Spacing = 12 };
         fields.Children.Add(Caption(L("Git 仓库", "Git repository"), repository));
         fields.Children.Add(Caption(L("分支", "Branch"), branch));
-        var install = new Button { Content = L("安装", "Install"), MinWidth = 88,
-            Theme = (Avalonia.Styling.ControlTheme)this.FindResource("PrimaryActionButton")! };
+        var install = new Button { Content = L("安装", "Install") };
         install.Click += async (_, _) =>
         {
             install.IsEnabled = false;
@@ -209,12 +202,7 @@ public partial class LauncherMainWindow
             _extensionSection = "installed";
             ShowExtensions();
         };
-        var cancel = new Button { Content = L("取消", "Cancel") };
-        cancel.Click += (_, _) => CloseAdministrationDrawer();
-        var footer = Actions(cancel, install);
-        footer.HorizontalAlignment = HorizontalAlignment.Right;
-        fields.Children.Add(footer);
-        OpenAdministrationDrawer(L("从 Git 安装扩展", "Install extension from Git"), fields);
+        OpenAdministrationDrawer(L("从 Git 安装扩展", "Install extension from Git"), fields, install);
     }
 
     private async Task InstallLocalExtensionAsync()
@@ -259,7 +247,9 @@ public partial class LauncherMainWindow
             return button;
         }
 
-        public void OpenDrawer(string title, Control content)
+        public void OpenDrawer(string title, Control content) => OpenDrawer(title, content, null);
+
+        public void OpenDrawer(string title, Control content, Button? primaryAction)
         {
             var drawerContent = content as ScrollViewer ?? new ScrollViewer
             {
@@ -269,7 +259,7 @@ public partial class LauncherMainWindow
             };
             drawerContent.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             drawerContent.Classes.Add("extensionForm");
-            window.OpenAdministrationDrawer(title, drawerContent);
+            window.OpenAdministrationDrawer(title, drawerContent, primaryAction);
         }
 
         public void CloseDrawer() => window.CloseAdministrationDrawer();

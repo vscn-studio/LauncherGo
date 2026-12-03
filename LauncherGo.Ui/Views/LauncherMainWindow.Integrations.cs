@@ -6,7 +6,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
-using Avalonia.Styling;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Controls;
@@ -250,10 +249,9 @@ public partial class LauncherMainWindow
         return entries;
     }
 
-    private Button FormAction(string label, Func<Task> action, bool primary = false)
+    private Button FormAction(string label, Func<Task> action)
     {
         var button = new Button { Content = label, MinWidth = 72 };
-        if (primary) button.Theme = (ControlTheme)this.FindResource("PrimaryActionButton")!;
         button.Click += async (_, _) => await IntegrationAction(action, label);
         return button;
     }

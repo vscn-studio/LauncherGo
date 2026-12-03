@@ -45,6 +45,7 @@ public interface ILauncherGoExtensionUi
 {
     Button AddPageAction(string icon, string label);
     void OpenDrawer(string title, Control content);
+    void OpenDrawer(string title, Control content, Button primaryAction);
     void CloseDrawer();
 }
 

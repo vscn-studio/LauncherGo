@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.1.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.2.0" />
+    <EmbeddedResource Include="Resources/index.html" LogicalName="LauncherGo.ServerMap.index.html" />
   </ItemGroup>
 </Project>

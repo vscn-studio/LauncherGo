@@ -62,7 +62,7 @@ public static class ButtonToolTips
         var icon = button.Content as LucideIcon ?? (button.Content as Control)?.GetVisualDescendants().OfType<LucideIcon>().FirstOrDefault();
         if (button is CheckBox || button.Name?.StartsWith("PART_", StringComparison.OrdinalIgnoreCase) == true ||
             button is RepeatButton && (button.FindAncestorOfType<ScrollBar>() != null || button.FindAncestorOfType<ButtonSpinner>() != null) ||
-            button.Classes.Contains("noTooltip") || button.Classes.Contains("sort") ||
+            button.Classes.Contains("noTooltip") || button.Classes.Contains("settingsNav") || button.Classes.Contains("sort") ||
             icon?.Kind is LucideIconKind.X or LucideIconKind.Copy or LucideIconKind.Trash ||
             (sidebarTooltip && !button.Classes.Contains("sidebarCollapsed")))
         {

@@ -219,6 +219,20 @@
         <Style Selector="LucideIcon#ToastIcon[Kind=CircleX]"><Setter Property="Foreground" Value="{DynamicResource SemiColorDanger}" /></Style>
         <Style Selector="LucideIcon#ToastIcon[Kind=CircleCheck]"><Setter Property="Foreground" Value="{DynamicResource SemiColorSuccess}" /></Style>
         <Style Selector="Button.settingsNav"><Setter Property="Padding" Value="10,0" /><Setter Property="Margin" Value="0" /></Style>
+        <Style Selector="Border.drawerFooter">
+            <Setter Property="Padding" Value="0,12,0,0" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SemiColorBorder}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+        </Style>
+        <Style Selector="StackPanel.drawerActions">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Spacing" Value="12" />
+        </Style>
+        <Style Selector="StackPanel.drawerActions Button">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinWidth" Value="92" />
+        </Style>
         <Style Selector="Button.nav.extensionNav">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Foreground" Value="{DynamicResource NotificationTextBrush}" />
@@ -570,7 +584,14 @@
                             </ScrollViewer>
                             <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="12">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBlock x:Name="ExtensionTitle" Classes="heading" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <DockPanel>
+                                        <TextBlock x:Name="ExtensionTitle" DockPanel.Dock="Left" Classes="heading" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <DockPanel x:Name="ExtensionLibraryLocation" HorizontalAlignment="Left" Margin="12,0,0,0" IsVisible="False">
+                                            <Button x:Name="ExtensionFolderButton" DockPanel.Dock="Right" Theme="{StaticResource RoundStatusIconButton}"
+                                                    AutomationProperties.Name="{DynamicResource ShellOpenFolder}" Click="OnOpenDirectory"><LucideIcon Kind="FolderOpen" Size="16" /></Button>
+                                            <SelectableTextBlock x:Name="ExtensionInstallPath" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </DockPanel>
                                     <StackPanel x:Name="ExtensionPageActions" Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" />
                                 </Grid>
                                 <ContentControl x:Name="ExtensionBody" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
@@ -920,12 +941,18 @@
                 </Grid>
             </controls:RightDrawer>
             <controls:RightDrawer x:Name="AdministrationDrawer" Grid.Column="1" DrawerWidth="720" IsVisible="False">
-                <Grid RowDefinitions="Auto,*" RowSpacing="12">
-                    <Grid ColumnDefinitions="*,Auto">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                         <TextBlock x:Name="AdministrationDrawerTitle" Classes="heading" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <Button Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellClosePage}" Click="OnCloseAdministrationDrawer"><LucideIcon Kind="X" Size="16" /></Button>
                     </Grid>
                     <ContentControl x:Name="AdministrationDrawerContent" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                    <Border x:Name="AdministrationDrawerFooter" Grid.Row="2" Classes="drawerFooter" Margin="0,12,0,0" IsVisible="False">
+                        <StackPanel Classes="drawerActions">
+                            <Button x:Name="AdministrationDrawerCancel" Content="{DynamicResource ShellCancel}" Click="OnCloseAdministrationDrawer" />
+                            <ContentControl x:Name="AdministrationDrawerPrimary" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </controls:RightDrawer>
             <controls:RightDrawer x:Name="ModDetailOverlay" Grid.Column="1" DrawerWidth="650" IsVisible="False">
@@ -979,10 +1006,12 @@
                         <ProgressBar x:Name="UpdateProgress" Minimum="0" Maximum="100" IsVisible="False" />
                         <TextBlock x:Name="UpdateProgressText" IsVisible="False" />
                     </StackPanel>
-                    <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Button Content="打开发布页" HorizontalAlignment="Left" Click="OnOpenUpdateRelease" />
-                        <Button x:Name="InstallUpdateButton" Grid.Column="1" Content="安装并重启" Click="OnInstallUpdate" />
-                    </Grid>
+                    <Border Grid.Row="4" Classes="drawerFooter">
+                        <StackPanel Classes="drawerActions">
+                            <Button Content="打开发布页" Click="OnOpenUpdateRelease" />
+                            <Button x:Name="InstallUpdateButton" Theme="{StaticResource PrimaryActionButton}" Content="安装并重启" Click="OnInstallUpdate" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </controls:RightDrawer>
         </Grid>

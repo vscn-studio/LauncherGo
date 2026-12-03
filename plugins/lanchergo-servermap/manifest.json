@@ -2,10 +2,10 @@
   "apiVersion": 1,
   "id": "servermap",
   "name": "服务器地图",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "按实例提供轻量 HTTP 地图页、玩家状态接口和运行日志。",
   "author": "VSCN-Studio",
   "entryAssembly": "LauncherGo.ServerMapExtension.dll",
   "entryType": "LauncherGo.ServerMap.ServerMapExtension",
-  "projectFile": "ServerMapExtension.csproj"
+  "projectFile": "src/ServerMapExtension.csproj"
 }

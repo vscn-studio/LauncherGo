@@ -1,19 +1,26 @@
 # LauncherGo 扩展开发
 
-LauncherGo 扩展使用 .NET 10。扩展可以提供启动与停止逻辑、一个或多个 LauncherGo 页面，以及自己的数据目录。扩展 API 包随启动器发布，清单文件固定命名为 `launchergo-extension.json`。
+LauncherGo 扩展使用 .NET 10 和随启动器分发的 `LauncherGo.PluginSdk`。每个扩展在仓库根目录提供一个 `manifest.json`，可注册页面、运行后台服务，并在当前工作目录保存自己的数据。
 
 ## 项目结构
 
-一个可从 Git 安装并在安装时编译的扩展仓库可以采用以下结构：
+五个参考扩展采用相同的目录约定。简单扩展只需保留用到的目录。
 
 ```text
 MyExtension/
-  launchergo-extension.json
-  MyExtension.csproj
-  MyExtension.cs
+  manifest.json
+  README.md
+  .gitignore
+  src/
+    MyExtension.csproj
+    ServerToolsExtension.cs     # 生命周期、页面注册
+    Views/                      # 页面、设置抽屉
+    Services/                   # 后台任务和协议实现
+    Configuration/              # 持久化设置的模型
+    Resources/                  # 网页等内嵌资源
 ```
 
-清单示例：
+以下清单指定入口类型和源码项目，安装器根据它编译扩展。
 
 ```json
 {
@@ -25,13 +32,15 @@ MyExtension/
   "author": "Example",
   "entryAssembly": "MyExtension.dll",
   "entryType": "MyExtension.ServerToolsExtension",
-  "projectFile": "MyExtension.csproj"
+  "projectFile": "src/MyExtension.csproj"
 }
 ```
 
-`id` 只能使用小写字母、数字、点和连字符。`projectFile` 是相对于仓库根目录的 `.csproj` 路径。提供它时，安装器会执行 `dotnet publish`，并从发布目录加载 `entryAssembly`。省略它时，入口 DLL 和依赖文件应直接放在清单所在目录。省略 `entryType` 时，入口程序集必须只有一个实现 `ILauncherGoExtension` 的非抽象类。
+`id` 使用小写字母、数字、点和连字符，发布后保持稳定，以便定位已安装扩展和用户配置。`projectFile` 是相对于清单的项目路径。`entryAssembly` 是相对于编译输出目录的 DLL 路径。分发预编译包时，省略 `projectFile`，在清单旁放置发布产物，此时 `entryAssembly` 相对于清单。省略 `entryType` 时，入口程序集必须只有一个实现 `ILauncherGoExtension` 的非抽象类。
 
-项目引用随启动器提供的 SDK 包：
+宿主兼容旧名称 `launchergo-extension.json`。同一目录同时存在两种清单时优先使用 `manifest.json`。从本地安装时选择包含清单的单个扩展目录，从 Git 安装时将清单放在对应仓库的根目录。
+
+在 `src/MyExtension.csproj` 中引用 SDK。
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -41,20 +50,32 @@ MyExtension/
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.1.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.2.0" />
   </ItemGroup>
 </Project>
 ```
 
-安装器使用启动器自带的 NuGet 源还原 LauncherGo SDK，从 NuGet.org 还原其他依赖。Git 安装需要 `git`，源码编译需要 .NET 10 SDK。预编译扩展只需提供清单、入口 DLL 和依赖文件。
+## 构建和安装
 
-安装器将仓库或文件夹复制到当前工作目录，验证成功后从 `extensions/<id>/` 加载。扩展的持久化数据放在 `extensions/data/<id>/`。“扩展库”显示安装位置，可直接打开目录。首次使用新版本时，启动器将旧版全局目录中的有效安装、启用状态和扩展数据复制到当前工作目录，保留原始文件。之后各工作目录独立管理扩展。
+Git 安装使用 `git`，编译源码需要支持 .NET 10 的 SDK。LauncherGo 安装目录下的 `extensions/packages` 包含 SDK 及其宿主依赖。开发时可以直接打开扩展的 `.csproj`。以下 PowerShell 命令可从本仓库根目录构建并使用本地 SDK 编译 ServerAuth。
+
+```powershell
+dotnet build LauncherGo.App/LauncherGo.App.csproj -c Release
+$feed = (Resolve-Path LauncherGo.App/bin/Release/net10.0/extensions/packages).Path
+$project = "plugins/lanchergo-serverauth/src/ServerAuthExtension.csproj"
+dotnet restore $project --source $feed --source https://api.nuget.org/v3/index.json
+dotnet build $project -c Release --no-restore
+```
+
+在“扩展 → 扩展库”导入本地目录或 Git 仓库，然后在“已安装”中启用。安装器复制所选源码，在副本中发布到 `.launchergo-publish/`，验证后放入当前工作目录的 `extensions/<id>/`。扩展库标题旁的文件夹按钮可打开安装目录。修改开发源码后，卸载并重新导入即可测试新版。重启会重新加载已安装的副本。卸载保留 `extensions/data/<id>/` 中的配置。首次迁移旧版全局安装时，启用状态和扩展数据也会复制到当前工作目录。
 
 ## 生命周期和页面
 
 ```csharp
 using Avalonia.Controls;
 using LauncherGo.PluginSdk;
+
+namespace MyExtension;
 
 public sealed class ServerToolsExtension : ILauncherGoExtension
 {
@@ -88,7 +109,11 @@ public sealed class ServerToolsExtension : ILauncherGoExtension
 
 `StartAsync` 在扩展启用或启动器启动时调用。`StopAsync` 在扩展停用、重启或启动器退出时调用。安装器会为每个扩展创建独立的 `DataDirectory`。页面在扩展运行时出现在“扩展”二级侧栏中。`ILauncherGoExtensionUi.OpenDrawer` 和 `CloseDrawer` 可以调用启动器右侧抽屉来展示复杂配置。
 
-宿主根据 `GetPages()` 显示侧栏入口和页面标题。在 `CreatePage` 中调用 `ui.AddPageAction("RefreshCw", "刷新")` 可在标题右侧添加图标按钮，返回的 Avalonia `Button` 支持绑定点击事件和设置启用状态。`ExtensionLayout.Page` 为正文提供垂直滚动，`Heading`、`Caption` 和 `Fields` 用于组织分节与表单。将表单传给 `OpenDrawer` 即可在抽屉中滚动。
+宿主根据 `GetPages()` 显示侧栏入口和页面标题。在 `CreatePage` 中调用 `ui.AddPageAction("RefreshCw", "刷新")` 可在标题右侧添加图标按钮，返回的 Avalonia `Button` 支持绑定点击事件和设置启用状态。`ExtensionLayout.Page` 为正文提供垂直滚动，`Heading`、`Caption` 和 `Fields` 用于组织分节与表单。
+
+设置抽屉使用 `ui.OpenDrawer(title, form, saveButton)`。将保存事件绑定到 `saveButton.Click`，保存成功后调用 `ui.CloseDrawer()`。宿主负责滚动表单、生成取消按钮、设置主按钮样式并将两个按钮固定在底部。只展示内容时使用两个参数的 `OpenDrawer(title, content)`。
+
+使用 JSON 设置的扩展可以通过 `new ExtensionSettingsFile<MySettings>(api.DataDirectory, () => new MySettings())` 读写 `settings.json`。`LoadAsync()` 在文件缺失或 JSON 格式无效时返回默认配置，`SaveAsync(settings)` 在写入完成后替换原文件。
 
 ## 宿主 API
 

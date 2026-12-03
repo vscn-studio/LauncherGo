@@ -13,7 +13,9 @@ namespace LauncherGo.Services.Extensions;
 
 public sealed class ExtensionManager(IServiceProvider services) : IExtensionManager
 {
-    public const string ManifestFileName = "launchergo-extension.json";
+    public const string ManifestFileName = "manifest.json";
+    private const string LegacyManifestFileName = "launchergo-extension.json";
+    private const string PublishDirectoryName = ".launchergo-publish";
     private const string WorkspaceMarker = ".workspace-layout";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
     private static readonly Regex IdPattern = new("^[a-z0-9][a-z0-9.-]{1,63}$", RegexOptions.CultureInvariant);
@@ -159,9 +161,8 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
     public async Task InstallFromDirectoryAsync(string directory, CancellationToken cancellationToken = default)
     {
         string source = Path.GetFullPath(directory);
-        string sourceManifest = Path.Combine(source, ManifestFileName);
         if (!Directory.Exists(source)) throw new DirectoryNotFoundException(source);
-        var manifest = ReadManifest(sourceManifest);
+        var manifest = ReadManifest(PackageManifestPath(source));
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         string? staging = null;
         try
@@ -256,25 +257,25 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
 
     private async Task InstallStagedAsync(string staging, string source, CancellationToken cancellationToken)
     {
-        string manifestPath = Path.Combine(staging, ManifestFileName);
+        string manifestPath = PackageManifestPath(staging);
         var manifest = ReadManifest(manifestPath);
         string destination = PluginPath(manifest.Id);
         if (FindManifestPath(destination) is not null || _running.ContainsKey(manifest.Id))
             throw new InvalidOperationException($"扩展已安装：{manifest.Id}");
+        string assemblyRoot = staging;
         if (!string.IsNullOrWhiteSpace(manifest.ProjectFile))
         {
             string project = ResolveInside(staging, manifest.ProjectFile);
             if (!File.Exists(project)) throw new FileNotFoundException("扩展项目文件不存在。", project);
-            string publishDirectory = Path.Combine(staging, ".launchergo-publish");
+            assemblyRoot = Path.Combine(staging, PublishDirectoryName);
             string feed = Path.Combine(Root, "packages");
             EnsureSdkPackages(feed);
             await RunProcessAsync("dotnet", ["restore", project, "-p:Configuration=Release", "--source", feed,
                 "--source", "https://api.nuget.org/v3/index.json"], staging, cancellationToken).ConfigureAwait(false);
-            await RunProcessAsync("dotnet", ["publish", project, "--no-restore", "--configuration", "Release", "--output", publishDirectory],
+            await RunProcessAsync("dotnet", ["publish", project, "--no-restore", "--configuration", "Release", "--output", assemblyRoot],
                 staging, cancellationToken).ConfigureAwait(false);
-            File.Copy(manifestPath, Path.Combine(publishDirectory, ManifestFileName), overwrite: true);
+            File.Copy(manifestPath, Path.Combine(assemblyRoot, ManifestFileName), overwrite: true);
         }
-        string assemblyRoot = GetAssemblyRoot(staging, manifest);
         string assemblyPath = ResolveInside(assemblyRoot, manifest.EntryAssembly);
         if (!File.Exists(assemblyPath)) throw new FileNotFoundException("扩展入口程序集不存在。", assemblyPath);
 
@@ -282,7 +283,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         if (Directory.Exists(gitDirectory)) DeleteCopiedDirectory(gitDirectory);
         if (Directory.Exists(destination))
         {
-            if (!Directory.Exists(Path.Combine(destination, ".launchergo-publish")))
+            if (!Directory.Exists(Path.Combine(destination, PublishDirectoryName)))
                 throw new IOException($"安装目录已被占用：{destination}");
             await DeleteDirectoryWithRetryAsync(destination, cancellationToken).ConfigureAwait(false);
         }
@@ -297,12 +298,16 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
     {
         if (_running.ContainsKey(id)) return;
         string pluginPath = PluginPath(id);
-        var manifest = ReadManifest(FindManifestPath(pluginPath) ?? Path.Combine(pluginPath, ManifestFileName));
+        string manifestPath = FindManifestPath(pluginPath) ?? Path.Combine(pluginPath, ManifestFileName);
+        var manifest = ReadManifest(manifestPath);
         if (!string.Equals(manifest.Id, id, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("扩展目录名称与清单 ID 不一致。");
 
-        string assemblyRoot = GetAssemblyRoot(pluginPath, manifest);
+        bool precompiled = string.IsNullOrWhiteSpace(manifest.ProjectFile);
+        string assemblyRoot = precompiled ? pluginPath : Path.Combine(pluginPath, PublishDirectoryName);
         string assemblyPath = ResolveInside(assemblyRoot, manifest.EntryAssembly);
+        if (precompiled && !File.Exists(assemblyPath))
+            assemblyPath = ResolveInside(Path.GetDirectoryName(manifestPath)!, manifest.EntryAssembly);
         var loadContext = new ExtensionLoadContext(assemblyPath);
         ILauncherGoExtension? extension = null;
         try
@@ -381,14 +386,19 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         return manifest;
     }
 
-    private static string GetAssemblyRoot(string pluginPath, ExtensionManifest manifest) =>
-        string.IsNullOrWhiteSpace(manifest.ProjectFile) ? pluginPath : Path.Combine(pluginPath, ".launchergo-publish");
+    private static string PackageManifestPath(string directory)
+    {
+        string manifest = Path.Combine(directory, ManifestFileName);
+        if (File.Exists(manifest)) return manifest;
+        string legacy = Path.Combine(directory, LegacyManifestFileName);
+        return File.Exists(legacy) ? legacy : manifest;
+    }
 
     private static string? FindManifestPath(string directory)
     {
-        string rootManifest = Path.Combine(directory, ManifestFileName);
+        string rootManifest = PackageManifestPath(directory);
         if (File.Exists(rootManifest)) return rootManifest;
-        string publishedManifest = Path.Combine(directory, ".launchergo-publish", ManifestFileName);
+        string publishedManifest = PackageManifestPath(Path.Combine(directory, PublishDirectoryName));
         return File.Exists(publishedManifest) ? publishedManifest : null;
     }
 
@@ -603,7 +613,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
 
     private static bool IsBuildDirectory(string name) =>
         name.Equals("bin", StringComparison.OrdinalIgnoreCase) || name.Equals("obj", StringComparison.OrdinalIgnoreCase) ||
-        name.Equals("publish", StringComparison.OrdinalIgnoreCase) || name.Equals(".launchergo-publish", StringComparison.OrdinalIgnoreCase);
+        name.Equals("publish", StringComparison.OrdinalIgnoreCase) || name.Equals(PublishDirectoryName, StringComparison.OrdinalIgnoreCase);
 
     private static async Task RunProcessAsync(string fileName, IEnumerable<string> arguments, string workingDirectory, CancellationToken cancellationToken)
     {

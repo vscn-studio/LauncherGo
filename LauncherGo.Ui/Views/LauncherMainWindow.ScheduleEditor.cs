@@ -61,8 +61,9 @@ public partial class LauncherMainWindow
     private async Task OpenScheduleEditorAsync(InstanceProfile profile)
     {
         var host = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 14, RowSpacing = 8 };
-        OpenAdministrationDrawer(L("配置计划任务", "Edit scheduled tasks") + " · " + profile.Name, host);
+            RowDefinitions = new RowDefinitions("Auto,Auto,*"), ColumnSpacing = 14, RowSpacing = 8 };
+        var apply = new Button { Content = L("应用", "Apply"), IsEnabled = false };
+        OpenAdministrationDrawer(L("配置计划任务", "Edit scheduled tasks") + " · " + profile.Name, host, apply);
         _restoreScheduleSidebar = !_sidebarCollapsed;
         SetSidebarCollapsed(true);
         _previousAdministrationWidth = AdministrationDrawer.DrawerWidth;
@@ -108,8 +109,6 @@ public partial class LauncherMainWindow
 
             var sections = new List<ScheduleSection>();
             ScheduleSection? selected = null, active = null;
-            var apply = new Button { Content = L("应用", "Apply"), IsEnabled = false,
-                Theme = (Avalonia.Styling.ControlTheme)this.FindResource("PrimaryActionButton")!, MinWidth = 92 };
             string? baseline = null;
             bool saving = false;
             void UpdateApply() => apply.IsEnabled = !saving && baseline != null && JsonSerializer.Serialize(draft) != baseline;
@@ -157,13 +156,12 @@ public partial class LauncherMainWindow
             search.TextChanged += (_, _) => Filter();
             Filter();
 
-            var cancel = new Button { Content = L("取消", "Cancel") };
-            cancel.Click += OnCloseAdministrationDrawer;
             apply.Click += async (_, _) =>
             {
                 if (!apply.IsEnabled) return;
                 saving = true;
                 host.IsEnabled = false;
+                AdministrationDrawerCancel.IsEnabled = false;
                 UpdateApply();
                 await RunAction(L("保存计划任务", "Save scheduled tasks") + " · " + profile.Name, async () =>
                 {
@@ -179,15 +177,10 @@ public partial class LauncherMainWindow
                     await RefreshAdministrationAsync();
                 });
                 saving = false;
+                if (generation == _drawerGeneration) AdministrationDrawerCancel.IsEnabled = true;
                 host.IsEnabled = true;
                 UpdateApply();
             };
-            var footer = Actions(cancel, apply);
-            footer.Spacing = 8;
-            footer.HorizontalAlignment = HorizontalAlignment.Right;
-            Grid.SetRow(footer, 3);
-            Grid.SetColumnSpan(footer, 2);
-            host.Children.Add(footer);
         }
         catch (Exception ex)
         {

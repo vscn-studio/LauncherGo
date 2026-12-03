@@ -230,12 +230,20 @@ public partial class LauncherMainWindow
         return table;
     }
 
-    private void OpenAdministrationDrawer(string title, Control content)
+    private void OpenAdministrationDrawer(string title, Control content, Button? primaryAction = null)
     {
         CloseInstanceDrawers();
         NotificationPanel.IsVisible = false;
         AdministrationDrawerTitle.Text = title;
         AdministrationDrawerContent.Content = content;
+        if (primaryAction != null)
+        {
+            primaryAction.MinWidth = 92;
+            primaryAction.Height = 32;
+            primaryAction.Theme = (Avalonia.Styling.ControlTheme)this.FindResource("PrimaryActionButton")!;
+            AdministrationDrawerPrimary.Content = primaryAction;
+            AdministrationDrawerFooter.IsVisible = true;
+        }
         AdministrationDrawer.IsVisible = true;
     }
 
@@ -277,5 +285,8 @@ public partial class LauncherMainWindow
         _scopedLogs = null;
         AdministrationDrawer.IsVisible = false;
         AdministrationDrawerContent.Content = null;
+        AdministrationDrawerPrimary.Content = null;
+        AdministrationDrawerFooter.IsVisible = false;
+        AdministrationDrawerCancel.IsEnabled = true;
     }
 }

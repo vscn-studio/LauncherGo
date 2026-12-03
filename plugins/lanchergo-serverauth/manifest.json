@@ -2,10 +2,10 @@
   "apiVersion": 1,
   "id": "serverauth",
   "name": "ServerAuth",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "管理 ServerAuth、Discourse、OAuth2/OIDC 和玩家认证记录。",
   "author": "VSCN-Studio",
   "entryAssembly": "LauncherGo.ServerAuthExtension.dll",
   "entryType": "LauncherGo.ServerAuth.ServerAuthExtension",
-  "projectFile": "ServerAuthExtension.csproj"
+  "projectFile": "src/ServerAuthExtension.csproj"
 }
