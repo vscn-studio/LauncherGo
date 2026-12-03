@@ -1,25 +1,9 @@
 # LauncherGo QQ 机器人扩展
 
-这是 LauncherGo 3.0 的独立 QQ/OneBot 扩展，迁移旧版 VS2QQ 的常用能力，不再占用主程序的机器人页面。
+在“扩展 → 扩展库”安装并启用本扩展。打开“QQ 机器人 → 机器人设置”，填写 OneBot 11 正向 WebSocket 地址和 Access Token，在“实例联动”中选择游戏实例、群号和该实例管理员，再启动机器人。
 
-## 已实现
+- 在绑定群中用 `/bind <游戏玩家名>` 发起绑定，玩家在游戏内确认。绑定后支持私聊 `/myinfo` 和群内 `/tp`。传送点可在设置中维护。
+- 支持服务器状态和玩家查询、管理员启停服及命令、密码管理、模组清单导出、打包和群文件上传。权限按群、管理员和实例关联检查。
+- QQ 群聊和游戏聊天可双向转发，玩家加入、退出、死亡和服务端通知可以单独开关。自定义指令支持文本和图片回复。页面“指令帮助”和 OneBot 的 `/help` 使用同一份内置命令表。
 
-- OneBot 11 WebSocket 客户端、Access Token、断线自动重连和动作回包。
-- 群消息和私聊消息接收，群消息转发到绑定实例。
-- `/help`、`/send`、`/server status`、`/server players`、`/server start`、`/server stop`、`/bind`、`/myinfo`、`/tp` 和 `/modslist`。
-- 按群绑定实例和管理员 QQ，ServerBridge 事件转发到 QQ 群。
-- 扩展页面提供运行状态、实时日志和右侧配置抽屉。
-
-## 安装
-
-在“扩展 → 扩展库”导入本目录或 Git 仓库。根目录的 `manifest.json` 指向 `src/QQBotExtension.csproj`（LauncherGo.PluginSdk 1.2.0）。
-
-开发时在 `src/Services/` 修改 OneBot 客户端、消息指令或事件订阅，在 `src/Views/` 修改页面和设置抽屉。`src/Configuration/BotSettings.cs` 定义 `extensions/data/qqbot/settings.json` 的格式。
-
-启用扩展后，在页面中填写 OneBot WebSocket 地址、群号和实例绑定，再启动机器人。机器人运行在 LauncherGo 进程内，请只安装可信来源。
-
-## 配置格式
-
-实例绑定每行一个，格式为 `实例 ID=群号`。管理员 QQ 每行一个数字。群号为空时，机器人只接受管理员私聊命令。
-
-旧版中依赖本地 SQLite 的玩家绑定、文件上传和复杂自定义卡片功能没有对应的宿主 SDK，本扩展保留命令和消息转发主流程，并将日志统一交给扩展日志页面。
+`src/Services/` 包含 OneBot 连接、指令分发、事件转发和 SQLite 玩家绑定。设置和默认绑定数据库位于当前工作目录的 `extensions/data/qqbot/`，旧版工作目录中的 VS2QQ 设置和已有数据库也可识别。安装入口见 [manifest.json](manifest.json)。

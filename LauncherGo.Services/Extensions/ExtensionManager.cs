@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.PluginSdk;
 using LauncherGo.Services.Paths;
@@ -270,8 +271,19 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
             assemblyRoot = Path.Combine(staging, PublishDirectoryName);
             string feed = Path.Combine(Root, "packages");
             EnsureSdkPackages(feed);
-            await RunProcessAsync("dotnet", ["restore", project, "-p:Configuration=Release", "--source", feed,
-                "--source", "https://api.nuget.org/v3/index.json"], staging, cancellationToken).ConfigureAwait(false);
+            // Some SDK versions treat a second --source URL as a relative Windows path.
+            string config = Path.Combine(staging, $".restore-{Guid.NewGuid():N}.config");
+            try
+            {
+                new XDocument(new XElement("configuration", new XElement("packageSources",
+                    new XElement("clear"),
+                    new XElement("add", new XAttribute("key", "LauncherGo"), new XAttribute("value", feed)),
+                    new XElement("add", new XAttribute("key", "nuget.org"), new XAttribute("value", "https://api.nuget.org/v3/index.json")))))
+                    .Save(config);
+                await RunProcessAsync("dotnet", ["restore", project, "-p:Configuration=Release", "--configfile", config],
+                    staging, cancellationToken).ConfigureAwait(false);
+            }
+            finally { File.Delete(config); }
             await RunProcessAsync("dotnet", ["publish", project, "--no-restore", "--configuration", "Release", "--output", assemblyRoot],
                 staging, cancellationToken).ConfigureAwait(false);
             File.Copy(manifestPath, Path.Combine(assemblyRoot, ManifestFileName), overwrite: true);
@@ -655,7 +667,7 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
     private sealed record Runtime(string Id, string Name, ExtensionLoadContext LoadContext, ILauncherGoExtension Extension,
         ILauncherGoExtensionApi Api, IReadOnlyList<LauncherGoExtensionPage> Pages);
 
-    private sealed class ExtensionApi : ILauncherGoExtensionApi
+    internal sealed class ExtensionApi : ILauncherGoExtensionApi
     {
         private readonly IServiceProvider _provider;
         private readonly Action<string, string> _log;
@@ -670,6 +682,11 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
 
         public string ExtensionId { get; }
         public string DataDirectory { get; }
+        public string GetProfileDataDirectory(LauncherGo.Domains.Models.InstanceProfile profile) =>
+            WorkspacePathHelper.ResolveProfileDataPath(profile.DirectoryPath);
+        public IReadOnlyList<LauncherGo.Domains.Models.ServerBridgeEvent> GetBridgeEvents(string profileId) =>
+            GetService<ServerBridgeStateStore>().GetEvents(profileId);
+        public bool CanRelayText(string sender, string text) => !ServerLogPrivacyFilter.ShouldSuppressRelayParts(sender, text);
         public IServiceProvider Services => _provider;
         public IInstanceProfileService Instances => GetService<IInstanceProfileService>();
         public IInstanceServerConfigService Configurations => GetService<IInstanceServerConfigService>();

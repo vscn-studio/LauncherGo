@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>LauncherGo.GatewayExtension</AssemblyName>
     <RootNamespace>LauncherGo.Gateway</RootNamespace>
@@ -7,6 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.2.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.3.0" />
+    <Content Include="Resources/launchergoredirect/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

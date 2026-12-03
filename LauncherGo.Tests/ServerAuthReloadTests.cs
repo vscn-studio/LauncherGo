@@ -1,7 +1,7 @@
 using System.Reflection;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
-using LauncherGo.Ui.Services;
+using LauncherGo.ServerAuth.Services;
 using Xunit;
 
 namespace LauncherGo.Tests;

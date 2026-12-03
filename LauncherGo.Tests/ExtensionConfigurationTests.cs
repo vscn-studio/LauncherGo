@@ -1,0 +1,123 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using LauncherGo.Abstractions.Services;
+using LauncherGo.Domains.Models;
+using LauncherGo.Gateway.Services;
+using LauncherGo.ServerMap;
+using LauncherGo.ServerMap.Services;
+using LauncherGo.Services;
+using LauncherGo.Services.Extensions;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace LauncherGo.Tests;
+
+public sealed class ExtensionConfigurationTests : IDisposable
+{
+    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("launchergo-extension-settings-");
+    private readonly ServiceProvider _provider;
+
+    public ExtensionConfigurationTests()
+    {
+        _provider = new ServiceCollection()
+            .AddSingleton<ILauncherPreferencesService>(new Preferences(_root.FullName))
+            .AddSingleton<IInstanceProfileService, InstanceProfileService>()
+            .AddLogging().BuildServiceProvider();
+    }
+
+    private ExtensionManager.ExtensionApi Api(string id) =>
+        new(_provider, id, _root.CreateSubdirectory(id).FullName, (_, _) => { });
+
+    [Fact]
+    public async Task GatewayMigratesStableIdsAndKeepsSigningKeyAcrossRestart()
+    {
+        var api = Api("gateway");
+        await File.WriteAllTextAsync(Path.Combine(api.DataDirectory, "settings.json"), """
+            {"ListenAddress":"127.0.0.1","ListenPort":14520,"Backends":[{"Id":"alpha","Name":"Alpha","Host":"127.0.0.1","Port":14521,"State":"Draining"}]}
+            """);
+        var first = new GatewayService(api);
+        await first.InitializeAsync(default);
+        var draft = first.Draft();
+        var key = draft.RedirectTicketSecret;
+        Assert.False(string.IsNullOrEmpty(key));
+        var backend = Assert.Single(draft.Backends);
+        Assert.Equal("alpha", backend.Id);
+        Assert.Equal("Draining", backend.RoutingState.ToString());
+        backend.Name = "Renamed";
+        await first.SaveAsync(draft);
+
+        var second = new GatewayService(api);
+        await second.InitializeAsync(default);
+        var loaded = second.Draft();
+        Assert.Equal(key, loaded.RedirectTicketSecret);
+        Assert.Equal("alpha", Assert.Single(loaded.Backends).Id);
+        Assert.Equal("Renamed", loaded.Backends[0].Name);
+        Assert.Equal(14520, loaded.ListenPort);
+    }
+
+    [Fact]
+    public async Task MapMigratesSelectedProfileOnceAndKeepsOtherModSettings()
+    {
+        var api = Api("servermap");
+        var profilePath = _root.CreateSubdirectory("instance").FullName;
+        await File.WriteAllTextAsync(Path.Combine(profilePath, "serverconfig.json"), "{}");
+        var profile = api.Instances.ImportProfile(profilePath);
+        var modPath = Path.Combine(Directory.CreateDirectory(Path.Combine(profilePath, "ModConfig")).FullName, "servermap.json");
+        await File.WriteAllTextAsync(modPath, """{"MySetting":"keep"}""");
+        await File.WriteAllTextAsync(Path.Combine(api.DataDirectory, "settings.json"), JsonSerializer.Serialize(new
+        {
+            Profiles = new Dictionary<string, object> { [profile.Id] = new { Enabled = true, ListenPort = 15000, RefreshSeconds = 13 } }
+        }));
+        var extension = new ServerMapExtension();
+        await extension.StartAsync(api, default);
+        await extension.StopAsync(default);
+        var configPath = Path.Combine(profilePath, "ServerMap", "launchergo-map.json");
+        var settings = JsonNode.Parse(await File.ReadAllTextAsync(configPath))!;
+        var mod = JsonNode.Parse(await File.ReadAllTextAsync(modPath))!;
+        Assert.Equal(15000, (int)settings["ListenPort"]!);
+        Assert.Equal(13, (int)settings["RefreshSeconds"]!);
+        Assert.Equal("keep", (string?)mod["MySetting"]);
+        Assert.False(string.IsNullOrWhiteSpace((string?)settings["BackendToken"]));
+        Assert.Equal((string?)settings["BackendToken"], (string?)mod["Token"]);
+        settings["ListenPort"] = 15001;
+        await File.WriteAllTextAsync(configPath, settings.ToJsonString());
+        await extension.StartAsync(api, default);
+        await extension.StopAsync(default);
+        Assert.Equal(15001, (int)JsonNode.Parse(await File.ReadAllTextAsync(configPath))!["ListenPort"]!);
+    }
+
+    [Fact]
+    public void MapDeploymentChecksTheConfirmedTargetAndBacksUpReplacedFiles()
+    {
+        var source = Path.Combine(AppContext.BaseDirectory, "servermap.zip");
+        var target = Path.Combine(_root.CreateSubdirectory("Mods").FullName, "servermap.zip");
+        var backups = Path.Combine(_root.FullName, "Backups");
+        var preview = ServerMapService.InspectMapMod(source, target);
+        Assert.Equal("0.4.4", preview.SourceVersion);
+        Assert.False(File.Exists(target));
+        File.WriteAllText(target, "previous mod");
+        Assert.Throws<IOException>(() => ServerMapService.DeployConfirmedMapMod(source, target, backups, preview));
+        Assert.Equal("previous mod", File.ReadAllText(target));
+        var result = ServerMapService.DeployConfirmedMapMod(source, target, backups, ServerMapService.InspectMapMod(source, target));
+        Assert.Equal("previous mod", File.ReadAllText(Path.Combine(result.BackupPath!, "servermap.zip")));
+        Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(target));
+        Assert.Equal(0, ServerMapService.DeployConfirmedMapMod(source, target, backups, ServerMapService.InspectMapMod(source, target)).FilesChanged);
+    }
+
+    public void Dispose()
+    {
+        _provider.Dispose();
+        _root.Delete(true);
+    }
+
+    private sealed class Preferences(string root) : ILauncherPreferencesService
+    {
+        public LauncherPreferences Load() => new()
+        {
+            WorkspaceRoot = root, ServerDirectory = Path.Combine(root, "servers"),
+            ProfileDirectory = Path.Combine(root, "profiles"), SaveDirectory = Path.Combine(root, "saves")
+        };
+
+        public void Save(LauncherPreferences preferences) => throw new NotSupportedException();
+    }
+}

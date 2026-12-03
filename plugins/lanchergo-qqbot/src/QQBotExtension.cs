@@ -7,34 +7,19 @@ namespace LauncherGo.QQBot;
 
 public sealed class QQBotExtension : ILauncherGoExtension
 {
-    private BotService? _bot;
-
+    private RobotService? _bot;
     public IReadOnlyList<LauncherGoExtensionPage> GetPages() => [new("qqbot", "QQ 机器人", "MessageCircle")];
-
-    public async Task StartAsync(ILauncherGoExtensionApi api, CancellationToken cancellationToken)
+    public async Task StartAsync(ILauncherGoExtensionApi api, CancellationToken token)
     {
-        var bot = new BotService(api);
-        _bot = bot;
-        bot.Log("QQ 机器人扩展已加载。 ");
-        var settings = await bot.Settings.LoadAsync(cancellationToken);
-        if (settings.AutoStart)
-        {
-            try { await bot.StartAsync(settings, cancellationToken); }
-            catch (Exception ex) { bot.Log("自动启动失败：" + ex.Message, "Error"); }
-        }
+        _bot = new RobotService(api);
+        var settings = await _bot.LoadSettingsAsync(token);
+        if (settings.AutoStart) await _bot.StartAsync(settings, token);
     }
-
-    public async Task StopAsync(CancellationToken cancellationToken)
+    public async Task StopAsync(CancellationToken token)
     {
-        if (_bot is not { } bot) return;
-        await bot.StopAsync(cancellationToken);
-        bot.Log("QQ 机器人扩展已停止。");
+        if (_bot != null) await _bot.DisposeAsync();
         _bot = null;
     }
-
-    public Control CreatePage(string pageId, ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui)
-    {
-        if (pageId != "qqbot") throw new ArgumentException($"未知页面：{pageId}", nameof(pageId));
-        return BotPage.Build(_bot ?? throw new InvalidOperationException("扩展尚未启动。"), ui);
-    }
+    public Control CreatePage(string pageId, ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui) =>
+        pageId == "qqbot" ? BotPage.Build(api, _bot!, ui) : throw new ArgumentOutOfRangeException(nameof(pageId));
 }

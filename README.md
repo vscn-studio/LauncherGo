@@ -55,7 +55,7 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 
 扩展 SDK、清单格式、生命周期、宿主 API 和页面规范见[扩展开发指南](./docs/extensions.md)。扩展在启动器进程内运行，请仅启用可信来源的扩展。
 
-`plugins/` 提供认证、ServerBridge、OneBot、地图 HTTP 服务和 TCP 网关五个参考扩展。在“扩展 → 扩展库”选择含 `manifest.json` 的单个扩展目录即可安装。每个项目的入口、页面和服务位于各自的 `src/`。安装器会复制源码到当前工作目录的 `extensions/<id>/`，用户配置保存在 `extensions/data/<id>/`。
+`plugins/` 提供认证、ServerBridge、OneBot、含瓦片、POI 和 3D 视图的服务器地图，以及支持跨服转移的 TCP 网关五个参考扩展。在“扩展 → 扩展库”选择含 `manifest.json` 的单个扩展目录即可安装。每个项目的入口、页面和服务位于各自的 `src/`。安装器会复制源码到当前工作目录的 `extensions/<id>/`，扩展数据保存在 `extensions/data/<id>/`。认证、桥接和地图模组的配置随游戏实例保存。卸载后重新导入即可更新扩展。
 
 ## 数据与运行方式
 

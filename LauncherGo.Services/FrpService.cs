@@ -1,3 +1,4 @@
+using LauncherGo.PluginSdk.Hosting;
 using System.Diagnostics;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;

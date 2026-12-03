@@ -1,0 +1,256 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Net;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Text.Json.Serialization;
+using LauncherGo.Abstractions.Services;
+using LauncherGo.Domains.Enums;
+using LauncherGo.Domains.Models;
+
+using LauncherGo.QQBot.Configuration;
+
+namespace LauncherGo.QQBot.Services;
+
+internal sealed partial class Vs2QQProcessService
+{
+    private OperationResult<RobotSettings> NormalizeLaunchSettings(RobotSettings settings)
+    {
+        var wsUrl = (settings.OneBotWsUrl ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(wsUrl))
+        {
+            return OperationResult<RobotSettings>.Failed("缺少 OneBot WebSocket 地址。");
+        }
+
+        if (!Uri.TryCreate(wsUrl, UriKind.Absolute, out var wsUri)
+            || (wsUri.Scheme != "ws" && wsUri.Scheme != "wss"))
+        {
+            return OperationResult<RobotSettings>.Failed("OneBot WebSocket 地址格式无效，必须是 ws:// 或 wss://。");
+        }
+
+        var dbPath = string.IsNullOrWhiteSpace(settings.DatabasePath)
+            ? Path.Combine(_api.DataDirectory, "vs2qq", "vs2qq.db")
+            : settings.DatabasePath.Trim();
+        if (!Path.IsPathRooted(dbPath))
+        {
+            dbPath = Path.Combine(_api.DataDirectory, dbPath);
+        }
+        dbPath = Path.GetFullPath(dbPath);
+
+        var reconnectInterval = settings.ReconnectIntervalSec <= 0 ? 5 : settings.ReconnectIntervalSec;
+        var defaultEncoding = string.IsNullOrWhiteSpace(settings.DefaultEncoding) ? "utf-8" : settings.DefaultEncoding.Trim();
+        var fallbackEncoding = string.IsNullOrWhiteSpace(settings.FallbackEncoding) ? "gbk" : settings.FallbackEncoding.Trim();
+        var normalizedSuperUsers = (settings.SuperUsers ?? [])
+            .Where(x => x > 0)
+            .Distinct()
+            .ToList();
+        var normalizedBoundGroupIds = (settings.BoundGroupIds ?? [])
+            .Where(x => x > 0)
+            .Distinct()
+            .ToList();
+        var normalizedProfileBindings = NormalizeProfileBindings(settings.ProfileBindings);
+        var normalizedCustomCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands);
+        var normalizedTeleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints);
+        foreach (var groupId in normalizedProfileBindings
+                     .Select(static binding => ParsePositiveInt64(binding.GroupId))
+                     .Where(static id => id > 0))
+        {
+            if (!normalizedBoundGroupIds.Contains(groupId))
+            {
+                normalizedBoundGroupIds.Add(groupId);
+            }
+        }
+
+        foreach (var superUserId in normalizedProfileBindings
+                     .Select(static binding => ParsePositiveInt64(binding.SuperUserId))
+                     .Where(static id => id > 0))
+        {
+            if (!normalizedSuperUsers.Contains(superUserId))
+            {
+                normalizedSuperUsers.Add(superUserId);
+            }
+        }
+
+        return OperationResult<RobotSettings>.Success(new RobotSettings
+        {
+            OneBotWsUrl = wsUrl,
+            AccessToken = string.IsNullOrWhiteSpace(settings.AccessToken) ? null : settings.AccessToken.Trim(),
+            BoundGroupIds = normalizedBoundGroupIds,
+            ProfileBindings = normalizedProfileBindings,
+            CustomCommands = normalizedCustomCommands,
+            TeleportPoints = normalizedTeleportPoints,
+            ReconnectIntervalSec = reconnectInterval,
+            DatabasePath = dbPath,
+            DefaultEncoding = defaultEncoding,
+            FallbackEncoding = fallbackEncoding,
+            SuperUsers = normalizedSuperUsers,
+            RelayChatMessages = settings.RelayChatMessages,
+            RelayGroupChatToServer = settings.RelayGroupChatToServer,
+            RelayPlayerEvents = settings.RelayPlayerEvents,
+            RelayServerNotifications = settings.RelayServerNotifications,
+            EnablePlayerBinding = settings.EnablePlayerBinding
+        });
+    }
+
+    private static List<RobotProfileBinding> NormalizeProfileBindings(IEnumerable<RobotProfileBinding>? bindings)
+    {
+        var result = new List<RobotProfileBinding>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var binding in bindings ?? [])
+        {
+            var profileId = binding.ProfileId?.Trim() ?? string.Empty;
+            var groupId = ParsePositiveInt64(binding.GroupId);
+            var superUserId = ParsePositiveInt64(binding.SuperUserId);
+            if (string.IsNullOrWhiteSpace(profileId) && groupId <= 0 && superUserId <= 0)
+            {
+                continue;
+            }
+
+            var normalizedGroupId = groupId > 0 ? groupId.ToString(CultureInfo.InvariantCulture) : string.Empty;
+            var normalizedSuperUserId = superUserId > 0 ? superUserId.ToString(CultureInfo.InvariantCulture) : string.Empty;
+            var key = $"{profileId}|{normalizedGroupId}|{normalizedSuperUserId}";
+            if (!seen.Add(key))
+            {
+                continue;
+            }
+
+            result.Add(new RobotProfileBinding
+            {
+                ProfileId = profileId,
+                GroupId = normalizedGroupId,
+                SuperUserId = normalizedSuperUserId
+            });
+        }
+
+        return result;
+    }
+
+    private static long ParsePositiveInt64(string? value)
+    {
+        return long.TryParse(value?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0
+            ? id
+            : 0;
+    }
+
+    private sealed class Vs2QQRuntimeContext : IAsyncDisposable
+    {
+        private int _disposedFlag;
+
+        public Vs2QQRuntimeContext(RobotSettings settings)
+        {
+            Settings = settings;
+            BoundGroupIds = settings.BoundGroupIds?.Where(id => id > 0).ToHashSet() ?? [];
+            CommandScope = new RobotCommandScope(settings.SuperUsers, BoundGroupIds, settings.ProfileBindings);
+            CustomCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands)
+                .ToDictionary(static command => command.Command, StringComparer.OrdinalIgnoreCase);
+            TeleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints)
+                .ToDictionary(static point => point.Name, StringComparer.OrdinalIgnoreCase);
+            ProfileBindings = BuildRuntimeProfileBindings(settings.ProfileBindings);
+            GroupsByProfileId = BuildGroupsByProfileId(ProfileBindings);
+            PlayerBindings = new RobotPlayerBindingStore(settings.DatabasePath);
+        }
+
+        public RobotSettings Settings { get; }
+
+        public HashSet<long> BoundGroupIds { get; }
+
+        public RobotCommandScope CommandScope { get; }
+
+        public IReadOnlyDictionary<string, RobotCustomCommand> CustomCommands { get; }
+
+        public IReadOnlyDictionary<string, RobotTeleportPoint> TeleportPoints { get; }
+
+        public IReadOnlyList<Vs2QQProfileBinding> ProfileBindings { get; }
+
+        public bool HasProfileBindings => ProfileBindings.Any(static binding => binding.GroupId > 0);
+
+        private IReadOnlyDictionary<string, HashSet<long>> GroupsByProfileId { get; }
+
+        public RobotPlayerBindingStore PlayerBindings { get; }
+
+        public Vs2QQOneBotClient OneBot { get; set; } = null!;
+
+        public ConcurrentBag<ServerBridgeSubscription> BridgeSubscriptions { get; } = [];
+        public List<Task> BridgeConnectionTasks { get; } = [];
+
+        public string GetPrimaryProfileIdForGroup(long groupId)
+        {
+            var profiles = CommandScope.GetProfileIdsForGroup(groupId);
+            return profiles.Count == 1 ? profiles[0] : string.Empty;
+        }
+
+        private IReadOnlyList<long> GetBoundGroupIdsForProfile(string profileId)
+        {
+            return GroupsByProfileId.TryGetValue(profileId, out var groups)
+                ? groups.ToList()
+                : [];
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposedFlag, 1) == 1)
+            {
+                return;
+            }
+
+            await OneBot.DisposeAsync();
+            PlayerBindings.Dispose();
+        }
+
+        private static IReadOnlyList<Vs2QQProfileBinding> BuildRuntimeProfileBindings(IEnumerable<RobotProfileBinding>? bindings)
+        {
+            var result = new List<Vs2QQProfileBinding>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var binding in bindings ?? [])
+            {
+                var profileId = binding.ProfileId?.Trim() ?? string.Empty;
+                var groupId = ParsePositiveInt64(binding.GroupId);
+                var superUserId = ParsePositiveInt64(binding.SuperUserId);
+                if (string.IsNullOrWhiteSpace(profileId) ||
+                    (groupId <= 0 && superUserId <= 0))
+                {
+                    continue;
+                }
+
+                var key = $"{profileId}|{groupId}|{superUserId}";
+                if (!seen.Add(key))
+                {
+                    continue;
+                }
+
+                result.Add(new Vs2QQProfileBinding(profileId, groupId, superUserId));
+            }
+
+            return result;
+        }
+
+        private static IReadOnlyDictionary<string, HashSet<long>> BuildGroupsByProfileId(IEnumerable<Vs2QQProfileBinding> bindings)
+        {
+            var result = new Dictionary<string, HashSet<long>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var binding in bindings)
+            {
+                if (binding.GroupId <= 0)
+                {
+                    continue;
+                }
+
+                if (!result.TryGetValue(binding.ProfileId, out var groups))
+                {
+                    groups = [];
+                    result[binding.ProfileId] = groups;
+                }
+
+                groups.Add(binding.GroupId);
+            }
+
+            return result;
+        }
+    }
+
+    private readonly record struct Vs2QQProfileBinding(string ProfileId, long GroupId, long SuperUserId);
+
+    private readonly record struct GroupMemberDisplayNameCacheEntry(string DisplayName, DateTimeOffset ExpiresAtUtc);
+}

@@ -55,7 +55,7 @@ To import an existing server, prepare the matching server version and choose **I
 
 The [extension development guide](./docs/extensions.md) covers the SDK, manifest, lifecycle, host APIs, and page conventions. Extensions run in the launcher process, so install extensions only from trusted sources.
 
-The five reference extensions under `plugins/` cover authentication, ServerBridge, OneBot, an HTTP map service, and a TCP gateway. In the extension library, select the individual directory containing `manifest.json`. Each project keeps its entry point, views, and services under `src/`. The installer copies the source to the current workspace’s `extensions/<id>/` before building it. Persistent data lives in `extensions/data/<id>/`.
+The five reference extensions under `plugins/` cover authentication, ServerBridge, OneBot, a tile map with POIs and a 3D view, and a TCP gateway with player transfers. In the extension library, select the individual directory containing `manifest.json`. Each project keeps its entry point, views, and services under `src/`. The installer copies the source to the current workspace’s `extensions/<id>/` before building it. Extension data lives in `extensions/data/<id>/`. Authentication, bridge, and map mod settings stay with the game instance. Uninstall and reimport to update an installed copy.
 
 ## Data and Runtime
 

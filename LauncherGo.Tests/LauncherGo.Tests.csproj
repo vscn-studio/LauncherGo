@@ -18,10 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="EmbeddedModIdentityTests.cs;ServerAuthOAuth2SettingsTests.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
+    <ProjectReference Include="..\plugins\lanchergo-gataway\src\GatewayExtension.csproj" />
+    <ProjectReference Include="..\plugins\lanchergo-qqbot\src\QQBotExtension.csproj" />
+    <ProjectReference Include="..\plugins\lanchergo-serverauth\src\ServerAuthExtension.csproj" />
+    <ProjectReference Include="..\plugins\lanchergo-serverbridge\src\ServerBridgeExtension.csproj" />
+    <ProjectReference Include="..\plugins\lanchergo-servermap\src\ServerMapExtension.csproj" />
     <ProjectReference Include="..\LauncherGo.Services\LauncherGo.Services.csproj" />
     <ProjectReference Include="..\LauncherGo.Ui\LauncherGo.Ui.csproj" />
   </ItemGroup>

@@ -1,0 +1,71 @@
+LauncherGo ServerMap web interface notices
+
+LauncherGo code and modifications
+Author: VSCN-Studio
+Copyright (c) 2026 HansJack, LauncherGo project owner (VSCN-Studio team).
+LauncherGo-specific interface code and modifications are licensed under MIT;
+see LICENSE.txt. Third-party portions retain the copyrights listed below.
+
+Leaflet 1.9.4
+Source: https://github.com/Leaflet/Leaflet/tree/v1.9.4
+Copyright (c) 2010-2023, Volodymyr Agafonkin.
+Copyright (c) 2010-2011, CloudMade.
+BSD-2-Clause License; full text: vendor/leaflet/LICENSE.txt.
+Distributed files: vendor/leaflet/leaflet.js, leaflet.css and images/.
+
+VS-LiveMap-Revival / VS-LiveMap
+Source: https://github.com/mja00/VS-LiveMap-Revival
+Referenced snapshot: old branch, 36cfe158f17b925305162f65fd97142c87c41962.
+Copyright (c) 2024 William Blake Galbreath.
+MIT License; full text: vendor/VS-LiveMap-Revival-LICENSE.txt.
+assets/icons/center.svg, home.svg, house.svg, layers.svg, marker.svg, pick.svg,
+pin.svg, player.svg, spiral.svg, trader.svg, basic.svg and sepia.svg are copied from web/src/svg/.
+The map controls and layer presentation also draw on that project's web UI.
+The separately distributed ServerMap mod adapts its rendering and colormap code.
+
+WebCartographer
+Source: https://gitlab.com/th3dilli_vintagestory/WebCartographer
+Referenced snapshot: 924537d6eff099404caa26d36a07a6d1cf08ba67.
+Copyright (c) 2023 Th3Dilli.
+MIT License; full text: vendor/WebCartographer-LICENSE.txt.
+vendor/webcartographer-route.js is adapted from WebCartographer/html/route.js.
+assets/icons/spawn.png is an unmodified copy of the server/spawn marker at
+WebCartographer/html/assets/icons/temporal_gear.png.
+The map uses its translocator route-planning approach with ServerMap-specific
+coordinate, elevation, display and interaction changes.
+
+Feather action icon geometry
+Source: https://github.com/feathericons/feather/tree/v4.29.2
+Copyright (c) 2013-2023 Cole Bemis.
+MIT License; full text: vendor/Feather-LICENSE.txt.
+The chain-link paths in notebook.js follow Feather's link icon geometry,
+with simplified coordinates and adjusted stroke width. These paths are reused
+for route, game marker, place and translocator sharing buttons.
+
+Tabler Icons
+Source: https://github.com/tabler/tabler-icons
+Copyright (c) 2020-2026 Paweł Kuna.
+MIT License; full text: vendor/Tabler-LICENSE.txt.
+The route and map-route paths are used in notebook.js and index.html.
+The aperture and s-turn-right paths are used in map-management.js.
+
+Runtime game resources
+Game waypoint SVGs and player head models/textures are supplied by connected
+game clients and cached per world, not bundled as assets in this web directory.
+Vintage Story assets remain the property of Anego Studios; mod/resource-pack
+assets remain under their authors' terms. Generated avatars and cached icons
+are not relicensed under LauncherGo's MIT license. Operators must respect the
+applicable asset terms when serving, exporting or redistributing those caches.
+
+游戏资源展示声明 / Game asset display notice
+本地图展示的游戏模型、贴图、路径点图标及基于这些素材生成的头像，其相关权利归 Vintage Story 官方及对应模组、资源包作者所有。LauncherGo 不主张这些素材的所有权，其开源许可证不适用于这些素材。官方原始模型、贴图及运行时同步的游戏图标仅在模组运行时调用，用于服务器地图展示，不随 LauncherGo 安装包、携带版或模组 ZIP 分发。第三方模组、资源包素材的使用仍须遵循原作者许可。
+
+Rights in game models, textures, waypoint icons and avatars generated from those assets belong to Vintage Story and the respective mod or resource-pack authors. LauncherGo claims no ownership of those assets; its open-source license does not apply to them. Original official models, textures and runtime-synced game icons are accessed only at mod runtime for server map display, not bundled in LauncherGo installers, portable packages or mod ZIPs. Third-party mod and resource-pack assets remain subject to their authors' licenses.
+
+Keep this notice, LICENSE.txt and all vendor license files when copying,
+customizing or redistributing this web directory.
+
+html-to-image 1.11.13
+Source: https://github.com/bubkoo/html-to-image/tree/v1.11.13
+MIT License; full text: vendor/html-to-image-LICENSE.txt.
+Distributed file: vendor/html-to-image.js. Used to export visible DOM map overlays.

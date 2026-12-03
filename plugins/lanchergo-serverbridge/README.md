@@ -1,7 +1,9 @@
-# ServerBridge 扩展
+# LauncherGo ServerBridge 扩展
 
-此扩展把旧版 ServerBridge 管理功能迁移到扩展系统，支持实例级桥接配置、模组部署和启停、令牌轮换、服务器查询、控制台指令以及事件订阅日志。
+在“扩展 → 扩展库”安装本目录或 Git 仓库，启用后打开“ServerBridge”。在实例行的“更多桥接操作”中部署模组，在设置中启用服务并配置本机端口。首次加载模组需要重新启动游戏服务端。
 
-在“扩展 → 扩展库”导入本目录或 Git 仓库，根目录的 `manifest.json` 指向 `src/ServerBridgeExtension.csproj`（LauncherGo.PluginSdk 1.2.0）。
+- 实例表可查看状态、测试连接、启停模组和批量清空配置。普通设置保存会保留访问令牌，轮换令牌需单独确认。
+- “查询与指令”支持带 JSON 参数的查询、服务端指令和按实例订阅事件。选择其他实例、离开扩展页面或停用扩展时释放订阅。收到的事件显示在本扩展的“日志”中。
+- 在设置抽屉中选择额外玩家信息、世界或性能数据、敏感字段和订阅事件类型。
 
-`src/Views/` 包含查询、命令、事件和设置界面。`src/Services/BridgeSubscriptions.cs` 管理每个实例的事件订阅，并在停用扩展时释放。
+桥接配置保存在游戏实例内。`src/Views/` 提供管理页和设置抽屉，`src/Services/BridgeSubscriptions.cs` 管理订阅生命周期。安装入口见 [manifest.json](manifest.json)。

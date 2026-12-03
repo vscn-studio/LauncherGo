@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk;
-using LauncherGo.ServerMap.Configuration;
 using LauncherGo.ServerMap.Services;
 using static LauncherGo.PluginSdk.ExtensionLayout;
 
@@ -9,41 +8,31 @@ namespace LauncherGo.ServerMap.Views;
 
 internal static class MapSettingsDrawer
 {
-    public static async Task OpenAsync(InstanceProfile profile, MapService map, ILauncherGoExtensionUi ui, TextBlock status, Func<Task> reload)
+    public static async Task OpenAsync(InstanceProfile profile, ServerMapService map, ILauncherGoExtensionUi ui, Func<Task> refresh, Action<string> report)
     {
-        var saved = await map.LoadSettingsAsync(profile);
-        var enabled = new CheckBox { Content = "启用地图服务", IsChecked = saved.Enabled };
-        var address = new TextBox { Text = saved.ListenAddress };
-        var port = new NumericUpDown { Minimum = 1, Maximum = 65535, Value = saved.ListenPort, FormatString = "0", Width = 140 };
-        var publicUrl = new TextBox { Text = saved.PublicUrl };
-        var autoStart = new CheckBox { Content = "扩展启动时自动启动首个实例", IsChecked = saved.AutoStart };
-        var refresh = new NumericUpDown { Minimum = 2, Maximum = 300, Value = saved.RefreshSeconds, FormatString = "0", Width = 140 };
-        var form = new StackPanel { Spacing = 10 };
-        form.Children.Add(Heading("地图服务", null));
-        form.Children.Add(enabled);
-        form.Children.Add(Fields(("监听地址", address), ("监听端口", port), ("公开地址（可选）", publicUrl), ("网页刷新间隔（秒）", refresh)));
-        form.Children.Add(autoStart);
-        var save = new Button { Content = "保存" };
-        save.Click += async (_, _) =>
+        var draft = await map.LoadSettingsAsync(profile);
+        var cert = PathField(ui, draft.CertificatePath, "选择证书", v => draft.CertificatePath = v);
+        var key = PathField(ui, draft.PrivateKeyPath, "选择私钥", v => draft.PrivateKeyPath = v);
+        cert.IsEnabled = key.IsEnabled = draft.UseHttps;
+        var schema = Check("使用 HTTPS", draft.UseHttps, v => { draft.UseHttps = v; cert.IsEnabled = key.IsEnabled = v; });
+        var web = Fields(("监听地址", Input(draft.ListenAddress, v => draft.ListenAddress = v.Trim())),
+            ("网页端口", Integer(draft.ListenPort, 1, 65535, v => draft.ListenPort = v)), ("公开地址", Input(draft.PublicUrl, v => draft.PublicUrl = v.Trim())),
+            ("网页目录", PathField(ui, draft.WebRoot, "选择网页目录", v => draft.WebRoot = v, true)),
+            ("状态刷新间隔（秒）", Integer(draft.RefreshSeconds, 2, 300, v => draft.RefreshSeconds = v)));
+        web.Children.Insert(0, Check("启用地图", draft.Enabled, v => draft.Enabled = v));
+        web.Children.Add(Check("随扩展启动此实例的地图", draft.AutoStart, v => draft.AutoStart = v));
+        var tls = Fields(("证书 PEM", cert), ("私钥 PEM", key));
+        tls.Children.Insert(0, schema);
+        var backend = Fields(("游戏后端端口", Integer(draft.BackendPort, 1, 65535, v => draft.BackendPort = v)),
+            ("后端令牌", Input(draft.BackendToken, v => draft.BackendToken = v.Trim(), true)));
+        ui.OpenForm("地图设置 · " + profile.Name, Tabs(("网页", web), ("HTTPS", tls), ("游戏后端", backend)), async () =>
         {
-            save.IsEnabled = false;
-            try
-            {
-                var next = new MapSettings
-                {
-                    Enabled = enabled.IsChecked == true, ListenAddress = Text(address), ListenPort = (int)(port.Value ?? 5081),
-                    PublicUrl = Text(publicUrl), AutoStart = autoStart.IsChecked == true, RefreshSeconds = (int)(refresh.Value ?? 10)
-                };
-                await map.SaveSettingsAsync(profile, next);
-                ui.CloseDrawer();
-                status.Text = "配置已保存。";
-                await reload();
-            }
-            catch (Exception ex) { status.Text = ex.Message; map.Log(ex.Message, "Error"); }
-            finally { save.IsEnabled = true; }
-        };
-        ui.OpenDrawer($"服务器地图 · {profile.Name}", form, save);
+            if (!System.Net.IPAddress.TryParse(draft.ListenAddress, out _)) throw new InvalidDataException("请输入有效的监听 IP 地址。");
+            if (draft.BackendPort == draft.ListenPort) throw new InvalidDataException("网页和游戏后端需要使用不同端口。");
+            if (!await map.ValidateCertificateAsync(profile, draft)) throw new InvalidDataException("证书或私钥无效，请检查文件和有效期。");
+            await map.SaveSettingsAsync(profile, draft);
+            report(map.GetStatus(profile).IsRunning ? "已保存配置，重启地图网页服务后生效。" : "已保存地图配置 · " + profile.Name);
+            await refresh();
+        });
     }
-
-    private static string Text(TextBox box) => box.Text?.Trim() ?? string.Empty;
 }

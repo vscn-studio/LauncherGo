@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using LauncherGo.Abstractions.Services;
+using LauncherGo.Domains.Models;
 
 namespace LauncherGo.PluginSdk;
 
@@ -44,15 +45,25 @@ public interface ILauncherGoExtension
 public interface ILauncherGoExtensionUi
 {
     Button AddPageAction(string icon, string label);
+    Button AddPageAction(string icon, string label, Func<Task> action);
     void OpenDrawer(string title, Control content);
     void OpenDrawer(string title, Control content, Button primaryAction);
     void CloseDrawer();
+    Button IconButton(string icon, string label, Func<Task> action);
+    Button MenuButton(string label, params (string Icon, string Label, Func<Task> Run)[] actions);
+    Control Table((string Title, double Width)[] columns, IEnumerable<object?[]> rows, int fillColumn, string emptyMessage);
+    Task<bool> ConfirmAsync(string title, string message, string accept, bool destructive = false);
+    Task<string?> PickPathAsync(string title, bool directory = false);
+    Control LogView();
 }
 
 public interface ILauncherGoExtensionApi
 {
     string ExtensionId { get; }
     string DataDirectory { get; }
+    string GetProfileDataDirectory(InstanceProfile profile);
+    IReadOnlyList<ServerBridgeEvent> GetBridgeEvents(string profileId);
+    bool CanRelayText(string sender, string text);
     IServiceProvider Services { get; }
     IInstanceProfileService Instances { get; }
     IInstanceServerConfigService Configurations { get; }

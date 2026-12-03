@@ -1,66 +1,54 @@
 using Avalonia.Controls;
-using LauncherGo.PluginSdk;
 using LauncherGo.Gateway.Configuration;
 using LauncherGo.Gateway.Services;
+using LauncherGo.PluginSdk;
 using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.Gateway.Views;
 
 internal static class GatewaySettingsDrawer
 {
-    public static async Task OpenAsync(GatewayService gateway, ILauncherGoExtensionUi ui, TextBlock status, Func<Task> reload)
+    public static void Open(ILauncherGoExtensionUi ui, GatewayService service, Func<Task> refresh)
     {
-        var saved = await gateway.Settings.LoadAsync();
-        var address = new TextBox { Text = saved.ListenAddress };
-        var port = new NumericUpDown { Minimum = 1, Maximum = 65535, Value = saved.ListenPort, FormatString = "0", Width = 140 };
-        var max = new NumericUpDown { Minimum = 1, Maximum = 100000, Value = saved.MaxConnections, FormatString = "0", Width = 140 };
-        var perIp = new NumericUpDown { Minimum = 1, Maximum = 10000, Value = saved.MaxConnectionsPerIp, FormatString = "0", Width = 140 };
-        var timeout = new NumericUpDown { Minimum = 1, Maximum = 120, Value = saved.ConnectTimeoutSeconds, FormatString = "0", Width = 140 };
-        var health = new NumericUpDown { Minimum = 1, Maximum = 300, Value = saved.HealthCheckIntervalSeconds, FormatString = "0", Width = 140 };
-        var allow = new TextBox { Text = saved.AllowListText, AcceptsReturn = true, MinHeight = 60 };
-        var block = new TextBox { Text = saved.BlockListText, AcceptsReturn = true, MinHeight = 60 };
-        var backends = new TextBox { Text = string.Join(Environment.NewLine, saved.Backends.Select(FormatBackend)), AcceptsReturn = true, MinHeight = 150 };
-        var autoStart = new CheckBox { Content = "扩展启动时自动启动网关", IsChecked = saved.AutoStart };
-        var form = new StackPanel { Spacing = 10 };
-        form.Children.Add(Heading("监听和限制", null));
-        form.Children.Add(Fields(("监听地址", address), ("监听端口", port), ("最大连接数", max), ("单 IP 最大连接数", perIp), ("连接超时（秒）", timeout), ("健康检查间隔（秒）", health)));
-        form.Children.Add(Heading("访问控制", null));
-        form.Children.Add(Fields(("白名单（每行一个 IP 或 CIDR）", allow), ("黑名单（每行一个 IP 或 CIDR）", block)));
-        form.Children.Add(Heading("后端（名称|地址|端口|权重|状态|实例 ID）", null));
-        form.Children.Add(backends);
-        form.Children.Add(autoStart);
-        var save = new Button { Content = "保存" };
-        save.Click += async (_, _) =>
+        var draft = service.Draft();
+        var allow = new TextBox { Text = draft.AllowListText, AcceptsReturn = true, MinHeight = 68 };
+        var block = new TextBox { Text = draft.BlockListText, AcceptsReturn = true, MinHeight = 68 };
+        var fields = Fields(("监听地址", Input(draft.ListenHost, v => draft.ListenHost = v.Trim())),
+            ("监听端口", Integer(draft.ListenPort, 1, 65535, v => draft.ListenPort = v)),
+            ("总连接数上限", Integer(draft.MaxConnections, 1, 100000, v => draft.MaxConnections = v)),
+            ("单 IP 连接数上限", Integer(draft.MaxConnectionsPerIp, 1, 100000, v => draft.MaxConnectionsPerIp = v)),
+            ("连接超时（秒）", Integer(draft.ConnectTimeoutSec, 1, 120, v => draft.ConnectTimeoutSec = v)),
+            ("健康检查间隔（秒）", Integer(draft.HealthCheckIntervalSec, 1, 300, v => draft.HealthCheckIntervalSec = v)),
+            ("允许的 IP 或 CIDR", allow), ("阻止的 IP 或 CIDR", block));
+        fields.Children.Add(Check("随扩展启动网关", draft.AutoStart, v => draft.AutoStart = v));
+        ui.OpenForm("网关设置", fields, async () =>
         {
-            save.IsEnabled = false;
-            try
-            {
-                var next = new GatewaySettings
-                {
-                    ListenAddress = Text(address), ListenPort = (int)(port.Value ?? 42421), MaxConnections = (int)(max.Value ?? 200),
-                    MaxConnectionsPerIp = (int)(perIp.Value ?? 4), ConnectTimeoutSeconds = (int)(timeout.Value ?? 8),
-                    HealthCheckIntervalSeconds = (int)(health.Value ?? 5), AllowListText = Text(allow), BlockListText = Text(block),
-                    Backends = ParseBackends(Text(backends)), AutoStart = autoStart.IsChecked == true
-                };
-                next.Validate();
-                await gateway.Settings.SaveAsync(next);
-                ui.CloseDrawer();
-                status.Text = "配置已保存，监听参数将在下次启动时生效。";
-                await reload();
-            }
-            catch (Exception ex) { status.Text = ex.Message; gateway.Log(ex.Message, "Error"); }
-            finally { save.IsEnabled = true; }
-        };
-        ui.OpenDrawer("TCP 网关配置", form, save);
+            draft.AllowListText = allow.Text ?? "";
+            draft.BlockListText = block.Text ?? "";
+            await service.SaveAsync(draft);
+            await refresh();
+        });
     }
 
-    private static string FormatBackend(BackendSetting backend) => string.Join('|', backend.Name, backend.Host, backend.Port, backend.Weight, backend.State, backend.ProfileId);
-    private static List<BackendSetting> ParseBackends(string text) => text.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(line => line.Split('|')).Where(parts => parts.Length >= 3 && int.TryParse(parts[2].Trim(), out var port) && port > 0).Select(parts => new BackendSetting
+    public static void Backend(ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui, GatewayService service, string? id, Func<Task> refresh)
     {
-        Id = Guid.NewGuid().ToString("N"), Name = parts[0].Trim(), Host = parts[1].Trim(), Port = int.Parse(parts[2].Trim()),
-        Weight = parts.Length > 3 && int.TryParse(parts[3], out var weight) ? Math.Max(1, weight) : 1,
-        State = parts.Length > 4 && parts[4].Trim() is "Draining" or "Disabled" ? parts[4].Trim() : "Online",
-        ProfileId = parts.Length > 5 ? parts[5].Trim() : string.Empty
-    }).ToList();
-    private static string Text(TextBox box) => box.Text?.Trim() ?? string.Empty;
+        var draft = service.Draft();
+        var backend = id == null ? new TcpGatewayBackend { Host = "127.0.0.1", Port = 42420 }
+            : draft.Backends.Single(b => b.Id == id);
+        if (id == null) draft.Backends.Add(backend);
+        var profiles = api.Instances.GetProfiles().Select(p => (p.Name, p.Id)).Prepend(("无", ""));
+        var targets = draft.Backends.Where(b => b.Id != backend.Id).Select(b => (b.Name, b.Id)).Prepend(("无", ""));
+        var fields = Fields(("名称", Input(backend.Name, v => backend.Name = v.Trim())),
+            ("Server ID", new SelectableTextBlock { Text = backend.Id }), ("地址", Input(backend.Host, v => backend.Host = v.Trim())),
+            ("端口", Integer(backend.Port, 1, 65535, v => backend.Port = v)), ("权重", Integer(backend.Weight, 0, 100, v => backend.Weight = v)),
+            ("路由状态", Choice(backend.RoutingStateOptions.Select(v => (GatewayPage.StateLabel(v), v)), backend.RoutingState, v => backend.RoutingState = v)),
+            ("关联实例", Choice(profiles, backend.ProfileId, v => backend.ProfileId = v)),
+            ("维护疏散目标", Choice(targets, backend.MaintenanceTargetServerId, v => backend.MaintenanceTargetServerId = v)));
+        ui.OpenForm(id == null ? "添加后端" : "编辑后端", fields, async () =>
+        {
+            if (backend.Name.Length == 0) throw new InvalidDataException("请输入后端名称。");
+            await service.SaveAsync(draft);
+            await refresh();
+        });
+    }
 }

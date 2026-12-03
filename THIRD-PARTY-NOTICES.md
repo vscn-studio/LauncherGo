@@ -84,6 +84,10 @@ and `THIRD-PARTY-LICENSES/upstream/Lucide-ISC.txt`.
 The interface uses Inter 3.019 and Source Han Sans CN 1.004. The log viewer uses JetBrains Mono 2.304 for Latin text.
 Their copyright notices and SIL Open Font License 1.1 are included in `THIRD-PARTY-LICENSES/upstream/LauncherGo-Fonts-OFL.txt`.
 
+## ServerMap extension
+
+The map web UI is distributed with the ServerMap extension. Its third-party component credits and license texts ship in `WebRoot/THIRD_PARTY_NOTICES.txt`, `WebRoot/vendor/` and `WebRoot/assets/`. The accompanying `servermap.zip` also contains the mod's license and third-party notices.
+
 ## Vintage Story API references
 
 The CI build downloads the official Vintage Story server archive only as a

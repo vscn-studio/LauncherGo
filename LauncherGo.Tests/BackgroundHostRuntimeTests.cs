@@ -1,3 +1,4 @@
+using LauncherGo.PluginSdk.Hosting;
 using System.Diagnostics;
 using LauncherGo.Services;
 using Xunit;

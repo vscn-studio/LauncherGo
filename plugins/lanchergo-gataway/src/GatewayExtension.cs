@@ -1,40 +1,24 @@
 using Avalonia.Controls;
-using LauncherGo.PluginSdk;
 using LauncherGo.Gateway.Services;
 using LauncherGo.Gateway.Views;
+using LauncherGo.PluginSdk;
 
 namespace LauncherGo.Gateway;
 
 public sealed class GatewayExtension : ILauncherGoExtension
 {
     private GatewayService? _gateway;
-
     public IReadOnlyList<LauncherGoExtensionPage> GetPages() => [new("gateway", "TCP 网关", "Network")];
-
-    public async Task StartAsync(ILauncherGoExtensionApi api, CancellationToken cancellationToken)
+    public async Task StartAsync(ILauncherGoExtensionApi api, CancellationToken token)
     {
-        var gateway = new GatewayService(api);
-        _gateway = gateway;
-        gateway.Log("TCP 网关扩展已加载。");
-        var settings = await gateway.Settings.LoadAsync(cancellationToken);
-        if (settings.AutoStart)
-        {
-            try { await gateway.StartAsync(settings, cancellationToken); }
-            catch (Exception ex) { gateway.Log("自动启动网关失败：" + ex.Message, "Error"); }
-        }
+        _gateway = new GatewayService(api);
+        await _gateway.InitializeAsync(token);
     }
-
-    public async Task StopAsync(CancellationToken cancellationToken)
+    public async Task StopAsync(CancellationToken token)
     {
-        if (_gateway is not { } gateway) return;
-        await gateway.StopAsync(cancellationToken);
-        gateway.Log("TCP 网关扩展已停止。");
+        if (_gateway != null) await _gateway.Host.StopAsync(TimeSpan.FromSeconds(5), token);
         _gateway = null;
     }
-
-    public Control CreatePage(string pageId, ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui)
-    {
-        if (pageId != "gateway") throw new ArgumentException($"未知页面：{pageId}", nameof(pageId));
-        return GatewayPage.Build(_gateway ?? throw new InvalidOperationException("扩展尚未启动。"), ui);
-    }
+    public Control CreatePage(string pageId, ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui) =>
+        pageId == "gateway" ? GatewayPage.Build(api, _gateway!, ui) : throw new ArgumentOutOfRangeException(nameof(pageId));
 }

@@ -1,0 +1,8 @@
+<Project>
+  <!-- Installations use the SDK package. In this checkout, build and test against the same SDK as the host. -->
+  <ItemGroup>
+    <PackageReference Remove="LauncherGo.PluginSdk" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\LauncherGo.PluginSdk\LauncherGo.PluginSdk.csproj" />
+    <InternalsVisibleTo Include="LauncherGo.Tests" />
+  </ItemGroup>
+</Project>

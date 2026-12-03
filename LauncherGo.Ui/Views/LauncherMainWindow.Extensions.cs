@@ -89,7 +89,7 @@ public partial class LauncherMainWindow
             ExtensionTitle.Text = selectedPage.Page.Title;
             try
             {
-                var ui = new ExtensionUi(this);
+                var ui = new ExtensionUi(this, selectedPage.ExtensionId);
                 var content = _extensions.CreatePage(selectedPage.ExtensionId, selectedPage.Page.Id, ui);
                 content.Classes.Add("extensionForm");
                 ExtensionBody.Content = content;
@@ -174,7 +174,12 @@ public partial class LauncherMainWindow
         var view = new LogBrowserView();
         _extensionLogView = view;
         ExtensionBody.Content = view;
-        view.StartScoped([], _ => _extensions.GetLogs().Select((entry, index) =>
+        StartExtensionLog(view);
+    }
+
+    private void StartExtensionLog(LogBrowserView view, string? extensionId = null)
+    {
+        view.StartScoped([], _ => _extensions.GetLogs().Where(entry => extensionId == null || entry.ExtensionId == extensionId).Select((entry, index) =>
         {
             var level = LogSeverityParser.FromLabel(entry.Level);
             string raw = $"[{entry.Timestamp:yyyy-MM-dd HH:mm:ss.fff}] [{entry.Level}] [{entry.ExtensionId}] {entry.Message}";
@@ -235,9 +240,57 @@ public partial class LauncherMainWindow
         }
     }
 
-    private sealed class ExtensionUi(LauncherMainWindow window) : ILauncherGoExtensionUi
+    private sealed class ExtensionUi(LauncherMainWindow window, string extensionId) : ILauncherGoExtensionUi
     {
         public List<Button> Actions { get; } = [];
+
+        public Control LogView()
+        {
+            var view = new LogBrowserView();
+            view.AttachedToVisualTree += (_, _) => window.StartExtensionLog(view, extensionId);
+            view.DetachedFromVisualTree += (_, _) => view.Close();
+            return view;
+        }
+
+        public Button AddPageAction(string icon, string label, Func<Task> action)
+        {
+            var button = IconButton(icon, label, action);
+            Actions.Add(button);
+            return button;
+        }
+
+        public Button IconButton(string icon, string label, Func<Task> action) =>
+            window.DetailButton(Enum.TryParse<LucideIconKind>(icon, true, out var kind) ? kind : LucideIconKind.Puzzle, label, action);
+
+        public Button MenuButton(string label, params (string Icon, string Label, Func<Task> Run)[] actions)
+        {
+            var button = window.TableIconButton(LucideIconKind.Ellipsis, label);
+            var menu = new MenuFlyout();
+            foreach (var (icon, title, action) in actions)
+            {
+                var item = new MenuItem { Header = title };
+                if (Enum.TryParse<LucideIconKind>(icon, true, out var kind)) item.Icon = new LucideIcon { Kind = kind, Size = 16 };
+                item.Click += async (_, _) => await window.RunAction(title, action, item);
+                menu.Items.Add(item);
+            }
+            button.Flyout = menu;
+            return button;
+        }
+
+        public Control Table((string Title, double Width)[] columns, IEnumerable<object?[]> rows, int fillColumn, string emptyMessage)
+        {
+            var table = window.CreateDetailTable(columns.Select(c => ((object)c.Title, c.Width)).ToArray());
+            foreach (var row in rows) AddDetailRow(table, row);
+            if (table.RowDefinitions.Count == 1) AddTableMessage(table, emptyMessage);
+            return EditTable(table, fillColumn);
+        }
+
+        public Task<bool> ConfirmAsync(string title, string message, string accept, bool destructive = false) =>
+            ConfirmationWindow.Ask(window, title, message, accept, destructive);
+
+        public async Task<string?> PickPathAsync(string title, bool directory = false) => directory
+            ? (await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title })).FirstOrDefault()?.TryGetLocalPath()
+            : (await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title })).FirstOrDefault()?.TryGetLocalPath();
 
         public Button AddPageAction(string icon, string label)
         {

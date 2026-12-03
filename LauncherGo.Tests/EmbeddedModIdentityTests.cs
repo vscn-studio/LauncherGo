@@ -1,4 +1,4 @@
-using LauncherGo.Services;
+using LauncherGo.PluginSdk.Hosting;
 using Xunit;
 
 namespace LauncherGo.Tests;

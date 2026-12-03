@@ -1,3 +1,4 @@
+using LauncherGo.PluginSdk.Hosting;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using LauncherGo.Domains.Enums;

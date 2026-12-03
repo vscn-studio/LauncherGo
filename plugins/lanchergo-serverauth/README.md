@@ -1,7 +1,8 @@
-# ServerAuth 扩展
+# LauncherGo ServerAuth 扩展
 
-此扩展把旧版 ServerAuth 页面迁移到 LauncherGo 扩展系统，支持实例级 ServerAuth 配置、Discourse、OAuth2/OIDC、认证模组部署与启停、玩家列表和清除密码。
+在“扩展 → 扩展库”安装本目录或 Git 仓库，启用后打开“ServerAuth”。在实例行中部署或启用认证模组。首次加载模组需要重新启动游戏服务端。
 
-在“扩展 → 扩展库”选择含 `manifest.json` 的本目录，或安装根目录包含该清单的 Git 仓库。
+- 在设置抽屉中修改登录超时、会话时长、Discourse 或 OAuth2/OIDC 配置。运行中的服务器会收到重载请求，扩展检查对应实例和请求的服务端回执。
+- “玩家”支持按实例查看和搜索玩家、外部账号和 UID。打开详情可查看注册及登录记录。清除玩家密码和批量清空实例配置均需确认。
 
-开发时打开 `src/ServerAuthExtension.csproj`（LauncherGo.PluginSdk 1.2.0）。`ServerAuthExtension.cs` 注册页面，`src/Views/` 包含认证页面、玩家表格和设置抽屉。认证数据通过宿主的 `Authentication` 接口按实例读写。
+配置和玩家记录使用实例自己的 ModConfig 和模组数据。`src/Views/` 包含设置抽屉和玩家表，`src/Services/ServerAuthReload.cs` 负责关联重载回执。安装入口见 [manifest.json](manifest.json)。

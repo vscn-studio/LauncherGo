@@ -3,6 +3,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk;
+using LauncherGo.ServerAuth.Services;
 using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.ServerAuth.Views;
@@ -12,133 +13,94 @@ internal static class ServerAuthPage
     public static Control Build(ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui)
     {
         var profiles = api.Instances.GetProfiles();
-        var profilePicker = new ComboBox
-        {
-            ItemsSource = profiles,
-            SelectedIndex = profiles.Count > 0 ? 0 : -1,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
+        var checkedIds = new HashSet<string>();
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        var body = new StackPanel { Spacing = 12 };
-        var reload = ui.AddPageAction("RefreshCw", "刷新");
-        var settings = ui.AddPageAction("Settings", "配置 ServerAuth");
-
-        InstanceProfile? Selected() => profilePicker.SelectedItem as InstanceProfile;
-
-        async Task RenderAsync()
+        var instances = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var playerTable = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var search = new TextBox { PlaceholderText = "搜索玩家、UID 或外部账号" };
+        var selected = profiles.FirstOrDefault();
+        IReadOnlyList<ServerAuthPlayerSummary> players = [];
+        InstanceProfile? playersProfile = null;
+        var picker = Choice(profiles.Select(p => (p.Name, p)), selected, p => selected = p);
+        int reads = 0;
+        Button clear = null!;
+        clear = ui.IconButton("Trash", "清空选中实例的认证配置", async () =>
         {
-            var profile = Selected();
-            settings.IsEnabled = profile != null;
-            if (profile is null)
+            var targets = profiles.Where(p => checkedIds.Contains(p.Id)).ToList();
+            if (!await ui.ConfirmAsync("清空认证配置", string.Join("、", targets.Select(p => p.Name)), "清空", true)) return;
+            foreach (var target in targets)
             {
-                body.Children.Clear();
-                status.Text = "没有可用实例。";
-                body.Children.Add(Message("请先在启动器的实例页面创建或导入实例。"));
-                return;
+                await api.Authentication.SaveSettingsAsync(target, new ServerAuthSettings { RememberSessionMinutes = 0 });
+                await ServerAuthReload.ReloadAsync(api.Servers, target.Id);
             }
-
-            try
+            await Refresh();
+        });
+        clear.IsEnabled = false;
+        async Task ReadPlayers()
+        {
+            int read = ++reads;
+            var target = selected;
+            if (playersProfile?.Id != target?.Id)
             {
-                var auth = api.Authentication;
-                var saved = await auth.LoadSettingsAsync(profile);
-                var enabled = await auth.GetAuthModEnabledAsync(profile);
-                var players = await auth.GetPlayersAsync(profile);
-                if (Selected() != profile) return;
-                body.Children.Clear();
-                status.Text = $"{profile.Name} · {(enabled ? "模组已启用" : "模组未启用")} · 玩家 {players.Count}";
-
-                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                var deploy = new Button { Content = enabled ? "重新部署" : "部署并启用", MinWidth = 110 };
-                deploy.Click += async (_, _) =>
-                {
-                    deploy.IsEnabled = false;
-                    try
-                    {
-                        await auth.EnsureAuthModDeployedAsync(profile, enableMod: true);
-                        api.Log($"已为实例 {profile.Name} 部署并启用 ServerAuth。", "Information");
-                        await RenderAsync();
-                    }
-                    catch (Exception ex) { status.Text = ex.Message; api.Log(ex.Message, "Error"); }
-                    finally { deploy.IsEnabled = true; }
-                };
-                var toggle = new CheckBox { Content = "启用模组", IsChecked = enabled, VerticalAlignment = VerticalAlignment.Center };
-                toggle.IsCheckedChanged += async (_, _) =>
-                {
-                    try
-                    {
-                        await auth.SetAuthModEnabledAsync(profile, toggle.IsChecked == true);
-                        await RenderAsync();
-                    }
-                    catch (Exception ex) { status.Text = ex.Message; toggle.IsChecked = enabled; }
-                };
-                actions.Children.Add(deploy);
-                actions.Children.Add(toggle);
-                body.Children.Add(Heading("运行状态", actions));
-
-                body.Children.Add(Heading("认证配置", new TextBlock { Text = saved.Enabled ? "已启用" : "未启用", VerticalAlignment = VerticalAlignment.Center }));
-                body.Children.Add(new TextBlock
-                {
-                    Text = $"Discourse {(saved.Discourse.Enabled ? "已启用" : "未启用")} · OAuth2/OIDC {(saved.OAuth2.Enabled ? "已启用" : "未启用")} · 登录超时 {saved.LoginTimeoutSeconds}s · 会话 {saved.RememberSessionMinutes}min",
-                    TextWrapping = TextWrapping.Wrap
-                });
-                body.Children.Add(Heading("认证玩家", null));
-                body.Children.Add(BuildPlayersTable(profile, players, auth, status, RenderAsync));
+                players = [];
+                ShowPlayers();
             }
-            catch (Exception ex)
-            {
-                status.Text = ex.Message;
-                body.Children.Add(Message("读取 ServerAuth 数据失败。"));
-                api.Log($"读取实例 {profile.Name} 的 ServerAuth 数据失败：{ex.Message}", "Error");
-            }
+            var list = target == null ? [] : await api.Authentication.GetPlayersAsync(target);
+            if (read != reads) return;
+            players = list;
+            playersProfile = target;
+            ShowPlayers();
         }
-
-        settings.Click += (_, _) =>
+        void ShowPlayers()
         {
-            if (Selected() is { } profile)
-                _ = ServerAuthSettingsDrawer.OpenAsync(profile, api, ui, status, RenderAsync);
-        };
-        reload.Click += async (_, _) => await RenderAsync();
-        profilePicker.SelectionChanged += async (_, _) => await RenderAsync();
-        _ = RenderAsync();
-        return Page(Caption("实例", profilePicker), status, body);
-    }
-
-    private static Control BuildPlayersTable(InstanceProfile profile, IReadOnlyList<ServerAuthPlayerSummary> players,
-        LauncherGo.Abstractions.Services.IServerAuthService auth, TextBlock status, Func<Task> reload)
-    {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("1.4*,1.1*,1.4*,Auto"), RowSpacing = 6, ColumnSpacing = 10 };
-        AddCell(grid, "玩家", 0, 0, true); AddCell(grid, "UID", 1, 0, true); AddCell(grid, "最近登录", 2, 0, true); AddCell(grid, "操作", 3, 0, true);
-        for (int i = 0; i < players.Count; i++)
-        {
-            var player = players[i];
-            int row = i + 1;
-            AddCell(grid, string.IsNullOrWhiteSpace(player.PlayerName) ? "未命名" : player.PlayerName, 0, row);
-            AddCell(grid, player.PlayerUid, 1, row);
-            AddCell(grid, player.LastLoginAtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "从未登录", 2, row);
-            var clear = new Button { Content = "清除密码", MinWidth = 82, IsEnabled = player.HasPassword };
-            clear.Click += async (_, _) =>
-            {
-                clear.IsEnabled = false;
-                try
+            string query = search.Text?.Trim() ?? "";
+            var target = playersProfile;
+            playerTable.Content = ui.Table([("玩家",106),("UID",120),("外部账号",100),("最近登录",135),("状态",76),("操作",66)],
+                players.Where(p => new[] {p.PlayerName,p.PlayerUid,p.DiscourseUsername,p.OAuth2Username}.Any(s => s.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                .Select(p =>
                 {
-                    if (await auth.ClearPasswordAsync(profile, player.PlayerUid)) await reload();
-                    else status.Text = "未找到玩家记录。";
-                }
-                catch (Exception ex) { status.Text = ex.Message; }
-                finally { clear.IsEnabled = true; }
-            };
-            Grid.SetColumn(clear, 3); Grid.SetRow(clear, row); grid.Children.Add(clear);
+                    var reset = ui.IconButton("KeyRound", "清除玩家密码", async () =>
+                    {
+                        if (target == null || !await ui.ConfirmAsync("清除玩家密码", $"{target.Name} · {p.PlayerName} ({p.PlayerUid})", "清除", true)) return;
+                        await api.Authentication.ClearPasswordAsync(target, p.PlayerUid);
+                        await ReadPlayers();
+                    });
+                    reset.IsEnabled = p.HasPassword;
+                    var info = ui.IconButton("Info", "玩家认证详情", () =>
+                    {
+                        ui.OpenDrawer(p.PlayerName, Fields(("UID", Text(p.PlayerUid)), ("注册时间", Text(p.RegisteredAtUtc.ToLocalTime().ToString("g"))),
+                            ("注册 IP", Text(p.RegisteredIp)), ("最近 IP", Text(p.LastIp)), ("Discourse", Text(p.DiscourseUsername)),
+                            ("OAuth2 / OIDC", Text(p.OAuth2DisplayName)), ("外部用户 ID",Text(p.OAuth2Subject))));
+                        return Task.CompletedTask;
+                    });
+                    return new object?[]{p.PlayerName,p.PlayerUid,string.Join(" / ", new[]{p.DiscourseUsername,p.OAuth2Username}.Where(v => v.Length > 0)),
+                        p.LastLoginAtUtc?.ToLocalTime().ToString("g"),p.PasswordResetRequired ? "待重置" : p.HasPassword ? "已注册" : "无密码",Actions(info,reset)};
+                }), 0, "没有匹配的玩家");
         }
-        if (players.Count == 0) AddCell(grid, "暂无认证玩家", 0, 1);
-        return grid;
+        async Task Refresh()
+        {
+            var rows = new List<object?[]>();
+            foreach (var p in profiles)
+            {
+                var config = await api.Authentication.LoadSettingsAsync(p);
+                var enabled = await api.Authentication.GetAuthModEnabledAsync(p);
+                var deploy = ui.IconButton("Package", "部署并启用认证模组", async () => { await api.Authentication.EnsureAuthModDeployedAsync(p, enableMod:true); await Refresh(); });
+                var edit = ui.IconButton("Settings","认证设置", () => ServerAuthSettingsDrawer.OpenAsync(p,api,ui,Refresh));
+                rows.Add([SelectRow(p.Name,p.Id,checkedIds, () => clear.IsEnabled = checkedIds.Count > 0),p.Name,config.Enabled ? "已启用" : "已停用",
+                    string.Join(" / ", new[] {config.Discourse.Enabled ? "Discourse" : "",config.OAuth2.Enabled ? "OAuth2 / OIDC" : ""}.Where(s => s.Length > 0)),
+                    Switch("启用认证模组 · " + p.Name,enabled, async v => { await api.Authentication.SetAuthModEnabledAsync(p,v); await Refresh(); }, ex => status.Text = ex.Message),
+                    Actions(edit,deploy)]);
+            }
+            instances.Content = ui.Table([("",40),("实例",115),("认证",64),("认证方式",120),("模组",58),("操作",86)],rows,1,"暂无实例");
+            await ReadPlayers();
+        }
+        search.TextChanged += (_,_) => ShowPlayers();
+        picker.SelectionChanged += async (_,_) => { try { await ReadPlayers(); } catch(Exception ex) { status.Text = ex.Message; } };
+        ui.AddPageAction("RefreshCw","刷新",Refresh);
+        var page = Tabs(("实例", Page(Heading("认证配置",clear),instances,status)), ("玩家", Page(Caption("实例",picker),search,playerTable)), ("日志",ui.LogView()));
+        page.AttachedToVisualTree += async (_,_) => { try { await Refresh(); } catch(Exception ex) { status.Text = ex.Message; } };
+        return page;
     }
 
-    private static TextBlock Message(string text) => new() { Text = text, Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap };
-
-    private static void AddCell(Grid grid, string text, int column, int row, bool header = false)
-    {
-        var cell = new TextBlock { Text = text, FontWeight = header ? FontWeight.SemiBold : FontWeight.Normal, TextWrapping = TextWrapping.Wrap };
-        Grid.SetColumn(cell, column); Grid.SetRow(cell, row); grid.Children.Add(cell);
-        while (grid.RowDefinitions.Count <= row) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-    }
+    private static SelectableTextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
 }

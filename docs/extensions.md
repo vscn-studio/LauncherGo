@@ -50,21 +50,30 @@ MyExtension/
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.2.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.3.0" />
   </ItemGroup>
 </Project>
 ```
 
 ## 构建和安装
 
-Git 安装使用 `git`，编译源码需要支持 .NET 10 的 SDK。LauncherGo 安装目录下的 `extensions/packages` 包含 SDK 及其宿主依赖。开发时可以直接打开扩展的 `.csproj`。以下 PowerShell 命令可从本仓库根目录构建并使用本地 SDK 编译 ServerAuth。
+Git 安装使用 `git`，编译源码需要支持 .NET 10 的 SDK。LauncherGo 安装目录下的 `extensions/packages` 包含 SDK 及其宿主依赖。在本仓库中，五个参考扩展通过 `plugins/Directory.Build.targets` 引用工作树中的 SDK，可以直接运行以下命令。
 
 ```powershell
-dotnet build LauncherGo.App/LauncherGo.App.csproj -c Release
-$feed = (Resolve-Path LauncherGo.App/bin/Release/net10.0/extensions/packages).Path
-$project = "plugins/lanchergo-serverauth/src/ServerAuthExtension.csproj"
-dotnet restore $project --source $feed --source https://api.nuget.org/v3/index.json
-dotnet build $project -c Release --no-restore
+dotnet build LauncherGo.slnx -c Release
+dotnet test LauncherGo.Tests/LauncherGo.Tests.csproj -c Release --no-build
+```
+
+单独开发或发布扩展时，在扩展根目录创建以下 `NuGet.Config`，把本地包源改为启动器安装目录下的实际路径，再执行 `dotnet build src/MyExtension.csproj -c Release`。启动器的文件夹和 Git 安装流程会自动配置包源。
+
+```xml
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="LauncherGo" value="E:\LauncherGo\extensions\packages" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+</configuration>
 ```
 
 在“扩展 → 扩展库”导入本地目录或 Git 仓库，然后在“已安装”中启用。安装器复制所选源码，在副本中发布到 `.launchergo-publish/`，验证后放入当前工作目录的 `extensions/<id>/`。扩展库标题旁的文件夹按钮可打开安装目录。修改开发源码后，卸载并重新导入即可测试新版。重启会重新加载已安装的副本。卸载保留 `extensions/data/<id>/` 中的配置。首次迁移旧版全局安装时，启用状态和扩展数据也会复制到当前工作目录。
@@ -109,9 +118,12 @@ public sealed class ServerToolsExtension : ILauncherGoExtension
 
 `StartAsync` 在扩展启用或启动器启动时调用。`StopAsync` 在扩展停用、重启或启动器退出时调用。安装器会为每个扩展创建独立的 `DataDirectory`。页面在扩展运行时出现在“扩展”二级侧栏中。`ILauncherGoExtensionUi.OpenDrawer` 和 `CloseDrawer` 可以调用启动器右侧抽屉来展示复杂配置。
 
-宿主根据 `GetPages()` 显示侧栏入口和页面标题。在 `CreatePage` 中调用 `ui.AddPageAction("RefreshCw", "刷新")` 可在标题右侧添加图标按钮，返回的 Avalonia `Button` 支持绑定点击事件和设置启用状态。`ExtensionLayout.Page` 为正文提供垂直滚动，`Heading`、`Caption` 和 `Fields` 用于组织分节与表单。
+宿主根据 `GetPages()` 显示侧栏入口和页面标题。页面只注册一次标题操作，例如 `ui.AddPageAction("RefreshCw", "刷新", RefreshAsync)`，返回的按钮支持绑定启用状态。图标名称使用 Lucide 名称。
 
-设置抽屉使用 `ui.OpenDrawer(title, form, saveButton)`。将保存事件绑定到 `saveButton.Click`，保存成功后调用 `ui.CloseDrawer()`。宿主负责滚动表单、生成取消按钮、设置主按钮样式并将两个按钮固定在底部。只展示内容时使用两个参数的 `OpenDrawer(title, content)`。
+- 用 `ExtensionLayout.Tabs` 切换视图，在列表标签里使用 `Page` 提供纵向滚动。`ui.Table` 接受列名和宽度、每行的值或控件、填满剩余宽度的列下标和空列表文案。用 `ui.IconButton` 提供行操作，低频操作可以放在 `ui.MenuButton` 菜单里。
+- 多字段表单使用 `ui.OpenForm(title, form, submit)`。宿主固定底部取消和保存按钮，保存异常显示在表单中。表单可组合 `Fields`、`Choice`、`Integer`、`PathField` 和 `EditableRows`。只读详情使用 `ui.OpenDrawer(title, content)`。
+- 用 `await ui.ConfirmAsync(title, message, accept, destructive: true)` 确认删除或重置。定时更新用 `RefreshWhileVisible`，事件订阅在页面移除或扩展停止时释放。
+- 将 `ui.LogView()` 直接作为日志标签内容，即可使用计划任务同款日志视图。该视图按扩展 ID 显示 `api.Log` 写入的记录。
 
 使用 JSON 设置的扩展可以通过 `new ExtensionSettingsFile<MySettings>(api.DataDirectory, () => new MySettings())` 读写 `settings.json`。`LoadAsync()` 在文件缺失或 JSON 格式无效时返回默认配置，`SaveAsync(settings)` 在写入完成后替换原文件。
 
@@ -120,12 +132,14 @@ public sealed class ServerToolsExtension : ILauncherGoExtension
 `ILauncherGoExtensionApi` 提供稳定的常用服务属性，也提供 `GetService<T>()` 访问启动器已注册的其他服务。
 
 - 实例和服务器由 `Instances`、`Configurations`、`Servers` 提供，支持读取实例、获取玩家和状态、启停服务器及发送命令。
+- `GetProfileDataDirectory(profile)` 返回实例实际使用的数据目录。`GetBridgeEvents(profileId)` 可读取桥接事件历史，`CanRelayText(sender, text)` 使用启动器的聊天隐私过滤规则。
 - 认证由 `Authentication` 提供，可读取和更新 ServerAuth 设置、管理玩家密码及模组状态。
 - 服务器桥接由 `ServerBridge` 提供，支持查询、命令和事件订阅。扩展可订阅玩家和聊天事件，并将事件转发到自己的服务。
 - 通知推送和 MCP 分别由 `Webhooks`、`Mcp` 提供。
 - 网络服务由 `Frp`、`EasyTier` 提供。
 - 自动化、模组、存档、更新、服务端包和本地传输由 `Automation`、`AutomationSettings`、`Mods`、`Saves`、`ModUpdates`、`ServerPackages`、`ServerTransport` 提供。
 - `Log` 写入扩展日志页面。日志项包含时间、级别、扩展 ID 和消息。
+- 独立工作进程可复用 `LauncherGo.PluginSdk.Hosting.BackgroundHostFiles` 的文件锁、心跳和进程身份检查。部署内置模组时，`EmbeddedModIdentity` 可校验元数据、生成安装目录名和检查名称冲突。
 - 自定义 HTTP 网关可在扩展生命周期内启动 ASP.NET Core 服务。项目需要添加 `Microsoft.AspNetCore.App` framework reference，并在 `StopAsync` 中停止服务。
 - 地图和管理界面通过 `GetPages` 与 `CreatePage` 实现。页面可组合 Avalonia 控件并调用实例、玩家和桥接 API。
 
