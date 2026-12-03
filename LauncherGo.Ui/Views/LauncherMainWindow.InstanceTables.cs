@@ -234,11 +234,11 @@ public partial class LauncherMainWindow
             var cell = cells[column] = new Border { Child = content, Tag = value is Control c ? c.Tag : value as IComparable, Classes = { "instanceRow" } };
             if (table is DetailGrid detail) cell.IsVisible = detail.ColumnVisible(column);
             cell.Classes.Set("first", column == 0);
+            cell.Classes.Set("selectionCell", content is CheckBox);
             bool editor = content is TextBox or ComboBox or NumericUpDown or CalendarDatePicker || content.Classes.Contains("tableEditor");
             if (editor) content.VerticalAlignment = VerticalAlignment.Center;
             cell.Classes.Set("editorCell", editor);
             cell.Classes.Set("inlineAction", !editor && content is DockPanel);
-            if (!editor && column == 0 && content is not (CheckBox or DockPanel)) cell.Padding = new Thickness(8, 0);
             Grid.SetColumn(cell, column);
             Grid.SetRow(cell, row);
             table.Children.Add(cell);

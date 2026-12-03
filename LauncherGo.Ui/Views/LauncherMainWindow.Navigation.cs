@@ -79,7 +79,7 @@ public partial class LauncherMainWindow
     private void OnToggleSidebar(object? sender, RoutedEventArgs e)
     {
         _keepSidebarToggleVisible = true;
-        _restoreScheduleSidebar = _restoreNetworkSidebar = _restoreIntegrationSidebar = _restoreExtensionSidebar = false;
+        _restoreReportSidebar = _restoreScheduleSidebar = _restoreNetworkSidebar = _restoreIntegrationSidebar = _restoreExtensionSidebar = false;
         if (_instancePage is { } page) page.RestoreSidebarOnLeave = false;
         SetSidebarCollapsed(!_sidebarCollapsed);
     }
@@ -382,6 +382,9 @@ public partial class LauncherMainWindow
             AddProfileAction(actions, profile, "Saves", Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellSaves");
             AddProfileAction(actions, profile, "Mods", Lucide.Avalonia.LucideIconKind.Puzzle, "ShellMods");
             AddProfileAction(actions, profile, "Configuration", Lucide.Avalonia.LucideIconKind.Settings2, "ShellConfiguration");
+            var report = TableIconButton(LucideIconKind.ChartNoAxesCombined, L("服务器报告", "Server report"));
+            report.Click += (_, _) => OpenServerReport(profile);
+            actions.Children.Add(report);
             AddProfileAction(actions, profile, "ToggleServer", LucideIconKind.Play, "ShellToggleServer");
             var toggle = (Button)actions.Children[^1];
             _profileIndicators[profile.Id] = (dot, toggle);
@@ -422,7 +425,7 @@ public partial class LauncherMainWindow
     private static DockPanel CreateTextWithButton(TextBlock text, Button button)
     {
         var panel = new DockPanel { Tag = text.Text, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
-        text.Margin = new Thickness(8, 0, 0, 0);
+        text.Margin = new Thickness(0);
         button.ClearValue(WidthProperty);
         button.ClearValue(HeightProperty);
         button.Classes.Add("cellAction");
@@ -444,6 +447,7 @@ public partial class LauncherMainWindow
             Classes = { "instanceRow", "profileRowControl" }
         };
         cell.Classes.Set("first", column == 0);
+        cell.Classes.Set("selectionCell", content is CheckBox);
         cell.Classes.Set("inlineAction", content is DockPanel);
         cell.Classes.Set("selected", _selectedProfileIds.Contains(profile.Id));
         Grid.SetColumn(cell, column);

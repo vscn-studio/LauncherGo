@@ -20,9 +20,6 @@ public static class ProbePayload
 
 	/// <summary>
 	/// Writes a gzipped JSON document into the log directory and returns its full path.
-	/// </summary>
-	/// <summary>
-	/// Writes a gzipped JSON document into the log directory and returns its full path.
 	/// The sampled call tree is included when a profiling run produced one.
 	/// </summary>
 	public static string Write(ICoreServerAPI sapi, ProbeCollector collector, string modVersion, SampleProfile profile)
@@ -30,7 +27,23 @@ public static class ProbePayload
 		string directory = GamePaths.Logs;
 		Directory.CreateDirectory(directory);
 
-		string path = Path.Combine(directory, "lithosprobe-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".json.gz");
+		string path = Path.Combine(directory, "lithosprobe-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)
+			+ "-" + Guid.NewGuid().ToString("N") + ".json.gz");
+		string temporary = path + ".tmp";
+		try
+		{
+			WriteDocument(temporary, sapi, collector, modVersion, profile);
+			File.Move(temporary, path);
+			return path;
+		}
+		finally
+		{
+			if (File.Exists(temporary)) File.Delete(temporary);
+		}
+	}
+
+	private static void WriteDocument(string path, ICoreServerAPI sapi, ProbeCollector collector, string modVersion, SampleProfile profile)
+	{
 		using FileStream file = File.Create(path);
 		using GZipStream compressed = new GZipStream(file, CompressionLevel.Optimal);
 		using StreamWriter text = new StreamWriter(compressed);
@@ -54,7 +67,6 @@ public static class ProbePayload
 		json.WriteEndObject();
 		json.Flush();
 
-		return path;
 	}
 
 	private static void WriteServer(JsonTextWriter json, ICoreServerAPI sapi, ProbeCollector collector, string modVersion)

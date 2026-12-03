@@ -23,31 +23,39 @@ public partial class LauncherMainWindow
                 "LauncherGo will verify and deploy the required Server Bridge mod for this instance."),
             creating ? L("创建并部署", "Create and deploy") : L("部署并启动", "Deploy and start"));
 
-    private Control BuildServerBridgeSettings(InstancePage page)
+    private sealed class BridgeSettingsDraft(ServerBridgeSettings initial, Func<ServerBridgeSettings> read,
+        Func<ServerBridgeSettings, Task> write)
     {
-        var host = new ContentControl { Content = CreateProfileText(L("正在读取…", "Loading…")) };
+        private string baseline = Signature(initial);
+        private static string Signature(ServerBridgeSettings value) => System.Text.Json.JsonSerializer.Serialize(
+            value with { EventTypes = value.EventTypes.Order(StringComparer.OrdinalIgnoreCase).ToArray() });
+        public bool HasChanges => Signature(read()) != baseline;
+        public async Task Save()
+        {
+            var value = read();
+            await write(value);
+            baseline = Signature(value);
+        }
+    }
+
+    private Control BuildServerBridgeSettings(InstancePage page, ConfigForm form)
+    {
+        var host = new ContentControl { Content = CreateProfileText(L("正在读取…", "Loading…")),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var profile = page.Profile;
         var token = page.Lifetime.Token;
         async Task Load()
         {
             var settings = await Bridge.LoadSettingsAsync(profile, token);
-            if (token.IsCancellationRequested) return;
+            if (token.IsCancellationRequested || _configForm != form) return;
             var port = ExtensionLayout.Integer(settings.Port, 1024, 65535, _ => { });
             var timeout = ExtensionLayout.Integer(settings.QueryTimeoutMilliseconds, 500, 30000, _ => { });
-            var details = settings.IncludeExtendedPlayerInfo;
-            var world = settings.IncludeWorldDetails;
-            var performance = settings.IncludePerformanceInfo;
-            var sensitive = settings.IncludeSensitiveFields;
-            var events = settings.EventTypes.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var connection = ExtensionLayout.Fields(
-                (L("本地端口", "Local port"), port),
-                (L("查询超时（毫秒）", "Timeout (ms)"), timeout));
-            var exposure = new StackPanel { Spacing = 8 };
-            exposure.Children.Add(ExtensionLayout.Check(L("扩展玩家资料", "Extended player details"), details, value => details = value));
-            exposure.Children.Add(ExtensionLayout.Check(L("世界信息", "World details"), world, value => world = value));
-            exposure.Children.Add(ExtensionLayout.Check(L("性能采样和运行指标", "Performance samples and runtime metrics"), performance, value => performance = value));
-            var role = ExtensionLayout.Check(L("玩家权限角色", "Player permission roles"), sensitive, value => sensitive = value);
-            exposure.Children.Add(role);
+            var details = ExtensionLayout.Check(L("扩展玩家资料", "Extended player details"), settings.IncludeExtendedPlayerInfo, _ => { });
+            var world = ExtensionLayout.Check(L("世界信息", "World details"), settings.IncludeWorldDetails, _ => { });
+            var performance = ExtensionLayout.Check(L("性能采样和运行指标", "Performance samples and runtime metrics"), settings.IncludePerformanceInfo, _ => { });
+            var sensitive = ExtensionLayout.Check(L("玩家权限角色", "Player permission roles"), settings.IncludeSensitiveFields, _ => { });
+            var eventChecks = new Dictionary<string, CheckBox>(StringComparer.OrdinalIgnoreCase);
+            var exposure = new StackPanel { Spacing = 8, Children = { details, world, performance, sensitive } };
             foreach (var (eventId, title) in new[]
             {
                 ("player.joined", L("玩家加入", "Player joined")),
@@ -57,17 +65,26 @@ public partial class LauncherMainWindow
                 ("server.notification", L("服务器通知", "Server notification")),
                 ("serverauth.authenticated", L("玩家认证成功", "Player authenticated"))
             })
-                exposure.Children.Add(ExtensionLayout.Check(title, events.Contains(eventId), value =>
-                {
-                    if (value) events.Add(eventId); else events.Remove(eventId);
-                }));
-
+            {
+                var check = ExtensionLayout.Check(title, settings.EventTypes.Contains(eventId, StringComparer.OrdinalIgnoreCase), _ => { });
+                eventChecks[eventId] = check;
+                exposure.Children.Add(check);
+            }
+            ServerBridgeSettings Read() => settings with
+            {
+                Port = (int)(port.Value ?? settings.Port),
+                QueryTimeoutMilliseconds = (int)(timeout.Value ?? settings.QueryTimeoutMilliseconds),
+                IncludeExtendedPlayerInfo = details.IsChecked == true, IncludeWorldDetails = world.IsChecked == true,
+                IncludePerformanceInfo = performance.IsChecked == true, IncludeSensitiveFields = sensitive.IsChecked == true,
+                EventTypes = settings.EventTypes.Where(id => !eventChecks.ContainsKey(id))
+                    .Concat(eventChecks.Where(pair => pair.Value.IsChecked == true).Select(pair => pair.Key)).ToArray()
+            };
+            form.Bridge = new BridgeSettingsDraft(settings, Read, value => Bridge.SaveSettingsAsync(profile, value, token));
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            var summary = new StackPanel { Spacing = 8 };
-            summary.Children.Add(status);
-            var refresh = FormAction(L("刷新状态", "Refresh status"), async () =>
+            async Task Refresh()
             {
                 var runtime = await Bridge.GetRuntimeStatusAsync(profile, token);
+                if (token.IsCancellationRequested || _configForm != form) return;
                 var label = runtime.State switch
                 {
                     ServerBridgeRuntimeState.Ready => L("已连接", "Connected"),
@@ -81,36 +98,51 @@ public partial class LauncherMainWindow
                     if (result.Data?["performance"] is JsonObject data)
                         status.Text += Environment.NewLine + DescribeBridgePerformance(data);
                 }
-            });
-            summary.Children.Add(refresh);
-            status.Text = (Bridge.IsServerBridgeModInstalled(profile) ? L("已部署", "Deployed") : L("等待部署", "Pending deployment"))
-                          + $" · 127.0.0.1:{settings.Port}";
-            var save = FormAction(L("保存桥接配置", "Save bridge settings"), async () =>
-            {
-                await Bridge.SaveSettingsAsync(profile, settings with
-                {
-                    Enabled = true, Port = (int)(port.Value ?? settings.Port),
-                    QueryTimeoutMilliseconds = (int)(timeout.Value ?? settings.QueryTimeoutMilliseconds),
-                    IncludeExtendedPlayerInfo = details, IncludeWorldDetails = world,
-                    IncludePerformanceInfo = performance, IncludeSensitiveFields = sensitive,
-                    EventTypes = events.ToArray()
-                }, token);
-                Report(L("服务器桥接", "Server Bridge"), L("配置已保存", "Settings saved"));
-            });
-            var reset = FormAction(L("重置桥接设置", "Reset bridge settings"), async () =>
+            }
+            var refresh = DetailButton(LucideIconKind.RefreshCw, L("刷新桥接状态", "Refresh bridge status"), Refresh);
+            var reset = DetailButton(LucideIconKind.RotateCcw, L("重置桥接设置", "Reset bridge settings"), async () =>
             {
                 if (!await ConfirmationWindow.Ask(this, L("重置桥接设置", "Reset bridge settings"), profile.Name, L("重置", "Reset"), true)) return;
-                await Bridge.SaveSettingsAsync(profile, new ServerBridgeSettings { Enabled = true, AccessToken = settings.AccessToken, Port = settings.Port }, token);
-                await Load();
+                if (_configForm != form) return;
+                var defaults = new ServerBridgeSettings();
+                port.Value = settings.Port;
+                timeout.Value = defaults.QueryTimeoutMilliseconds;
+                details.IsChecked = defaults.IncludeExtendedPlayerInfo;
+                world.IsChecked = defaults.IncludeWorldDetails;
+                performance.IsChecked = defaults.IncludePerformanceInfo;
+                sensitive.IsChecked = defaults.IncludeSensitiveFields;
+                foreach (var (id, check) in eventChecks) check.IsChecked = defaults.EventTypes.Contains(id);
+                UpdateConfigActions();
             });
-            var tabs = ExtensionLayout.IconTabs(
-                (L("状态", "Status"), "Activity", summary),
-                (L("开放信息", "Shared information"), "ListChecks", exposure),
-                (L("连接", "Connection"), "Plug", connection));
-            host.Content = ExtensionLayout.Page(tabs, Actions(save, reset));
+            var panels = new Control[] { status, exposure, ExtensionLayout.Fields(
+                (L("本地端口", "Local port"), port), (L("查询超时（毫秒）", "Timeout (ms)"), timeout)) };
+            var tabs = ExtensionLayout.IconTabs((L("状态", "Status"), "Activity", new Border()),
+                (L("开放信息", "Shared information"), "ListChecks", new Border()),
+                (L("连接", "Connection"), "Plug", new Border()));
+            var body = new ContentControl { Content = panels[0], HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            tabs.SelectionChanged += (_, _) => body.Content = panels[Math.Max(0, tabs.SelectedIndex)];
+            var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                RowDefinitions = new RowDefinitions("Auto,*"), ColumnSpacing = 8, RowSpacing = 4 };
+            layout.Children.Add(tabs);
+            var actions = Actions(refresh, reset);
+            actions.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(actions, 1);
+            layout.Children.Add(actions);
+            Grid.SetRow(body, 1);
+            Grid.SetColumnSpan(body, 2);
+            layout.Children.Add(body);
+            host.Content = layout;
+            ObserveFormEditors(layout, UpdateConfigActions);
+            UpdateConfigActions();
+            try { await Refresh(); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception ex) { status.Text = ex.Message; }
         }
+        bool loaded = false;
         host.AttachedToVisualTree += async (_, _) =>
         {
+            if (loaded) return;
+            loaded = true;
             try { await Load(); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex) { host.Content = CreateProfileText(ex.Message); }

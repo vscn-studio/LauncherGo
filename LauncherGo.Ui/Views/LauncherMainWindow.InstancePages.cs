@@ -155,7 +155,7 @@ public partial class LauncherMainWindow
         }
         finally
         {
-            if (_instancePage == page) SaveConfigButton.IsEnabled = _configForm != null && !page.Writing;
+            if (_instancePage == page) UpdateConfigActions();
         }
     }
 
@@ -165,6 +165,7 @@ public partial class LauncherMainWindow
         var gate = InstanceGate(page.Profile);
         var token = page.Lifetime.Token;
         page.Writing = true;
+        UpdateConfigActions();
         InstanceFilesPage.IsEnabled = InstanceConfigPage.IsEnabled = ModDetailOverlay.IsEnabled = false;
         bool changed = false;
         try
@@ -188,6 +189,7 @@ public partial class LauncherMainWindow
                 if (changed || reloadOnFailure) await ReadInstancePage(page);
                 if (_instancePage == page)
                     InstanceFilesPage.IsEnabled = InstanceConfigPage.IsEnabled = ModDetailOverlay.IsEnabled = true;
+                UpdateConfigActions();
             }
         }
     }

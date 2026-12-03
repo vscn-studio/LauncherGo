@@ -1,0 +1,154 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using LauncherGo.Domains.Models;
+
+namespace LauncherGo.Ui.Controls;
+
+internal sealed record ReportMetric(string Key, string Label, string Unit, Color Color);
+
+internal sealed class MetricTimelineChart : Control
+{
+    public static readonly StyledProperty<IBrush> ForegroundProperty =
+        AvaloniaProperty.Register<MetricTimelineChart, IBrush>(nameof(Foreground), Brushes.Gray);
+    public IBrush Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
+    private readonly PerformanceTier _tier;
+    private readonly IReadOnlyList<ReportMetric> _metrics;
+    private readonly int[] _indices;
+    private readonly long _start;
+    private readonly long _end;
+    private readonly bool _logarithmic;
+    private long? _cursor;
+    private Rect Plot => new(60, 35, Math.Max(1, Bounds.Width - 76), Math.Max(1, Bounds.Height - 64));
+    public event Action<long?>? Hovered;
+    public event Action? ZoomRequested;
+
+    public MetricTimelineChart(PerformanceTier tier, IReadOnlyList<ReportMetric> metrics, long start, long end, bool logarithmic)
+    {
+        _tier = tier;
+        _metrics = metrics;
+        _start = start;
+        _end = Math.Max(start + 1, end);
+        _logarithmic = logarithmic;
+        _indices = Enumerable.Range(0, tier.Times.Length).Where(i => tier.Times[i] >= start && tier.Times[i] <= end).ToArray();
+        MinHeight = 180;
+        Height = 215;
+        ClipToBounds = true;
+        Cursor = new Cursor(StandardCursorType.Hand);
+        AutomationProperties.SetName(this, string.Join(", ", metrics.Select(metric => metric.Label)));
+        this.Bind(ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SemiColorText2"));
+    }
+
+    public void SetCursor(long? time)
+    {
+        _cursor = time;
+        InvalidateVisual();
+    }
+
+    internal int NearestIndex(long time)
+    {
+        if (_indices.Length == 0) return -1;
+        int index = Array.BinarySearch(_tier.Times, time);
+        if (index < 0)
+        {
+            index = Math.Clamp(~index, _indices[0], _indices[^1]);
+            if (index > _indices[0] && time - _tier.Times[index - 1] <= _tier.Times[index] - time) index--;
+        }
+        return Math.Clamp(index, _indices[0], _indices[^1]);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var position = e.GetPosition(this);
+        if (!Plot.Contains(position)) { Hovered?.Invoke(null); return; }
+        var index = NearestIndex(_start + (long)(Math.Clamp((position.X - Plot.X) / Plot.Width, 0, 1) * (_end - _start)));
+        Hovered?.Invoke(index >= 0 ? _tier.Times[index] : null);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        Hovered?.Invoke(null);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (e.InitialPressMouseButton == MouseButton.Left) ZoomRequested?.Invoke();
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+        context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
+        var plot = Plot;
+        var gridBrush = new SolidColorBrush(Colors.Gray, 0.22);
+        var values = _metrics.SelectMany(metric => _indices.Select(i => _tier.Value(metric.Key, i)))
+            .OfType<double>().Where(value => !_logarithmic || value > 0).ToArray();
+        double low = 0, high = 1;
+        if (values.Length > 0)
+        {
+            if (_logarithmic)
+            {
+                low = Math.Floor(Math.Log10(values.Min()));
+                high = Math.Max(low + 1, Math.Ceiling(Math.Log10(values.Max())));
+            }
+            else high = Math.Max(1, values.Max()) * 1.05;
+        }
+        double Scale(double value) => _logarithmic ? Math.Log10(value) : value;
+        double X(long time) => plot.X + (time - _start) / (double)(_end - _start) * plot.Width;
+        double Y(double value) => plot.Bottom - (Scale(value) - low) / (high - low) * plot.Height;
+        void Text(string value, double x, double y, IBrush? brush = null, double maxWidth = double.PositiveInfinity)
+        {
+            var text = new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                new Typeface(FontFamily.Default), 11, brush ?? Foreground) { MaxTextWidth = Math.Max(1, maxWidth), MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis };
+            context.DrawText(text, new Point(x, y));
+        }
+        for (int step = 0; step <= 3; step++)
+        {
+            double value = low + (high - low) * step / 3;
+            double y = plot.Bottom - step * plot.Height / 3;
+            context.DrawLine(new Pen(gridBrush), new Point(plot.X, y), new Point(plot.Right, y));
+            Text((_logarithmic ? Math.Pow(10, value) : value).ToString("0.##", CultureInfo.CurrentCulture), 0, y - 7, maxWidth: 55);
+        }
+        Text(DateTimeOffset.FromUnixTimeMilliseconds(_start).ToLocalTime().ToString("HH:mm:ss"), plot.X, plot.Bottom + 7);
+        Text(DateTimeOffset.FromUnixTimeMilliseconds(_end).ToLocalTime().ToString("HH:mm:ss"), Math.Max(plot.X, plot.Right - 53), plot.Bottom + 7);
+        var selected = _cursor.HasValue ? NearestIndex(_cursor.Value) : _indices.LastOrDefault(-1);
+        for (int metricIndex = 0; metricIndex < _metrics.Count; metricIndex++)
+        {
+            var metric = _metrics[metricIndex];
+            var brush = new SolidColorBrush(metric.Color);
+            var width = Bounds.Width / _metrics.Count;
+            var current = _tier.Value(metric.Key, selected);
+            Text($"{metric.Label}  {(current.HasValue ? current.Value.ToString("0.##") : "—")} {metric.Unit}", metricIndex * width, 5, brush, width - 8);
+            var geometry = new StreamGeometry();
+            using (var path = geometry.Open())
+            {
+                bool drawing = false;
+                foreach (int i in _indices)
+                {
+                    if (_tier.Value(metric.Key, i) is not { } value || _logarithmic && value <= 0)
+                    {
+                        if (drawing) path.EndFigure(false);
+                        drawing = false;
+                        continue;
+                    }
+                    var point = new Point(X(_tier.Times[i]), Y(value));
+                    if (!drawing) path.BeginFigure(point, false); else path.LineTo(point);
+                    drawing = true;
+                }
+                if (drawing) path.EndFigure(false);
+            }
+            context.DrawGeometry(null, new Pen(brush, 1.6), geometry);
+            if (selected >= 0 && current is { } cursorValue && (!_logarithmic || cursorValue > 0))
+                context.DrawEllipse(brush, null, new Point(X(_tier.Times[selected]), Y(cursorValue)), 3, 3);
+        }
+        if (_cursor.HasValue && selected >= 0)
+            context.DrawLine(new Pen(Foreground, 1, new DashStyle([3, 3], 0)),
+                new Point(X(_tier.Times[selected]), plot.Y), new Point(X(_tier.Times[selected]), plot.Bottom));
+    }
+}

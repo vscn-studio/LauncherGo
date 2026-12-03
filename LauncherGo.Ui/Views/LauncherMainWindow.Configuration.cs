@@ -1,10 +1,12 @@
 using Avalonia;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using LauncherGo.Domains.Models;
@@ -29,6 +31,9 @@ public partial class LauncherMainWindow
         public List<WorldRuleValue> ChangedRules { get; } = [];
         public List<Action> Collect { get; } = [];
         public List<Control> CreationFields { get; } = [];
+        public List<Control> Fields { get; } = [];
+        public string? Baseline { get; set; }
+        public BridgeSettingsDraft? Bridge { get; set; }
         public Action UpdateWorldLock { get; set; } = null!;
         public Action<string> Filter { get; set; } = null!;
         public DetailGrid? FileTable { get; set; }
@@ -79,6 +84,22 @@ public partial class LauncherMainWindow
     }
 
     private ConfigForm? _configForm;
+
+    private static string ConfigSignature(ConfigForm form) => JsonSerializer.Serialize(form.Fields.Select(control => control switch
+        {
+            NumericUpDown number => number.Value?.ToString(CultureInfo.InvariantCulture),
+            TextBox text => text.Text,
+            ComboBox choice => choice.SelectedItem is ConfigChoice value ? value.Value : choice.SelectedItem?.ToString(),
+            Avalonia.Controls.Primitives.ToggleButton toggle => toggle.IsChecked?.ToString(),
+            _ => null
+        }).ToArray());
+
+    private void UpdateConfigActions()
+    {
+        var form = _configForm;
+        SaveConfigButton.IsEnabled = _instancePage is { Writing: false } && form?.Baseline != null &&
+            (ConfigSignature(form) != form.Baseline || form.Bridge?.HasChanges == true);
+    }
     private async Task<ConfigData> LoadConfigData(InstanceProfile profile, CancellationToken token)
     {
         var server = await _configService.LoadServerSettingsAsync(profile, token);
@@ -94,6 +115,8 @@ public partial class LauncherMainWindow
     {
         ConfigCategoryItems.Children.Clear();
         _configForm = form;
+        SaveConfigButton.IsEnabled = false;
+        ConfigMessage.Text = "";
     }
 
     private Grid SettingTable(double labelWidth = 190)
@@ -141,9 +164,11 @@ public partial class LauncherMainWindow
         void Field(string key, string label, Control input, Action collect, bool creationOnly = false, string? help = null, string? searchNames = null)
         {
             AutomationProperties.SetName(input, label);
+            form.Fields.AddRange(input.GetLogicalDescendants().OfType<Control>().Prepend(input)
+                .Where(control => control is NumericUpDown or TextBox or ComboBox or Avalonia.Controls.Primitives.ToggleButton));
             input.VerticalAlignment = VerticalAlignment.Center;
             help ??= ServerSettingHelp(key);
-            var caption = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 0) };
+            var caption = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
             var info = new Border { Background = Brushes.Transparent, Padding = new Thickness(4), VerticalAlignment = VerticalAlignment.Center,
                 Child = new LucideIcon { Kind = LucideIconKind.Info, Size = 14, Opacity = 0.7 } };
             DockPanel.SetDock(info, Dock.Right);
@@ -408,8 +433,7 @@ public partial class LauncherMainWindow
             bridgeButton.IsVisible = bridgeMatches;
             bridgeButton.Classes.Set("active", showBridge);
             bridgeHost.IsVisible = showBridge;
-            if (showBridge && bridgeHost.Content == null) bridgeHost.Content = BuildServerBridgeSettings(page);
-            SaveConfigButton.IsVisible = !showBridge;
+            if (showBridge && bridgeHost.Content == null) bridgeHost.Content = BuildServerBridgeSettings(page, form);
             fileButton.IsVisible = filesMatch;
             fileButton.Classes.Set("active", showFiles);
             fileHost.IsVisible = showFiles;
@@ -429,6 +453,12 @@ public partial class LauncherMainWindow
         };
         form.Filter(ConfigSearch.Text?.Trim() ?? "");
         ConfigFormHost.Content = groups;
+        form.Baseline = ConfigSignature(form);
+        ObserveFormEditors(groups, () => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_configForm == form) UpdateConfigActions();
+        }));
+        UpdateConfigActions();
     }
 
     private void OnConfigSearch(object? sender, TextChangedEventArgs e)
@@ -476,21 +506,33 @@ public partial class LauncherMainWindow
 
     private async void OnSaveConfigClick(object? sender, RoutedEventArgs e)
     {
-        if (_instancePage is not { Section: InstanceSection.Configuration } page || _configForm is not { } form) return;
-        await RunAction(L("保存配置", "Save configuration") + " · " + page.Profile.Name, () => ChangeInstancePage(page, async () =>
+        if (!SaveConfigButton.IsEnabled || _instancePage is not { Section: InstanceSection.Configuration } page || _configForm is not { } form) return;
+        await RunAction(L("应用配置", "Apply configuration") + " · " + page.Profile.Name, () => ChangeInstancePage(page, async () =>
         {
-            form.UpdateWorldLock();
-            form.CollectValues();
-            var data = form.Data;
-            await _configService.SaveSettingsAsync(page.Profile, data.Server, data.World, form.ChangedRules);
-            if (!string.IsNullOrWhiteSpace(data.World.SaveFileLocation) &&
-                !string.Equals(page.Profile.ActiveSaveFile, data.World.SaveFileLocation, StringComparison.OrdinalIgnoreCase))
+            if (ConfigSignature(form) != form.Baseline)
             {
-                page.Profile.ActiveSaveFile = data.World.SaveFileLocation;
-                page.Profile.SaveDirectory = Path.GetDirectoryName(data.World.SaveFileLocation) ?? page.Profile.SaveDirectory;
-                page.Profile.LastUpdatedUtc = DateTimeOffset.UtcNow;
-                _profileService.UpdateProfile(page.Profile);
+                form.UpdateWorldLock();
+                form.CollectValues();
+                var data = form.Data;
+                await _configService.SaveSettingsAsync(page.Profile, data.Server, data.World, form.ChangedRules);
+                if (!string.IsNullOrWhiteSpace(data.World.SaveFileLocation) &&
+                    !string.Equals(page.Profile.ActiveSaveFile, data.World.SaveFileLocation, StringComparison.OrdinalIgnoreCase))
+                {
+                    page.Profile.ActiveSaveFile = data.World.SaveFileLocation;
+                    page.Profile.SaveDirectory = Path.GetDirectoryName(data.World.SaveFileLocation) ?? page.Profile.SaveDirectory;
+                    page.Profile.LastUpdatedUtc = DateTimeOffset.UtcNow;
+                    _profileService.UpdateProfile(page.Profile);
+                }
+                form.Baseline = ConfigSignature(form);
             }
+            if (form.Bridge is { HasChanges: true } bridge) await bridge.Save();
         }, reloadOnFailure: false));
+        UpdateConfigActions();
+    }
+
+    private async void OnCancelConfigClick(object? sender, RoutedEventArgs e)
+    {
+        if (_instancePage is { Section: InstanceSection.Configuration, Writing: false } page)
+            await ReadInstancePage(page);
     }
 }
