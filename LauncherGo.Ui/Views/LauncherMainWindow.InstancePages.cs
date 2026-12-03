@@ -135,11 +135,7 @@ public partial class LauncherMainWindow
                 else
                 {
                     var data = await LoadConfigData(page.Profile, token);
-                    if (_instancePage != page || request != page.ReadNumber)
-                    {
-                        data.Dispose();
-                        return;
-                    }
+                    if (_instancePage != page || request != page.ReadNumber) return;
                     BuildConfigForm(page, data);
                 }
             }

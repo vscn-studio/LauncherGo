@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/vscn-studio/LauncherGo",
+  "branch": "3.0.0",
+  "extensions": [
+    { "id": "serverauth", "directory": "plugins/lanchergo-serverauth" },
+    { "id": "qqbot", "directory": "plugins/lanchergo-qqbot" },
+    { "id": "serverbridge", "directory": "plugins/lanchergo-serverbridge" },
+    { "id": "servermap", "directory": "plugins/lanchergo-servermap" },
+    { "id": "gateway", "directory": "plugins/lanchergo-gataway" }
+  ]
+}

@@ -12,6 +12,7 @@ public sealed record ExtensionManifest
     public string Version { get; init; } = "";
     public string Description { get; init; } = "";
     public string Author { get; init; } = "";
+    public string? Icon { get; init; }
     public string EntryAssembly { get; init; } = "";
     public string? EntryType { get; init; }
     public string? ProjectFile { get; init; }
@@ -28,9 +29,27 @@ public sealed record ExtensionDescriptor(
     string Source,
     bool Enabled,
     bool IsRunning,
-    string? Error);
+    string? Error)
+{
+    public Uri? Icon { get; init; }
+}
+
+public sealed record ExtensionCatalogEntry
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string Version { get; init; }
+    public string Author { get; init; } = "";
+    public string Description { get; init; } = "";
+    public string Repository { get; init; } = "";
+    public string Branch { get; init; } = "";
+    public string Directory { get; init; } = "";
+    public Uri? Icon { get; init; }
+}
 
 public sealed record ExtensionPageLink(string ExtensionId, string ExtensionName, LauncherGoExtensionPage Page);
+
+public sealed record ExtensionCatalogResult(IReadOnlyList<ExtensionCatalogEntry> Entries, bool IsPartial);
 
 public sealed record ExtensionLogEntry(DateTimeOffset Timestamp, string ExtensionId, string Level, string Message);
 
@@ -91,6 +110,9 @@ public interface IExtensionManager
     Task InitializeAsync(CancellationToken cancellationToken = default);
     Task ShutdownAsync(CancellationToken cancellationToken = default);
     IReadOnlyList<ExtensionDescriptor> GetInstalled();
+    IReadOnlyList<ExtensionCatalogEntry> GetBundledCatalog();
+    Task<ExtensionCatalogResult> GetOnlineCatalogAsync(CancellationToken cancellationToken = default);
+    Task InstallFromCatalogAsync(ExtensionCatalogEntry entry, CancellationToken cancellationToken = default);
     IReadOnlyList<ExtensionPageLink> GetPages();
     Control CreatePage(string extensionId, string pageId, ILauncherGoExtensionUi ui);
     IReadOnlyList<ExtensionLogEntry> GetLogs();

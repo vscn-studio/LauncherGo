@@ -30,6 +30,7 @@ MyExtension/
   "version": "1.0.0",
   "description": "Server administration tools",
   "author": "Example",
+  "icon": "assets/icon.png",
   "entryAssembly": "MyExtension.dll",
   "entryType": "MyExtension.ServerToolsExtension",
   "projectFile": "src/MyExtension.csproj"
@@ -37,6 +38,8 @@ MyExtension/
 ```
 
 `id` 使用小写字母、数字、点和连字符，发布后保持稳定，以便定位已安装扩展和用户配置。`projectFile` 是相对于清单的项目路径。`entryAssembly` 是相对于编译输出目录的 DLL 路径。分发预编译包时，省略 `projectFile`，在清单旁放置发布产物，此时 `entryAssembly` 相对于清单。省略 `entryType` 时，入口程序集必须只有一个实现 `ILauncherGoExtension` 的非抽象类。
+
+`icon` 可填相对于清单的图片路径（例如 `assets/icon.png`），也可填 HTTPS 图片地址。将本地图片随扩展一同提交。扩展库和安装管理表使用同一个图标，省略或加载失败时显示 LauncherGo 图标。页面侧栏仍使用 `GetPages()` 中的 Lucide 图标名称。
 
 宿主兼容旧名称 `launchergo-extension.json`。同一目录同时存在两种清单时优先使用 `manifest.json`。从本地安装时选择包含清单的单个扩展目录，从 Git 安装时将清单放在对应仓库的根目录。
 
@@ -50,7 +53,7 @@ MyExtension/
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.4.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="1.5.0" />
   </ItemGroup>
 </Project>
 ```
@@ -76,7 +79,9 @@ dotnet test LauncherGo.Tests/LauncherGo.Tests.csproj -c Release --no-build
 </configuration>
 ```
 
-在“扩展 → 扩展库”导入本地目录或 Git 仓库，然后在“已安装”中启用。安装器复制所选源码，在副本中发布到 `.launchergo-publish/`，验证后放入当前工作目录的 `extensions/<id>/`。扩展库标题旁的文件夹按钮可打开安装目录。修改开发源码后，卸载并重新导入即可测试新版。重启会重新加载已安装的副本。卸载保留 `extensions/data/<id>/` 中的配置。首次迁移旧版全局安装时，启用状态和扩展数据也会复制到当前工作目录。
+在“扩展 → 扩展库 → 可安装”选择扩展并点击安装，或从标题栏导入本地目录、Git 仓库。在同一页的“已安装”标签中启用、重启或卸载。安装器复制所选扩展，在副本中发布到 `.launchergo-publish/`，验证后放入当前工作目录的 `extensions/<id>/`。标题旁的文件夹按钮可打开安装目录。修改开发源码后，卸载并重新导入即可测试新版。重启会重新加载已安装的副本。卸载保留 `extensions/data/<id>/` 中的配置。首次迁移旧版全局安装时，启用状态和扩展数据也会复制到当前工作目录。
+
+扩展库从 GitHub 的 `3.0.0` 分支获取列表，再读取每个扩展目录的 `manifest.json`。维护列表时向 `extensions` 数组添加 `id` 和 `directory`，目录使用正斜杠，仓库根目录用空字符串。条目默认使用列表顶部的 `repository` 和 `branch`，也可以单独指定 HTTPS GitHub 仓库和分支。名称、版本、作者、描述和图标仅在扩展清单内填写。[列表文件](../plugins/catalog.json)
 
 ## 生命周期和页面
 

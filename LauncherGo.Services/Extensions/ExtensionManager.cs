@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LauncherGo.Services.Extensions;
 
-public sealed class ExtensionManager(IServiceProvider services) : IExtensionManager
+public sealed partial class ExtensionManager(IServiceProvider services) : IExtensionManager
 {
     public const string ManifestFileName = "manifest.json";
     private const string LegacyManifestFileName = "launchergo-extension.json";
@@ -99,7 +99,8 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
                 var manifest = ReadManifest(manifestPath);
                 bool enabled = _enabled.GetValueOrDefault(manifest.Id);
                 descriptors.Add(new(manifest.Id, manifest.Name, manifest.Version, manifest.Description, manifest.Author,
-                    _sources.GetValueOrDefault(manifest.Id, ""), enabled, _running.ContainsKey(manifest.Id), _errors.GetValueOrDefault(manifest.Id)));
+                    _sources.GetValueOrDefault(manifest.Id, ""), enabled, _running.ContainsKey(manifest.Id), _errors.GetValueOrDefault(manifest.Id))
+                    { Icon = InstalledIcon(manifestPath, manifest.Icon) });
             }
             catch (Exception ex)
             {
@@ -130,16 +131,30 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         lock (_logs) return _logs.ToArray();
     }
 
-    public async Task InstallFromGitAsync(string repository, string? branch = null, CancellationToken cancellationToken = default)
+    public Task InstallFromGitAsync(string repository, string? branch = null, CancellationToken cancellationToken = default) =>
+        InstallGitPackageAsync(repository, branch, "", null, cancellationToken);
+
+    public Task InstallFromCatalogAsync(ExtensionCatalogEntry entry, CancellationToken cancellationToken = default) =>
+        InstallGitPackageAsync(entry.Repository, entry.Branch, entry.Directory, entry.Id, cancellationToken);
+
+    private async Task InstallGitPackageAsync(string repository, string? branch, string directory, string? expectedId, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(repository)) throw new ArgumentException("Git 仓库地址不能为空。", nameof(repository));
+        if (directory.Length > 0 && !IsPackageRelativePath(directory)) throw new InvalidDataException("扩展仓库子目录无效。");
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         string? staging = null;
+        string? checkout = null;
         try
         {
             Directory.CreateDirectory(Root);
             staging = Path.Combine(Root, ".staging-" + Guid.NewGuid().ToString("N"));
             var arguments = new List<string> { "clone", "--no-local", "--depth", "1" };
+            if (OperatingSystem.IsWindows()) arguments.AddRange(["--config", "core.longpaths=true"]);
+            if (directory.Length > 0)
+            {
+                checkout = Path.Combine(Root, ".checkout-" + Guid.NewGuid().ToString("N"));
+                arguments.Add("--no-checkout");
+            }
             if (!string.IsNullOrWhiteSpace(branch))
             {
                 arguments.Add("--branch");
@@ -147,14 +162,23 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
             }
             arguments.Add("--");
             arguments.Add(repository.Trim());
-            arguments.Add(staging);
-            await RunProcessAsync("git", arguments, Root, cancellationToken).ConfigureAwait(false);
-            await InstallStagedAsync(staging, repository.Trim(), cancellationToken).ConfigureAwait(false);
+            arguments.Add(checkout ?? staging);
+            Uri.TryCreate(repository, UriKind.Absolute, out var remote);
+            await RunProcessAsync("git", arguments, Root, cancellationToken, expectedId == null ? null : remote).ConfigureAwait(false);
+            if (checkout != null)
+            {
+                await RunProcessAsync("git", ["--literal-pathspecs", "restore", "--source=HEAD", "--worktree", "--", directory], checkout, cancellationToken).ConfigureAwait(false);
+                var package = ResolveInside(checkout, directory);
+                CopyDirectory(package, staging, cancellationToken, skipBuildOutputs: !string.IsNullOrWhiteSpace(ReadManifest(PackageManifestPath(package)).ProjectFile));
+            }
+            string source = expectedId == null ? repository.Trim() : $"{repository} @ {branch}" + (directory.Length == 0 ? "" : $" · {directory}");
+            await InstallStagedAsync(staging, source, cancellationToken, expectedId).ConfigureAwait(false);
             staging = null;
         }
         finally
         {
             if (staging is not null) TryDeleteDirectory(staging);
+            if (checkout is not null) TryDeleteDirectory(checkout);
             _gate.Release();
         }
     }
@@ -256,10 +280,12 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         finally { _gate.Release(); }
     }
 
-    private async Task InstallStagedAsync(string staging, string source, CancellationToken cancellationToken)
+    private async Task InstallStagedAsync(string staging, string source, CancellationToken cancellationToken, string? expectedId = null)
     {
         string manifestPath = PackageManifestPath(staging);
         var manifest = ReadManifest(manifestPath);
+        if (expectedId != null && !string.Equals(expectedId, manifest.Id, StringComparison.Ordinal))
+            throw new InvalidDataException($"列表中的扩展 ID {expectedId} 与清单中的 {manifest.Id} 不符。");
         string destination = PluginPath(manifest.Id);
         if (FindManifestPath(destination) is not null || _running.ContainsKey(manifest.Id))
             throw new InvalidOperationException($"扩展已安装：{manifest.Id}");
@@ -627,7 +653,8 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
         name.Equals("bin", StringComparison.OrdinalIgnoreCase) || name.Equals("obj", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("publish", StringComparison.OrdinalIgnoreCase) || name.Equals(PublishDirectoryName, StringComparison.OrdinalIgnoreCase);
 
-    private static async Task RunProcessAsync(string fileName, IEnumerable<string> arguments, string workingDirectory, CancellationToken cancellationToken)
+    private static async Task RunProcessAsync(string fileName, IEnumerable<string> arguments, string workingDirectory, CancellationToken cancellationToken,
+        Uri? catalogRemote = null)
     {
         var startInfo = new ProcessStartInfo(fileName)
         {
@@ -638,6 +665,11 @@ public sealed class ExtensionManager(IServiceProvider services) : IExtensionMana
             RedirectStandardError = true
         };
         startInfo.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        // Git for Windows does not automatically use the system proxy used to read the catalog.
+        if (catalogRemote?.Scheme == Uri.UriSchemeHttps && !startInfo.Environment.Keys.Any(key =>
+                key.Equals("HTTPS_PROXY", StringComparison.OrdinalIgnoreCase) || key.Equals("ALL_PROXY", StringComparison.OrdinalIgnoreCase)) &&
+            HttpClient.DefaultProxy.GetProxy(catalogRemote) is { } proxy && proxy != catalogRemote)
+            startInfo.Environment["HTTPS_PROXY"] = proxy.AbsoluteUri;
         foreach (string argument in arguments) startInfo.ArgumentList.Add(argument);
         using var process = new Process { StartInfo = startInfo };
         if (!process.Start()) throw new InvalidOperationException($"无法启动 {fileName}。");

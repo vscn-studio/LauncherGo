@@ -6,7 +6,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Controls;
@@ -17,17 +16,7 @@ namespace LauncherGo.Ui.Views;
 public partial class LauncherMainWindow
 {
     private sealed record ConfigData(ServerCommonSettings Server, WorldSettings World,
-        WorldConfigurationOptions Options, IReadOnlyList<SaveFileEntry> Saves, List<ModConfigurationFile> ModFiles) : IDisposable
-    {
-        public WorldRuleCategory[] Categories { get; } = Options.GetRuleCategories().ToArray();
-        public Dictionary<ModIconSource, Bitmap> Icons { get; } = [];
-
-        public void Dispose()
-        {
-            foreach (var bitmap in Icons.Values) bitmap.Dispose();
-            Icons.Clear();
-        }
-    }
+        WorldConfigurationOptions Options, IReadOnlyList<SaveFileEntry> Saves, List<ModConfigurationFile> ModFiles);
 
     private sealed record ConfigChoice(string Value, string Label)
     {
@@ -97,32 +86,13 @@ public partial class LauncherMainWindow
         var options = await _configService.LoadWorldOptionsAsync(profile, token);
         var saves = await _saves.GetSavesAsync(profile, token);
         var files = await _mods.GetConfigurationFilesAsync(profile, token);
-        return await Task.Run(() =>
-        {
-            var data = new ConfigData(server, world, options, saves, files.ToList());
-            try
-            {
-                foreach (var source in data.Categories.Select(c => c.Icon).Concat(files.Select(f => f.Icon)).OfType<ModIconSource>().Distinct())
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (ReadModIcon(source.PackagePath, 64, source.AssetPath) is { } bitmap)
-                        data.Icons.Add(source, bitmap);
-                }
-                return data;
-            }
-            catch
-            {
-                data.Dispose();
-                throw;
-            }
-        }, token);
+        token.ThrowIfCancellationRequested();
+        return new ConfigData(server, world, options, saves, files.ToList());
     }
 
     private void SetConfigForm(ConfigForm? form)
     {
         ConfigCategoryItems.Children.Clear();
-        if (_configForm?.Data is { } previous && !ReferenceEquals(previous, form?.Data))
-            previous.Dispose();
         _configForm = form;
     }
 
@@ -134,16 +104,11 @@ public partial class LauncherMainWindow
         return grid;
     }
 
-    private static Button CategoryButton(string label, LucideIconKind icon, params Bitmap?[] bitmaps)
+    private static Button CategoryButton(string label, LucideIconKind icon)
     {
         var caption = new DockPanel();
-        var artwork = new StackPanel { Orientation = Orientation.Horizontal, Spacing = -6,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-        foreach (var bitmap in bitmaps.OfType<Bitmap>().Distinct().Take(3))
-            artwork.Children.Add(new Border { Width = 17, Height = 17, CornerRadius = new CornerRadius(4),
-                Background = new ImageBrush(bitmap) { Stretch = Stretch.Uniform } });
-        if (artwork.Children.Count == 0) artwork.Children.Add(new LucideIcon { Kind = icon, Size = 17 });
-        caption.Children.Add(artwork);
+        caption.Children.Add(new LucideIcon { Kind = icon, Size = 17,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
         caption.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
         var button = new Button { Content = caption, Classes = { "nav", "settingsNav" } };
         AutomationProperties.SetName(button, label);
@@ -159,12 +124,11 @@ public partial class LauncherMainWindow
         Border lastInfo = null!;
         Grid table = null!;
         SetConfigForm(form);
-        void Section(string key, string label, LucideIconKind icon, ModIconSource? source = null, params string[] aliases)
+        void Section(string key, string label, LucideIconKind icon, params string[] aliases)
         {
             table = SettingTable();
             groups.Children.Add(table);
-            var bitmap = Resources[key] as Bitmap ?? (source == null ? null : data.Icons.GetValueOrDefault(source));
-            var button = CategoryButton(label, icon, bitmap);
+            var button = CategoryButton(label, icon);
             button.Click += (_, _) =>
             {
                 page.ConfigCategory = key;
@@ -290,11 +254,20 @@ public partial class LauncherMainWindow
             "This save already exists. Generation settings are locked. These rules apply to new worlds. Use /worldconfig in the terminal to change supported rules in this world.") };
         groups.Children.Insert(0, notice);
 
-        foreach (var category in data.Categories)
+        foreach (var category in data.Options.GetRuleCategories())
         {
             var group = category.Rules[0].Definition;
-            Section("rule:" + group.Category, L(group.CategoryZh, group.CategoryEn),
-                category.IsModCategory ? LucideIconKind.Puzzle : LucideIconKind.SlidersHorizontal, category.Icon, category.SearchNames);
+            var icon = group.Category.ToLowerInvariant() switch
+            {
+                "gamemode" => LucideIconKind.Gamepad2,
+                "spawnndeath" => LucideIconKind.HeartPulse,
+                "worldgen" => LucideIconKind.Mountain,
+                "survivalchallenges" => LucideIconKind.Swords,
+                "temporalstability" => LucideIconKind.Hourglass,
+                "multiplayer" => LucideIconKind.Users,
+                _ => category.IsModCategory ? LucideIconKind.Puzzle : LucideIconKind.SlidersHorizontal
+            };
+            Section("rule:" + group.Category, L(group.CategoryZh, group.CategoryEn), icon, category.SearchNames);
             worldTables.Add(table);
             foreach (var rule in category.Rules)
             {
@@ -372,9 +345,7 @@ public partial class LauncherMainWindow
         var fileHost = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         groups.Children.Add(fileHost);
         var filesTitle = L("模组配置文件", "Mod configuration files");
-        var fileIcons = data.ModFiles.Select(f => f.Icon).OfType<ModIconSource>().Distinct()
-            .Select(source => data.Icons.GetValueOrDefault(source)).OfType<Bitmap>().Take(3).ToArray();
-        var fileButton = CategoryButton(filesTitle, LucideIconKind.Puzzle, fileIcons);
+        var fileButton = CategoryButton(filesTitle, LucideIconKind.FileCog);
         fileButton.Click += (_, _) =>
         {
             page.ConfigCategory = "modfiles";

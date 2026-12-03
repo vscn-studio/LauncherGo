@@ -20,7 +20,7 @@
         </Style>
     </Window.Styles>
     <Panel>
-        <Border Margin="12" Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ToastBorder}"
+        <Border Margin="12" Padding="14" CornerRadius="{DynamicResource ToastCornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource ToastBorder}"
                 Background="{DynamicResource ToastSurface}" BoxShadow="0 4 16 0 #28000000">
             <Grid RowDefinitions="*,Auto,Auto">
                 <controls:SearchableTextEditor x:Name="Editor" ShowLineNumbers="True" Padding="4,6"
@@ -37,9 +37,9 @@
                         <TextBlock x:Name="FileNameText" MaxWidth="200" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="FilePathText" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
-                    <Button x:Name="CloseButton" Grid.Column="1" Click="OnCloseClick" Height="32" MinWidth="64" CornerRadius="6" HorizontalContentAlignment="Center" />
+                    <Button x:Name="CloseButton" Grid.Column="1" Click="OnCloseClick" Height="32" MinWidth="64" HorizontalContentAlignment="Center" />
                     <Button x:Name="SaveButton" Grid.Column="2" Click="OnSaveClick" Theme="{StaticResource PrimaryActionButton}"
-                            MinWidth="64" CornerRadius="6" IsEnabled="False" />
+                            MinWidth="64" IsEnabled="False" />
                 </Grid>
             </Grid>
         </Border>

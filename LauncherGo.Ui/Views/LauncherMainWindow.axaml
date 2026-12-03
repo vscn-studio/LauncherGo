@@ -19,10 +19,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://LauncherGo.Ui/Controls/WindowResources.axaml" />
             </ResourceDictionary.MergedDictionaries>
-            <Bitmap x:Key="rule:worldgen">avares://LauncherGo.Ui/Assets/WorldSettings/worldgen.png</Bitmap>
-            <Bitmap x:Key="rule:survivalchallenges">avares://LauncherGo.Ui/Assets/WorldSettings/survivalchallenges.png</Bitmap>
-            <Bitmap x:Key="rule:temporalstability">avares://LauncherGo.Ui/Assets/WorldSettings/temporalstability.png</Bitmap>
-            <Bitmap x:Key="rule:multiplayer">avares://LauncherGo.Ui/Assets/WorldSettings/multiplayer.png</Bitmap>
         <ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary x:Key="Default">
                 <SolidColorBrush x:Key="TableHeaderBackground">#F3F4F5</SolidColorBrush>
@@ -237,10 +233,21 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Foreground" Value="{DynamicResource NotificationTextBrush}" />
         </Style>
+        <Style Selector="Border.extensionCard">
+            <Setter Property="Background" Value="{DynamicResource SemiColorBackground0}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SemiColorBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="TextBlock.extensionMeta">
+            <Setter Property="Foreground" Value="{DynamicResource NotificationMutedBrush}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
         <Style Selector=".extensionForm TextBox[AcceptsReturn=True]">
             <Setter Property="VerticalContentAlignment" Value="Top" />
         </Style>
-        <Style Selector="StackPanel#SettingsCategoryItems Button.settingsNav"><Setter Property="Foreground" Value="{DynamicResource NotificationTextBrush}" /></Style>
+        <Style Selector="StackPanel#SettingsCategoryItems Button.settingsNav, StackPanel#ConfigCategoryItems Button.settingsNav"><Setter Property="Foreground" Value="{DynamicResource NotificationTextBrush}" /></Style>
         <Style Selector="TextBlock.settingsSectionTitle">
             <Setter Property="FontSize" Value="18" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -424,7 +431,7 @@
                                 <Button x:Name="ProfileColumnsButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}">
                                     <LucideIcon Kind="Columns3" Size="16" />
                                 </Button>
-                                <Border Grid.Column="3" VerticalAlignment="Center" Background="#2955D1" CornerRadius="4" BoxShadow="0 2 6 0 #402955D1">
+                                <Border Grid.Column="3" VerticalAlignment="Center" Background="#2955D1" CornerRadius="{DynamicResource ButtonCornerRadius}" BoxShadow="0 2 6 0 #402955D1">
                                     <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
                                 </Border>
                             </Grid>
@@ -943,7 +950,7 @@
                             <Button Content="{DynamicResource ShellImportServerDirectory}" HorizontalAlignment="Left" Click="OnImportProfileClick" />
                         </StackPanel>
                     </ScrollViewer>
-                    <Border Grid.Row="2" Background="#2955D1" BorderBrush="#2955D1" BorderThickness="0" CornerRadius="4" BoxShadow="0 2 6 0 #402955D1">
+                    <Border Grid.Row="2" Background="#2955D1" BorderBrush="#2955D1" BorderThickness="0" CornerRadius="{DynamicResource ButtonCornerRadius}" BoxShadow="0 2 6 0 #402955D1">
                         <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
                     </Border>
                 </Grid>
@@ -1041,7 +1048,7 @@
             </controls:RightDrawer>
         </Grid>
         <Border x:Name="ToastCard" Grid.Row="1" Width="380" Margin="16" Padding="16,14" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                IsVisible="False" ZIndex="20" CornerRadius="8" Background="{DynamicResource ToastSurface}" BorderBrush="{DynamicResource ToastBorder}" BorderThickness="1" BoxShadow="0 4 16 0 #28000000">
+                IsVisible="False" ZIndex="20" CornerRadius="{DynamicResource ToastCornerRadius}" Background="{DynamicResource ToastSurface}" BorderBrush="{DynamicResource ToastBorder}" BorderThickness="1" BoxShadow="0 4 16 0 #28000000">
             <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="5">
                 <LucideIcon x:Name="ToastIcon" Grid.RowSpan="2" Kind="Info" Size="20" VerticalAlignment="Top" />
                 <TextBlock x:Name="ToastTitle" Grid.Column="1" Foreground="{DynamicResource NotificationTextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

@@ -51,6 +51,8 @@
                 <Style Selector="^:open"><Setter Property="Opacity" Value="1" /></Style>
             </ControlTheme>
             <FontFamily x:Key="LauncherUiFont">avares://LauncherGo.Ui/Assets/Fonts#Inter, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN</FontFamily>
+            <CornerRadius x:Key="ToastCornerRadius">4</CornerRadius>
+            <StaticResource x:Key="ButtonCornerRadius" ResourceKey="ToastCornerRadius" />
             <SolidColorBrush x:Key="TextBoxDefaultBackground">Transparent</SolidColorBrush>
             <SolidColorBrush x:Key="TextBoxPointeroverBackground">Transparent</SolidColorBrush>
             <SolidColorBrush x:Key="TextBoxPressedBackground">Transparent</SolidColorBrush>

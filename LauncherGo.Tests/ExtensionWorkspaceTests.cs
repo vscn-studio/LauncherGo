@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Avalonia.Controls;
 using LauncherGo.PluginSdk;
@@ -44,6 +45,52 @@ public sealed class ExtensionWorkspaceTests : IDisposable
         await manager.RemoveAsync(Id);
         Assert.Empty(manager.GetInstalled());
         Assert.True(File.Exists(Path.Combine(manager.InstallDirectory, "data", Id, "started")));
+    }
+
+    [Fact]
+    public async Task CatalogInstallCopiesOnlyTheRequestedGitDirectoryAndChecksItsId()
+    {
+        string repository = Directory.CreateDirectory(Path.Combine(_temp.FullName, "repository")).FullName;
+        string package = Path.Combine(repository, "plugins", "chosen");
+        WriteExtension(package);
+        WriteExtension(Path.Combine(repository, "plugins", "other"));
+        string icon = Path.Combine(package, "assets", "icon.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(icon)!);
+        File.WriteAllBytes(icon, [1, 2, 3]);
+        var manifest = Path.Combine(package, "manifest.json");
+        var metadata = JsonSerializer.Deserialize<ExtensionManifest>(File.ReadAllText(manifest))!;
+        File.WriteAllText(manifest, JsonSerializer.Serialize(metadata with { Icon = "assets/icon.png" }));
+        await Git("init", "--initial-branch=release");
+        await Git("add", ".");
+        await Git("-c", "user.name=Tests", "-c", "user.email=tests@localhost", "-c", "commit.gpgsign=false", "commit", "-m", "Catalog fixture");
+        var manager = Manager();
+        await manager.OpenWorkspaceAsync(Path.Combine(_temp.FullName, "workspace"));
+        var entry = new ExtensionCatalogEntry { Id = Id, Name = "Test", Version = "1.0", Repository = repository,
+            Branch = "release", Directory = "plugins/chosen" };
+        await Assert.ThrowsAsync<InvalidDataException>(() => manager.InstallFromCatalogAsync(entry with { Id = "different-id" }));
+        Assert.Empty(manager.GetInstalled());
+        await manager.InstallFromCatalogAsync(entry);
+        var installed = Assert.Single(manager.GetInstalled());
+        Assert.False(installed.Enabled);
+        Assert.Equal(Path.Combine(manager.InstallDirectory, Id, "assets", "icon.png"), installed.Icon?.LocalPath);
+        Assert.False(Directory.Exists(Path.Combine(manager.InstallDirectory, Id, "plugins")));
+        Assert.False(Directory.Exists(Path.Combine(manager.InstallDirectory, Id, ".git")));
+        Assert.Empty(Directory.GetDirectories(manager.InstallDirectory, ".checkout-*"));
+        Assert.Empty(Directory.GetDirectories(manager.InstallDirectory, ".staging-*"));
+        await manager.SetEnabledAsync(Id, true);
+        Assert.True(Assert.Single(manager.GetInstalled()).IsRunning);
+        await manager.RemoveAsync(Id);
+
+        async Task Git(params string[] args)
+        {
+            var start = new ProcessStartInfo("git") { WorkingDirectory = repository, RedirectStandardError = true,
+                RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+            foreach (var arg in args) start.ArgumentList.Add(arg);
+            using var process = Process.Start(start)!;
+            string error = await process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            Assert.True(process.ExitCode == 0, error);
+        }
     }
 
     [Fact]
@@ -125,6 +172,10 @@ public sealed class ExtensionWorkspaceTests : IDisposable
     public void Dispose()
     {
         _services.Dispose();
+        string git = Path.Combine(_temp.FullName, "repository", ".git");
+        if (OperatingSystem.IsWindows() && Directory.Exists(git))
+            foreach (var file in new DirectoryInfo(git).EnumerateFiles("*", SearchOption.AllDirectories))
+                file.IsReadOnly = false;
         _temp.Delete(recursive: true);
     }
 

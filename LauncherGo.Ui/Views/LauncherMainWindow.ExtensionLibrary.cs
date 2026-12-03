@@ -1,0 +1,116 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using LauncherGo.PluginSdk;
+using LauncherGo.Ui.Controls;
+using Lucide.Avalonia;
+
+namespace LauncherGo.Ui.Views;
+
+public partial class LauncherMainWindow
+{
+    private bool _showAvailableExtensions;
+    private ExtensionCatalogResult? _onlineCatalog;
+    private CancellationTokenSource? _catalogRequest;
+    private readonly HashSet<string> _installingExtensions = new(StringComparer.OrdinalIgnoreCase);
+
+    private async Task ShowAvailableExtensionsAsync(ContentControl host, bool refresh)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(_networkLifetime.Token);
+        _catalogRequest = request;
+        try
+        {
+            var fallback = _onlineCatalog?.Entries ?? _extensions.GetBundledCatalog();
+            bool fetch = refresh || _onlineCatalog is not { IsPartial: false };
+            var panel = new DockPanel();
+            var status = LabeledText(fetch ? L("正在更新扩展列表…", "Updating extension list…") : "");
+            status.Margin = new Thickness(0, 0, 0, 10);
+            status.IsVisible = fetch;
+            DockPanel.SetDock(status, Dock.Top);
+            panel.Children.Add(status);
+            var cards = new UniformGrid { Columns = 1, ColumnSpacing = 12, RowSpacing = 12, VerticalAlignment = VerticalAlignment.Top };
+            cards.SizeChanged += (_, e) => cards.Columns = Math.Max(1, (int)((e.NewSize.Width + 12) / 308));
+            var empty = LabeledText(L("暂无可安装的扩展", "No extensions available to install"));
+            var content = new Panel { Children = { cards, empty } };
+            panel.Children.Add(new ScrollViewer { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            host.Content = panel;
+            void Render(IReadOnlyList<ExtensionCatalogEntry> entries)
+            {
+                var installed = _extensions.GetInstalled().Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                cards.Children.Clear();
+                foreach (var entry in entries.Where(item => !installed.Contains(item.Id)))
+                    cards.Children.Add(CreateExtensionCard(entry));
+                empty.IsVisible = cards.Children.Count == 0;
+            }
+            Render(fallback);
+            if (!fetch) return;
+            try
+            {
+                var updated = await _extensions.GetOnlineCatalogAsync(request.Token);
+                if (request.IsCancellationRequested) return;
+                _onlineCatalog = updated;
+                Render(updated.Entries);
+                status.Text = L("部分在线清单暂不可用。", "Some online manifests are unavailable.");
+                status.IsVisible = updated.IsPartial;
+            }
+            catch (Exception ex) when (!request.IsCancellationRequested)
+            {
+                status.Text = _onlineCatalog == null
+                    ? L("在线列表暂不可用，正在显示内置列表。", "Online list unavailable. Showing the bundled list.")
+                    : L("在线列表暂不可用，正在显示上次获取的列表。", "Online list unavailable. Showing the last loaded list.");
+                ToolTip.SetTip(status, ex.Message);
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally { if (_catalogRequest == request) _catalogRequest = null; }
+    }
+
+    private Border CreateExtensionCard(ExtensionCatalogEntry entry)
+    {
+        var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("52,*"), ColumnSpacing = 14,
+            RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 8 };
+        var icon = new ExtensionIcon(entry.Icon, 52) { VerticalAlignment = VerticalAlignment.Top };
+        Grid.SetRowSpan(icon, 2);
+        layout.Children.Add(icon);
+        var name = new TextBlock { Text = entry.Name, FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var meta = LabeledText(string.Join("  ·  ", new[] { entry.Version, entry.Author }.Where(s => !string.IsNullOrWhiteSpace(s))));
+        meta.Classes.Add("extensionMeta");
+        meta.TextWrapping = TextWrapping.Wrap;
+        var heading = new StackPanel { Spacing = 3, Children = { name, meta } };
+        Grid.SetColumn(heading, 1);
+        layout.Children.Add(heading);
+        var description = new TextBlock { Text = entry.Description, TextWrapping = TextWrapping.Wrap };
+        Grid.SetRow(description, 1);
+        Grid.SetColumn(description, 1);
+        layout.Children.Add(description);
+
+        bool busy = _installingExtensions.Contains(entry.Id);
+        var label = new TextBlock { Text = busy ? L("安装中…", "Installing…") : L("安装", "Install"), VerticalAlignment = VerticalAlignment.Center };
+        var install = new Button { IsEnabled = !busy, Theme = (ControlTheme)this.FindResource("PrimaryActionButton")!,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = {
+                new LucideIcon { Kind = LucideIconKind.Download, Size = 15, VerticalAlignment = VerticalAlignment.Center }, label } } };
+        AutomationProperties.SetName(install, L("安装", "Install") + " · " + entry.Name);
+        install.Click += async (_, _) =>
+        {
+            if (!_installingExtensions.Add(entry.Id)) return;
+            install.IsEnabled = false;
+            label.Text = L("安装中…", "Installing…");
+            try { await RunExtensionAction(entry.Name, () => _extensions.InstallFromCatalogAsync(entry, _networkLifetime.Token)); }
+            finally
+            {
+                _installingExtensions.Remove(entry.Id);
+                if (_selectedExtensionPage == null && _extensionSection == "library") ShowExtensions();
+            }
+        };
+        Grid.SetRow(install, 2);
+        Grid.SetColumnSpan(install, 2);
+        layout.Children.Add(install);
+        return new Border { Classes = { "extensionCard" }, Child = layout };
+    }
+}

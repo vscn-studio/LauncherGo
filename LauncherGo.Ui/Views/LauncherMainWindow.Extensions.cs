@@ -40,6 +40,7 @@ public partial class LauncherMainWindow
 
     private void CloseExtensionPage()
     {
+        _catalogRequest?.Cancel();
         _extensionLogView?.Close();
         _extensionLogView = null;
         ExtensionPageActions.Children.Clear();
@@ -74,7 +75,6 @@ public partial class LauncherMainWindow
                 () => { _extensionSection = key; _selectedExtensionPage = null; });
 
         Section("library", L("扩展库", "Extension library"), LucideIconKind.PackageSearch);
-        Section("installed", L("已安装", "Installed"), LucideIconKind.PackageCheck);
         Section("logs", L("日志", "Logs"), LucideIconKind.ScrollText);
         ExtensionContributionsTitle.Text = L("扩展页面", "Extension pages");
         ExtensionContributionsTitle.IsVisible = pages.Count > 0;
@@ -99,18 +99,10 @@ public partial class LauncherMainWindow
             return;
         }
 
-        ExtensionTitle.Text = _extensionSection switch
-        {
-            "installed" => L("已安装", "Installed"),
-            "logs" => L("日志", "Logs"),
-            _ => L("扩展库", "Extension library")
-        };
-        switch (_extensionSection)
-        {
-            case "installed": BuildInstalledExtensions(); break;
-            case "logs": BuildExtensionLogs(); break;
-            default: BuildExtensionLibrary(); break;
-        }
+        bool logs = _extensionSection == "logs";
+        ExtensionTitle.Text = logs ? L("日志", "Logs") : L("扩展库", "Extension library");
+        if (logs) BuildExtensionLogs();
+        else BuildExtensionLibrary();
     }
 
     private void BuildExtensionLibrary()
@@ -124,21 +116,35 @@ public partial class LauncherMainWindow
         ExtensionInstallPath.Text = _extensions.InstallDirectory;
         ExtensionFolderButton.Tag = _extensions.InstallDirectory;
         ExtensionLibraryLocation.IsVisible = true;
-        ExtensionBody.Content = null;
+        var refresh = TableIconButton(LucideIconKind.RefreshCw, L("刷新扩展", "Refresh extensions"));
+        ExtensionPageActions.Children.Add(refresh);
+        var installed = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        var available = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        var tabs = ExtensionLayout.IconTabs((L("已安装", "Installed"), "PackageCheck", installed),
+            (L("可安装", "Available"), "PackagePlus", available));
+        tabs.SelectedIndex = _showAvailableExtensions ? 1 : 0;
+        void SelectTab(bool refreshCatalog)
+        {
+            _showAvailableExtensions = tabs.SelectedIndex == 1;
+            _catalogRequest?.Cancel();
+            if (_showAvailableExtensions) _ = ShowAvailableExtensionsAsync(available, refreshCatalog);
+            else installed.Content = BuildInstalledExtensions();
+        }
+        tabs.SelectionChanged += (_, e) => { if (e.Source == tabs) SelectTab(false); };
+        refresh.Click += (_, _) => SelectTab(true);
+        ExtensionBody.Content = tabs;
+        SelectTab(false);
     }
 
-    private void BuildInstalledExtensions()
+    private ScrollViewer BuildInstalledExtensions()
     {
         var installed = _extensions.GetInstalled();
-        var refresh = TableIconButton(LucideIconKind.RefreshCw, L("刷新扩展", "Refresh extensions"));
-        refresh.Click += (_, _) => ShowExtensions();
-        ExtensionPageActions.Children.Add(refresh);
-        var table = CreateDetailTable((L("名称", "Name"), 135), (L("版本", "Version"), 75),
+        var table = CreateDetailTable((L("名称", "Name"), 160), (L("版本", "Version"), 75),
             (L("来源", "Source"), 180), (L("状态", "Status"), 110), (L("启用", "Enabled"), 58), (L("操作", "Actions"), 90));
         foreach (var extension in installed)
         {
             var enabled = DetailSwitch(extension.Enabled, L("启用扩展", "Enable extension") + " · " + extension.Name);
-            enabled.IsCheckedChanged += async (_, _) =>
+            enabled.Click += async (_, _) =>
             {
                 bool requested = enabled.IsChecked == true;
                 enabled.IsEnabled = false;
@@ -161,11 +167,14 @@ public partial class LauncherMainWindow
                 ? L("运行中", "Running") : extension.Enabled ? L("已启用", "Enabled") : L("已停用", "Disabled");
             var statusText = CreateProfileText(status);
             if (extension.Error != null) ToolTip.SetTip(statusText, extension.Error);
-            AddDetailRow(table, CreateProfileText(extension.Name), CreateProfileText(extension.Version),
+            var name = new DockPanel();
+            name.Children.Add(new ExtensionIcon(extension.Icon, 24) { Margin = new Avalonia.Thickness(0, 0, 8, 0) });
+            name.Children.Add(CreateProfileText(extension.Name));
+            AddDetailRow(table, name, CreateProfileText(extension.Version),
                 CreateProfileText(extension.Source), statusText, enabled, Actions(restart, remove));
         }
         if (installed.Count == 0) AddTableMessage(table, L("尚未安装扩展", "No extensions installed"));
-        ExtensionBody.Content = new ScrollViewer { Content = EditTable(table, 2),
+        return new ScrollViewer { Content = EditTable(table, 2),
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
@@ -204,7 +213,7 @@ public partial class LauncherMainWindow
             install.IsEnabled = true;
             if (!success) return;
             CloseAdministrationDrawer();
-            _extensionSection = "installed";
+            _showAvailableExtensions = false;
             ShowExtensions();
         };
         OpenAdministrationDrawer(L("从 Git 安装扩展", "Install extension from Git"), fields, install);
@@ -221,7 +230,7 @@ public partial class LauncherMainWindow
         if (await RunExtensionAction(L("安装扩展", "Install extension"),
                 () => _extensions.InstallFromDirectoryAsync(directory)))
         {
-            _extensionSection = "installed";
+            _showAvailableExtensions = false;
             ShowExtensions();
         }
     }
