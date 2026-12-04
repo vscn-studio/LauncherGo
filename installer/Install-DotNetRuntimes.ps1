@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $logPath = Join-Path $PayloadRoot 'dotnet-install.log'
 try {
     $required = @{}
-    foreach ($hostName in @('ServerHost')) {
+    foreach ($hostName in @('App', 'ServerHost')) {
         $config = Get-Content -LiteralPath (Join-Path $PayloadRoot "LauncherGo.$hostName.runtimeconfig.json") -Raw | ConvertFrom-Json
         $frameworks = @($config.runtimeOptions.framework) + @($config.runtimeOptions.frameworks)
         foreach ($framework in $frameworks) {

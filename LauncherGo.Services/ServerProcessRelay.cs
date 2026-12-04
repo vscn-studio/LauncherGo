@@ -900,7 +900,7 @@ public static class ServerProcessRelay
                 PipeName = Require(values, "--pipe-name"),
                 StatePath = Require(values, "--state-path"),
                 ServerExecutablePath = Require(values, "--server-exe"),
-                Runtime = GameRuntime.Resolve(values.GetValueOrDefault("--launcher-dir") ?? AppContext.BaseDirectory),
+                Runtime = GameRuntime.Resolve(),
                 HideStratumBanner = bool.TryParse(values.GetValueOrDefault("--hide-stratum-banner"), out var hide) && hide,
                 WorkingDirectory = Require(values, "--working-dir"),
                 DataPath = Require(values, "--data-path"),

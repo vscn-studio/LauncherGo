@@ -107,60 +107,25 @@ jobs:
           ./scripts/test-release-metadata.ps1
           ./scripts/verify-dependency-licenses.ps1
 
-      - name: Clean publish directories
-        shell: pwsh
-        run: |
-          foreach ($path in @("artifacts/publish/win-x64", "artifacts/publish/portable")) {
-            if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force }
-            New-Item -ItemType Directory -Path $path | Out-Null
-          }
-
-      - name: Publish installer payload
-        run: dotnet publish $env:PROJECT_PATH -c $env:CONFIGURATION -r $env:RUNTIME --self-contained true -p:LauncherGoHostSelfContained=false -p:LauncherGoHostPublishSingleFile=false -p:Version=${{ steps.meta.outputs.version }} -p:InformationalVersion=${{ steps.meta.outputs.version }} -o artifacts/publish/win-x64
-
-      - name: Publish portable single-file
-        run: dotnet publish $env:PROJECT_PATH -c $env:CONFIGURATION -r $env:RUNTIME --self-contained true -p:LauncherGoHostSelfContained=true -p:LauncherGoHostPublishSingleFile=true -p:Version=${{ steps.meta.outputs.version }} -p:InformationalVersion=${{ steps.meta.outputs.version }} -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:StripPublishSymbols=true -p:DebugType=None -p:DebugSymbols=false -o artifacts/publish/portable
-
-      - name: Verify release payloads
-        shell: pwsh
-        run: |
-          ./scripts/copy-game-runtime.ps1 -PublishDirectory artifacts/publish/portable
-          $dotnetRoot = Split-Path -Parent (Get-Command dotnet).Source
-          foreach ($publishRoot in @("artifacts/publish/win-x64", "artifacts/publish/portable")) {
-            Copy-Item (Join-Path $dotnetRoot "LICENSE.txt") (Join-Path $publishRoot "LICENSE.txt") -Force
-            Copy-Item (Join-Path $dotnetRoot "ThirdPartyNotices.txt") (Join-Path $publishRoot "ThirdPartyNotices.txt") -Force
-            if (!(Test-Path (Join-Path $publishRoot "LauncherGo.App.exe"))) { throw "Launcher executable is missing." }
-            ./scripts/verify-embedded-licenses.ps1 -OutputRoot $publishRoot
-          }
-          if (!(Test-Path "artifacts/publish/win-x64/LauncherGo.ServerHost.exe")) { throw "Server host executable is missing." }
-
-      - name: Prepare portable artifact
-        shell: pwsh
-        run: |
-          $version = "${{ steps.meta.outputs.version }}"
-          $staging = "artifacts/portable/LauncherGo-portable-$version-win-x64"
-          $zipPath = "artifacts/portable/LauncherGo-portable-$version-win-x64.zip"
-          New-Item -ItemType Directory -Force -Path $staging | Out-Null
-          Copy-Item -Path "artifacts/publish/portable/*" -Destination $staging -Recurse -Force
-          Compress-Archive -Path "$staging/*" -DestinationPath $zipPath -CompressionLevel Optimal -Force
-
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
-      - name: Build installer package
+      - name: Package Windows installer and portable ZIP
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path artifacts/installer | Out-Null
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-            "/DMyAppVersion=${{ steps.meta.outputs.version }}" `
-            "/DBuildDir=$((Resolve-Path artifacts/publish/win-x64).Path)" `
-            "/DOutputDir=$((Resolve-Path artifacts/installer).Path)" `
-            "installer/LauncherGo.iss"
+        env:
+          PACKAGE_VERSION: ${{ steps.meta.outputs.version }}
+        run: ./scripts/package-windows.ps1 -Version $env:PACKAGE_VERSION
 
-      - name: Download Linux packages
+      - name: Download Linux portable archive
         uses: actions/download-artifact@v4
         with:
-          name: LauncherGo-linux-x64
+          name: LauncherGo-linux-x64-portable
+          path: artifacts/linux
+
+      - name: Download Linux Debian package
+        uses: actions/download-artifact@v4
+        with:
+          name: LauncherGo-linux-x64-debian
           path: artifacts/linux
 
       - name: Publish GitHub release

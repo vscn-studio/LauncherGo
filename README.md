@@ -36,9 +36,9 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 [下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.0 版本说明](./docs/releases/v3.0.0.zh-CN.md)
 
 - **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
-- **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 自带运行时，完整解压后运行 `LauncherGo.App.exe`，保留与主程序同级的 `game-runtime` 目录。
+- **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 完整解压后运行 `LauncherGo.App.exe`。启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11，缺少运行时时会弹出安装提示。
 
-- **Linux 桌面版**提供 `launchergo_<版本>_amd64.deb` 和 `LauncherGo-portable-<版本>-linux-x64.tar.gz`，均随附 .NET 11。在 Debian/Ubuntu 中运行 `sudo apt install ./launchergo_3.0.0_amd64.deb`，从应用菜单或终端运行 `launchergo`。便携版解压后运行目录内的 `./LauncherGo.App`。[Linux 安装、更新与打包](./docs/linux-packaging.md)
+- **Linux 桌面版**提供 `launchergo_<版本>_amd64.deb` 和 `LauncherGo-portable-<版本>-linux-x64.tar.gz`，可分别下载。两个包共用系统 x64 .NET 11 和 ASP.NET Core 11。在 Debian/Ubuntu 中运行 `sudo apt install ./launchergo_3.0.0_amd64.deb`，从应用菜单或终端运行 `launchergo`。便携版解压后运行目录内的 `./LauncherGo.App`。[Linux 安装、更新与打包](./docs/linux-packaging.md)
 
 > [!WARNING]
 > 从 2.x 升级前，请先停止服务并备份工作区、外部实例目录和启动器首选项。旧版小体积包用户请下载完整的 3.0.0 安装版或便携包。[2.x 升级与回退步骤](#upgrade-2x)
@@ -101,7 +101,7 @@ Windows 默认工作区为 `%LOCALAPPDATA%\LauncherGo`，Linux 默认为 `~/.loc
 
 服务器由独立的 `LauncherGo.ServerHost` 进程托管。关闭桌面窗口后服务器仍可运行，重新打开启动器后会恢复连接。计划任务由桌面程序调度，需要持续运行时可启用关闭窗口后最小化到托盘。
 
-创建实例时生成配置、正常启动和崩溃后重启均用 x64 .NET 11 执行游戏。Linux 两种包和 Windows 便携版优先使用随包运行时，Windows 联网安装版使用系统的 11.0 补丁。多个实例共用的服务端 `runtimeconfig.json` 保持原样。安装的扩展位于工作区的 `extensions/<id>/`，各自的设置位于 `extensions/data/<id>/`，卸载扩展会保留这些设置。[Windows 发布与运行时](./docs/windows-packaging.md)
+创建实例时生成配置、正常启动和崩溃后重启均用 x64 .NET 11 执行游戏。Windows 和 Linux 的游戏进程均使用启动器所在系统运行时目录中的稳定 11.0 补丁。多个实例共用的服务端 `runtimeconfig.json` 保持原样。安装的扩展位于工作区的 `extensions/<id>/`，各自的设置位于 `extensions/data/<id>/`，卸载扩展会保留这些设置。[Windows 发布与运行时](./docs/windows-packaging.md)
 
 <a id="upgrade-2x"></a>
 

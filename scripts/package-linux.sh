@@ -24,31 +24,17 @@ dotnet publish "$repo/LauncherGo.App/LauncherGo.App.csproj" -c Release -r linux-
     -p:Version="$version" -p:InformationalVersion="$version" -p:DebugType=None -p:DebugSymbols=false \
     -p:StripPublishSymbols=true -o "$payload"
 
-dotnet_root=$(dirname "$(readlink -f "$(command -v dotnet)")")
-runtime="$payload/game-runtime"
-mkdir -p "$runtime/host/fxr" "$runtime/shared"
-latest_patch() {
-    find "$dotnet_root/$1" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' |
-        grep -Ex '11\.0\.[0-9]+' | sort -V | tail -1
-}
-fxr=$(latest_patch host/fxr)
-cp -a "$dotnet_root/host/fxr/$fxr" "$runtime/host/fxr/"
-for framework in Microsoft.NETCore.App Microsoft.AspNetCore.App; do
-    patch=$(latest_patch "shared/$framework")
-    mkdir -p "$runtime/shared/$framework"
-    cp -a "$dotnet_root/shared/$framework/$patch" "$runtime/shared/$framework/"
-done
-install -m 755 "$dotnet_root/dotnet" "$runtime/dotnet"
-install -m 644 "$dotnet_root/LICENSE.txt" "$dotnet_root/ThirdPartyNotices.txt" "$runtime/"
-# Include the runtime notices alongside the app's own license and component inventory.
 for host in LauncherGo.App LauncherGo.ServerHost; do test -s "$payload/$host"; chmod 755 "$payload/$host"; done
+mv "$payload/LauncherGo.App" "$payload/LauncherGo.App.bin"
+install -m 755 "$repo/packaging/linux/launchergo.sh" "$payload/LauncherGo.App"
+dotnet_root=$(dirname "$(readlink -f "$(command -v dotnet)")")
+install -m 644 "$dotnet_root/LICENSE.txt" "$dotnet_root/ThirdPartyNotices.txt" "$payload/"
 for sdk in LauncherGo.PluginSdk LauncherGo.Abstractions LauncherGo.Domains; do
     test -s "$payload/extensions/packages/$sdk.3.0.0.nupkg"
 done
 for file in EmbeddedMods/serverbridge/serverbridge.dll EmbeddedMods/launchergoauth/serverauth.dll THIRD-PARTY-NOTICES.md; do
     test -s "$payload/$file"
 done
-"$runtime/dotnet" --list-runtimes
 
 name="LauncherGo-portable-$version-linux-x64"
 printf 'LinuxPortable\n' > "$payload/launchergo-package-kind.txt"
@@ -69,7 +55,7 @@ Maintainer: VSCN Studio <vscn-studio@users.noreply.github.com>
 Section: games
 Priority: optional
 Installed-Size: $(du -sk "$payload" | cut -f1)
-Depends: libc6 (>= 2.35), libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, libssl3 | libssl3t64, zlib1g, libfontconfig1, libfreetype6, libx11-6, libxext6, libxrender1, libice6, libsm6, xdg-utils, fonts-dejavu-core
+Depends: dotnet-runtime-11.0, aspnetcore-runtime-11.0, libc6 (>= 2.35), libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, libssl3 | libssl3t64, zlib1g, libfontconfig1, libfreetype6, libx11-6, libxext6, libxrender1, libice6, libsm6, xdg-utils, fonts-dejavu-core, zenity | kdialog | x11-utils
 Recommends: git, fonts-droid-fallback
 Homepage: https://github.com/vscn-studio/LauncherGo
 Description: Vintage Story server manager

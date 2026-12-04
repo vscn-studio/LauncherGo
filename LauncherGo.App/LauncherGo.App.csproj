@@ -5,8 +5,7 @@
     <Version>3.0.0</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Nullable>enable</Nullable>
-    <AppHostDotNetSearch Condition="'$(RuntimeIdentifier)' == 'linux-x64'">AppRelative;EnvironmentVariable;Global</AppHostDotNetSearch>
-    <AppHostRelativeDotNet Condition="'$(RuntimeIdentifier)' == 'linux-x64'">game-runtime</AppHostRelativeDotNet>
+    <AppHostDotNetSearch Condition="'$(SelfContained)' != 'true'">EnvironmentVariable;Global</AppHostDotNetSearch>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

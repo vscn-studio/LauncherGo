@@ -213,8 +213,8 @@
   <data name="FrpThisStartupConfigurationHasBeenRemoved" xml:space="preserve">
     <value>启动配置已移除。</value>
   </data>
-  <data name="GameRuntimeInstallTheXNETRuntimeOrExtract" xml:space="preserve">
-    <value>启动游戏需要 x64 .NET 11 运行时，请运行 LauncherGo 安装程序或使用完整便携包。</value>
+  <data name="GameRuntimeInstallX64Runtime" xml:space="preserve">
+    <value>请安装 x64 .NET 11 运行时，然后启动游戏。</value>
   </data>
   <data name="GameRuntimeVintageStoryServerAssemblyIsMissing" xml:space="preserve">
     <value>找不到 Vintage Story 服务端程序集。</value>

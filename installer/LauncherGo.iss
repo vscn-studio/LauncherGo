@@ -44,6 +44,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#SourcePath}Install-DotNetRuntimes.ps1"; Flags: dontcopy
+Source: "{#BuildDir}\LauncherGo.App.runtimeconfig.json"; Flags: dontcopy
 Source: "{#BuildDir}\LauncherGo.ServerHost.runtimeconfig.json"; Flags: dontcopy
 Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -61,6 +62,7 @@ var
 begin
   Result := '';
   ExtractTemporaryFile('Install-DotNetRuntimes.ps1');
+  ExtractTemporaryFile('LauncherGo.App.runtimeconfig.json');
   ExtractTemporaryFile('LauncherGo.ServerHost.runtimeconfig.json');
   WizardForm.StatusLabel.Caption := 'Checking / installing Microsoft .NET 11 runtimes...';
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),

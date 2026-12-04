@@ -2122,7 +2122,7 @@ internal sealed partial class SingleServerProcessController
             ct.ThrowIfCancellationRequested();
             var source = ResolveServerHostPath();
             DotNetRuntimeRequirement.EnsureForHost(source);
-            GameRuntime.Resolve(AppContext.BaseDirectory);
+            GameRuntime.Resolve();
             return Task.FromResult(source);
         }, cancellationToken).ConfigureAwait(false);
         var prepared = await stages.RunAsync("准备 Host 缓存 / Stage Host files", ServerStartStages.PreparationTimeout,
@@ -2162,8 +2162,6 @@ internal sealed partial class SingleServerProcessController
                 startInfo.ArgumentList.Add(serverExe);
                 startInfo.ArgumentList.Add("--hide-stratum-banner");
                 startInfo.ArgumentList.Add(profile.HideStratumBanner.ToString());
-                startInfo.ArgumentList.Add("--launcher-dir");
-                startInfo.ArgumentList.Add(AppContext.BaseDirectory);
                 startInfo.ArgumentList.Add("--working-dir");
                 startInfo.ArgumentList.Add(installPath);
                 startInfo.ArgumentList.Add("--data-path");

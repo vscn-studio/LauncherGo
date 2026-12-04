@@ -36,9 +36,9 @@ The dot beside each instance name shows its state. The chart button in its actio
 [Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.0 release notes](./docs/releases/v3.0.0.en-US.md)
 
 - **Online installer** `LauncherGo-Setup-<version>-win-x64.exe` checks for the .NET 11 and ASP.NET Core 11 runtimes and installs them when needed.
-- **Portable package** `LauncherGo-portable-<version>-win-x64.zip` includes the required runtimes. Extract the whole archive, keep `game-runtime` next to the launcher and run `LauncherGo.App.exe`.
+- **Portable package** `LauncherGo-portable-<version>-win-x64.zip` uses the system x64 .NET 11 and ASP.NET Core 11 runtimes for both the launcher and ServerHost. Extract the whole archive and run `LauncherGo.App.exe`. If a runtime is missing, a dialog links to its download.
 
-- **Linux desktop** ships as `launchergo_<version>_amd64.deb` and `LauncherGo-portable-<version>-linux-x64.tar.gz`. Both include .NET 11. On Debian or Ubuntu, run `sudo apt install ./launchergo_3.0.0_amd64.deb`, then launch `launchergo` or open the application menu. For the portable build, extract the archive and run `./LauncherGo.App` inside it. [Linux packaging](./docs/linux-packaging.md#english)
+- **Linux desktop** ships as `launchergo_<version>_amd64.deb` and `LauncherGo-portable-<version>-linux-x64.tar.gz`. Download either format. Both use the system x64 .NET 11 and ASP.NET Core 11 runtimes. On Debian or Ubuntu, run `sudo apt install ./launchergo_3.0.0_amd64.deb`, then launch `launchergo` or open the application menu. For the portable build, extract the archive and run `./LauncherGo.App` inside it. [Linux packaging](./docs/linux-packaging.md#english)
 
 > [!WARNING]
 > Before upgrading from 2.x, stop your services and back up the workspace, external instance directories and launcher preferences. For a 2.x small-package installation, download the full 3.0.0 installer or portable archive. [Upgrade and rollback steps](#upgrade-2x)
@@ -101,7 +101,7 @@ The default workspace is `%LOCALAPPDATA%\LauncherGo` on Windows and `~/.local/sh
 
 Each server runs in the separate `LauncherGo.ServerHost` process. Servers can continue running after the desktop window closes, and LauncherGo reconnects when reopened. Scheduled tasks are managed by the desktop application. Enable **Minimize to tray on close** to keep them running after closing the window.
 
-Generating an instance configuration, starting a server and restarting after a crash all launch the game on x64 .NET 11. Both Linux packages and the Windows portable release prefer the bundled runtime. The Windows installer uses a system 11.0 patch. Profiles that share a server version keep the original game `runtimeconfig.json`. Installed extensions live in `extensions/<id>/` under the workspace. Uninstalling preserves their settings in `extensions/data/<id>/`. [Windows packaging and runtime details](./docs/windows-packaging.md)
+Generating an instance configuration, starting a server and restarting after a crash all launch the game on x64 .NET 11. On Windows and Linux, the game uses a stable 11.0 patch from the same system installation as the launcher. Profiles that share a server version keep the original game `runtimeconfig.json`. Installed extensions live in `extensions/<id>/` under the workspace. Uninstalling preserves their settings in `extensions/data/<id>/`. [Windows packaging and runtime details](./docs/windows-packaging.md)
 
 <a id="upgrade-2x"></a>
 
