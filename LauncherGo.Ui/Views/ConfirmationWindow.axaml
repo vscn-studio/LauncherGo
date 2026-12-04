@@ -1,8 +1,9 @@
 <Window x:Class="LauncherGo.Ui.Views.ConfirmationWindow"
         xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="422" SizeToContent="Height" CanResize="False" CanMinimize="False" CanMaximize="False"
-        WindowStartupLocation="CenterOwner" WindowDecorations="None" ShowInTaskbar="False"
-        TransparencyLevelHint="Transparent" Background="Transparent">
+        xmlns:controls="using:LauncherGo.Ui.Controls"
+        Width="440" SizeToContent="Height" CanResize="False" CanMinimize="False" CanMaximize="False"
+        WindowStartupLocation="CenterOwner" WindowDecorations="BorderOnly" ShowInTaskbar="False"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="0">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -10,17 +11,17 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
-    <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceTransform}">
-    <Border Margin="12" Padding="18,16" CornerRadius="{DynamicResource ToastCornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource ToastBorder}"
-            Background="{DynamicResource ToastSurface}" BoxShadow="0 4 16 0 #28000000">
-        <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
-            <LucideIcon x:Name="DialogIcon" Kind="Info" Size="20" Foreground="{DynamicResource LogWarningBrush}" />
-            <TextBlock x:Name="Heading" Grid.Column="1" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock x:Name="Description" Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText1}" />
-            <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+    <controls:DialogFrame>
+        <controls:DialogFrame.Body>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <TextBlock x:Name="Description" Margin="20" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText0}" />
+            </ScrollViewer>
+        </controls:DialogFrame.Body>
+        <controls:DialogFrame.Footer>
+            <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="4">
                 <Button x:Name="CancelAction" Height="32" MinWidth="64" HorizontalContentAlignment="Center" Click="OnCancel" />
                 <Button x:Name="AcceptAction" Theme="{StaticResource PrimaryActionButton}" MinWidth="64" Click="OnAccept" />
-            </StackPanel>
-        </Grid>
-    </Border></LayoutTransformControl>
+            </WrapPanel>
+        </controls:DialogFrame.Footer>
+    </controls:DialogFrame>
 </Window>

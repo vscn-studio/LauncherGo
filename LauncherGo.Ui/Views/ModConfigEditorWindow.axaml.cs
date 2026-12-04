@@ -30,7 +30,6 @@ public partial class ModConfigEditorWindow : Window
         _marker = new ConfigDiagnosticMarker(Editor);
         _validation.Tick += CheckAfterEdit;
         Closed += (_, _) => { _validation.Stop(); _revision++; };
-        AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         Editor.PropertyChanged += (_, e) =>
         {
@@ -49,10 +48,9 @@ public partial class ModConfigEditorWindow : Window
         _saveContent = saveContent;
 
         FilePathText.Text = Path.GetDirectoryName(_filePath);
-        ButtonToolTips.SetCustomTip(FileLocation, _filePath);
+        ButtonToolTips.SetCustomTip(FilePathText, _filePath);
         Resources["ShellClose"] = T("关闭", "Close");
         Resources["ShellMoveLogSearch"] = T("移动搜索栏", "Move search bar");
-        CloseButton.Content = T("关闭", "Close");
         SaveButton.Content = T("保存", "Save");
         ConfigSyntaxColorizer.Install(Editor, _extension);
         if (initialContent == null) LoadFile();
@@ -62,18 +60,6 @@ public partial class ModConfigEditorWindow : Window
             Editor.IsModified = false;
             UpdateDocumentState();
         }
-    }
-
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
-
-    private void OnFooterPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
-    }
-
-    private void OnResizePressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginResizeDrag(WindowEdge.SouthEast, e);
     }
 
     private async void OnShortcut(object? sender, KeyEventArgs e)
@@ -156,7 +142,7 @@ public partial class ModConfigEditorWindow : Window
         try
         {
             _discardConfirmed = await ConfirmationWindow.Ask(this, T("放弃未保存的更改？", "Discard unsaved changes?"),
-                Path.GetFileName(_filePath), T("放弃更改", "Discard changes"));
+                Path.GetFileName(_filePath), T("放弃更改", "Discard changes"), destructive: true);
             if (_discardConfirmed) Close();
         }
         finally { _confirmingClose = false; }
@@ -209,7 +195,6 @@ public partial class ModConfigEditorWindow : Window
     {
         var name = string.IsNullOrWhiteSpace(_filePath) ? T("模组配置", "Mod Configuration") : Path.GetFileName(_filePath);
         Title = (Editor.IsModified ? "* " : "") + name;
-        FileNameText.Text = Title;
         SaveButton.IsEnabled = Editor.IsModified && !Editor.IsReadOnly && !_saving;
     }
 

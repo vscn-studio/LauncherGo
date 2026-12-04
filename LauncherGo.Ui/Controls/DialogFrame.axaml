@@ -1,0 +1,48 @@
+<UserControl x:Class="LauncherGo.Ui.Controls.DialogFrame"
+             xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Frame">
+    <UserControl.Styles>
+        <Style Selector="LucideIcon.maximizeGlyph">
+            <Setter Property="Kind" Value="Square" />
+        </Style>
+        <Style Selector=":is(Window)[WindowState=Maximized] LucideIcon.maximizeGlyph">
+            <Setter Property="Kind" Value="Copy" />
+        </Style>
+    </UserControl.Styles>
+    <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceTransform}">
+        <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource ToastSurface}">
+            <Grid MinHeight="44" Background="{DynamicResource CaptionFill}" Grid.IsSharedSizeScope="True">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="CaptionCommands" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="CaptionCommands" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.ColumnSpan="3" Background="Transparent" PointerPressed="OnTitlePressed" />
+                <TextBlock Grid.Column="1" Margin="4,8" VerticalAlignment="Center" TextAlignment="Center"
+                           FontFamily="{DynamicResource LauncherUiFont}" FontWeight="SemiBold" Foreground="White"
+                           Text="{Binding $parent[Window].Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                           MaxLines="2" IsHitTestVisible="False" />
+                <StackPanel Grid.Column="2" Margin="0,0,6,0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Theme="{DynamicResource DialogCaptionButton}" IsVisible="{Binding $parent[Window].CanMinimize}"
+                            AutomationProperties.Name="{DynamicResource ShellMinimize}" Click="OnMinimize">
+                        <LucideIcon Kind="Minus" Size="15" />
+                    </Button>
+                    <Button Theme="{DynamicResource DialogCaptionButton}" IsVisible="{Binding $parent[Window].CanMaximize}"
+                            AutomationProperties.Name="{DynamicResource ShellMaximizeOrRestore}" Click="OnMaximize">
+                        <LucideIcon Classes="maximizeGlyph" Size="14" />
+                    </Button>
+                    <Button Theme="{DynamicResource DialogCaptionButton}" Classes="close"
+                            AutomationProperties.Name="{DynamicResource ShellClose}" Click="OnClose">
+                        <LucideIcon Kind="X" Size="16" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <ContentPresenter Grid.Row="1" Content="{Binding #Frame.Body}"
+                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            <Border Grid.Row="2" Padding="20,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SemiColorBorder}"
+                    Background="{DynamicResource SemiColorFill0}">
+                <ContentPresenter Content="{Binding #Frame.Footer}" HorizontalContentAlignment="Stretch" />
+            </Border>
+        </Grid>
+    </LayoutTransformControl>
+</UserControl>

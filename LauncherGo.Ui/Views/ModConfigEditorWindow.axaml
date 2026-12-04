@@ -2,9 +2,8 @@
         xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:LauncherGo.Ui.Controls"
         Width="880" Height="600" MinWidth="420" MinHeight="280" CanResize="True"
-        WindowStartupLocation="CenterOwner" WindowDecorations="None" ShowInTaskbar="False"
-        TransparencyLevelHint="Transparent" Background="Transparent"
-        Icon="avares://LauncherGo.Ui/Assets/app-icon.ico">
+        WindowStartupLocation="CenterOwner" WindowDecorations="BorderOnly" CanMinimize="False" ShowInTaskbar="False"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="0">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -19,10 +18,9 @@
             <Setter Property="Foreground" Value="{DynamicResource SemiColorText2}" />
         </Style>
     </Window.Styles>
-    <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceTransform}"><Panel>
-        <Border Margin="12" Padding="14" CornerRadius="{DynamicResource ToastCornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource ToastBorder}"
-                Background="{DynamicResource ToastSurface}" BoxShadow="0 4 16 0 #28000000">
-            <Grid RowDefinitions="*,Auto,Auto">
+    <controls:DialogFrame>
+        <controls:DialogFrame.Body>
+            <Grid RowDefinitions="*,Auto" Margin="12">
                 <controls:SearchableTextEditor x:Name="Editor" ShowLineNumbers="True" Padding="4,6"
                     FontFamily="{StaticResource ConsoleFont}" FontSize="13" Foreground="{DynamicResource SemiColorText0}"
                     LineNumbersForeground="{DynamicResource LogTraceBrush}" HorizontalScrollBarVisibility="Disabled"
@@ -31,19 +29,15 @@
                     <LucideIcon Kind="CircleX" Foreground="{DynamicResource LogErrorBrush}" Size="16" Margin="0,0,6,0" VerticalAlignment="Top" />
                     <SelectableTextBlock x:Name="StatusTextBlock" Foreground="{DynamicResource LogErrorBrush}" TextWrapping="Wrap" />
                 </DockPanel>
-                <Grid Grid.Row="2" Margin="2,10,0,0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <DockPanel x:Name="FileLocation" Background="Transparent" PointerPressed="OnFooterPointerPressed">
-                        <LucideIcon Kind="FileCode" Size="16" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}" />
-                        <TextBlock x:Name="FileNameText" MaxWidth="200" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="FilePathText" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}" TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
-                    <Button x:Name="CloseButton" Grid.Column="1" Click="OnCloseClick" Height="32" MinWidth="64" HorizontalContentAlignment="Center" />
-                    <Button x:Name="SaveButton" Grid.Column="2" Click="OnSaveClick" Theme="{StaticResource PrimaryActionButton}"
-                            MinWidth="64" IsEnabled="False" />
-                </Grid>
             </Grid>
-        </Border>
-        <Border Width="14" Height="14" Margin="0,0,8,8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizePressed" />
-    </Panel></LayoutTransformControl>
+        </controls:DialogFrame.Body>
+        <controls:DialogFrame.Footer>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock x:Name="FilePathText" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}"
+                           TextTrimming="CharacterEllipsis" />
+                <Button x:Name="SaveButton" Grid.Column="1" Click="OnSaveClick" Theme="{StaticResource PrimaryActionButton}"
+                        MinWidth="64" IsEnabled="False" />
+            </Grid>
+        </controls:DialogFrame.Footer>
+    </controls:DialogFrame>
 </Window>

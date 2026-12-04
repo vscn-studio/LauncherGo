@@ -15,8 +15,7 @@ public partial class WorkspaceSetupWindow : Window
 
     public WorkspaceSetupWindow(string workspace, bool reset, Func<Window, string, Task<bool>> apply) : this()
     {
-        Heading.Text = _localization[reset ? "ShellResetLauncherSettings" : "WorkspaceSetupTitle"];
-        Title = "LauncherGo · " + Heading.Text;
+        Title = _localization[reset ? "ShellResetLauncherSettings" : "WorkspaceSetupTitle"];
         Description.Text = _localization[reset ? "WorkspaceResetDescription" : "WorkspaceSetupDescription"];
         DirectoryLabel.Text = _localization["ShellWorkspace"];
         AutomationProperties.SetName(WorkspacePath, DirectoryLabel.Text);
@@ -27,7 +26,12 @@ public partial class WorkspaceSetupWindow : Window
         CancelAction.Content = _localization["CommonCancelButtonText"];
         ApplyAction.Content = _localization[reset ? "WorkspaceResetApply" : "WorkspaceSetupOpen"];
         ApplyAction.Click += async (_, _) => await ApplyAsync(apply);
-        if (reset) WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        if (reset)
+        {
+            CanMinimize = false;
+            ShowInTaskbar = false;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        }
         Opened += (_, _) => WorkspacePath.Focus();
         Closing += (_, e) => { if (_saving) e.Cancel = true; };
     }

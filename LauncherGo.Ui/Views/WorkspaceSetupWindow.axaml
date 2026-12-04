@@ -1,28 +1,36 @@
 <Window x:Class="LauncherGo.Ui.Views.WorkspaceSetupWindow"
         xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="540" MinWidth="360" SizeToContent="Height" CanMaximize="False" WindowStartupLocation="CenterScreen">
+        xmlns:controls="using:LauncherGo.Ui.Controls"
+        Width="540" MinWidth="360" SizeToContent="Height" CanMaximize="False" WindowStartupLocation="CenterScreen"
+        WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="0">
     <Window.Resources>
         <ResourceDictionary><ResourceDictionary.MergedDictionaries>
             <ResourceInclude Source="avares://LauncherGo.Ui/Controls/WindowResources.axaml" />
         </ResourceDictionary.MergedDictionaries></ResourceDictionary>
     </Window.Resources>
-    <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceTransform}">
-    <StackPanel x:Name="Form" Margin="24" Spacing="12">
-        <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
-        <TextBlock x:Name="Description" TextWrapping="Wrap" />
-        <StackPanel Spacing="4">
-            <TextBlock x:Name="DirectoryLabel" />
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox x:Name="WorkspacePath" VerticalContentAlignment="Center" />
-                <Button x:Name="Browse" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Click="OnBrowse">
-                    <LucideIcon Kind="FolderOpen" Size="16" />
-                </Button>
-            </Grid>
-        </StackPanel>
-        <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="{DynamicResource LogErrorBrush}" IsVisible="False" />
-        <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="4">
-            <Button x:Name="CancelAction" IsCancel="True" Click="OnCancel" />
-            <Button x:Name="ApplyAction" Theme="{StaticResource PrimaryActionButton}" IsDefault="True" />
-        </WrapPanel>
-    </StackPanel></LayoutTransformControl>
+    <controls:DialogFrame x:Name="Form">
+        <controls:DialogFrame.Body>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="20" Spacing="14">
+                    <TextBlock x:Name="Description" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText1}" />
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="DirectoryLabel" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="WorkspacePath" VerticalContentAlignment="Center" />
+                            <Button x:Name="Browse" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" Click="OnBrowse">
+                                <LucideIcon Kind="FolderOpen" Size="16" />
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="{DynamicResource LogErrorBrush}" IsVisible="False" />
+                </StackPanel>
+            </ScrollViewer>
+        </controls:DialogFrame.Body>
+        <controls:DialogFrame.Footer>
+            <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="4">
+                <Button x:Name="CancelAction" MinWidth="64" HorizontalContentAlignment="Center" IsCancel="True" Click="OnCancel" />
+                <Button x:Name="ApplyAction" Theme="{StaticResource PrimaryActionButton}" IsDefault="True" />
+            </WrapPanel>
+        </controls:DialogFrame.Footer>
+    </controls:DialogFrame>
 </Window>

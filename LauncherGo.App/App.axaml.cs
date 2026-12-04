@@ -90,6 +90,8 @@ public partial class App : Application
             {
                 Resources["TrayShowWindow"] = localizationService.Resolve("显示窗口", "Show window");
                 Resources["TrayExit"] = localizationService.Resolve("退出", "Exit");
+                foreach (var key in new[] { "ShellClose", "ShellMinimize", "ShellMaximizeOrRestore" })
+                    Resources[key] = localizationService[key];
                 if (Styles.OfType<Semi.Avalonia.SemiTheme>().FirstOrDefault() is { } theme)
                     theme.Locale = localizationService.CurrentCulture;
             }
