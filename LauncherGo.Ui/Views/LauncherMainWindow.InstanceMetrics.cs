@@ -19,21 +19,20 @@ public partial class LauncherMainWindow
     private bool _samplingOverview;
     private bool _restoreMetricSidebar;
     private InstanceMetricsView? _metricDetails;
-    private PerformanceTier _overviewSeries = new();
 
     private void InitializeInstanceMetrics()
     {
-        void Spark(OverviewMetric metric, ContentControl host, string resource)
+        void Spark(OverviewMetric metric, Button button, string resource)
         {
             var series = new ReportMetric(metric.ToString(), "", "", Colors.Gray);
-            var spark = new MetricTimelineChart(_overviewSeries, [series], 0, 1, false, compact: true, maxGap: 15_000);
+            var spark = new MetricTimelineChart(_metricHistory.Series, [series], 0, 0, false, compact: true, maxGap: 15_000, sampleCount: 0);
             spark.Bind(MetricTimelineChart.ForegroundProperty, new DynamicResourceExtension(resource));
-            host.Content = spark;
+            button.Content = spark;
             _sparks.Add(spark);
         }
-        Spark(OverviewMetric.Players, PlayersSpark, "PageTabGreen");
-        Spark(OverviewMetric.Tps, TpsSpark, "PageTabBlue");
-        Spark(OverviewMetric.Memory, MemorySpark, "PageTabViolet");
+        Spark(OverviewMetric.Players, PlayersTrendButton, "PageTabGreen");
+        Spark(OverviewMetric.Tps, TpsTrendButton, "PageTabBlue");
+        Spark(OverviewMetric.Memory, MemoryTrendButton, "PageTabViolet");
     }
 
     private static void OnOverviewSizeChanged(object? sender, SizeChangedEventArgs e)
@@ -86,13 +85,12 @@ public partial class LauncherMainWindow
             if (_networkClosed) return;
             var sample = new InstanceMetricSample(time, readings, working, privateMemory, managed);
             _metricHistory.Append(sample);
-            _overviewSeries = _metricHistory.AsSeries();
-            long start = Math.Max(_overviewSeries.Times[0], sample.Timestamp - 120_000);
-            foreach (var spark in _sparks) spark.SetSamples(_overviewSeries, start, sample.Timestamp);
+            foreach (var spark in _sparks)
+                spark.SetSamples(_metricHistory.Series, _metricHistory.Start, _metricHistory.End, _metricHistory.Count);
             OnlinePlayersValue.Text = sample.Players.ToString("N0", _localization.CurrentCulture);
             InstanceTickValue.Text = sample.Tps is { } tps ? $"{tps:0.#} TPS" : "—";
             ProcessUsageValue.Text = $"{working:N0} MiB";
-            _metricDetails?.Update(sample, _overviewSeries);
+            _metricDetails?.Update();
         }
         finally { _samplingOverview = false; }
     }
@@ -107,7 +105,7 @@ public partial class LauncherMainWindow
     private void OnOverviewMetric(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string key } || !Enum.TryParse<OverviewMetric>(key, out var metric)) return;
-        var details = new InstanceMetricsView(metric, _metricHistory, _overviewSeries, _localization, MetricTitle(metric));
+        var details = new InstanceMetricsView(metric, _metricHistory, _localization, MetricTitle(metric));
         OpenAdministrationDrawer(MetricTitle(metric), details);
         _metricDetails = details;
         _restoreMetricSidebar = !_sidebarCollapsed;

@@ -129,7 +129,12 @@ public static class LauncherAppearance
         window.Resources["InterfaceTransform"] = new ScaleTransform(settings.InterfaceScale / 100d, settings.InterfaceScale / 100d);
         window.Resources["LauncherBodySize"] = (double)settings.FontSize;
         window.Classes.Set("customPalette", palette);
-        window.Classes.Set("strongFocus", settings.StrongFocus || contrast);
+        window.Resources["LauncherFocusHintsEnabled"] = settings.StrongFocus;
+        window.Resources["LauncherFieldFocusThickness"] = new Thickness(settings.StrongFocus ? 2 : 1);
+        if (window.TryFindResource(settings.StrongFocus ? "TextBoxFocusBorderBrush" : "TextBoxDefaultBorderBrush",
+                window.ActualThemeVariant, out var focusBrush))
+            window.Resources["LauncherFieldFocusBrush"] = focusBrush;
+        window.Classes.Set("strongFocus", settings.StrongFocus);
         window.Classes.Set("reducedMotion", settings.ReduceMotion);
         window.Classes.Set("highContrast", contrast);
         if (window is LauncherMainWindow main)

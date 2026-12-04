@@ -11,7 +11,6 @@ internal sealed class InstanceMetricSample(DateTimeOffset time, IReadOnlyList<In
     double workingSet, double privateMemory, double managed)
 {
     public long Timestamp { get; } = time.ToUnixTimeMilliseconds();
-    public string LocalTime => DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("T");
     public IReadOnlyList<InstanceMetricReading> Instances { get; } = instances;
     public int Running => Instances.Count;
     public int Players { get; } = instances.Sum(i => i.Players);
@@ -25,30 +24,48 @@ internal sealed class InstanceMetricSample(DateTimeOffset time, IReadOnlyList<In
 internal sealed class InstanceMetricHistory
 {
     internal const int SampleSeconds = 5;
-    internal const int WindowMinutes = 10;
+    internal const int WindowMinutes = 2;
     private const int MaxSamples = WindowMinutes * 60 / SampleSeconds + 1;
-    private readonly Queue<InstanceMetricSample> _samples = new(MaxSamples);
-    internal IReadOnlyCollection<InstanceMetricSample> Samples => _samples;
+    internal int Count { get; private set; }
+    internal InstanceMetricSample? Latest { get; private set; }
+    internal long Start => Count == 0 ? 0 : Series.Times[0];
+    internal long End => Latest?.Timestamp ?? 0;
+    internal PerformanceTier Series { get; } = new()
+    {
+        SpanSeconds = SampleSeconds,
+        Times = new long[MaxSamples],
+        Values = new()
+        {
+            [nameof(OverviewMetric.Players)] = new double?[MaxSamples],
+            [nameof(OverviewMetric.Tps)] = new double?[MaxSamples],
+            [nameof(OverviewMetric.Memory)] = new double?[MaxSamples],
+            [nameof(InstanceMetricSample.PrivateMiB)] = new double?[MaxSamples],
+            [nameof(InstanceMetricSample.ManagedMiB)] = new double?[MaxSamples]
+        }
+    };
 
     internal void Append(InstanceMetricSample sample)
     {
-        long oldest = sample.Timestamp - WindowMinutes * 60_000L;
-        while (_samples.TryPeek(out var first) && (first.Timestamp < oldest || _samples.Count >= MaxSamples))
-            _samples.Dequeue();
-        _samples.Enqueue(sample);
-    }
-
-    internal PerformanceTier AsSeries() => new()
-    {
-        SpanSeconds = SampleSeconds,
-        Times = _samples.Select(s => s.Timestamp).ToArray(),
-        Values = new()
+        var times = Series.Times;
+        if (Count > 0 && sample.Timestamp <= End)
+            Count = sample.Timestamp == End ? Count - 1 : 0;
+        long cutoff = sample.Timestamp - WindowMinutes * 60_000L;
+        int discard = Count == MaxSamples ? 1 : 0;
+        while (discard < Count && times[discard] < cutoff) discard++;
+        if (discard > 0)
         {
-            [nameof(OverviewMetric.Players)] = _samples.Select(s => (double?)s.Players).ToArray(),
-            [nameof(OverviewMetric.Tps)] = _samples.Select(s => s.Tps).ToArray(),
-            [nameof(OverviewMetric.Memory)] = _samples.Select(s => (double?)s.WorkingSetMiB).ToArray(),
-            [nameof(InstanceMetricSample.PrivateMiB)] = _samples.Select(s => (double?)s.PrivateMiB).ToArray(),
-            [nameof(InstanceMetricSample.ManagedMiB)] = _samples.Select(s => (double?)s.ManagedMiB).ToArray()
+            Count -= discard;
+            Array.Copy(times, discard, times, 0, Count);
+            foreach (var values in Series.Values.Values)
+                Array.Copy(values, discard, values, 0, Count);
         }
-    };
+        times[Count] = sample.Timestamp;
+        Series.Values[nameof(OverviewMetric.Players)][Count] = sample.Players;
+        Series.Values[nameof(OverviewMetric.Tps)][Count] = sample.Tps;
+        Series.Values[nameof(OverviewMetric.Memory)][Count] = sample.WorkingSetMiB;
+        Series.Values[nameof(InstanceMetricSample.PrivateMiB)][Count] = sample.PrivateMiB;
+        Series.Values[nameof(InstanceMetricSample.ManagedMiB)][Count] = sample.ManagedMiB;
+        Count++;
+        Latest = sample;
+    }
 }

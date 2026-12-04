@@ -119,9 +119,13 @@
         <Style Selector=":is(Window), :is(TextBlock), :is(TextBox), :is(Button), ComboBox, ComboBoxItem, NumericUpDown, CheckBox, MenuItem">
             <Setter Property="TextElement.FontSize" Value="{DynamicResource LauncherBodySize}" />
         </Style>
-        <Style Selector="Window.strongFocus :is(Control):focus-visible">
+        <Style Selector=":is(Window):not(.strongFocus) :is(Control)">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector=":is(Window).strongFocus :is(Control)">
             <Setter Property="FocusAdorner">
-                <Template><Border BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource TextBoxFocusBorderBrush}" IsHitTestVisible="False" /></Template>
+                <Template><Border BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource TextBoxFocusBorderBrush}"
+                                  IsVisible="{DynamicResource LauncherFocusHintsEnabled}" IsHitTestVisible="False" /></Template>
             </Setter>
         </Style>
         <Style Selector="Window.customPalette, Window.customPalette :is(TextBox), Window.customPalette ComboBox, Window.customPalette ComboBoxItem, Window.customPalette NumericUpDown, Window.customPalette CheckBox">
@@ -154,8 +158,8 @@
         </Style>
         <Style Selector="ComboBox:focus-within, ComboBox:dropdownopen, ComboBox:pressed">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxFocusBorderBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LauncherFieldFocusBrush}" />
+            <Setter Property="BorderThickness" Value="{DynamicResource LauncherFieldFocusThickness}" />
         </Style>
         <Style Selector="ComboBox:not(:dropdownopen) /template/ PathIcon#DropDownGlyph">
             <Setter Property="Data" Value="{DynamicResource SemiIconChevronRight}" />
@@ -212,8 +216,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxPointeroverBorderBrush}" />
         </Style>
         <Style Selector="TextBox:focus-within /template/ Border#PART_ContentPresenterBorder, NumericUpDown:focus-within /template/ TextBox#PART_TextBox /template/ Border#PART_ContentPresenterBorder">
-            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxFocusBorderBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LauncherFieldFocusBrush}" />
+            <Setter Property="BorderThickness" Value="{DynamicResource LauncherFieldFocusThickness}" />
         </Style>
         <Style Selector="edit|TextEditor[IsReadOnly=False]">
             <Setter Property="Background" Value="Transparent" />
@@ -224,8 +228,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxPointeroverBorderBrush}" />
         </Style>
         <Style Selector="edit|TextEditor[IsReadOnly=False]:focus-within">
-            <Setter Property="BorderBrush" Value="{DynamicResource TextBoxFocusBorderBrush}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LauncherFieldFocusBrush}" />
+            <Setter Property="BorderThickness" Value="{DynamicResource LauncherFieldFocusThickness}" />
         </Style>
         <Style Selector="Button:not(.noTooltip)">
             <Setter Property="ToolTip.ServiceEnabled" Value="True" />

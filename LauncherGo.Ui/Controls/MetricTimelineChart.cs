@@ -30,7 +30,7 @@ internal sealed class MetricTimelineChart : Control
     public event Action? ZoomRequested;
 
     public MetricTimelineChart(PerformanceTier tier, IReadOnlyList<ReportMetric> metrics, long start, long end, bool logarithmic,
-        bool compact = false, long maxGap = long.MaxValue)
+        bool compact = false, long maxGap = long.MaxValue, int? sampleCount = null)
     {
         _metrics = metrics;
         _logarithmic = logarithmic;
@@ -44,15 +44,15 @@ internal sealed class MetricTimelineChart : Control
         if (!compact) Cursor = new Cursor(StandardCursorType.Hand);
         AutomationProperties.SetName(this, string.Join(", ", metrics.Select(metric => metric.Label)));
         this.Bind(ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SemiColorText2"));
-        SetSamples(tier, start, end);
+        SetSamples(tier, start, end, sampleCount);
     }
 
-    internal void SetSamples(PerformanceTier tier, long start, long end)
+    internal void SetSamples(PerformanceTier tier, long start, long end, int? sampleCount = null)
     {
         _tier = tier;
         _start = start;
         _end = Math.Max(start + 1, end);
-        _indices = Enumerable.Range(0, tier.Times.Length).Where(i => tier.Times[i] >= start && tier.Times[i] <= end).ToArray();
+        _indices = Enumerable.Range(0, sampleCount ?? tier.Times.Length).Where(i => tier.Times[i] >= start && tier.Times[i] <= end).ToArray();
         if (_cursor < _start || _cursor > _end) _cursor = null;
         InvalidateVisual();
     }
@@ -66,7 +66,7 @@ internal sealed class MetricTimelineChart : Control
     internal int NearestIndex(long time)
     {
         if (_indices.Length == 0) return -1;
-        int index = Array.BinarySearch(_tier.Times, time);
+        int index = Array.BinarySearch(_tier.Times, _indices[0], _indices[^1] - _indices[0] + 1, time);
         if (index < 0)
         {
             index = Math.Clamp(~index, _indices[0], _indices[^1]);

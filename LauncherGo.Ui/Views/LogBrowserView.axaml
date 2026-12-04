@@ -53,7 +53,7 @@
             </Setter>
         </Style>
         <Style Selector="DataGridCell /template/ Border#KeyboardFocus"><Setter Property="IsVisible" Value="False" /></Style>
-        <Style Selector="DataGrid:focus-visible DataGridCell:current /template/ Border#KeyboardFocus"><Setter Property="IsVisible" Value="True" /></Style>
+        <Style Selector=":is(Window).strongFocus DataGrid:focus-visible DataGridCell:current /template/ Border#KeyboardFocus"><Setter Property="IsVisible" Value="True" /></Style>
         <Style Selector="DataGridCell SelectableTextBlock">
             <Setter Property="Margin" Value="0" /><Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="FontSize" Value="{Binding $parent[DataGrid].FontSize}" />

@@ -58,6 +58,26 @@
                 </ControlTemplate>
             </Setter>
         </ControlTheme>
+        <ControlTheme x:Key="MetricTrendButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="MinWidth" Value="36" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="2,0">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
+                            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" />
+                            <LucideIcon Grid.Column="1" Kind="ChevronRight" Size="12" VerticalAlignment="Center"
+                                        Foreground="{DynamicResource SemiColorText2}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover"><Setter Property="Background" Value="{DynamicResource PageTabHover}" /></Style>
+            <Style Selector="^:pressed"><Setter Property="Background" Value="{DynamicResource PageTabSelected}" /></Style>
+        </ControlTheme>
         <ControlTheme x:Key="CaptionButton" TargetType="Button">
             <Setter Property="controls:ButtonRipple.HoldUntilReleased" Value="True" />
             <Setter Property="Foreground" Value="White" />
@@ -190,19 +210,11 @@
     </Window.Resources>
     <Window.Styles>
         <StyleInclude Source="avares://LauncherGo.Ui/Controls/LogSearchPanel.axaml" />
-        <Style Selector="Button.overviewMetric">
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Padding" Value="9,7" />
-            <Setter Property="Margin" Value="0" />
+        <Style Selector="Border.overviewCard">
+            <Setter Property="Padding" Value="10,8" />
             <Setter Property="Background" Value="{DynamicResource TableHeaderBackground}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="CornerRadius" Value="4" />
-        </Style>
-        <Style Selector="Button.overviewMetric:pointerover, Button.overviewMetric:focus-visible">
-            <Setter Property="BorderBrush" Value="{DynamicResource ActionForeground}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource SemiColorText0}" />
         </Style>
         <Style Selector="Button.captionTool">
             <Setter Property="Width" Value="32" /><Setter Property="CornerRadius" Value="16" />
@@ -455,32 +467,38 @@
                             </Grid>
                             <Grid Grid.Row="2" RowDefinitions="Auto,*">
                               <UniformGrid x:Name="InstanceOverview" Columns="5" ColumnSpacing="8" RowSpacing="6" Margin="0,0,0,10" SizeChanged="OnOverviewSizeChanged">
-                                <Border Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewCount}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="InstanceCountValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
-                                <Button x:Name="PlayersMetricCard" Classes="overviewMetric noTooltip" Tag="Players" Click="OnOverviewMetric"
-                                        AutomationProperties.Name="{DynamicResource InstanceOverviewPlayers}">
-                                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="3*,2*" ColumnSpacing="5" RowSpacing="3">
-                                        <TextBlock Grid.ColumnSpan="2" Text="{DynamicResource InstanceOverviewPlayers}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock x:Name="OnlinePlayersValue" Grid.Row="1" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <ContentControl x:Name="PlayersSpark" Grid.Row="1" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" IsHitTestVisible="False" />
+                                <Border Classes="overviewCard"><StackPanel Spacing="3" VerticalAlignment="Center"><TextBlock Text="{DynamicResource InstanceOverviewCount}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="InstanceCountValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
+                                <Border Classes="overviewCard">
+                                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="4">
+                                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource InstanceOverviewPlayers}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="OnlinePlayersValue" FontSize="18" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                        <Button x:Name="PlayersTrendButton" Grid.Column="1" Tag="Players" Click="OnOverviewMetric"
+                                                Theme="{StaticResource MetricTrendButton}" AutomationProperties.Name="{DynamicResource InstanceOverviewPlayers}" />
                                     </Grid>
-                                </Button>
-                                <Button x:Name="TpsMetricCard" Classes="overviewMetric noTooltip" Tag="Tps" Click="OnOverviewMetric"
-                                        AutomationProperties.Name="{DynamicResource InstanceOverviewTicks}">
-                                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="3*,2*" ColumnSpacing="5" RowSpacing="3">
-                                        <TextBlock Grid.ColumnSpan="2" Text="{DynamicResource InstanceOverviewTicks}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock x:Name="InstanceTickValue" Grid.Row="1" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <ContentControl x:Name="TpsSpark" Grid.Row="1" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" IsHitTestVisible="False" />
+                                </Border>
+                                <Border Classes="overviewCard">
+                                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="4">
+                                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource InstanceOverviewTicks}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="InstanceTickValue" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <Button x:Name="TpsTrendButton" Grid.Column="1" Tag="Tps" Click="OnOverviewMetric"
+                                                Theme="{StaticResource MetricTrendButton}" AutomationProperties.Name="{DynamicResource InstanceOverviewTicks}" />
                                     </Grid>
-                                </Button>
-                                <Button x:Name="MemoryMetricCard" Classes="overviewMetric noTooltip" Tag="Memory" Click="OnOverviewMetric"
-                                        AutomationProperties.Name="{DynamicResource InstanceOverviewApp}">
-                                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="3*,2*" ColumnSpacing="5" RowSpacing="3">
-                                        <TextBlock Grid.ColumnSpan="2" Text="{DynamicResource InstanceOverviewApp}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock x:Name="ProcessUsageValue" Grid.Row="1" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <ContentControl x:Name="MemorySpark" Grid.Row="1" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" IsHitTestVisible="False" />
+                                </Border>
+                                <Border Classes="overviewCard">
+                                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="4">
+                                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource InstanceOverviewApp}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="ProcessUsageValue" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <Button x:Name="MemoryTrendButton" Grid.Column="1" Tag="Memory" Click="OnOverviewMetric"
+                                                Theme="{StaticResource MetricTrendButton}" AutomationProperties.Name="{DynamicResource InstanceOverviewApp}" />
                                     </Grid>
-                                </Button>
-                                <Border Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewHost}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="HostResourcesValue" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /></StackPanel></Border>
+                                </Border>
+                                <Border Classes="overviewCard"><StackPanel Spacing="3" VerticalAlignment="Center"><TextBlock Text="{DynamicResource InstanceOverviewHost}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="HostResourcesValue" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /></StackPanel></Border>
                               </UniformGrid>
                               <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
                                 <controls:TableGrid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,48,48,48,48,48,48,48,48" RowDefinitions="32">
