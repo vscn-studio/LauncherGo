@@ -149,6 +149,12 @@ public partial class AutomationService : IAutomationService, IDisposable
         _lastTickMinute = minute;
         PurgeExecutedKeys(minute);
 
+        foreach (var instance in _profileService.GetProfiles())
+        {
+            LauncherGo.SaveEditor.SaveSession.RunScheduledBackups(instance.DirectoryPath, minute, cancellationToken,
+                message => WriteRuntimeLog($"{instance.Name} · {message}"));
+        }
+
         foreach (var settings in _settings)
         {
             var profile = ResolveTargetProfile(settings);

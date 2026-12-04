@@ -85,4 +85,7 @@
         </Style>
         <Style Selector="TabItem.iconTab:not(:selected) TextBlock.tabLabel"><Setter Property="IsVisible" Value="False" /></Style>
     </ContainerQuery>
+    <Style Selector="TabItem.saveModule:not(:selected):not(:pointerover):not(:focus-visible) TextBlock.tabLabel">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
 </Styles>

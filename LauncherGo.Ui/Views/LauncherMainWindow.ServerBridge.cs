@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
@@ -186,9 +185,6 @@ public partial class LauncherMainWindow
     }
 
     private readonly Dictionary<string, (Ellipse Dot, Button Toggle)> _profileIndicators = new(StringComparer.OrdinalIgnoreCase);
-    private DateTimeOffset _nextBridgeMetrics;
-    private bool _readingBridgeMetrics;
-    private readonly Dictionary<string, JsonObject> _bridgeMetrics = new(StringComparer.OrdinalIgnoreCase);
 
     private void PaintProfileIndicator(string profileId, ServerRuntimeStatus? runtime)
     {
@@ -214,44 +210,5 @@ public partial class LauncherMainWindow
         if (toggle.Content is LucideIcon glyph) glyph.Kind = icon;
         AutomationProperties.SetName(toggle, label);
         ToolTip.SetTip(toggle, label);
-    }
-
-    private void PaintInstanceOverview(IReadOnlyList<ServerRuntimeStatus> running)
-    {
-        if (!InstancesPage.IsEffectivelyVisible || InstanceContentPage.IsVisible ||
-            !InstanceOverview.IsEffectivelyVisible) return;
-        using var app = Process.GetCurrentProcess();
-        InstanceCountValue.Text = $"{running.Count(status => status.IsReady)} / {_profiles.Count}";
-        OnlinePlayersValue.Text = running.Sum(status => status.OnlinePlayers).ToString();
-        ProcessUsageValue.Text = FileSizeLabel(app.WorkingSet64);
-        HostResourcesValue.Text = $"{Environment.ProcessorCount} {L("线程", "logical CPUs")}";
-        var data = running.Select(s => _bridgeMetrics.GetValueOrDefault(s.ProfileId ?? "")).OfType<JsonObject>().ToArray();
-        var rates = data.Select(d => d["tps"]?.GetValue<double>()).OfType<double>().ToArray();
-        InstanceTickValue.Text = rates.Length == 0 ? "—" : $"{rates.Average():0.#} TPS";
-        if (!_readingBridgeMetrics && _nextBridgeMetrics <= DateTimeOffset.UtcNow)
-            _ = RefreshBridgeMetricsAsync(running);
-    }
-
-    private async Task RefreshBridgeMetricsAsync(IReadOnlyList<ServerRuntimeStatus> running)
-    {
-        _readingBridgeMetrics = true;
-        _nextBridgeMetrics = DateTimeOffset.UtcNow.AddSeconds(5);
-        try
-        {
-            var profiles = _profiles.Where(p => running.Any(status => status.ProfileId == p.Id)).ToArray();
-            var samples = await Task.WhenAll(profiles.Select(async profile =>
-            {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                try
-                {
-                    var result = await Bridge.QueryAsync(profile, "server.status", cancellationToken: timeout.Token);
-                    return (profile.Id, Performance: result.Data?["performance"] as JsonObject);
-                }
-                catch (Exception) { return (profile.Id, Performance: (JsonObject?)null); }
-            }));
-            _bridgeMetrics.Clear();
-            foreach (var sample in samples) if (sample.Performance != null) _bridgeMetrics[sample.Id] = sample.Performance;
-        }
-        finally { _readingBridgeMetrics = false; }
     }
 }

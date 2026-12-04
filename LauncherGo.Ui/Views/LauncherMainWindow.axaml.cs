@@ -82,6 +82,7 @@ public partial class LauncherMainWindow : Window
 
         ExtensionLayout.Localize = _localization.Resolve;
         InitializeComponent();
+        InitializeInstanceMetrics();
         InitializeAppearanceSettings();
         InitializeColumnMenus();
         ObserveFormEditors(SettingsContentGrid, UpdateSettingsApply);

@@ -69,7 +69,13 @@ To import an existing server, prepare the matching server version and choose **I
 | Extensions | Install from Git or a local directory, enable, disable, restart, or uninstall extensions, and view their logs and custom pages. |
 | Settings | Configure the workspace, downloads, language, theme, startup behavior, updates, and troubleshooting options. |
 
+### Save editor
+
+Open the pencil action in an instance’s **Saves** table to inspect the SQLite database, edit players and world settings, find chunks and materials, compare worlds or preview repairs. **Create editing copy** starts a versioned session. **Save as new world** exports a separate `.vcdbs`. The instance keeps backups and revisions under `Backups/SaveEditor/`. [Save editor guide and command reference (Chinese)](docs/save-editor.md)
+
 ### Server reports
+
+The **Players online**, **Average server TPS** and **Launcher memory** cards show the last two minutes of activity. Click a card to see a chart and sample table covering the last ten minutes. The player and TPS panels show current readings per instance. The TPS average includes only instances that reported a valid reading. The memory panel plots the launcher's working set, private memory and managed heap separately.
 
 1. Open **Server Bridge** in the instance settings and enable performance information. Start the instance and open **Server report** using the chart button in its row.
 2. Choose **Collect health report** to inspect TPS, tick times, CPU, memory, GC, chunks, entities and traffic. Use **Overview**, **Tick health**, **Timeline** and **Worst moments** to find when a slowdown occurred.

@@ -6075,4 +6075,124 @@
   <data name="ExtensionPageServerAuth" xml:space="preserve">
     <value>ServerAuth</value>
   </data>
+  <data name="SaveIdeEdit" xml:space="preserve"><value>Изменить сохранение</value></data>
+  <data name="SaveIdeOverview" xml:space="preserve"><value>Обзор сохранения</value></data>
+  <data name="SaveIdeBrowser" xml:space="preserve"><value>Браузер базы данных</value></data>
+  <data name="SaveIdeConsole" xml:space="preserve"><value>Консоль SCL / SQL</value></data>
+  <data name="SaveIdePlayers" xml:space="preserve"><value>Данные игроков</value></data>
+  <data name="SaveIdeWorld" xml:space="preserve"><value>Данные мира</value></data>
+  <data name="SaveIdeChunks" xml:space="preserve"><value>Чанки</value></data>
+  <data name="SaveIdeAnalyzer" xml:space="preserve"><value>Карта и анализ мира</value></data>
+  <data name="SaveIdeRepair" xml:space="preserve"><value>Проверка и восстановление</value></data>
+  <data name="SaveIdeCompare" xml:space="preserve"><value>Сравнение сохранений</value></data>
+  <data name="SaveIdeBackups" xml:space="preserve"><value>Резервные копии</value></data>
+  <data name="SaveIdeWorking" xml:space="preserve"><value>Выполняется…</value></data>
+  <data name="SaveIdeEditing" xml:space="preserve"><value>Редактирование копии</value></data>
+  <data name="SaveIdeReadOnly" xml:space="preserve"><value>Только чтение</value></data>
+  <data name="SaveIdeEditCopy" xml:space="preserve"><value>Создать рабочую копию</value></data>
+  <data name="SaveIdeUndo" xml:space="preserve"><value>Отменить</value></data>
+  <data name="SaveIdeRedo" xml:space="preserve"><value>Повторить</value></data>
+  <data name="SaveIdeHistory" xml:space="preserve"><value>История</value></data>
+  <data name="SaveIdePublish" xml:space="preserve"><value>Сохранить как новый мир</value></data>
+  <data name="SaveIdeIntegrity" xml:space="preserve"><value>Проверить целостность</value></data>
+  <data name="SaveIdeSchema" xml:space="preserve"><value>Схема и индексы</value></data>
+  <data name="SaveIdeRows" xml:space="preserve"><value>Строк: {0}</value></data>
+  <data name="SaveIdeLimited" xml:space="preserve"><value>Достигнут предел предпросмотра</value></data>
+  <data name="SaveIdeFormat" xml:space="preserve"><value>Формат экспорта</value></data>
+  <data name="SaveIdeTable" xml:space="preserve"><value>Таблица</value></data>
+  <data name="SaveIdeField" xml:space="preserve"><value>Поле</value></data>
+  <data name="SaveIdeValue" xml:space="preserve"><value>Значение</value></data>
+  <data name="SaveIdeApplyValue" xml:space="preserve"><value>Применить значение</value></data>
+  <data name="SaveIdeBlob" xml:space="preserve"><value>Просмотр байтов</value></data>
+  <data name="SaveIdeInspect" xml:space="preserve"><value>Подробности</value></data>
+  <data name="SaveIdeExportRecord" xml:space="preserve"><value>Экспорт записи</value></data>
+  <data name="SaveIdeImportRecord" xml:space="preserve"><value>Импорт записи</value></data>
+  <data name="SaveIdeChunkXYZ" xml:space="preserve"><value>Чанк X Y Z</value></data>
+  <data name="SaveIdeEndXYZ" xml:space="preserve"><value>Конец X Y Z</value></data>
+  <data name="SaveIdeRegenerate" xml:space="preserve"><value>Пересоздать столбец</value></data>
+  <data name="SaveIdeRegenHint" xml:space="preserve"><value>Удаляет чанки на всех высотах столбца и его карту. Игра создаст их при следующем посещении.</value></data>
+  <data name="SaveIdeLayer" xml:space="preserve"><value>Слой карты</value></data>
+  <data name="SaveIdeSurface" xml:space="preserve"><value>Поверхность</value></data>
+  <data name="SaveIdeSlice" xml:space="preserve"><value>Срез Y / пещеры</value></data>
+  <data name="SaveIdeBlocks" xml:space="preserve"><value>Координаты блоков</value></data>
+  <data name="SaveIdeEntities" xml:space="preserve"><value>Существа и контейнеры</value></data>
+  <data name="SaveIdeItems" xml:space="preserve"><value>Предметы в контейнерах</value></data>
+  <data name="SaveIdeDistribution" xml:space="preserve"><value>Распределение блоков</value></data>
+  <data name="SaveIdeScan" xml:space="preserve"><value>Сканировать</value></data>
+  <data name="SaveIdeBlockCode" xml:space="preserve"><value>Код блока, мода или предмета</value></data>
+  <data name="SaveIdeCached" xml:space="preserve"><value>Чанки из кеша</value></data>
+  <data name="SaveIdeExportMap" xml:space="preserve"><value>Экспорт PNG</value></data>
+  <data name="SaveIdeMarker" xml:space="preserve"><value>Название метки</value></data>
+  <data name="SaveIdeMarkers" xml:space="preserve"><value>Метки на карте</value></data>
+  <data name="SaveIdeRepairPreview" xml:space="preserve"><value>Предпросмотр исправления</value></data>
+  <data name="SaveIdeChooseRepair" xml:space="preserve"><value>После проверки выберите исправимую проблему.</value></data>
+  <data name="SaveIdeSecondSave" xml:space="preserve"><value>Второе сохранение .vcdbs</value></data>
+  <data name="SaveIdeBackupNow" xml:space="preserve"><value>Создать копию</value></data>
+  <data name="SaveIdeRestore" xml:space="preserve"><value>Восстановить в рабочую копию</value></data>
+  <data name="SaveIdeSelectRow" xml:space="preserve"><value>Сначала выберите запись.</value></data>
+  <data name="SaveIdeDailyBackup" xml:space="preserve"><value>Ежедневная копия (местное время)</value></data>
+  <data name="SaveIdeTerminal" xml:space="preserve"><value>Терминал</value></data>
+  <data name="SaveIdeMode" xml:space="preserve"><value>Режим</value></data>
+  <data name="SaveIdeExecute" xml:space="preserve"><value>Выполнить команду</value></data>
+  <data name="SaveIdeNewTerminal" xml:space="preserve"><value>Новый терминал</value></data>
+  <data name="SaveIdeReplaceBlob" xml:space="preserve"><value>Заменить байты из файла</value></data>
+  <data name="SaveIdeRestoreRecord" xml:space="preserve"><value>Восстановить запись из копии</value></data>
+  <data name="SaveIdePrevious" xml:space="preserve"><value>Предыдущая страница</value></data>
+  <data name="SaveIdeNext" xml:space="preserve"><value>Следующая страница</value></data>
+  <data name="SaveIdeColKind" xml:space="preserve"><value>Категория</value></data>
+  <data name="SaveIdeColKey" xml:space="preserve"><value>Ключ</value></data>
+  <data name="SaveIdeColTable" xml:space="preserve"><value>Таблица</value></data>
+  <data name="SaveIdeColField" xml:space="preserve"><value>Поле</value></data>
+  <data name="SaveIdeColValue" xml:space="preserve"><value>Значение</value></data>
+  <data name="SaveIdeColType" xml:space="preserve"><value>Тип</value></data>
+  <data name="SaveIdeColFile" xml:space="preserve"><value>Файл</value></data>
+  <data name="SaveIdeColBytes" xml:space="preserve"><value>Байты</value></data>
+  <data name="SaveIdeColGroup" xml:space="preserve"><value>Группа</value></data>
+  <data name="SaveIdeColName" xml:space="preserve"><value>Имя</value></data>
+  <data name="SaveIdeColRecords" xml:space="preserve"><value>Записи</value></data>
+  <data name="SaveIdeColColumns" xml:space="preserve"><value>Столбцы</value></data>
+  <data name="SaveIdeColCount" xml:space="preserve"><value>Количество</value></data>
+  <data name="SaveIdeColBefore" xml:space="preserve"><value>До</value></data>
+  <data name="SaveIdeColAfter" xml:space="preserve"><value>После</value></data>
+  <data name="SaveIdeColFinding" xml:space="preserve"><value>Результат проверки</value></data>
+  <data name="SaveIdeColAction" xml:space="preserve"><value>Действие</value></data>
+  <data name="SaveIdeColDate" xml:space="preserve"><value>Дата</value></data>
+  <data name="SaveIdeColCode" xml:space="preserve"><value>Код</value></data>
+  <data name="SaveIdeColOperation" xml:space="preserve"><value>Операция</value></data>
+  <data name="SaveIdeColCurrent" xml:space="preserve"><value>Текущая</value></data>
+  <data name="SaveIdeColVersion" xml:space="preserve"><value>Версия</value></data>
+  <data name="SaveIdeColResult" xml:space="preserve"><value>Результат</value></data>
+  <data name="SaveIdeColDimension" xml:space="preserve"><value>Измерение</value></data>
+  <data name="SaveIdeColCommand" xml:space="preserve"><value>Команда</value></data>
+  <data name="SaveIdeColMode" xml:space="preserve"><value>Режим</value></data>
+  <data name="SaveIdeWorldName" xml:space="preserve"><value>Название мира</value></data>
+  <data name="SaveIdeSeed" xml:space="preserve"><value>Сид мира</value></data>
+  <data name="SaveIdeTotalGameSeconds" xml:space="preserve"><value>Время мира (секунды)</value></data>
+  <data name="SaveIdeDefaultSpawn" xml:space="preserve"><value>Точка появления</value></data>
+  <data name="SaveIdeLastSavedGameVersion" xml:space="preserve"><value>Версия игры при сохранении</value></data>
+  <data name="SaveIdeMapSize" xml:space="preserve"><value>Размер мира</value></data>
+  <data name="SaveIdeCreatedGameVersion" xml:space="preserve"><value>Версия игры при создании</value></data>
+  <data name="SaveIdeWorldType" xml:space="preserve"><value>Тип мира</value></data>
+  <data name="SaveIdePlayStyle" xml:space="preserve"><value>Стиль игры</value></data>
+  <data name="SaveIdeCreatedWorldGenVersion" xml:space="preserve"><value>Версия генерации</value></data>
+  <data name="SaveIdeSeedWorldgen" xml:space="preserve"><value>Сид генерации</value></data>
+  <data name="SaveIdeModData" xml:space="preserve"><value>Ключ данных мода</value></data>
+  <data name="SaveIdeStatistics" xml:space="preserve"><value>Статистика таблиц</value></data>
+  <data name="SaveIdeColDatabytes" xml:space="preserve"><value>Объём данных в байтах</value></data>
+  <data name="SaveIdeRegistryDomain" xml:space="preserve"><value>Домен зарегистрированного контента</value></data>
+  <data name="SaveIdeOpenWarning" xml:space="preserve"><value>Открыть редактор сохранения?</value></data>
+  <data name="SaveIdeOpenWarningBody" xml:space="preserve"><value>При редактировании можно повредить данные мира или игроков. Файл «{0}» откроется только для чтения. Для изменения остановите экземпляр, использующий сохранение, и создайте рабочую копию. Перед изменениями создаются резервные копии. Результат сохраняется как отдельный мир.</value></data>
+  <data name="SaveIdeOpenReadOnly" xml:space="preserve"><value>Открыть для чтения</value></data>
+  <data name="SaveIdePlayersCount" xml:space="preserve"><value>Игроки</value></data>
+  <data name="SaveIdeRegionsCount" xml:space="preserve"><value>Регионы карты</value></data>
+  <data name="MetricsSamples" xml:space="preserve"><value>История измерений</value></data>
+  <data name="MetricsByInstance" xml:space="preserve"><value>Текущие экземпляры</value></data>
+  <data name="MetricsWindow" xml:space="preserve"><value>Последние {0} мин · замер каждые {1} с</value></data>
+  <data name="MetricsSampleTime" xml:space="preserve"><value>Местное время</value></data>
+  <data name="MetricsPrivateMemory" xml:space="preserve"><value>Частная память</value></data>
+  <data name="MetricsPeakPlayers" xml:space="preserve"><value>Пик игроков</value></data>
+  <data name="MetricsReporting" xml:space="preserve"><value>Экземпляры с TPS</value></data>
+  <data name="MetricsWaiting" xml:space="preserve"><value>Ожидание первого замера…</value></data>
+  <data name="MetricsNoTps" xml:space="preserve"><value>Нет текущих данных TPS. Работающий сервер должен передавать данные производительности через Server Bridge.</value></data>
+  <data name="MetricsNoServers" xml:space="preserve"><value>Нет запущенных экземпляров.</value></data>
 </root>

@@ -161,3 +161,7 @@ image.
 
 The application icons (`app-icon.svg` and `app-icon.ico`) are also first-party
 LauncherGo project content owned by HansJack, the project owner.
+
+## Vintage Story save editor
+
+The Protobuf, TreeAttribute, chunk and inventory readers under `LauncherGo.SaveEditor/Format/VSCore` include code from VS Save Editor, copyright 2026 VS Save Editor contributors (MIT-0, revision `bd16c57`). The material and layer scanning design draws on Vintage Story Material Scanner, copyright 2026 Ateş Ay Aksu (MIT, revision `425bcfa`). The original notices are in [VSSaveEditor.txt](THIRD-PARTY-LICENSES/VSSaveEditor.txt) and [Vintage-Story-Material-Scanner.txt](THIRD-PARTY-LICENSES/Vintage-Story-Material-Scanner.txt).

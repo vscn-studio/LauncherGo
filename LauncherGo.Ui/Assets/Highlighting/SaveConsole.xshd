@@ -1,0 +1,18 @@
+<SyntaxDefinition name="Save Console" extensions=".scl" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Key" foreground="Teal" />
+  <Color name="String" foreground="Green" />
+  <Color name="Number" foreground="Brown" />
+  <Color name="Comment" foreground="Gray" />
+  <RuleSet ignoreCase="true">
+    <Span color="Comment" begin="--" />
+    <Span color="String" begin="&quot;" end="&quot;" />
+    <Span color="String" begin="'" end="'" />
+    <Keywords color="Key">
+      <Word>save</Word><Word>chunk</Word><Word>player</Word><Word>repair</Word><Word>select</Word><Word>from</Word>
+      <Word>where</Word><Word>and</Word><Word>or</Word><Word>update</Word><Word>set</Word><Word>insert</Word>
+      <Word>into</Word><Word>values</Word><Word>delete</Word><Word>pragma</Word><Word>limit</Word><Word>order</Word><Word>by</Word>
+      <Word>list</Word><Word>inspect</Word><Word>diff</Word><Word>scan</Word><Word>report</Word><Word>info</Word><Word>check</Word>
+    </Keywords>
+    <Rule color="Number">[+-]?\b\d+(?:\.\d+)?\b</Rule>
+  </RuleSet>
+</SyntaxDefinition>

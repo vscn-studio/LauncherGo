@@ -9,6 +9,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\LauncherGo.Abstractions\LauncherGo.Abstractions.csproj" />
     <ProjectReference Include="..\LauncherGo.Domains\LauncherGo.Domains.csproj" />
+    <ProjectReference Include="..\LauncherGo.SaveEditor\LauncherGo.SaveEditor.csproj" />
     <ProjectReference Include="..\LauncherGo.PluginSdk\LauncherGo.PluginSdk.csproj" />
   </ItemGroup>
   <ItemGroup>

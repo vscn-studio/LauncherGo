@@ -190,6 +190,20 @@
     </Window.Resources>
     <Window.Styles>
         <StyleInclude Source="avares://LauncherGo.Ui/Controls/LogSearchPanel.axaml" />
+        <Style Selector="Button.overviewMetric">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="9,7" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Background" Value="{DynamicResource TableHeaderBackground}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Button.overviewMetric:pointerover, Button.overviewMetric:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource ActionForeground}" />
+        </Style>
         <Style Selector="Button.captionTool">
             <Setter Property="Width" Value="32" /><Setter Property="CornerRadius" Value="16" />
         </Style>
@@ -440,13 +454,34 @@
                                 </Border>
                             </Grid>
                             <Grid Grid.Row="2" RowDefinitions="Auto,*">
-                              <Grid x:Name="InstanceOverview" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8" Margin="0,0,0,10">
+                              <UniformGrid x:Name="InstanceOverview" Columns="5" ColumnSpacing="8" RowSpacing="6" Margin="0,0,0,10" SizeChanged="OnOverviewSizeChanged">
                                 <Border Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewCount}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="InstanceCountValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
-                                <Border Grid.Column="1" Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewPlayers}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="OnlinePlayersValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
-                                <Border Grid.Column="2" Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewTicks}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="InstanceTickValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
-                                <Border Grid.Column="3" Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewApp}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="ProcessUsageValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
-                                <Border Grid.Column="4" Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewHost}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="HostResourcesValue" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /></StackPanel></Border>
-                              </Grid>
+                                <Button x:Name="PlayersMetricCard" Classes="overviewMetric noTooltip" Tag="Players" Click="OnOverviewMetric"
+                                        AutomationProperties.Name="{DynamicResource InstanceOverviewPlayers}">
+                                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="3*,2*" ColumnSpacing="5" RowSpacing="3">
+                                        <TextBlock Grid.ColumnSpan="2" Text="{DynamicResource InstanceOverviewPlayers}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="OnlinePlayersValue" Grid.Row="1" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <ContentControl x:Name="PlayersSpark" Grid.Row="1" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" IsHitTestVisible="False" />
+                                    </Grid>
+                                </Button>
+                                <Button x:Name="TpsMetricCard" Classes="overviewMetric noTooltip" Tag="Tps" Click="OnOverviewMetric"
+                                        AutomationProperties.Name="{DynamicResource InstanceOverviewTicks}">
+                                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="3*,2*" ColumnSpacing="5" RowSpacing="3">
+                                        <TextBlock Grid.ColumnSpan="2" Text="{DynamicResource InstanceOverviewTicks}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="InstanceTickValue" Grid.Row="1" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <ContentControl x:Name="TpsSpark" Grid.Row="1" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" IsHitTestVisible="False" />
+                                    </Grid>
+                                </Button>
+                                <Button x:Name="MemoryMetricCard" Classes="overviewMetric noTooltip" Tag="Memory" Click="OnOverviewMetric"
+                                        AutomationProperties.Name="{DynamicResource InstanceOverviewApp}">
+                                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="3*,2*" ColumnSpacing="5" RowSpacing="3">
+                                        <TextBlock Grid.ColumnSpan="2" Text="{DynamicResource InstanceOverviewApp}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="ProcessUsageValue" Grid.Row="1" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <ContentControl x:Name="MemorySpark" Grid.Row="1" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" IsHitTestVisible="False" />
+                                    </Grid>
+                                </Button>
+                                <Border Background="{DynamicResource TableHeaderBackground}" CornerRadius="4" Padding="10,8"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource InstanceOverviewHost}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="HostResourcesValue" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /></StackPanel></Border>
+                              </UniformGrid>
                               <ScrollViewer x:Name="ProfilesScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" ScrollChanged="OnProfilesScrollChanged">
                                 <controls:TableGrid x:Name="ProfilesTable" Classes="profileHeader" ColumnDefinitions="40,48,48,48,48,48,48,48,48" RowDefinitions="32">
                                     <ContentControl Theme="{StaticResource ProfileHeaderCell}" Classes="first">
@@ -539,7 +574,7 @@
                             <ListBox x:Name="ProfilesListBox" IsVisible="False" SelectionChanged="OnProfileSelectionChanged" />
                         </Grid>
                         <Grid x:Name="InstanceContentPage" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12">
-                            <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="32" VerticalAlignment="Center">
+                            <StackPanel x:Name="InstanceBreadcrumb" Orientation="Horizontal" Spacing="8" MinHeight="32" VerticalAlignment="Center">
                                 <HyperlinkButton Click="OnCloseInstanceContent" VerticalAlignment="Center" FontWeight="Normal"
                                                  AutomationProperties.Name="{DynamicResource ShellInstances}">
                                     <TextBlock Text="{DynamicResource ShellInstances}" TextDecorations="Underline" />
@@ -547,6 +582,8 @@
                                 <TextBlock Text="/" VerticalAlignment="Center" /><TextBlock x:Name="InstanceContentTitle" VerticalAlignment="Center" />
                                 <TextBlock Text="/" VerticalAlignment="Center" /><TextBlock x:Name="InstanceSectionTitle" VerticalAlignment="Center" FontWeight="Normal" />
                             </StackPanel>
+                            <ContentControl x:Name="SaveEditorHost" Grid.RowSpan="2" IsVisible="False"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
                             <Grid x:Name="InstanceFilesPage" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                                     <controls:SearchTextBox x:Name="InstanceFileSearch" Width="220" HorizontalAlignment="Left" TextChanged="OnInstanceFileSearch" />
@@ -1164,10 +1201,10 @@
                         <LucideIcon x:Name="GlobalServerIcon" Kind="Play" Size="15" />
                     </Button>
                 </Grid>
-                <Grid Grid.Column="1" Margin="12,0" VerticalAlignment="Center" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
-                    <TextBlock x:Name="RamStatus" FontSize="11" Text="RAM --" />
-                    <TextBlock x:Name="CpuStatus" Grid.Column="1" FontSize="11" Text="CPU --" />
-                    <TextBlock x:Name="DiskStatus" Grid.Column="2" HorizontalAlignment="Left" FontSize="11"
+                <Grid Grid.Column="1" Margin="12,0" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                    <TextBlock x:Name="RamStatus" VerticalAlignment="Center" FontSize="11" LineHeight="16" Text="RAM --" />
+                    <TextBlock x:Name="CpuStatus" Grid.Column="1" VerticalAlignment="Center" FontSize="11" LineHeight="16" Text="CPU --" />
+                    <TextBlock x:Name="DiskStatus" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left" LineHeight="16" FontSize="11"
                                Text="{DynamicResource ShellDiskPending}" TextTrimming="CharacterEllipsis" />
                 </Grid>
                 <Button x:Name="UpdateVersionButton" Grid.Column="2" Margin="4,0,12,0"

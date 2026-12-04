@@ -19,6 +19,8 @@ public partial class LauncherMainWindow
         public bool ConfigCategoryChosenForSearch { get; set; }
         public bool ShowConfigValues { get; set; } = true;
         public bool RestoreSidebarOnLeave { get; set; }
+        public bool OpeningEditor { get; set; }
+        public SaveEditorView? Editor { get; set; }
         public IReadOnlyList<ModEntry> Mods { get; set; } = [];
         public bool CheckingVersions { get; set; }
         public IReadOnlyList<SaveFileEntry> Saves { get; set; } = [];
@@ -71,6 +73,30 @@ public partial class LauncherMainWindow
         InstanceFileSearch.PlaceholderText = (string?)Resources[page.Section == InstanceSection.Saves ? "ShellSearchSaves" : "ShellSearchMods"];
     }
 
+    private async Task OpenSaveEditor(InstancePage page, SaveFileEntry entry)
+    {
+        if (_instancePage != page || page.Editor != null || page.OpeningEditor) return;
+        page.OpeningEditor = true;
+        try
+        {
+            var confirmed = await ConfirmationWindow.Ask(this, _localization["SaveIdeOpenWarning"],
+                _localization.Format("SaveIdeOpenWarningBody", entry.FileName), _localization["SaveIdeOpenReadOnly"]);
+            if (!confirmed || _instancePage != page) return;
+        }
+        finally { page.OpeningEditor = false; }
+        var profile = page.Profile;
+        var session = new LauncherGo.SaveEditor.SaveSession(entry.FullPath, profile.DirectoryPath,
+            () => IsActiveSave(profile, entry.FullPath) && _serverProcessService.GetCurrentStatus(profile.Id).IsRunning);
+        var editor = new SaveEditorView(this, session, profile.Name, _localization,
+            () => OnCloseInstanceContent(null, new RoutedEventArgs()),
+            () => OpenInstancePage(profile, InstanceSection.Saves));
+        page.Editor = editor;
+        if (!_sidebarCollapsed) { page.RestoreSidebarOnLeave = true; SetSidebarCollapsed(true); }
+        InstanceBreadcrumb.IsVisible = InstanceFilesPage.IsVisible = false;
+        SaveEditorHost.Content = editor;
+        SaveEditorHost.IsVisible = true;
+    }
+
     private void OnInstanceFileSearch(object? sender, TextChangedEventArgs e)
     {
         if (_instancePage is { } page && InstanceFilesTableHost.Content is Grid)
@@ -92,6 +118,10 @@ public partial class LauncherMainWindow
     {
         if (_instancePage is not { } page) return;
         _instancePage = null;
+        page.Editor?.Close();
+        SaveEditorHost.Content = null;
+        SaveEditorHost.IsVisible = false;
+        InstanceBreadcrumb.IsVisible = true;
         page.Lifetime.Cancel();
         page.Lifetime.Dispose();
         CloseModDetails();
@@ -105,7 +135,7 @@ public partial class LauncherMainWindow
 
     private async Task ReadInstancePage(InstancePage page)
     {
-        if (_instancePage != page) return;
+        if (_instancePage != page || page.Editor != null) return;
         var token = page.Lifetime.Token;
         int request = ++page.ReadNumber;
         var gate = InstanceGate(page.Profile);

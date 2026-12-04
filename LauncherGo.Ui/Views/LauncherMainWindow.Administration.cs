@@ -274,6 +274,7 @@ public partial class LauncherMainWindow
     {
         _drawerGeneration++;
         CloseServerReport();
+        CloseInstanceMetrics();
         if (_previousAdministrationWidth is { } previousWidth)
         {
             _scheduleEditorWidth = AdministrationDrawer.DrawerWidth;

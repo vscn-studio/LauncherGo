@@ -1,0 +1,69 @@
+<UserControl x:Class="LauncherGo.Ui.Views.SaveEditorView" x:ClassModifier="internal"
+             xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:semi="https://irihi.tech/semi" xmlns:conv="using:Avalonia.Data.Converters">
+    <UserControl.Styles>
+        <semi:DataGridSemiTheme />
+        <Style Selector="Button.savePrimary"><Setter Property="Theme" Value="{DynamicResource PrimaryActionButton}" /></Style>
+        <Style Selector="Border.saveSummary"><Setter Property="Background" Value="{DynamicResource TableHeaderBackground}" /></Style>
+        <Style Selector="WrapPanel.saveTools">
+            <Setter Property="ItemSpacing" Value="8" />
+            <Setter Property="LineSpacing" Value="6" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="WrapPanel.saveTools > Button, WrapPanel.saveTools > TextBox, WrapPanel.saveTools > ComboBox">
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="WrapPanel.saveTools > Button"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+        <Style Selector="WrapPanel.saveTools > TextBox"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+        <Style Selector="WrapPanel.saveTools > ComboBox"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+        <Style Selector="DataGrid">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="DataGridCell">
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <Style Selector="DataGridCell TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="TabControl#ModuleTabs /template/ ItemsPresenter#PART_ItemsPresenter">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
+        <WrapPanel x:Name="Breadcrumb" MinHeight="28" ItemSpacing="6" VerticalAlignment="Center" />
+        <Grid x:Name="EditorHeader" Grid.Row="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="8" VerticalAlignment="Center">
+                <LucideIcon Kind="Database" Size="18" Foreground="{DynamicResource ActionForeground}" />
+                <TextBlock x:Name="FileTitle" Grid.Column="1" FontWeight="SemiBold" FontSize="18" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock x:Name="EditMode" Grid.Column="2" Foreground="{DynamicResource SemiColorText2}" VerticalAlignment="Center" />
+            </Grid>
+            <WrapPanel x:Name="FileActions" Grid.Column="1" HorizontalAlignment="Right" Classes="saveTools" />
+        </Grid>
+        <TabControl x:Name="ModuleTabs" Grid.Row="2" />
+        <Border Grid.Row="3" BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <Border Background="{DynamicResource TableHeaderBackground}" Padding="10,8">
+                    <WrapPanel x:Name="ModuleTools" Classes="saveTools" />
+                </Border>
+                <ContentControl x:Name="ModuleInput" Grid.Row="1" Margin="10,6"
+                                IsVisible="{ReflectionBinding #ModuleInput.Content, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
+                                HorizontalContentAlignment="Stretch" />
+                <ContentControl x:Name="ModuleOutput" Grid.Row="2" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                <Border Grid.Row="3" BorderBrush="{DynamicResource SemiColorBorder}" BorderThickness="0,1,0,0"
+                        Padding="10,8" IsVisible="{ReflectionBinding #Inspector.Content, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
+                    <ContentControl x:Name="Inspector" HorizontalContentAlignment="Stretch" />
+                </Border>
+            </Grid>
+        </Border>
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="32">
+            <SelectableTextBlock x:Name="ResultStatus" VerticalAlignment="Center" TextWrapping="Wrap" MaxHeight="75" />
+            <Button x:Name="CancelWork" Grid.Column="1" IsVisible="False" VerticalAlignment="Center" />
+            <WrapPanel x:Name="ResultActions" Grid.Column="2" Classes="saveTools" />
+        </Grid>
+    </Grid>
+</UserControl>

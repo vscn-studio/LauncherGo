@@ -448,10 +448,10 @@ public partial class LauncherMainWindow
                 }
                 await _saves.DeleteSavesAsync(profile, [entry.FullPath]);
             }));
-            var sql = DetailButton(LucideIconKind.Terminal, L("存档 SQL 工具", "Save SQL tool"), null);
+            var edit = DetailButton(LucideIconKind.Pencil, _localization["SaveIdeEdit"], () => OpenSaveEditor(page, entry));
             var directory = Path.GetDirectoryName(entry.FullPath) ?? profile.SaveDirectory;
             AddDetailRow(table, check, entry.FileName, entry.SizeBytes, entry.CreatedAtUtc,
-                entry.LastWriteTimeUtc, DirectoryCell(directory, directory), Actions(delete, sql, activate));
+                entry.LastWriteTimeUtc, DirectoryCell(directory, directory), Actions(delete, edit, activate));
         }
         if (table.RowDefinitions.Count == 1)
             AddTableMessage(table, query.Length == 0 ? L("暂无存档", "No saves") : L("没有匹配的存档", "No matching saves"));

@@ -16,6 +16,7 @@ internal sealed class ConfigSyntaxColorizer(IHighlightingDefinition definition) 
         var syntax = extension.ToLowerInvariant() switch
         {
             ".json" or ".jsonc" => Load("JsonConfig"),
+            ".scl" => Load("SaveConsole"),
             ".yaml" or ".yml" or ".toml" or ".ini" or ".cfg" => Load("KeyValueConfig"),
             ".xml" => HighlightingManager.Instance.GetDefinitionByExtension(".xml"),
             _ => null

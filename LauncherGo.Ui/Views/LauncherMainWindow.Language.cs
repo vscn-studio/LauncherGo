@@ -217,6 +217,11 @@ public partial class LauncherMainWindow
         }
         if (!Equals(change.NewCulture, _localization.CurrentCulture)) return;
         ApplyLanguage();
+        if (_metricDetails is { } details)
+        {
+            AdministrationDrawerTitle.Text = MetricTitle(details.Metric);
+            details.ApplyLanguage(AdministrationDrawerTitle.Text);
+        }
         LogsPage.ApplyLanguage();
         UpdateAdministrationLanguage();
         RenderServerPackageTable();
@@ -224,6 +229,7 @@ public partial class LauncherMainWindow
         if (_instancePage is { } page)
         {
             UpdateInstancePageLabels(page);
+            page.Editor?.ApplyLanguage();
             if (page.Section != InstanceSection.Configuration)
             {
                 if (InstanceFilesTableHost.Content is Grid) RenderInstanceFiles(page);

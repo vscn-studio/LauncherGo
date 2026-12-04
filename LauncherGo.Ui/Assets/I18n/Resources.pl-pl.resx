@@ -6075,4 +6075,124 @@ Dostępne punkty: {0}</value>
   <data name="ExtensionPageServerAuth" xml:space="preserve">
     <value>ServerAuth</value>
   </data>
+  <data name="SaveIdeEdit" xml:space="preserve"><value>Edytuj zapis</value></data>
+  <data name="SaveIdeOverview" xml:space="preserve"><value>Przegląd zapisu</value></data>
+  <data name="SaveIdeBrowser" xml:space="preserve"><value>Przeglądarka bazy</value></data>
+  <data name="SaveIdeConsole" xml:space="preserve"><value>Konsola SCL / SQL</value></data>
+  <data name="SaveIdePlayers" xml:space="preserve"><value>Dane graczy</value></data>
+  <data name="SaveIdeWorld" xml:space="preserve"><value>Dane świata</value></data>
+  <data name="SaveIdeChunks" xml:space="preserve"><value>Chunki</value></data>
+  <data name="SaveIdeAnalyzer" xml:space="preserve"><value>Mapa i analiza zapisu</value></data>
+  <data name="SaveIdeRepair" xml:space="preserve"><value>Sprawdzanie i naprawa</value></data>
+  <data name="SaveIdeCompare" xml:space="preserve"><value>Porównaj zapisy</value></data>
+  <data name="SaveIdeBackups" xml:space="preserve"><value>Kopie i przywracanie</value></data>
+  <data name="SaveIdeWorking" xml:space="preserve"><value>Przetwarzanie…</value></data>
+  <data name="SaveIdeEditing" xml:space="preserve"><value>Edycja kopii</value></data>
+  <data name="SaveIdeReadOnly" xml:space="preserve"><value>Tylko odczyt</value></data>
+  <data name="SaveIdeEditCopy" xml:space="preserve"><value>Utwórz kopię roboczą</value></data>
+  <data name="SaveIdeUndo" xml:space="preserve"><value>Cofnij</value></data>
+  <data name="SaveIdeRedo" xml:space="preserve"><value>Ponów</value></data>
+  <data name="SaveIdeHistory" xml:space="preserve"><value>Historia</value></data>
+  <data name="SaveIdePublish" xml:space="preserve"><value>Zapisz jako nowy świat</value></data>
+  <data name="SaveIdeIntegrity" xml:space="preserve"><value>Sprawdź integralność</value></data>
+  <data name="SaveIdeSchema" xml:space="preserve"><value>Schemat i indeksy</value></data>
+  <data name="SaveIdeRows" xml:space="preserve"><value>Wiersze: {0}</value></data>
+  <data name="SaveIdeLimited" xml:space="preserve"><value>Osiągnięto limit podglądu</value></data>
+  <data name="SaveIdeFormat" xml:space="preserve"><value>Format eksportu</value></data>
+  <data name="SaveIdeTable" xml:space="preserve"><value>Tabela</value></data>
+  <data name="SaveIdeField" xml:space="preserve"><value>Pole</value></data>
+  <data name="SaveIdeValue" xml:space="preserve"><value>Wartość</value></data>
+  <data name="SaveIdeApplyValue" xml:space="preserve"><value>Zastosuj wartość</value></data>
+  <data name="SaveIdeBlob" xml:space="preserve"><value>Pokaż dane binarne</value></data>
+  <data name="SaveIdeInspect" xml:space="preserve"><value>Szczegóły</value></data>
+  <data name="SaveIdeExportRecord" xml:space="preserve"><value>Eksportuj rekord</value></data>
+  <data name="SaveIdeImportRecord" xml:space="preserve"><value>Importuj rekord</value></data>
+  <data name="SaveIdeChunkXYZ" xml:space="preserve"><value>Chunk X Y Z</value></data>
+  <data name="SaveIdeEndXYZ" xml:space="preserve"><value>Koniec X Y Z</value></data>
+  <data name="SaveIdeRegenerate" xml:space="preserve"><value>Odtwórz kolumnę</value></data>
+  <data name="SaveIdeRegenHint" xml:space="preserve"><value>Usuwa chunki ze wszystkich wysokości kolumny i jej mapę. Gra odtworzy je przy kolejnej wizycie.</value></data>
+  <data name="SaveIdeLayer" xml:space="preserve"><value>Warstwa mapy</value></data>
+  <data name="SaveIdeSurface" xml:space="preserve"><value>Powierzchnia</value></data>
+  <data name="SaveIdeSlice" xml:space="preserve"><value>Przekrój Y / jaskinie</value></data>
+  <data name="SaveIdeBlocks" xml:space="preserve"><value>Współrzędne bloków</value></data>
+  <data name="SaveIdeEntities" xml:space="preserve"><value>Stworzenia i pojemniki</value></data>
+  <data name="SaveIdeItems" xml:space="preserve"><value>Zawartość pojemników</value></data>
+  <data name="SaveIdeDistribution" xml:space="preserve"><value>Rozkład bloków</value></data>
+  <data name="SaveIdeScan" xml:space="preserve"><value>Skanuj</value></data>
+  <data name="SaveIdeBlockCode" xml:space="preserve"><value>Kod bloku, moda lub przedmiotu</value></data>
+  <data name="SaveIdeCached" xml:space="preserve"><value>Chunki w pamięci</value></data>
+  <data name="SaveIdeExportMap" xml:space="preserve"><value>Eksportuj PNG</value></data>
+  <data name="SaveIdeMarker" xml:space="preserve"><value>Nazwa znacznika</value></data>
+  <data name="SaveIdeMarkers" xml:space="preserve"><value>Znaczniki mapy</value></data>
+  <data name="SaveIdeRepairPreview" xml:space="preserve"><value>Podgląd naprawy</value></data>
+  <data name="SaveIdeChooseRepair" xml:space="preserve"><value>Po skanowaniu wybierz problem do naprawy.</value></data>
+  <data name="SaveIdeSecondSave" xml:space="preserve"><value>Drugi zapis .vcdbs</value></data>
+  <data name="SaveIdeBackupNow" xml:space="preserve"><value>Utwórz kopię</value></data>
+  <data name="SaveIdeRestore" xml:space="preserve"><value>Przywróć do kopii</value></data>
+  <data name="SaveIdeSelectRow" xml:space="preserve"><value>Najpierw wybierz rekord.</value></data>
+  <data name="SaveIdeDailyBackup" xml:space="preserve"><value>Codzienna kopia (czas lokalny)</value></data>
+  <data name="SaveIdeTerminal" xml:space="preserve"><value>Terminal</value></data>
+  <data name="SaveIdeMode" xml:space="preserve"><value>Tryb</value></data>
+  <data name="SaveIdeExecute" xml:space="preserve"><value>Wykonaj polecenie</value></data>
+  <data name="SaveIdeNewTerminal" xml:space="preserve"><value>Nowy terminal</value></data>
+  <data name="SaveIdeReplaceBlob" xml:space="preserve"><value>Zastąp dane binarne z pliku</value></data>
+  <data name="SaveIdeRestoreRecord" xml:space="preserve"><value>Przywróć rekord z kopii</value></data>
+  <data name="SaveIdePrevious" xml:space="preserve"><value>Poprzednia strona</value></data>
+  <data name="SaveIdeNext" xml:space="preserve"><value>Następna strona</value></data>
+  <data name="SaveIdeColKind" xml:space="preserve"><value>Rodzaj</value></data>
+  <data name="SaveIdeColKey" xml:space="preserve"><value>Klucz</value></data>
+  <data name="SaveIdeColTable" xml:space="preserve"><value>Tabela</value></data>
+  <data name="SaveIdeColField" xml:space="preserve"><value>Pole</value></data>
+  <data name="SaveIdeColValue" xml:space="preserve"><value>Wartość</value></data>
+  <data name="SaveIdeColType" xml:space="preserve"><value>Typ</value></data>
+  <data name="SaveIdeColFile" xml:space="preserve"><value>Plik</value></data>
+  <data name="SaveIdeColBytes" xml:space="preserve"><value>Bajty</value></data>
+  <data name="SaveIdeColGroup" xml:space="preserve"><value>Grupa</value></data>
+  <data name="SaveIdeColName" xml:space="preserve"><value>Nazwa</value></data>
+  <data name="SaveIdeColRecords" xml:space="preserve"><value>Rekordy</value></data>
+  <data name="SaveIdeColColumns" xml:space="preserve"><value>Kolumny</value></data>
+  <data name="SaveIdeColCount" xml:space="preserve"><value>Liczba</value></data>
+  <data name="SaveIdeColBefore" xml:space="preserve"><value>Przed</value></data>
+  <data name="SaveIdeColAfter" xml:space="preserve"><value>Po</value></data>
+  <data name="SaveIdeColFinding" xml:space="preserve"><value>Wynik</value></data>
+  <data name="SaveIdeColAction" xml:space="preserve"><value>Czynność</value></data>
+  <data name="SaveIdeColDate" xml:space="preserve"><value>Data</value></data>
+  <data name="SaveIdeColCode" xml:space="preserve"><value>Kod</value></data>
+  <data name="SaveIdeColOperation" xml:space="preserve"><value>Operacja</value></data>
+  <data name="SaveIdeColCurrent" xml:space="preserve"><value>Bieżący</value></data>
+  <data name="SaveIdeColVersion" xml:space="preserve"><value>Wersja</value></data>
+  <data name="SaveIdeColResult" xml:space="preserve"><value>Wynik</value></data>
+  <data name="SaveIdeColDimension" xml:space="preserve"><value>Wymiar</value></data>
+  <data name="SaveIdeColCommand" xml:space="preserve"><value>Polecenie</value></data>
+  <data name="SaveIdeColMode" xml:space="preserve"><value>Tryb</value></data>
+  <data name="SaveIdeWorldName" xml:space="preserve"><value>Nazwa świata</value></data>
+  <data name="SaveIdeSeed" xml:space="preserve"><value>Ziarno świata</value></data>
+  <data name="SaveIdeTotalGameSeconds" xml:space="preserve"><value>Czas świata (sekundy)</value></data>
+  <data name="SaveIdeDefaultSpawn" xml:space="preserve"><value>Punkt odrodzenia</value></data>
+  <data name="SaveIdeLastSavedGameVersion" xml:space="preserve"><value>Wersja gry przy zapisie</value></data>
+  <data name="SaveIdeMapSize" xml:space="preserve"><value>Rozmiar świata</value></data>
+  <data name="SaveIdeCreatedGameVersion" xml:space="preserve"><value>Wersja gry przy tworzeniu</value></data>
+  <data name="SaveIdeWorldType" xml:space="preserve"><value>Typ świata</value></data>
+  <data name="SaveIdePlayStyle" xml:space="preserve"><value>Styl gry</value></data>
+  <data name="SaveIdeCreatedWorldGenVersion" xml:space="preserve"><value>Wersja generatora</value></data>
+  <data name="SaveIdeSeedWorldgen" xml:space="preserve"><value>Ziarno generatora</value></data>
+  <data name="SaveIdeModData" xml:space="preserve"><value>Klucz danych moda</value></data>
+  <data name="SaveIdeStatistics" xml:space="preserve"><value>Statystyki tabel</value></data>
+  <data name="SaveIdeColDatabytes" xml:space="preserve"><value>Bajty danych</value></data>
+  <data name="SaveIdeRegistryDomain" xml:space="preserve"><value>Domena zarejestrowanej zawartości</value></data>
+  <data name="SaveIdeOpenWarning" xml:space="preserve"><value>Otworzyć edytor zapisu?</value></data>
+  <data name="SaveIdeOpenWarningBody" xml:space="preserve"><value>Edycja może uszkodzić dane świata lub graczy. Plik {0} zostanie otwarty tylko do odczytu. Aby go zmienić, zatrzymaj instancję korzystającą z zapisu i utwórz kopię roboczą. Zmiany mają kopie zapasowe i są zapisywane jako osobny świat.</value></data>
+  <data name="SaveIdeOpenReadOnly" xml:space="preserve"><value>Otwórz tylko do odczytu</value></data>
+  <data name="SaveIdePlayersCount" xml:space="preserve"><value>Gracze</value></data>
+  <data name="SaveIdeRegionsCount" xml:space="preserve"><value>Regiony mapy</value></data>
+  <data name="MetricsSamples" xml:space="preserve"><value>Historia pomiarów</value></data>
+  <data name="MetricsByInstance" xml:space="preserve"><value>Bieżące instancje</value></data>
+  <data name="MetricsWindow" xml:space="preserve"><value>Ostatnie {0} min · pomiar co {1} s</value></data>
+  <data name="MetricsSampleTime" xml:space="preserve"><value>Czas lokalny</value></data>
+  <data name="MetricsPrivateMemory" xml:space="preserve"><value>Pamięć prywatna</value></data>
+  <data name="MetricsPeakPlayers" xml:space="preserve"><value>Rekord graczy</value></data>
+  <data name="MetricsReporting" xml:space="preserve"><value>Instancje z TPS</value></data>
+  <data name="MetricsWaiting" xml:space="preserve"><value>Oczekiwanie na pierwszy pomiar…</value></data>
+  <data name="MetricsNoTps" xml:space="preserve"><value>Brak bieżącego odczytu TPS. Uruchomiony serwer musi udostępniać dane wydajności przez Server Bridge.</value></data>
+  <data name="MetricsNoServers" xml:space="preserve"><value>Brak uruchomionych instancji.</value></data>
 </root>

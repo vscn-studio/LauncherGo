@@ -4,6 +4,7 @@
     <ProjectReference Include="..\LauncherGo.Abstractions\LauncherGo.Abstractions.csproj" />
     <ProjectReference Include="..\LauncherGo.Domains\LauncherGo.Domains.csproj" />
     <ProjectReference Include="..\LauncherGo.PluginSdk\LauncherGo.PluginSdk.csproj" />
+    <ProjectReference Include="..\LauncherGo.SaveEditor\LauncherGo.SaveEditor.csproj" />
   </ItemGroup>
 
   <ItemGroup>

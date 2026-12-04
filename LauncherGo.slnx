@@ -4,6 +4,7 @@
   <Project Path="LauncherGo.Domains/LauncherGo.Domains.csproj" />
   <Project Path="LauncherGo.PluginSdk/LauncherGo.PluginSdk.csproj" />
   <Project Path="LauncherGo.Services/LauncherGo.Services.csproj" />
+  <Project Path="LauncherGo.SaveEditor/LauncherGo.SaveEditor.csproj" />
   <Project Path="LauncherGo.ServerHost/LauncherGo.ServerHost.csproj" />
   <Project Path="LauncherGo.Tests/LauncherGo.Tests.csproj" />
   <Project Path="LauncherGo.Ui/LauncherGo.Ui.csproj" />

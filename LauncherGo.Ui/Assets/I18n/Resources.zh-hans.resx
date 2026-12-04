@@ -6074,4 +6074,124 @@
   <data name="ExtensionPageServerAuth" xml:space="preserve">
     <value>服务器认证</value>
   </data>
+  <data name="SaveIdeEdit" xml:space="preserve"><value>编辑存档</value></data>
+  <data name="SaveIdeOverview" xml:space="preserve"><value>存档概览</value></data>
+  <data name="SaveIdeBrowser" xml:space="preserve"><value>数据库浏览</value></data>
+  <data name="SaveIdeConsole" xml:space="preserve"><value>SCL / SQL 命令终端</value></data>
+  <data name="SaveIdePlayers" xml:space="preserve"><value>玩家数据管理</value></data>
+  <data name="SaveIdeWorld" xml:space="preserve"><value>世界数据管理</value></data>
+  <data name="SaveIdeChunks" xml:space="preserve"><value>区块管理</value></data>
+  <data name="SaveIdeAnalyzer" xml:space="preserve"><value>地图与存档分析</value></data>
+  <data name="SaveIdeRepair" xml:space="preserve"><value>存档检查与修复</value></data>
+  <data name="SaveIdeCompare" xml:space="preserve"><value>存档差异比较</value></data>
+  <data name="SaveIdeBackups" xml:space="preserve"><value>备份与恢复</value></data>
+  <data name="SaveIdeWorking" xml:space="preserve"><value>处理中…</value></data>
+  <data name="SaveIdeEditing" xml:space="preserve"><value>正在编辑副本</value></data>
+  <data name="SaveIdeReadOnly" xml:space="preserve"><value>只读</value></data>
+  <data name="SaveIdeEditCopy" xml:space="preserve"><value>创建编辑副本</value></data>
+  <data name="SaveIdeUndo" xml:space="preserve"><value>撤销</value></data>
+  <data name="SaveIdeRedo" xml:space="preserve"><value>重做</value></data>
+  <data name="SaveIdeHistory" xml:space="preserve"><value>操作历史</value></data>
+  <data name="SaveIdePublish" xml:space="preserve"><value>另存为新存档</value></data>
+  <data name="SaveIdeIntegrity" xml:space="preserve"><value>检查完整性</value></data>
+  <data name="SaveIdeSchema" xml:space="preserve"><value>结构与索引</value></data>
+  <data name="SaveIdeRows" xml:space="preserve"><value>{0} 行</value></data>
+  <data name="SaveIdeLimited" xml:space="preserve"><value>已达预览上限</value></data>
+  <data name="SaveIdeFormat" xml:space="preserve"><value>导出格式</value></data>
+  <data name="SaveIdeTable" xml:space="preserve"><value>数据表</value></data>
+  <data name="SaveIdeField" xml:space="preserve"><value>字段</value></data>
+  <data name="SaveIdeValue" xml:space="preserve"><value>值</value></data>
+  <data name="SaveIdeApplyValue" xml:space="preserve"><value>应用数值</value></data>
+  <data name="SaveIdeBlob" xml:space="preserve"><value>查看二进制</value></data>
+  <data name="SaveIdeInspect" xml:space="preserve"><value>查看详情</value></data>
+  <data name="SaveIdeExportRecord" xml:space="preserve"><value>导出记录</value></data>
+  <data name="SaveIdeImportRecord" xml:space="preserve"><value>导入记录</value></data>
+  <data name="SaveIdeChunkXYZ" xml:space="preserve"><value>区块 X Y Z</value></data>
+  <data name="SaveIdeEndXYZ" xml:space="preserve"><value>终点 X Y Z</value></data>
+  <data name="SaveIdeRegenerate" xml:space="preserve"><value>重新生成区块列</value></data>
+  <data name="SaveIdeRegenHint" xml:space="preserve"><value>将移除此列所有高度的区块和对应地图区块。游戏会在下次加载时重新生成。</value></data>
+  <data name="SaveIdeLayer" xml:space="preserve"><value>地图图层</value></data>
+  <data name="SaveIdeSurface" xml:space="preserve"><value>地形表面</value></data>
+  <data name="SaveIdeSlice" xml:space="preserve"><value>Y 切片 / 洞穴</value></data>
+  <data name="SaveIdeBlocks" xml:space="preserve"><value>方块精确坐标</value></data>
+  <data name="SaveIdeEntities" xml:space="preserve"><value>生物与容器</value></data>
+  <data name="SaveIdeItems" xml:space="preserve"><value>容器物品</value></data>
+  <data name="SaveIdeDistribution" xml:space="preserve"><value>方块分布统计</value></data>
+  <data name="SaveIdeScan" xml:space="preserve"><value>扫描</value></data>
+  <data name="SaveIdeBlockCode" xml:space="preserve"><value>方块、模组或物品代码</value></data>
+  <data name="SaveIdeCached" xml:space="preserve"><value>已复用区块</value></data>
+  <data name="SaveIdeExportMap" xml:space="preserve"><value>导出地图 PNG</value></data>
+  <data name="SaveIdeMarker" xml:space="preserve"><value>标记名称</value></data>
+  <data name="SaveIdeMarkers" xml:space="preserve"><value>地图标记</value></data>
+  <data name="SaveIdeRepairPreview" xml:space="preserve"><value>预览修复方案</value></data>
+  <data name="SaveIdeChooseRepair" xml:space="preserve"><value>扫描后选择可修复的问题以查看方案。</value></data>
+  <data name="SaveIdeSecondSave" xml:space="preserve"><value>第二份 .vcdbs 存档</value></data>
+  <data name="SaveIdeBackupNow" xml:space="preserve"><value>立即备份</value></data>
+  <data name="SaveIdeRestore" xml:space="preserve"><value>恢复到编辑副本</value></data>
+  <data name="SaveIdeSelectRow" xml:space="preserve"><value>请先选择记录。</value></data>
+  <data name="SaveIdeDailyBackup" xml:space="preserve"><value>每日定时备份（本地时间）</value></data>
+  <data name="SaveIdeTerminal" xml:space="preserve"><value>终端</value></data>
+  <data name="SaveIdeMode" xml:space="preserve"><value>模式</value></data>
+  <data name="SaveIdeExecute" xml:space="preserve"><value>执行命令</value></data>
+  <data name="SaveIdeNewTerminal" xml:space="preserve"><value>新建终端</value></data>
+  <data name="SaveIdeReplaceBlob" xml:space="preserve"><value>从文件替换二进制</value></data>
+  <data name="SaveIdeRestoreRecord" xml:space="preserve"><value>从备份恢复此记录</value></data>
+  <data name="SaveIdePrevious" xml:space="preserve"><value>上一页</value></data>
+  <data name="SaveIdeNext" xml:space="preserve"><value>下一页</value></data>
+  <data name="SaveIdeColKind" xml:space="preserve"><value>类别</value></data>
+  <data name="SaveIdeColKey" xml:space="preserve"><value>键</value></data>
+  <data name="SaveIdeColTable" xml:space="preserve"><value>数据表</value></data>
+  <data name="SaveIdeColField" xml:space="preserve"><value>字段</value></data>
+  <data name="SaveIdeColValue" xml:space="preserve"><value>值</value></data>
+  <data name="SaveIdeColType" xml:space="preserve"><value>类型</value></data>
+  <data name="SaveIdeColFile" xml:space="preserve"><value>文件</value></data>
+  <data name="SaveIdeColBytes" xml:space="preserve"><value>字节数</value></data>
+  <data name="SaveIdeColGroup" xml:space="preserve"><value>分组</value></data>
+  <data name="SaveIdeColName" xml:space="preserve"><value>名称</value></data>
+  <data name="SaveIdeColRecords" xml:space="preserve"><value>记录数</value></data>
+  <data name="SaveIdeColColumns" xml:space="preserve"><value>字段数</value></data>
+  <data name="SaveIdeColCount" xml:space="preserve"><value>数量</value></data>
+  <data name="SaveIdeColBefore" xml:space="preserve"><value>修改前</value></data>
+  <data name="SaveIdeColAfter" xml:space="preserve"><value>修改后</value></data>
+  <data name="SaveIdeColFinding" xml:space="preserve"><value>检查结果</value></data>
+  <data name="SaveIdeColAction" xml:space="preserve"><value>操作</value></data>
+  <data name="SaveIdeColDate" xml:space="preserve"><value>日期</value></data>
+  <data name="SaveIdeColCode" xml:space="preserve"><value>代码</value></data>
+  <data name="SaveIdeColOperation" xml:space="preserve"><value>操作</value></data>
+  <data name="SaveIdeColCurrent" xml:space="preserve"><value>当前</value></data>
+  <data name="SaveIdeColVersion" xml:space="preserve"><value>版本</value></data>
+  <data name="SaveIdeColResult" xml:space="preserve"><value>结果</value></data>
+  <data name="SaveIdeColDimension" xml:space="preserve"><value>维度</value></data>
+  <data name="SaveIdeColCommand" xml:space="preserve"><value>命令</value></data>
+  <data name="SaveIdeColMode" xml:space="preserve"><value>模式</value></data>
+  <data name="SaveIdeWorldName" xml:space="preserve"><value>世界名称</value></data>
+  <data name="SaveIdeSeed" xml:space="preserve"><value>世界种子</value></data>
+  <data name="SaveIdeTotalGameSeconds" xml:space="preserve"><value>世界时间（秒）</value></data>
+  <data name="SaveIdeDefaultSpawn" xml:space="preserve"><value>出生点</value></data>
+  <data name="SaveIdeLastSavedGameVersion" xml:space="preserve"><value>上次保存时的游戏版本</value></data>
+  <data name="SaveIdeMapSize" xml:space="preserve"><value>世界尺寸</value></data>
+  <data name="SaveIdeCreatedGameVersion" xml:space="preserve"><value>创建时的游戏版本</value></data>
+  <data name="SaveIdeWorldType" xml:space="preserve"><value>世界类型</value></data>
+  <data name="SaveIdePlayStyle" xml:space="preserve"><value>游玩风格</value></data>
+  <data name="SaveIdeCreatedWorldGenVersion" xml:space="preserve"><value>世界生成版本</value></data>
+  <data name="SaveIdeSeedWorldgen" xml:space="preserve"><value>地形生成种子</value></data>
+  <data name="SaveIdeModData" xml:space="preserve"><value>模组数据键</value></data>
+  <data name="SaveIdeStatistics" xml:space="preserve"><value>表数据规模</value></data>
+  <data name="SaveIdeColDatabytes" xml:space="preserve"><value>数据字节数</value></data>
+  <data name="SaveIdeRegistryDomain" xml:space="preserve"><value>存档注册的内容域</value></data>
+  <data name="SaveIdeOpenWarning" xml:space="preserve"><value>打开存档编辑器？</value></data>
+  <data name="SaveIdeOpenWarningBody" xml:space="preserve"><value>编辑存档可能损坏世界或玩家数据。将以只读模式打开「{0}」。若要修改，请先停止使用该存档的实例，再创建编辑副本。每次修改前都会备份，完成后可另存为新的世界。</value></data>
+  <data name="SaveIdeOpenReadOnly" xml:space="preserve"><value>只读打开</value></data>
+  <data name="SaveIdePlayersCount" xml:space="preserve"><value>玩家数量</value></data>
+  <data name="SaveIdeRegionsCount" xml:space="preserve"><value>地图区域</value></data>
+  <data name="MetricsSamples" xml:space="preserve"><value>采样历史</value></data>
+  <data name="MetricsByInstance" xml:space="preserve"><value>当前各实例</value></data>
+  <data name="MetricsWindow" xml:space="preserve"><value>最近 {0} 分钟 · 每 {1} 秒采样</value></data>
+  <data name="MetricsSampleTime" xml:space="preserve"><value>本地时间</value></data>
+  <data name="MetricsPrivateMemory" xml:space="preserve"><value>专用内存</value></data>
+  <data name="MetricsPeakPlayers" xml:space="preserve"><value>峰值在线人数</value></data>
+  <data name="MetricsReporting" xml:space="preserve"><value>上报 TPS 的实例</value></data>
+  <data name="MetricsWaiting" xml:space="preserve"><value>正在等候首个采样…</value></data>
+  <data name="MetricsNoTps" xml:space="preserve"><value>当前没有 TPS 读数。实例需要运行，并通过 Server Bridge 开放性能数据。</value></data>
+  <data name="MetricsNoServers" xml:space="preserve"><value>当前没有运行中的实例。</value></data>
 </root>

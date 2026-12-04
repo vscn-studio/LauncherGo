@@ -15,32 +15,46 @@ internal sealed class MetricTimelineChart : Control
     public static readonly StyledProperty<IBrush> ForegroundProperty =
         AvaloniaProperty.Register<MetricTimelineChart, IBrush>(nameof(Foreground), Brushes.Gray);
     public IBrush Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
-    private readonly PerformanceTier _tier;
+    private PerformanceTier _tier = new();
     private readonly IReadOnlyList<ReportMetric> _metrics;
-    private readonly int[] _indices;
-    private readonly long _start;
-    private readonly long _end;
+    private int[] _indices = [];
+    private long _start;
+    private long _end;
     private readonly bool _logarithmic;
+    private readonly bool _compact;
+    private readonly long _maxGap;
     private long? _cursor;
-    private Rect Plot => new(60, 35, Math.Max(1, Bounds.Width - 76), Math.Max(1, Bounds.Height - 64));
+    private Rect Plot => _compact ? new(2, 2, Math.Max(1, Bounds.Width - 4), Math.Max(1, Bounds.Height - 4))
+        : new(60, 35, Math.Max(1, Bounds.Width - 76), Math.Max(1, Bounds.Height - 64));
     public event Action<long?>? Hovered;
     public event Action? ZoomRequested;
 
-    public MetricTimelineChart(PerformanceTier tier, IReadOnlyList<ReportMetric> metrics, long start, long end, bool logarithmic)
+    public MetricTimelineChart(PerformanceTier tier, IReadOnlyList<ReportMetric> metrics, long start, long end, bool logarithmic,
+        bool compact = false, long maxGap = long.MaxValue)
     {
-        _tier = tier;
         _metrics = metrics;
-        _start = start;
-        _end = Math.Max(start + 1, end);
         _logarithmic = logarithmic;
-        _indices = Enumerable.Range(0, tier.Times.Length).Where(i => tier.Times[i] >= start && tier.Times[i] <= end).ToArray();
-        MinHeight = 180;
-        Height = 215;
+        _compact = compact;
+        _maxGap = maxGap;
+        MinHeight = compact ? 18 : 140;
+        Height = compact ? 24 : 215;
         ClipToBounds = true;
-        Focusable = true;
-        Cursor = new Cursor(StandardCursorType.Hand);
+        Focusable = !compact;
+        IsHitTestVisible = !compact;
+        if (!compact) Cursor = new Cursor(StandardCursorType.Hand);
         AutomationProperties.SetName(this, string.Join(", ", metrics.Select(metric => metric.Label)));
         this.Bind(ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SemiColorText2"));
+        SetSamples(tier, start, end);
+    }
+
+    internal void SetSamples(PerformanceTier tier, long start, long end)
+    {
+        _tier = tier;
+        _start = start;
+        _end = Math.Max(start + 1, end);
+        _indices = Enumerable.Range(0, tier.Times.Length).Where(i => tier.Times[i] >= start && tier.Times[i] <= end).ToArray();
+        if (_cursor < _start || _cursor > _end) _cursor = null;
+        InvalidateVisual();
     }
 
     public void SetCursor(long? time)
@@ -74,7 +88,7 @@ internal sealed class MetricTimelineChart : Control
     {
         base.OnKeyDown(e);
         if (e.Handled || _indices.Length == 0) return;
-        if (e.Key is Key.Enter or Key.Space)
+        if (e.Key is Key.Enter or Key.Space && ZoomRequested != null)
             ZoomRequested?.Invoke();
         else
         {
@@ -121,6 +135,12 @@ internal sealed class MetricTimelineChart : Control
                 low = Math.Floor(Math.Log10(values.Min()));
                 high = Math.Max(low + 1, Math.Ceiling(Math.Log10(values.Max())));
             }
+            else if (_compact)
+            {
+                double padding = Math.Max(.5, (values.Max() - values.Min()) * .12);
+                low = Math.Max(0, values.Min() - padding);
+                high = Math.Max(low + 1, values.Max() + padding);
+            }
             else high = Math.Max(1, values.Max()) * 1.05;
         }
         double Scale(double value) => _logarithmic ? Math.Log10(value) : value;
@@ -132,29 +152,35 @@ internal sealed class MetricTimelineChart : Control
                 new Typeface(FontFamily.Default), 11, brush ?? Foreground) { MaxTextWidth = Math.Max(1, maxWidth), MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis };
             context.DrawText(text, new Point(x, y));
         }
-        for (int step = 0; step <= 3; step++)
+        for (int step = 0; !_compact && step <= 3; step++)
         {
             double value = low + (high - low) * step / 3;
             double y = plot.Bottom - step * plot.Height / 3;
             context.DrawLine(new Pen(gridBrush), new Point(plot.X, y), new Point(plot.Right, y));
             Text((_logarithmic ? Math.Pow(10, value) : value).ToString("0.##", CultureInfo.CurrentCulture), 0, y - 7, maxWidth: 55);
         }
-        Text(DateTimeOffset.FromUnixTimeMilliseconds(_start).ToLocalTime().ToString("HH:mm:ss"), plot.X, plot.Bottom + 7);
-        Text(DateTimeOffset.FromUnixTimeMilliseconds(_end).ToLocalTime().ToString("HH:mm:ss"), Math.Max(plot.X, plot.Right - 53), plot.Bottom + 7);
+        if (!_compact)
+        {
+            Text(DateTimeOffset.FromUnixTimeMilliseconds(_start).ToLocalTime().ToString("HH:mm:ss"), plot.X, plot.Bottom + 7);
+            Text(DateTimeOffset.FromUnixTimeMilliseconds(_end).ToLocalTime().ToString("HH:mm:ss"), Math.Max(plot.X, plot.Right - 53), plot.Bottom + 7);
+        }
         var selected = _cursor.HasValue ? NearestIndex(_cursor.Value) : _indices.LastOrDefault(-1);
         for (int metricIndex = 0; metricIndex < _metrics.Count; metricIndex++)
         {
             var metric = _metrics[metricIndex];
-            var brush = new SolidColorBrush(metric.Color);
+            IBrush brush = _compact ? Foreground : new SolidColorBrush(metric.Color);
             var width = Bounds.Width / _metrics.Count;
             var current = _tier.Value(metric.Key, selected);
-            Text($"{metric.Label}  {(current.HasValue ? current.Value.ToString("0.##") : "—")} {metric.Unit}", metricIndex * width, 5, brush, width - 8);
+            if (!_compact) Text($"{metric.Label}  {(current.HasValue ? current.Value.ToString("0.##") : "—")} {metric.Unit}", metricIndex * width, 5, brush, width - 8);
             var geometry = new StreamGeometry();
             using (var path = geometry.Open())
             {
                 bool drawing = false;
+                long lastTime = 0;
                 foreach (int i in _indices)
                 {
+                    if (drawing && _tier.Times[i] - lastTime > _maxGap) { path.EndFigure(false); drawing = false; }
+                    lastTime = _tier.Times[i];
                     if (_tier.Value(metric.Key, i) is not { } value || _logarithmic && value <= 0)
                     {
                         if (drawing) path.EndFigure(false);
@@ -169,7 +195,7 @@ internal sealed class MetricTimelineChart : Control
             }
             context.DrawGeometry(null, new Pen(brush, 1.6), geometry);
             if (selected >= 0 && current is { } cursorValue && (!_logarithmic || cursorValue > 0))
-                context.DrawEllipse(brush, null, new Point(X(_tier.Times[selected]), Y(cursorValue)), 3, 3);
+                context.DrawEllipse(brush, null, new Point(X(_tier.Times[selected]), Y(cursorValue)), _compact ? 2 : 3, _compact ? 2 : 3);
         }
         if (_cursor.HasValue && selected >= 0)
             context.DrawLine(new Pen(Foreground, 1, new DashStyle([3, 3], 0)),
