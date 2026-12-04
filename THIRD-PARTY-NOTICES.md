@@ -17,7 +17,7 @@ The generic MIT template is not a replacement for these component notices.
 
 ## LauncherGo License
 
-LauncherGo source and first-party embedded mods are licensed under MIT.
+LauncherGo source, first-party embedded mod code and the original code of the four official extensions are licensed under MIT.
 See `LICENSE`.
 
 ## Runtime NuGet Dependencies
@@ -79,9 +79,16 @@ and `THIRD-PARTY-LICENSES/upstream/Lucide-ISC.txt`.
 The interface uses Inter 3.019 and Source Han Sans CN 1.004. The log viewer uses JetBrains Mono 2.304 for Latin text.
 Their copyright notices and SIL Open Font License 1.1 are included in `THIRD-PARTY-LICENSES/upstream/LauncherGo-Fonts-OFL.txt`.
 
-## ServerMap extension
+## Official extensions
 
-The map web UI is distributed with the ServerMap extension. Its third-party component credits and license texts ship in `WebRoot/THIRD_PARTY_NOTICES.txt`, `WebRoot/vendor/` and `WebRoot/assets/`. The accompanying `servermap.zip` also contains the mod's license and third-party notices.
+| Extension | First-party license | Additional notices |
+| --- | --- | --- |
+| ServerAuth | [MIT](plugins/lanchergo-serverauth/LICENSE) | Uses the ServerAuth mod shipped with the launcher. |
+| QQ Bot | [MIT](plugins/lanchergo-qqbot/LICENSE) | [OneBot protocol, SQLite dependencies and Server Bridge](plugins/lanchergo-qqbot/NOTICE.md) |
+| Server Map | [MIT](plugins/lanchergo-servermap/LICENSE) | [Adapted renderer, routing, icons and web libraries](plugins/lanchergo-servermap/THIRD-PARTY-NOTICES.md) |
+| TCP Gateway | [MIT](plugins/lanchergo-gataway/LICENSE) | [Gateway Redirect mod license](plugins/lanchergo-gataway/src/Resources/launchergoredirect/LICENSE.txt) |
+
+The map extension distributes the web assets with their original licenses under `src/Resources/WebRoot/`. The accompanying `servermap.zip` contains the mod's license and third-party notices.
 
 ## Vintage Story API references
 
@@ -149,10 +156,13 @@ GPLv3. License-file checks alone do not establish compliance with source or
 relinking obligations; retain source references and review actual packaging
 when distributing LGPL/MPL dependencies.
 
-Self-contained .NET releases include Microsoft .NET runtime components in
-addition to NuGet assemblies. Release workflows copy the SDK-provided
+LauncherGo 3.0.0 and ServerHost use the system .NET and ASP.NET Core runtimes.
+The release scripts also copy the SDK-provided
 `LICENSE.txt` and `ThirdPartyNotices.txt` into every publish root and verify
 their presence. They must not be overwritten with project notices.
+
+Debian packages install the project and component notices, licenses and source
+references in `/usr/share/doc/launchergo/copyright`.
 
 `guidance_interface.gif` is first-party LauncherGo project content, not a
 third-party component. Copyright belongs to HansJack, the LauncherGo project

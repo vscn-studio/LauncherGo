@@ -11,6 +11,32 @@ namespace LauncherGo.Tests;
 
 public sealed class LauncherStartupPreferencesTests
 {
+    [Fact]
+    public void FirstRunWaitsForSelectionAndEarlierSavedWorkspacesSkipSetup()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-first-run-");
+        try
+        {
+            var path = Path.Combine(root.FullName, "launcher-preferences.json");
+            Assert.False(LauncherPreferencesService.ReadPreferences(path).IsOnboardingCompleted);
+            Assert.False(File.Exists(path));
+            File.WriteAllText(path, "{}");
+            Assert.False(LauncherPreferencesService.ReadPreferences(path).IsOnboardingCompleted);
+
+            var workspace = Path.Combine(root.FullName, "custom workspace");
+            var saved = JsonSerializer.Serialize(new LauncherPreferences { WorkspaceRoot = workspace, StartHiddenOnLaunch = true });
+            File.WriteAllText(path, saved);
+            var existing = LauncherPreferencesService.ReadPreferences(path);
+            Assert.True(existing.IsOnboardingCompleted);
+            Assert.True(existing.StartHiddenOnLaunch);
+            Assert.Equal(workspace, existing.WorkspaceRoot);
+            Assert.Equal(Path.Combine(workspace, "compressed-saves"), existing.SaveCompression.CompressionPath);
+            Assert.False(Directory.Exists(workspace));
+            Assert.Equal(saved, File.ReadAllText(path));
+        }
+        finally { root.Delete(true); }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

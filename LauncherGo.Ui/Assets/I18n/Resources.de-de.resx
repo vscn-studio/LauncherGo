@@ -6199,4 +6199,12 @@ Verfügbare Punkte: {0}</value>
   <data name="MetricsTotal" xml:space="preserve"><value>Gesamt</value></data>
   <data name="MetricsMemoryShare" xml:space="preserve"><value>Anteil</value></data>
   <data name="MetricsMemoryPending" xml:space="preserve"><value>Speicherwerte laufender Instanzen stehen noch aus.</value></data>
+  <data name="ShellResetLauncherSettings" xml:space="preserve"><value>Launcher-Einstellungen zurücksetzen</value></data>
+  <data name="WorkspaceSetupTitle" xml:space="preserve"><value>Arbeitsbereich auswählen</value></data>
+  <data name="WorkspaceSetupDescription" xml:space="preserve"><value>Im Arbeitsbereich liegen Server, Instanzen, Spielstände und Erweiterungen. Verwenden Sie den Standardordner oder wählen Sie einen vorhandenen Arbeitsbereich.</value></data>
+  <data name="WorkspaceResetDescription" xml:space="preserve"><value>Sprache, Darstellung, Start-, Download- und Integrationseinstellungen werden zurückgesetzt. Instanzen, Spielstände, Erweiterungen und deren Einstellungen bleiben im bisherigen Arbeitsbereich.</value></data>
+  <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Arbeitsbereich öffnen</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Zurücksetzen und anwenden</value></data>
+  <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Geben Sie einen absoluten Pfad für den Arbeitsbereich ein.</value></data>
+  <data name="WorkspaceResetDone" xml:space="preserve"><value>Launcher-Einstellungen zurückgesetzt.</value></data>
 </root>

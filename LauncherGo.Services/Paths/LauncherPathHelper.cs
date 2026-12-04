@@ -1,4 +1,3 @@
-using System.Globalization;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 
@@ -45,7 +44,6 @@ public static class LauncherPathHelper
     {
         return new LauncherPreferences
         {
-            Language = CultureInfo.CurrentUICulture.Name,
             WorkspaceRoot = DefaultWorkspaceRoot,
             ServerDirectory = DefaultServerDirectory,
             ProfileDirectory = DefaultProfileDirectory,

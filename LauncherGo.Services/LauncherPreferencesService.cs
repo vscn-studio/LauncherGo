@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LauncherGo.Abstractions.Services;
@@ -16,19 +15,33 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public LauncherPreferences Load()
+    public LauncherPreferences Load() => Load(initializeUnconfigured: true);
+
+    public LauncherPreferences LoadForStartup() => Load(initializeUnconfigured: false);
+
+    private static LauncherPreferences Load(bool initializeUnconfigured)
     {
-        Directory.CreateDirectory(LauncherPathHelper.AppRoot);
-
-        if (!File.Exists(LauncherPathHelper.PreferencesFilePath))
+        var preferences = ReadPreferences(LauncherPathHelper.PreferencesFilePath);
+        if (initializeUnconfigured || preferences.IsOnboardingCompleted)
         {
-            var defaults = Normalize(LauncherPathHelper.BuildDefaults());
-            WorkspacePathHelper.SetWorkspaceRoot(defaults.WorkspaceRoot);
-            LauncherPathHelper.EnsureBaseDirectories(defaults);
-            return defaults;
+            try
+            {
+                PrepareDirectories(preferences);
+                WorkspacePathHelper.SetWorkspaceRoot(preferences.WorkspaceRoot);
+            }
+            catch (Exception ex) when (!initializeUnconfigured && ex is IOException or UnauthorizedAccessException)
+            {
+                // A disconnected or read-only workspace can be reselected at startup.
+                preferences.IsOnboardingCompleted = false;
+            }
         }
+        return preferences;
+    }
 
-        var path = LauncherPathHelper.PreferencesFilePath;
+    internal static LauncherPreferences ReadPreferences(string path)
+    {
+        if (!File.Exists(path)) return LauncherPathHelper.BuildDefaults();
+
         try
         {
             var rawJson = File.ReadAllText(path);
@@ -37,29 +50,22 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
                 ServerConfigFileIO.UpdateTextFile(path, current => LegacyPreferences.Upgrade(path, current));
                 rawJson = File.ReadAllText(path);
             }
-            var parsed = JsonSerializer.Deserialize<LauncherPreferences>(rawJson, JsonOptions) ?? LauncherPathHelper.BuildDefaults();
-            var normalized = Normalize(parsed);
-            WorkspacePathHelper.SetWorkspaceRoot(normalized.WorkspaceRoot);
-            LauncherPathHelper.EnsureBaseDirectories(normalized);
-            return normalized;
+            var parsed = JsonSerializer.Deserialize<LauncherPreferences>(rawJson, JsonOptions);
+            if (parsed is null) return LauncherPathHelper.BuildDefaults();
+            // Earlier 3.0 builds saved a configured workspace without setting the onboarding flag.
+            if (!string.IsNullOrWhiteSpace(parsed.WorkspaceRoot)) parsed.IsOnboardingCompleted = true;
+            return Normalize(parsed);
         }
         catch (JsonException)
         {
-            var fallback = Normalize(LauncherPathHelper.BuildDefaults());
-            WorkspacePathHelper.SetWorkspaceRoot(fallback.WorkspaceRoot);
-            LauncherPathHelper.EnsureBaseDirectories(fallback);
-            return fallback;
+            return LauncherPathHelper.BuildDefaults();
         }
     }
 
     public void Save(LauncherPreferences preferences)
     {
-        Directory.CreateDirectory(LauncherPathHelper.AppRoot);
-
         var normalized = Normalize(preferences);
-        WorkspacePathHelper.SetWorkspaceRoot(normalized.WorkspaceRoot);
-        LauncherPathHelper.EnsureBaseDirectories(normalized);
-
+        PrepareDirectories(normalized);
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
         var path = LauncherPathHelper.PreferencesFilePath;
         ServerConfigFileIO.UpdateTextFile(path, current =>
@@ -67,6 +73,13 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
             LegacyPreferences.Upgrade(path, current);
             return json;
         });
+        WorkspacePathHelper.SetWorkspaceRoot(normalized.WorkspaceRoot);
+    }
+
+    private static void PrepareDirectories(LauncherPreferences preferences)
+    {
+        LauncherPathHelper.EnsureBaseDirectories(preferences);
+        WorkspacePathHelper.EnsureWorkspace(preferences.WorkspaceRoot);
     }
 
     private static LauncherPreferences Normalize(LauncherPreferences source)
@@ -83,7 +96,7 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
         {
             IsOnboardingCompleted = source.IsOnboardingCompleted,
             Language = string.IsNullOrWhiteSpace(source.Language)
-                ? CultureInfo.CurrentUICulture.Name
+                ? defaults.Language
                 : source.Language.Trim(),
             ThemeMode = Enum.IsDefined(source.ThemeMode) ? source.ThemeMode : ThemeMode.System,
             Appearance = (source.Appearance ?? new AppearanceSettings()).Normalize(),

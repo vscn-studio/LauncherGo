@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -21,6 +22,7 @@ using LauncherGo.Ui.Controls;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Ui;
 using LauncherGo.Ui.Views;
+using LauncherGo.Services.Paths;
 using Serilog;
 
 namespace LauncherGo.App;
@@ -80,7 +82,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var preferencesService = ServiceLocator.GetRequiredService<ILauncherPreferencesService>();
-            var preferences = preferencesService.Load();
+            var preferences = preferencesService.LoadForStartup();
 
             var localizationService = ServiceLocator.GetRequiredService<ILocalizationService>();
             localizationService.SetLanguage(preferences.Language);
@@ -96,7 +98,21 @@ public partial class App : Application
 
             LauncherAppearance.Apply(preferences);
 
-            desktop.MainWindow = ServiceLocator.GetRequiredService<LauncherMainWindow>();
+            if (preferences.IsOnboardingCompleted)
+                desktop.MainWindow = ServiceLocator.GetRequiredService<LauncherMainWindow>();
+            else
+                desktop.MainWindow = new WorkspaceSetupWindow(preferences.WorkspaceRoot, reset: false, (_, workspace) =>
+                {
+                    if (preferences.SaveCompression.CompressionPath == LauncherPathHelper.GetSaveCompressionDirectory(preferences.WorkspaceRoot))
+                        preferences.SaveCompression.CompressionPath = LauncherPathHelper.GetSaveCompressionDirectory(workspace);
+                    preferences.WorkspaceRoot = workspace;
+                    preferences.IsOnboardingCompleted = true;
+                    preferencesService.Save(preferences);
+                    var main = ServiceLocator.GetRequiredService<LauncherMainWindow>();
+                    desktop.MainWindow = main;
+                    main.Show();
+                    return Task.FromResult(true);
+                });
         }
 
         base.OnFrameworkInitializationCompleted();

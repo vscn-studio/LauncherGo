@@ -1,0 +1,10 @@
+LauncherGo
+
+Copyright (c) 2026 HansJack, Vintage Story CN Studio (VSCN-Studio).
+Upstream source: https://github.com/vscn-studio/LauncherGo
+Upstream contact: https://github.com/vscn-studio/LauncherGo/issues
+
+The LauncherGo source and first-party extensions are distributed under MIT.
+Third-party components retain the licenses and copyrights of their authors.
+The component inventory below identifies their versions, source repositories
+and license documents. The files are also installed under /opt/launchergo.

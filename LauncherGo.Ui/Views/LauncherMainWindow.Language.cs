@@ -27,6 +27,7 @@ public partial class LauncherMainWindow
         Resources["ShellRemoveWallpaper"] = L("移除背景图片", "Remove background image");
         Resources["ShellOpacity"] = L("背景不透明度", "Background opacity");
         Resources["ShellResetAppearance"] = L("恢复默认外观", "Restore default appearance");
+        Resources["ShellResetLauncherSettings"] = _localization["ShellResetLauncherSettings"];
         Resources["ShellInterfaceScale"] = L("界面缩放", "Interface scale");
         Resources["ShellFontSize"] = L("正文字号", "Body text size");
         Resources["ShellHighContrast"] = L("高对比度", "High contrast");

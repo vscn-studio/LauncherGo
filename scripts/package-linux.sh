@@ -47,6 +47,17 @@ install -d "$deb/DEBIAN" "$deb/usr/bin" "$deb/usr/share/applications" "$deb/usr/
 ln -s /opt/launchergo/LauncherGo.App "$deb/usr/bin/launchergo"
 install -m 644 "$repo/packaging/linux/launchergo.desktop" "$deb/usr/share/applications/"
 install -m 644 "$repo/LauncherGo.App/Assets/app-icon.svg" "$deb/usr/share/icons/hicolor/scalable/apps/launchergo.svg"
+copyright="$deb/usr/share/doc/launchergo/copyright"
+install -Dm644 "$repo/packaging/linux/copyright" "$copyright"
+(
+    cd "$payload"
+    for notice in LICENSE NOTICE THIRD-PARTY-NOTICES.md THIRD-PARTY-LICENSES/{nuget-packages,upstream-sources}.json \
+        THIRD-PARTY-LICENSES/*.txt THIRD-PARTY-LICENSES/{packages,upstream}/*.txt \
+        EmbeddedMods/serverbridge/{LithosProbe-LICENSE,Diagnostics-NOTICES}.txt LICENSE.txt ThirdPartyNotices.txt; do
+        printf '\n\n===== %s =====\n\n' "$notice"
+        cat "$notice"
+    done
+) >> "$copyright"
 cat > "$deb/DEBIAN/control" <<EOF
 Package: launchergo
 Version: $deb_version
@@ -54,7 +65,7 @@ Architecture: amd64
 Maintainer: VSCN Studio <vscn-studio@users.noreply.github.com>
 Section: games
 Priority: optional
-Installed-Size: $(du -sk "$payload" | cut -f1)
+Installed-Size: $(du -sk "$deb" | cut -f1)
 Depends: dotnet-runtime-11.0, aspnetcore-runtime-11.0, libc6 (>= 2.35), libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, libssl3 | libssl3t64, zlib1g, libfontconfig1, libfreetype6, libx11-6, libxext6, libxrender1, libice6, libsm6, xdg-utils, fonts-dejavu-core, zenity | kdialog | x11-utils
 Recommends: git, fonts-droid-fallback
 Homepage: https://github.com/vscn-studio/LauncherGo

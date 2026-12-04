@@ -7,9 +7,13 @@ namespace LauncherGo.Domains.Models;
 
 public class LauncherPreferences
 {
+    // The launcher applies the saved language to CurrentUICulture after reading preferences.
+    private static readonly string SystemLanguage = string.IsNullOrEmpty(CultureInfo.CurrentUICulture.Name)
+        ? "en-US" : CultureInfo.CurrentUICulture.Name;
+
     public bool IsOnboardingCompleted { get; set; }
 
-    public string Language { get; set; } = CultureInfo.CurrentUICulture.Name;
+    public string Language { get; set; } = SystemLanguage;
 
     public ThemeMode ThemeMode { get; set; } = ThemeMode.System;
     public AppearanceSettings Appearance { get; set; } = new();

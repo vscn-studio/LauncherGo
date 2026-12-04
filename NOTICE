@@ -5,8 +5,10 @@ Copyright (C) 2026 HansJack
 HansJack is the owner and maintainer of LauncherGo and is a member of the
 VSCN-Studio team.
 
-LauncherGo and its first-party embedded mods are licensed under the MIT
-License. See LICENSE for the complete license text.
+LauncherGo, its first-party embedded mod code, and the original code of the
+four official extensions (ServerAuth, QQ Bot, Server Map and TCP Gateway)
+are licensed under MIT. The complete terms are in LICENSE and in the LICENSE
+file at the root of each extension.
 
 Corresponding source code is available from:
 https://github.com/vscn-studio/LauncherGo
@@ -17,6 +19,11 @@ See THIRD-PARTY-NOTICES.md for the dependency notice inventory and release
 audit notes.
 Package-specific copyright metadata and original license/notice documents are
 preserved in THIRD-PARTY-LICENSES/nuget-packages.json, packages/ and upstream/.
+Server Map includes additional notices for its map renderer and web assets
+in its THIRD-PARTY-NOTICES.md and bundled mod and web directories. QQ Bot
+documents its protocol and database dependencies in its NOTICE.md.
+Debian packages install source references, copyright notices and license
+texts together in /usr/share/doc/launchergo/copyright.
 
 Project-owned materials
 

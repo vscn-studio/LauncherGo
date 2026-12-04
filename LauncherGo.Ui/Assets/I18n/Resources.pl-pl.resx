@@ -6199,4 +6199,12 @@ Dostępne punkty: {0}</value>
   <data name="MetricsTotal" xml:space="preserve"><value>Łącznie</value></data>
   <data name="MetricsMemoryShare" xml:space="preserve"><value>Udział</value></data>
   <data name="MetricsMemoryPending" xml:space="preserve"><value>Oczekiwanie na dane o pamięci uruchomionych instancji.</value></data>
+  <data name="ShellResetLauncherSettings" xml:space="preserve"><value>Przywróć ustawienia programu</value></data>
+  <data name="WorkspaceSetupTitle" xml:space="preserve"><value>Wybierz obszar roboczy</value></data>
+  <data name="WorkspaceSetupDescription" xml:space="preserve"><value>W obszarze roboczym przechowywane są serwery, instancje, zapisy gry i rozszerzenia. Użyj folderu domyślnego lub wybierz istniejący obszar roboczy.</value></data>
+  <data name="WorkspaceResetDescription" xml:space="preserve"><value>Ustawienia języka, wyglądu, uruchamiania, pobierania i integracji wrócą do wartości domyślnych. Instancje, zapisy gry, rozszerzenia i ich ustawienia pozostaną w dotychczasowym obszarze roboczym.</value></data>
+  <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Otwórz obszar roboczy</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Przywróć i zastosuj</value></data>
+  <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Podaj ścieżkę bezwzględną do obszaru roboczego.</value></data>
+  <data name="WorkspaceResetDone" xml:space="preserve"><value>Przywrócono ustawienia domyślne programu.</value></data>
 </root>

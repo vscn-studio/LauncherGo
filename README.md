@@ -45,6 +45,8 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 
 ### 首次开服
 
+首次打开启动器时，选择默认目录或已有工作区。以后可以在「设置 → 服务器实例」更改目录。「设置 → 通用 → 重置启动器设置」会恢复语言、外观、启动和集成等首选项，并让你确认工作区。服务器、存档、已安装扩展及其配置保留在原目录。
+
 1. 在「版本」页面下载当前平台的服务端，或导入官方压缩包。Windows 使用 `vs_server_win-x64_<版本>.zip`，Linux 使用 `vs_server_linux-x64_<版本>.tar.gz`。
 2. 在「实例」页面创建实例，填写名称、选择服务端版本，并确认部署纯服务端模组 Server Bridge。玩家客户端无需安装它。
 3. 打开实例配置设置服务器参数，之后从实例列表启动服务器。
@@ -192,18 +194,16 @@ dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\Launch
 bash scripts/package-linux.sh 3.0.0
 ```
 
-### 发布 Windows x64 小体积包
+### 发布 Windows x64 安装包和便携包
 
-从仓库根目录还原 Windows x64 依赖，再用小包配置发布。输出目录为 `artifacts\publish\small-package`。目标机器需安装 .NET 11 和 ASP.NET Core 11 的 x64 运行时。
+安装 PowerShell 7、.NET 11 SDK 和 Inno Setup 6 后，从仓库根目录运行。安装包和便携 ZIP 分别输出到 `artifacts/installer/` 和 `artifacts/portable/`。[Windows 打包](docs/windows-packaging.md)
 
 ```powershell
-dotnet restore .\LauncherGo.slnx -r win-x64
-$smallPackageProfile = "$PWD\LauncherGo.App\Properties\PublishProfiles\SmallPackage-win-x64.pubxml"
-dotnet publish .\LauncherGo.App\LauncherGo.App.csproj -c Release --no-restore "-p:PublishProfileFullPath=$smallPackageProfile" -o .\artifacts\publish\small-package
+./scripts/package-windows.ps1 -Version 3.0.0
 ```
 
 ## 许可证与声明
 
-LauncherGo 使用 MIT 许可证，详见 [LICENSE](./LICENSE) 和 [NOTICE](./NOTICE)。完整依赖清单、许可证映射及发布要求见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)，第三方许可证正文位于 [THIRD-PARTY-LICENSES](./THIRD-PARTY-LICENSES)。
+LauncherGo 和四个官方扩展的原创代码采用 MIT 许可证。每个扩展根目录都有自己的 `LICENSE`。Debian 安装版可在 `/usr/share/doc/launchergo/copyright` 查阅版权、许可及源码来源。[项目许可证](./LICENSE) · [版权声明](./NOTICE) · [组件清单与源码](./THIRD-PARTY-NOTICES.md) · [第三方许可全文](./THIRD-PARTY-LICENSES)
 
 版权所有 `Copyright (c) 2026 HansJack`。项目由 HansJack 维护，隶属于 VSCN-Studio。

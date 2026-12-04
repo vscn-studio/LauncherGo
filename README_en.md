@@ -45,6 +45,8 @@ The dot beside each instance name shows its state. The chart button in its actio
 
 ### Create your first server
 
+On first launch, choose the default folder or open an existing workspace. Change it later under **Settings → Server instances**. **Settings → General → Reset launcher settings** restores preferences such as language, appearance, startup and integrations and lets you choose the workspace again. Servers, saves, installed extensions and their settings stay in their original folders.
+
 1. Open **Versions** and download the server for your platform, or import `vs_server_win-x64_<version>.zip` on Windows or `vs_server_linux-x64_<version>.tar.gz` on Linux.
 2. Open **Instances**, create a profile, choose a name and server version, and confirm deployment of Server Bridge. This mod runs on the server. Players can connect with their existing clients.
 3. Configure the server from the instance row, then start it from the instance list.
@@ -192,18 +194,16 @@ On x86_64 Linux with the .NET 11 SDK, Bash, GNU tar and `dpkg-deb`, run the foll
 bash scripts/package-linux.sh 3.0.0
 ```
 
-### Publish the Windows x64 Small Package
+### Build the Windows x64 installer and portable ZIP
 
-Restore the Windows x64 dependencies from the repository root, then publish with the small-package profile. The output goes to `artifacts\publish\small-package`. The target machine needs the .NET 11 and ASP.NET Core 11 x64 runtimes.
+Run this command from the repository root with PowerShell 7, the .NET 11 SDK and Inno Setup 6. The installer and portable ZIP are written to `artifacts/installer/` and `artifacts/portable/`. [Windows packaging](docs/windows-packaging.md)
 
 ```powershell
-dotnet restore .\LauncherGo.slnx -r win-x64
-$smallPackageProfile = "$PWD\LauncherGo.App\Properties\PublishProfiles\SmallPackage-win-x64.pubxml"
-dotnet publish .\LauncherGo.App\LauncherGo.App.csproj -c Release --no-restore "-p:PublishProfileFullPath=$smallPackageProfile" -o .\artifacts\publish\small-package
+./scripts/package-windows.ps1 -Version 3.0.0
 ```
 
 ## License and Notices
 
-LauncherGo is licensed under the MIT License. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE). The complete dependency inventory, license mapping, and release requirements are documented in [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md), with license texts in [THIRD-PARTY-LICENSES](./THIRD-PARTY-LICENSES).
+The original code of LauncherGo and its four official extensions is licensed under MIT. Each extension includes its own `LICENSE`. Debian packages install copyright notices, licenses and source references in `/usr/share/doc/launchergo/copyright`. [Project license](./LICENSE) · [Copyright notice](./NOTICE) · [Component inventory and sources](./THIRD-PARTY-NOTICES.md) · [Third-party license texts](./THIRD-PARTY-LICENSES)
 
 Copyright `Copyright (c) 2026 HansJack`. The project is maintained by HansJack, a member of VSCN-Studio.

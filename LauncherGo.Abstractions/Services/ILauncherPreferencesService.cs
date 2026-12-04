@@ -6,5 +6,7 @@ public interface ILauncherPreferencesService
 {
     LauncherPreferences Load();
 
+    LauncherPreferences LoadForStartup() => Load();
+
     void Save(LauncherPreferences preferences);
 }

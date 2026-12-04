@@ -9,4 +9,7 @@
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/vscn-studio/LauncherGo</RepositoryUrl>
   </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'LauncherGo.Abstractions' Or '$(MSBuildProjectName)' == 'LauncherGo.Domains' Or '$(MSBuildProjectName)' == 'LauncherGo.PluginSdk'">
+    <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="" />
+  </ItemGroup>
 </Project>

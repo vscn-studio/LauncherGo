@@ -217,14 +217,14 @@ public partial class LauncherMainWindow
         else _startedEasyTier = true;
     }
 
-    private async Task<bool> StopNetworkForWorkspaceChangeAsync()
+    private async Task<bool> StopNetworkForWorkspaceChangeAsync(Window owner)
     {
         var running = _frp.GetProfiles().Where(p => _frp.GetCurrentStatus(p.Id).IsRunning).ToArray();
         bool easyRunning = _easyTier.GetCurrentStatus().IsRunning;
         if (running.Length == 0 && !easyRunning) return true;
         var names = running.Select(p => p.Name).ToList();
         if (easyRunning) names.Add("EasyTier");
-        if (!await ConfirmationWindow.Ask(this, L("停止网络服务并切换工作区？", "Stop network services and switch workspace?"),
+        if (!await ConfirmationWindow.Ask(owner, L("停止网络服务并切换工作区？", "Stop network services and switch workspace?"),
                 string.Join(", ", names), L("停止并切换", "Stop and switch"))) return false;
         foreach (var p in running) await _frp.StopAsync(p.Id);
         if (easyRunning) await _easyTier.StopAsync(NetworkStopTimeout);

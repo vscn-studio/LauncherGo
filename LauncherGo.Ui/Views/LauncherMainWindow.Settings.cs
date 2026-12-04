@@ -132,26 +132,55 @@ public partial class LauncherMainWindow
             return;
         }
         draft = draft with { Catalog = catalogUrl.AbsoluteUri, Workspace = Path.TrimEndingDirectorySeparator(Path.GetFullPath(draft.Workspace)) };
+        try { await ApplyLauncherSettingsAsync(this, draft.Workspace, draft); }
+        catch (Exception ex)
+        {
+            UpdateMessage.Text = L("应用设置失败", "Could not apply settings") + " · " + ex.Message;
+            Report(L("设置应用失败", "Settings apply failed"), ex.Message, true);
+        }
+    }
+
+    private async void OnResetLauncherSettings(object? sender, RoutedEventArgs e)
+    {
+        if (_activeWorkspace is not { } currentWorkspace || _applyingSettings) return;
+        var dialog = new WorkspaceSetupWindow(currentWorkspace, reset: true,
+            (owner, workspace) => ApplyLauncherSettingsAsync(owner, workspace, draft: null));
+        await dialog.ShowDialog(this);
+    }
+
+    private async Task<bool> ApplyLauncherSettingsAsync(Window owner, string workspace, SettingsDraft? draft)
+    {
+        bool reset = draft is null;
+        bool switching = !workspace.Equals(Path.TrimEndingDirectorySeparator(_preferencesService.Load().WorkspaceRoot),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        if ((reset || switching) && (_networkBusy || _integrationBusy))
+            throw new InvalidOperationException(L("网络服务操作进行中，请在完成后应用。", "A network service operation is in progress. Apply once it finishes."));
+        bool applied = false;
         _applyingSettings = true;
         SettingsLayout.IsEnabled = false;
         UpdateSettingsApply();
         try
         {
-            bool switching = !draft.Workspace.Equals(Path.TrimEndingDirectorySeparator(_preferencesService.Load().WorkspaceRoot),
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-            if (switching && (_networkBusy || _integrationBusy))
-            {
-                UpdateMessage.Text = L("网络服务操作进行中，请在完成后应用。", "A network service operation is in progress. Apply once it finishes.");
-                return;
-            }
             async Task Save()
             {
-                if (switching && !await StopNetworkForWorkspaceChangeAsync()) return;
-                var prefs = _preferencesService.Load();
-                if (OperatingSystem.IsWindows() && prefs.StartWithWindows != draft.WindowsStartup) SetWindowsStartup(draft.WindowsStartup);
-                draft.WriteTo(prefs);
+                if (switching && !await StopNetworkForWorkspaceChangeAsync(owner)) return;
+                var previous = _preferencesService.Load();
+                var prefs = reset ? new LauncherPreferences { WorkspaceRoot = workspace } : previous;
+                bool oldStartup = previous.StartWithWindows;
+                draft?.WriteTo(prefs);
+                prefs.IsOnboardingCompleted = true;
                 if (switching) await _extensions.ShutdownAsync();
-                try { _preferencesService.Save(prefs); }
+                try
+                {
+                    if (reset && _mcp.IsRunning) await _mcp.StopAsync(_networkLifetime.Token);
+                    if (OperatingSystem.IsWindows() && oldStartup != prefs.StartWithWindows) SetWindowsStartup(prefs.StartWithWindows);
+                    _preferencesService.Save(prefs);
+                }
+                catch
+                {
+                    if (OperatingSystem.IsWindows() && oldStartup != prefs.StartWithWindows) SetWindowsStartup(oldStartup);
+                    throw;
+                }
                 finally
                 {
                     if (switching)
@@ -176,18 +205,15 @@ public partial class LauncherMainWindow
                     if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());
                     if (AdministrationPage.IsVisible) _ = RefreshAdministrationAsync();
                 }
-                _localization.SetLanguage(draft.Language);
+                _localization.SetLanguage(prefs.Language);
                 LauncherAppearance.Apply(prefs);
                 LoadSettings();
-                UpdateMessage.Text = L("设置已应用", "Settings applied");
+                UpdateMessage.Text = reset ? _localization["WorkspaceResetDone"] : L("设置已应用", "Settings applied");
+                applied = true;
             }
-            if (switching) await NetworkAction(Save, propagateErrors: true);
+            if (switching || reset) await NetworkAction(Save, propagateErrors: true);
             else await Save();
-        }
-        catch (Exception ex)
-        {
-            UpdateMessage.Text = L("应用设置失败", "Could not apply settings") + " · " + ex.Message;
-            Report(L("设置应用失败", "Settings apply failed"), ex.Message, true);
+            return applied;
         }
         finally
         {

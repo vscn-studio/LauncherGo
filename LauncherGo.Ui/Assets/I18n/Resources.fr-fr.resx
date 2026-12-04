@@ -6199,4 +6199,12 @@ Points disponibles: {0}</value>
   <data name="MetricsTotal" xml:space="preserve"><value>Total</value></data>
   <data name="MetricsMemoryShare" xml:space="preserve"><value>Part</value></data>
   <data name="MetricsMemoryPending" xml:space="preserve"><value>En attente des mesures de mémoire des instances en cours d’exécution.</value></data>
+  <data name="ShellResetLauncherSettings" xml:space="preserve"><value>Réinitialiser les paramètres du lanceur</value></data>
+  <data name="WorkspaceSetupTitle" xml:space="preserve"><value>Choisir un espace de travail</value></data>
+  <data name="WorkspaceSetupDescription" xml:space="preserve"><value>L’espace de travail contient les serveurs, les instances, les sauvegardes et les extensions. Utilisez le dossier par défaut ou choisissez un espace de travail existant.</value></data>
+  <data name="WorkspaceResetDescription" xml:space="preserve"><value>Les paramètres de langue, d’apparence, de démarrage, de téléchargement et d’intégration seront réinitialisés. Les instances, les sauvegardes, les extensions et leurs paramètres resteront dans leur espace de travail d’origine.</value></data>
+  <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Ouvrir l’espace de travail</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Réinitialiser et appliquer</value></data>
+  <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Saisissez un chemin absolu pour l’espace de travail.</value></data>
+  <data name="WorkspaceResetDone" xml:space="preserve"><value>Les paramètres du lanceur ont été réinitialisés.</value></data>
 </root>

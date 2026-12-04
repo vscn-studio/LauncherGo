@@ -6198,4 +6198,12 @@ Available points: {0}</value>
   <data name="MetricsTotal" xml:space="preserve"><value>Total</value></data>
   <data name="MetricsMemoryShare" xml:space="preserve"><value>Share</value></data>
   <data name="MetricsMemoryPending" xml:space="preserve"><value>Waiting for memory readings from running instances.</value></data>
+  <data name="ShellResetLauncherSettings" xml:space="preserve"><value>Reset launcher settings</value></data>
+  <data name="WorkspaceSetupTitle" xml:space="preserve"><value>Choose a workspace</value></data>
+  <data name="WorkspaceSetupDescription" xml:space="preserve"><value>The workspace holds servers, instances, saves and extensions. Use the default folder or choose an existing workspace.</value></data>
+  <data name="WorkspaceResetDescription" xml:space="preserve"><value>Language, appearance, startup, download and integration preferences will return to their defaults. Instances, saves, extensions and extension settings stay in their original workspace.</value></data>
+  <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Open workspace</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Reset and apply</value></data>
+  <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Enter an absolute path for the workspace.</value></data>
+  <data name="WorkspaceResetDone" xml:space="preserve"><value>Launcher settings reset.</value></data>
 </root>

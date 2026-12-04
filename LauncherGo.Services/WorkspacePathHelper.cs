@@ -12,9 +12,9 @@ internal static partial class WorkspacePathHelper
     public static void SetWorkspaceRoot(string? workspaceRoot)
     {
         var normalized = LauncherPathHelper.GetWorkspaceRootOrDefault(workspaceRoot);
-        var changed = !string.Equals(_workspaceRoot, normalized, StringComparison.OrdinalIgnoreCase);
+        var changed = !string.Equals(_workspaceRoot, normalized,
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
         _workspaceRoot = normalized;
-        EnsureWorkspace();
         if (changed) CacheMaintenance.RegisterWorkspace(normalized);
     }
 
@@ -57,19 +57,20 @@ internal static partial class WorkspacePathHelper
     public static string GetProfileDefaultSaveFile(string profileId) =>
         Path.Combine(GetProfileSavesPath(profileId), "default.vcdbs");
 
-    public static void EnsureWorkspace()
+    public static void EnsureWorkspace() => EnsureWorkspace(WorkspaceRoot);
+
+    internal static void EnsureWorkspace(string root)
     {
-        Directory.CreateDirectory(WorkspaceRoot);
-        Directory.CreateDirectory(DataRoot);
-        Directory.CreateDirectory(SavesRoot);
-        Directory.CreateDirectory(ServersRoot);
-        Directory.CreateDirectory(PackagesRoot);
-        Directory.CreateDirectory(TempRoot);
-        Directory.CreateDirectory(RuntimeRoot);
-        Directory.CreateDirectory(ServerRelayRoot);
-        Directory.CreateDirectory(ServerHostRuntimeRoot);
-        Directory.CreateDirectory(FrpRoot);
-        Directory.CreateDirectory(EasyTierRoot);
+        Directory.CreateDirectory(LauncherPathHelper.GetProfileDirectory(root));
+        Directory.CreateDirectory(LauncherPathHelper.GetSaveDirectory(root));
+        Directory.CreateDirectory(Path.Combine(LauncherPathHelper.GetServerDirectory(root), "installed"));
+        Directory.CreateDirectory(Path.Combine(root, "packages"));
+        Directory.CreateDirectory(Path.Combine(root, ".tmp"));
+        var runtime = Path.Combine(root, ".runtime");
+        Directory.CreateDirectory(Path.Combine(runtime, "server-relays"));
+        Directory.CreateDirectory(Path.Combine(runtime, "server-host"));
+        Directory.CreateDirectory(Path.Combine(runtime, "frp"));
+        Directory.CreateDirectory(Path.Combine(runtime, "easytier"));
     }
 
     public static string GetProfileConfigPath(string profileDataPath) =>

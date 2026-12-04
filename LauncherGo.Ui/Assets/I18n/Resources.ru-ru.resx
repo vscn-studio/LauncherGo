@@ -6199,4 +6199,12 @@
   <data name="MetricsTotal" xml:space="preserve"><value>Всего</value></data>
   <data name="MetricsMemoryShare" xml:space="preserve"><value>Доля</value></data>
   <data name="MetricsMemoryPending" xml:space="preserve"><value>Ожидание данных о памяти запущенных экземпляров.</value></data>
+  <data name="ShellResetLauncherSettings" xml:space="preserve"><value>Сбросить настройки лаунчера</value></data>
+  <data name="WorkspaceSetupTitle" xml:space="preserve"><value>Выберите рабочую область</value></data>
+  <data name="WorkspaceSetupDescription" xml:space="preserve"><value>В рабочей области хранятся серверы, экземпляры, сохранения и расширения. Используйте папку по умолчанию или выберите существующую рабочую область.</value></data>
+  <data name="WorkspaceResetDescription" xml:space="preserve"><value>Настройки языка, оформления, запуска, загрузок и интеграций будут сброшены. Экземпляры, сохранения, расширения и их настройки останутся в исходной рабочей области.</value></data>
+  <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Открыть рабочую область</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Сбросить и применить</value></data>
+  <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Укажите абсолютный путь к рабочей области.</value></data>
+  <data name="WorkspaceResetDone" xml:space="preserve"><value>Настройки лаунчера сброшены.</value></data>
 </root>

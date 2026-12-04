@@ -6199,4 +6199,12 @@ Puntos disponibles: {0}</value>
   <data name="MetricsTotal" xml:space="preserve"><value>Total</value></data>
   <data name="MetricsMemoryShare" xml:space="preserve"><value>Porcentaje</value></data>
   <data name="MetricsMemoryPending" xml:space="preserve"><value>Esperando los datos de memoria de las instancias en ejecución.</value></data>
+  <data name="ShellResetLauncherSettings" xml:space="preserve"><value>Restablecer los ajustes del lanzador</value></data>
+  <data name="WorkspaceSetupTitle" xml:space="preserve"><value>Elegir un espacio de trabajo</value></data>
+  <data name="WorkspaceSetupDescription" xml:space="preserve"><value>El espacio de trabajo contiene servidores, instancias, partidas guardadas y extensiones. Usa la carpeta predeterminada o elige un espacio de trabajo existente.</value></data>
+  <data name="WorkspaceResetDescription" xml:space="preserve"><value>Se restablecerán los ajustes de idioma, apariencia, inicio, descargas e integraciones. Las instancias, las partidas guardadas, las extensiones y sus ajustes se conservarán en el espacio de trabajo original.</value></data>
+  <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Abrir espacio de trabajo</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Restablecer y aplicar</value></data>
+  <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Introduce una ruta absoluta para el espacio de trabajo.</value></data>
+  <data name="WorkspaceResetDone" xml:space="preserve"><value>Se han restablecido los ajustes del lanzador.</value></data>
 </root>

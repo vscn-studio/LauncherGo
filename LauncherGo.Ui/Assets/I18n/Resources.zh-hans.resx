@@ -6198,4 +6198,12 @@
   <data name="MetricsTotal" xml:space="preserve"><value>合计</value></data>
   <data name="MetricsMemoryShare" xml:space="preserve"><value>占比</value></data>
   <data name="MetricsMemoryPending" xml:space="preserve"><value>正在等候实例的内存读数。</value></data>
+  <data name="ShellResetLauncherSettings" xml:space="preserve"><value>重置启动器设置</value></data>
+  <data name="WorkspaceSetupTitle" xml:space="preserve"><value>选择工作区</value></data>
+  <data name="WorkspaceSetupDescription" xml:space="preserve"><value>工作区存放服务端、实例、存档和扩展。可以使用默认目录，也可以选择已有工作区。</value></data>
+  <data name="WorkspaceResetDescription" xml:space="preserve"><value>语言、外观、启动项、下载和集成首选项将恢复默认值。现有实例、存档、扩展和扩展配置保留在原工作区。</value></data>
+  <data name="WorkspaceSetupOpen" xml:space="preserve"><value>打开工作区</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>重置并应用</value></data>
+  <data name="WorkspacePathAbsolute" xml:space="preserve"><value>请输入工作区的完整目录路径。</value></data>
+  <data name="WorkspaceResetDone" xml:space="preserve"><value>启动器设置已重置。</value></data>
 </root>

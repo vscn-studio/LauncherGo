@@ -39,6 +39,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/archive" "$RUNNER_TEMP/deb"
           tar -xzf artifacts/linux/*.tar.gz -C "$RUNNER_TEMP/archive" --strip-components=1
           dpkg-deb -x artifacts/linux/*.deb "$RUNNER_TEMP/deb"
+          copyright="$RUNNER_TEMP/deb/usr/share/doc/launchergo/copyright"
+          test -f "$copyright" && test ! -L "$copyright"
+          grep -Fq 'https://github.com/vscn-studio/LauncherGo' "$copyright"
+          grep -Fq 'Copyright (c) 2026 HansJack' "$copyright"
+          grep -Fq 'GNU LESSER GENERAL PUBLIC LICENSE' "$copyright"
           test "$(dpkg-deb -f artifacts/linux/*.deb Architecture)" = amd64
           dpkg-deb -f artifacts/linux/*.deb Depends | grep -F aspnetcore-runtime-11.0
           for pkg in "$RUNNER_TEMP/archive" "$RUNNER_TEMP/deb/opt/launchergo"; do
@@ -60,16 +65,20 @@ jobs:
           set -euo pipefail
           cd /
           unset DOTNET_ROOT DOTNET_ROOT_X64
-          export XDG_DATA_HOME="$(mktemp -d)/data"
+          export XDG_DATA_HOME="$(mktemp -d)/data" LANG=C.UTF-8 LC_ALL=C.UTF-8
           log=$(mktemp)
           "$1" >"$log" 2>&1 &
           app_pid=$!
           trap 'kill -KILL "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
-          if ! timeout 45s xdotool search --sync --onlyvisible --name LauncherGo ||
+          setup=$(timeout 45s xdotool search --sync --onlyvisible --name 'Choose a workspace') || { cat "$log" >&2; exit 1; }
+          test ! -f "$XDG_DATA_HOME/LauncherGo/launcher-preferences.json"
+          xdotool windowfocus --sync "$setup" key Return
+          if ! timeout 45s xdotool search --sync --onlyvisible --name '^LauncherGo$' ||
              ! grep -Eq '/shared/Microsoft.NETCore.App/11\.0\.[0-9]+/libcoreclr\.so' "/proc/$app_pid/maps"; then
             cat "$log" >&2
             exit 1
           fi
+          jq -e --arg dir "$XDG_DATA_HOME/LauncherGo" '.IsOnboardingCompleted and .WorkspaceRoot == $dir' "$XDG_DATA_HOME/LauncherGo/launcher-preferences.json"
           SMOKE
           done
       - name: Check missing runtime guidance
