@@ -17,6 +17,30 @@ public sealed class ExtensionWorkspaceTests : IDisposable
     private ExtensionManager Manager() => new(_services) { LegacyRoot = Legacy };
 
     [Theory]
+    [InlineData("Portable", true, true)]
+    [InlineData("Portable", false, false)]
+    [InlineData("Installer", true, false)]
+    [InlineData(null, true, false)]
+    public void OnlyAnOverlaidSharedRuntimePortableRetiresItsOldHostPolicy(string? packageKind, bool shared, bool shouldRetire)
+    {
+        string app = Directory.CreateDirectory(Path.Combine(_temp.FullName, "app")).FullName;
+        string runtime = shared ? Directory.CreateDirectory(Path.Combine(_temp.FullName, "dotnet")).FullName : app;
+        string localPolicy = Path.Combine(app, "hostpolicy.dll");
+        string activePolicy = Path.Combine(runtime, "hostpolicy.dll");
+        File.WriteAllText(localPolicy, "old");
+        if (shared) File.WriteAllText(activePolicy, "active");
+        if (packageKind != null) File.WriteAllText(Path.Combine(app, "launchergo-package-kind.txt"), packageKind + Environment.NewLine);
+
+        ExtensionManager.RetireLegacyPortableHostPolicy(app, runtime);
+        ExtensionManager.RetireLegacyPortableHostPolicy(app, runtime);
+
+        Assert.Equal(!shouldRetire, File.Exists(localPolicy));
+        Assert.Equal(shouldRetire, File.Exists(localPolicy + ".launchergo-old"));
+        if (shouldRetire) Assert.Equal("old", File.ReadAllText(localPolicy + ".launchergo-old"));
+        Assert.Equal(shared ? "active" : "old", File.ReadAllText(activePolicy));
+    }
+
+    [Theory]
     [InlineData("manifest.json")]
     [InlineData("launchergo-extension.json")]
     public async Task InstallAndSwitchLoadOnlyTheWorkspaceCopy(string manifestName)

@@ -67,6 +67,53 @@ public sealed class ExtensionCatalogTests
         Assert.Throws<InvalidDataException>(() => ExtensionManager.ReadCatalog(stream));
     }
 
+    [Fact]
+    public void BundledExtensionDetailsOnlyContainFilesFromTheExtensionDirectory()
+    {
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var manager = new ExtensionManager(services);
+        foreach (var entry in manager.GetBundledCatalog())
+        {
+            var files = manager.GetBundledCatalogFiles(entry);
+            Assert.Equal(entry.Directory + "/README.md", files.First().Path);
+            Assert.All(files, file =>
+            {
+                Assert.StartsWith(entry.Directory + "/", file.Path);
+                Assert.False(string.IsNullOrWhiteSpace(file.Text));
+            });
+            Assert.Empty(manager.GetBundledCatalogFiles(entry with { Branch = "other" }));
+        }
+    }
+
+    [Theory]
+    [InlineData("pkg/module", new[] { "README.md" }, new[] { "README.md" })]
+    [InlineData("pkg/module", new[] { "LICENSE.txt", "README.md" }, new[] { "README.md", "LICENSE.txt" })]
+    [InlineData("pkg/module", new[] { "manifest.json" }, new string[0])]
+    [InlineData("", new[] { "COPYING", "README.md" }, new[] { "README.md", "COPYING" })]
+    [InlineData("pkg/module", new[] { "README.md", "NOTICE" }, new[] { "README.md" }, "NOTICE")]
+    public async Task CatalogDetailsReadOnlyTheSelectedExtensionDirectory(string directory, string[] packageFiles,
+        string[] expectedFiles, string? unavailable = null)
+    {
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var manager = new ExtensionManager(services);
+        var entry = manager.GetBundledCatalog()[0] with { Repository = "https://github.com/example/docs.git", Directory = directory, Branch = "feature/docs" };
+        using var http = new HttpClient(new Handler(uri =>
+        {
+            if (uri.Host == "api.github.com")
+            {
+                Assert.Equal("?ref=feature%2Fdocs", uri.Query);
+                Assert.Equal("/repos/example/docs/contents/" + directory, uri.AbsolutePath);
+                return JsonSerializer.Serialize(packageFiles.Select(name => new { name, type = "file" }));
+            }
+            if (unavailable != null && uri.AbsolutePath.EndsWith("/" + unavailable)) return null;
+            return uri.AbsolutePath;
+        }));
+        var docs = await manager.GetCatalogDocumentsAsync(entry, http, CancellationToken.None);
+        Assert.Equal(unavailable != null, docs.IsPartial);
+        Assert.Equal(expectedFiles.Select(name => directory.Length == 0 ? name : directory + "/" + name), docs.Files.Select(file => file.Path));
+        Assert.All(docs.Files, file => Assert.EndsWith("/" + file.Path, file.Text));
+    }
+
     private sealed class Handler(Func<Uri, string?> content) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

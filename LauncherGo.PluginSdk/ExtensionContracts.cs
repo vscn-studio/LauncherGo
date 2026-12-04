@@ -54,6 +54,9 @@ public sealed record ExtensionPageLink(string ExtensionId, string ExtensionName,
 
 public sealed record ExtensionCatalogResult(IReadOnlyList<ExtensionCatalogEntry> Entries, bool IsPartial);
 
+public sealed record ExtensionCatalogFile(string Path, string Text);
+public sealed record ExtensionCatalogDocuments(IReadOnlyList<ExtensionCatalogFile> Files, bool IsPartial = false);
+
 public sealed record ExtensionLogEntry(DateTimeOffset Timestamp, string ExtensionId, string Level, string Message);
 
 public interface ILauncherGoExtension
@@ -115,6 +118,9 @@ public interface IExtensionManager
     IReadOnlyList<ExtensionDescriptor> GetInstalled();
     IReadOnlyList<ExtensionCatalogEntry> GetBundledCatalog();
     Task<ExtensionCatalogResult> GetOnlineCatalogAsync(CancellationToken cancellationToken = default);
+    IReadOnlyList<ExtensionCatalogFile> GetBundledCatalogFiles(ExtensionCatalogEntry entry) => [];
+    Task<ExtensionCatalogDocuments> GetCatalogDocumentsAsync(ExtensionCatalogEntry entry, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ExtensionCatalogDocuments(GetBundledCatalogFiles(entry)));
     Task InstallFromCatalogAsync(ExtensionCatalogEntry entry, CancellationToken cancellationToken = default);
     IReadOnlyList<ExtensionPageLink> GetPages();
     Control CreatePage(string extensionId, string pageId, ILauncherGoExtensionUi ui);

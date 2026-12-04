@@ -42,6 +42,12 @@ Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
+#if !FileExists(BuildDir + "\hostpolicy.dll")
+[InstallDelete]
+; A self-contained installation can leave a second, uninitialized hostpolicy beside the app.
+Type: files; Name: "{app}\hostpolicy.dll"; Check: FileExists(ExpandConstant('{app}\LauncherGo.App.exe'))
+#endif
+
 [Files]
 Source: "{#SourcePath}Install-DotNetRuntimes.ps1"; Flags: dontcopy
 Source: "{#BuildDir}\LauncherGo.App.runtimeconfig.json"; Flags: dontcopy

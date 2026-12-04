@@ -1244,7 +1244,7 @@ public partial class LauncherMainWindow
         UpdatePackageText.Text = update.SelectedAsset is { } asset
             ? $"{update.PackageKind}  ·  {asset.Name}  ·  {FormatBytes(asset.Size)}"
             : L("没有找到与当前安装方式匹配的更新包。", "No update package matches this installation.");
-        RenderUpdateNotes(string.IsNullOrWhiteSpace(update.Release.Body)
+        RenderMarkdown(UpdateNotes, string.IsNullOrWhiteSpace(update.Release.Body)
             ? L("此版本没有提供更新日志。", "No release notes are available.")
             : update.Release.Body);
         if (!_downloads.Any(t => t.Key == LauncherDownloadKey))
@@ -1258,9 +1258,9 @@ public partial class LauncherMainWindow
         UpdateOverlay.IsVisible = true;
     }
 
-    private void RenderUpdateNotes(string markdown)
+    private static void RenderMarkdown(Panel output, string markdown)
     {
-        UpdateNotes.Children.Clear();
+        output.Children.Clear();
         var lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
         var paragraphLines = new List<string>();
         var codeLines = new List<string>();
@@ -1271,7 +1271,7 @@ public partial class LauncherMainWindow
             if (paragraphLines.Count == 0)
                 return;
 
-            UpdateNotes.Children.Add(CreateUpdateMarkdownText(string.Join(" ", paragraphLines), 14));
+            output.Children.Add(CreateMarkdownText(string.Join(" ", paragraphLines), 14));
             paragraphLines.Clear();
         }
 
@@ -1280,7 +1280,7 @@ public partial class LauncherMainWindow
             if (codeLines.Count == 0)
                 return;
 
-            UpdateNotes.Children.Add(new TextBlock
+            output.Children.Add(new SelectableTextBlock
             {
                 Text = string.Join(Environment.NewLine, codeLines),
                 FontFamily = new FontFamily("JetBrains Mono"),
@@ -1321,7 +1321,7 @@ public partial class LauncherMainWindow
             {
                 FlushParagraph();
                 var level = heading.Groups[1].Value.Length;
-                UpdateNotes.Children.Add(CreateUpdateMarkdownText(
+                output.Children.Add(CreateMarkdownText(
                     heading.Groups[2].Value.Trim(), Math.Max(15, 22 - level * 2), FontWeight.SemiBold));
                 continue;
             }
@@ -1339,17 +1339,17 @@ public partial class LauncherMainWindow
                     ColumnSpacing = 8
                 };
                 item.Children.Add(new TextBlock { Text = marker, FontSize = 14 });
-                var itemText = CreateUpdateMarkdownText(content, 14);
+                var itemText = CreateMarkdownText(content, 14);
                 Grid.SetColumn(itemText, 1);
                 item.Children.Add(itemText);
-                UpdateNotes.Children.Add(item);
+                output.Children.Add(item);
                 continue;
             }
 
             if (System.Text.RegularExpressions.Regex.IsMatch(line.Trim(), "^(---+|\\*\\*\\*+|___+)$"))
             {
                 FlushParagraph();
-                UpdateNotes.Children.Add(new Border
+                output.Children.Add(new Border
                 {
                     Height = 1,
                     Margin = new Thickness(0, 6),
@@ -1366,20 +1366,21 @@ public partial class LauncherMainWindow
         FlushParagraph();
     }
 
-    private static TextBlock CreateUpdateMarkdownText(string markdown, double fontSize, FontWeight? fontWeight = null)
+    private static readonly System.Text.RegularExpressions.Regex InlineMarkdown = new(
+        @"(?:(?<boldMarker>\*\*|__)(?<boldText>.+?)\k<boldMarker>)|(?<code>`(?<codeText>.+?)`)|(?<link>\[(?<linkText>.+?)\]\((?<linkUrl>[^)]+)\))|(?:(?<italicMarker>\*|_)(?<italicText>.+?)\k<italicMarker>)",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static TextBlock CreateMarkdownText(string markdown, double fontSize, FontWeight? fontWeight = null)
     {
-        var textBlock = new TextBlock
+        var textBlock = new SelectableTextBlock
         {
             FontSize = fontSize,
             FontWeight = fontWeight ?? FontWeight.Regular,
             TextWrapping = TextWrapping.WrapWithOverflow,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
         };
-        var pattern = new System.Text.RegularExpressions.Regex(
-            @"(?:(?<boldMarker>\*\*|__)(?<boldText>.+?)\k<boldMarker>)|(?<code>`(?<codeText>.+?)`)|(?<link>\[(?<linkText>.+?)\]\((?<linkUrl>[^)]+)\))|(?:(?<italicMarker>\*|_)(?<italicText>.+?)\k<italicMarker>)",
-            System.Text.RegularExpressions.RegexOptions.Compiled);
         var position = 0;
-        foreach (System.Text.RegularExpressions.Match match in pattern.Matches(markdown))
+        foreach (System.Text.RegularExpressions.Match match in InlineMarkdown.Matches(markdown))
         {
             if (match.Index > position)
                 textBlock.Inlines!.Add(new Run(markdown[position..match.Index]));

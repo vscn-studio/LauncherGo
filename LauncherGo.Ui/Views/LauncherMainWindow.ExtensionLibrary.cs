@@ -101,9 +101,16 @@ public partial class LauncherMainWindow
             await RunDownloadAsync(key, entry.Name, _ => _extensions.InstallFromCatalogAsync(entry, _networkLifetime.Token), L("安装中", "Installing"));
             if (_selectedExtensionPage == null && _extensionSection == "library") ShowExtensions();
         };
-        Grid.SetRow(install, 2);
-        Grid.SetColumnSpan(install, 2);
-        layout.Children.Add(install);
+        var details = new Button { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = {
+            new LucideIcon { Kind = LucideIconKind.Info, Size = 15, VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = L("详情", "Details"), VerticalAlignment = VerticalAlignment.Center } } } };
+        AutomationProperties.SetName(details, L("详情", "Details") + " · " + entry.Name);
+        details.Click += async (_, _) => await ShowExtensionDetailsAsync(entry);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right, Children = { details, install } };
+        Grid.SetRow(actions, 2);
+        Grid.SetColumnSpan(actions, 2);
+        layout.Children.Add(actions);
         return new Border { Classes = { "extensionCard" }, Child = layout };
     }
 }

@@ -9,6 +9,8 @@ Windows x64 的安装版和便携版都使用系统的 x64 .NET 11 与 ASP.NET C
 
 运行 `dotnet --list-runtimes` 可检查 `Microsoft.NETCore.App 11.0.x` 和 `Microsoft.AspNetCore.App 11.0.x`。共享运行时通常位于 `C:\Program Files\dotnet\shared`，卸载启动器时保留。[微软 .NET 11 下载](https://dotnet.microsoft.com/download/dotnet/11.0)
 
+从自包含版本覆盖升级时，安装器会清理启动器目录里旧的 `hostpolicy.dll`。便携版会在首次启动扩展时将它改名为 `hostpolicy.dll.launchergo-old`。如果旧版已出现 `Hostpolicy must be initialized`，可关闭启动器，用修复版覆盖安装，再启用之前启动失败的扩展。
+
 ## 本地打包
 
 在 Windows x64 上安装 .NET 11 SDK、PowerShell 7 与 Inno Setup 6，从仓库根目录执行以下命令。Inno Setup 安装在其他目录时，用 `-IsccPath` 指定 `ISCC.exe`。

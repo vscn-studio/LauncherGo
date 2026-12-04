@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="../plugins/catalog.json" LogicalName="LauncherGo.Extensions.catalog.json" />
-    <EmbeddedResource Include="../plugins/*/manifest.json">
-      <LogicalName>LauncherGo.Extensions.$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(FullPath)')))).manifest.json</LogicalName>
+    <EmbeddedResource Include="../plugins/*/manifest.json;../plugins/*/README*;../plugins/*/LICENSE*;../plugins/*/LICENCE*;../plugins/*/COPYING*;../plugins/*/COPYRIGHT*;../plugins/*/NOTICE*;../plugins/*/THIRD-PARTY-NOTICE*;../plugins/*/THIRD_PARTY_NOTICE*">
+      <LogicalName>LauncherGo.Extensions.$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(FullPath)')))).%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>

@@ -9,7 +9,8 @@ public sealed partial class ExtensionManager
     private const string CatalogRepository = "https://github.com/vscn-studio/LauncherGo";
     private const string CatalogBranch = "3.0.0";
     private const string CatalogPath = "plugins/catalog.json";
-    private static readonly HttpClient CatalogClient = new() { Timeout = TimeSpan.FromSeconds(8), MaxResponseContentBufferSize = 1024 * 1024 };
+    private static readonly HttpClient CatalogClient = new() { Timeout = TimeSpan.FromSeconds(8), MaxResponseContentBufferSize = 1024 * 1024,
+        DefaultRequestHeaders = { { "User-Agent", "LauncherGo" } } };
 
     internal sealed record CatalogPackage(string Id, string Directory = "", string Repository = "", string Branch = "");
     private sealed record CatalogDocument(string Repository, string Branch, CatalogPackage[] Extensions);
@@ -38,7 +39,7 @@ public sealed partial class ExtensionManager
     internal async Task<ExtensionCatalogResult> GetOnlineCatalogAsync(HttpClient client, CancellationToken token)
     {
         IReadOnlyList<CatalogPackage> packages;
-        try { packages = await Fetch(CatalogRepository, CatalogBranch, CatalogPath, ReadCatalog).ConfigureAwait(false); }
+        try { packages = await FetchCatalogFileAsync(client, CatalogRepository, CatalogBranch, CatalogPath, ReadCatalog, token).ConfigureAwait(false); }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             using var bundledIndex = BundledFile("catalog.json");
@@ -50,7 +51,7 @@ public sealed partial class ExtensionManager
             try
             {
                 string path = package.Directory.Length == 0 ? ManifestFileName : package.Directory + "/" + ManifestFileName;
-                var entry = await Fetch(package.Repository, package.Branch, path, stream => CatalogEntry(package, stream)).ConfigureAwait(false);
+                var entry = await FetchCatalogFileAsync(client, package.Repository, package.Branch, path, stream => CatalogEntry(package, stream), token).ConfigureAwait(false);
                 return (Entry: (ExtensionCatalogEntry?)entry, Online: true);
             }
             catch (Exception ex) when (!token.IsCancellationRequested && IsCatalogReadError(ex))
@@ -65,22 +66,23 @@ public sealed partial class ExtensionManager
         if (results.Length > 0 && results.All(result => !result.Online))
             throw new HttpRequestException(ServiceMessages.Get("ExtensionManagerCouldNotReadTheOnlineExtensionManifest"));
         return new(results.Select(r => r.Entry).OfType<ExtensionCatalogEntry>().ToArray(), results.Any(r => !r.Online));
+    }
 
-        async Task<T> Fetch<T>(string repository, string branch, string path, Func<Stream, T> read)
+    private static async Task<T> FetchCatalogFileAsync<T>(HttpClient client, string repository, string branch, string path,
+        Func<Stream, T> read, CancellationToken token)
+    {
+        try { return await Read(GitHubFile(repository, branch, path, cdn: true)).ConfigureAwait(false); }
+        catch (Exception ex) when (!token.IsCancellationRequested && IsCatalogReadError(ex))
         {
-            try { return await Read(GitHubFile(repository, branch, path, cdn: true)).ConfigureAwait(false); }
-            catch (Exception ex) when (!token.IsCancellationRequested && IsCatalogReadError(ex))
-            {
-                return await Read(GitHubFile(repository, branch, path, cdn: false)).ConfigureAwait(false);
-            }
+            return await Read(GitHubFile(repository, branch, path, cdn: false)).ConfigureAwait(false);
+        }
 
-            async Task<T> Read(Uri url)
-            {
-                using var response = await client.GetAsync(url, token).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                using var content = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-                return read(content);
-            }
+        async Task<T> Read(Uri url)
+        {
+            using var response = await client.GetAsync(url, token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            using var content = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            return read(content);
         }
     }
 
@@ -126,12 +128,19 @@ public sealed partial class ExtensionManager
 
     private static Uri GitHubFile(string repository, string branch, string path, bool cdn)
     {
-        string repo = new Uri(repository).AbsolutePath.TrimEnd('/');
-        if (repo.EndsWith(".git", StringComparison.OrdinalIgnoreCase)) repo = repo[..^4];
-        string file = string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+        string repo = GitHubRepositoryPath(repository);
+        string file = EscapeRepositoryPath(path);
         string revision = Uri.EscapeDataString(branch);
         return new Uri(cdn ? $"https://cdn.jsdelivr.net/gh{repo}@{revision}/{file}" : $"https://raw.githubusercontent.com{repo}/{revision}/{file}");
     }
+
+    private static string GitHubRepositoryPath(string repository)
+    {
+        string path = new Uri(repository).AbsolutePath.TrimEnd('/');
+        return path.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path;
+    }
+
+    private static string EscapeRepositoryPath(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
 
     private static bool IsPackageRelativePath(string path) =>
         !path.Contains('\\') && !path.Contains(':') && path.Split('/').All(part => part is not ("" or "." or "..") &&

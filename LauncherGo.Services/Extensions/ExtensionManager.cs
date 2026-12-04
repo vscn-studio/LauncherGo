@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -355,10 +356,13 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         string assemblyPath = ResolveInside(assemblyRoot, manifest.EntryAssembly);
         if (precompiled && !File.Exists(assemblyPath))
             assemblyPath = ResolveInside(Path.GetDirectoryName(manifestPath)!, manifest.EntryAssembly);
-        var loadContext = new ExtensionLoadContext(assemblyPath);
+        ExtensionLoadContext? loadContext = null;
         ILauncherGoExtension? extension = null;
         try
         {
+            if (OperatingSystem.IsWindows())
+                RetireLegacyPortableHostPolicy(AppContext.BaseDirectory, RuntimeEnvironment.GetRuntimeDirectory());
+            loadContext = new ExtensionLoadContext(assemblyPath);
             var assembly = loadContext.LoadFromAssemblyPath(assemblyPath);
             Type? entryType = manifest.EntryType is { Length: > 0 } typeName
                 ? assembly.GetType(typeName, throwOnError: false, ignoreCase: false)
@@ -385,7 +389,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
                 try { await extension.StopAsync(CancellationToken.None).ConfigureAwait(false); }
                 catch (Exception stopError) { Log(id, "Error", stopError.Message); }
             }
-            loadContext.Unload();
+            loadContext?.Unload();
             _errors[id] = ex.Message;
             Log(id, "Error", ex.Message);
             throw;
@@ -756,6 +760,20 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             ?? throw new InvalidOperationException(ServiceMessages.Format("ExtensionManagerTheHostHasNotRegisteredService", typeof(T).FullName));
 
         public void Log(string message, string level = "Information") => _log(message, level);
+    }
+
+    internal static void RetireLegacyPortableHostPolicy(string appDirectory, string runtimeDirectory)
+    {
+        const string fileName = "hostpolicy.dll";
+        string localPolicy = Path.Combine(appDirectory, fileName);
+        string activePolicy = Path.Combine(runtimeDirectory, fileName);
+        if (!File.Exists(localPolicy) || PathComparer.Equals(localPolicy, activePolicy) || !File.Exists(activePolicy)) return;
+
+        // A portable ZIP may be extracted over an older self-contained release, including by its updater.
+        string marker = Path.Combine(appDirectory, "launchergo-package-kind.txt");
+        if (!File.Exists(marker) || !string.Equals(File.ReadAllText(marker).Trim(), "Portable", StringComparison.OrdinalIgnoreCase)) return;
+        try { File.Move(localPolicy, localPolicy + ".launchergo-old", overwrite: true); }
+        catch (FileNotFoundException) when (!File.Exists(localPolicy)) { } // Another launcher completed the migration.
     }
 
     private sealed class ExtensionLoadContext : AssemblyLoadContext
