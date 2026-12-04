@@ -344,17 +344,27 @@ public static class ServerProcessRelay
                     1,
                     PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(cancellationToken);
-                await HandleClientAsync(
-                    pipe,
-                    state,
-                    isProcessTerminated,
-                    getProcessId,
-                    commandForwarder,
-                    timeouts,
-                    cancellationToken,
-                    commandObserved,
-                    stateChanged);
+                do
+                {
+                    await pipe.WaitForConnectionAsync(cancellationToken);
+                    await HandleClientAsync(
+                        pipe,
+                        state,
+                        isProcessTerminated,
+                        getProcessId,
+                        commandForwarder,
+                        timeouts,
+                        cancellationToken,
+                        commandObserved,
+                        stateChanged);
+
+                    // On Windows, Disconnect can discard a response the client hasn't read yet.
+                    if (OperatingSystem.IsWindows())
+                        break;
+
+                    // Keep the Unix listening socket open for clients already in its accept queue.
+                    pipe.Disconnect();
+                } while (!cancellationToken.IsCancellationRequested);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

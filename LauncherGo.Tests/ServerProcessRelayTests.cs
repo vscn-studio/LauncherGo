@@ -31,8 +31,6 @@ public sealed class ServerProcessRelayTests
                 PipeOptions.Asynchronous);
             await silentClient.ConnectAsync(testCts.Token);
 
-            await Task.Delay(TimeSpan.FromMilliseconds(250), testCts.Token);
-
             var response = await ServerRelayClient.PingAsync(pipeName, testCts.Token);
 
             Assert.True(response.Success, response.Error);
