@@ -7,17 +7,16 @@ namespace LauncherGo.Tests;
 public sealed class ServerHostRuntimeStagerTests
 {
     [Fact]
-    public void GameUsesLatestBundled11PatchAndPreservesArgumentsWithSpaces()
+    public void GameUsesLatestShared11PatchAndPreservesArgumentsWithSpaces()
     {
         var root = Directory.CreateTempSubdirectory("launchergo-game-runtime-");
         try
         {
-            var bundled = root.CreateSubdirectory("game-runtime");
-            string executable = Path.Combine(bundled.FullName, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
+            string executable = Path.Combine(root.FullName, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
             File.WriteAllText(executable, "");
             foreach (var version in new[] { "10.0.9", "11.0.2", "11.0.10", "11.0.11-preview", "12.0.0" })
             {
-                var framework = bundled.CreateSubdirectory(Path.Combine("shared", "Microsoft.NETCore.App", version));
+                var framework = root.CreateSubdirectory(Path.Combine("shared", "Microsoft.NETCore.App", version));
                 File.WriteAllText(Path.Combine(framework.FullName, "Microsoft.NETCore.App.deps.json"), "{}");
             }
             var runtime = GameRuntime.Resolve(root.FullName);

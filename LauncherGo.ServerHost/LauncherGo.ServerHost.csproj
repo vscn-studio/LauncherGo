@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>LauncherGo.ServerHost</AssemblyName>
-    <AppHostDotNetSearch Condition="'$(SelfContained)' != 'true' and '$(RuntimeIdentifier)' == 'win-x64'">Global</AppHostDotNetSearch>
+    <AppHostDotNetSearch Condition="'$(SelfContained)' != 'true'">EnvironmentVariable;Global</AppHostDotNetSearch>
   </PropertyGroup>
 
   <ItemGroup>

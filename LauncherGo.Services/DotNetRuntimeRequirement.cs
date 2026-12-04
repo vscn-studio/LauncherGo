@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Microsoft.Win32;
+using System.Runtime.InteropServices;
 
 namespace LauncherGo.Services;
 
@@ -13,7 +13,7 @@ internal static class DotNetRuntimeRequirement
         if (!File.Exists(config)) return;
         var requirements = ReadRequirements(File.ReadAllText(config));
         if (requirements.Count == 0 || !OperatingSystem.IsWindows()) return;
-        var root = GetX64Root();
+        var root = GetSharedRoot();
         IncludeAspNetCoreDependency(root, requirements);
         var missing = requirements.Where(pair => !HasCompatibleFramework(root, pair.Key, pair.Value)).ToArray();
         if (missing.Length == 0) return;
@@ -65,12 +65,7 @@ internal static class DotNetRuntimeRequirement
             .Select(path => Version.Parse(Path.GetFileName(path))).OrderDescending().FirstOrDefault();
     }
 
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    internal static string GetX64Root()
-    {
-        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var key = machine.OpenSubKey(@"SOFTWARE\dotnet\Setup\InstalledVersions\x64");
-        return key?.GetValue("InstallLocation") as string ??
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet");
-    }
+    // The running framework lives in <dotnet root>/shared/Microsoft.NETCore.App/<patch>/.
+    internal static string GetSharedRoot() =>
+        Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", ".."));
 }

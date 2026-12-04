@@ -68,7 +68,7 @@ internal static class ServerConfigBootstrapper
             }
         };
 
-        GameRuntime.Resolve(AppContext.BaseDirectory).Configure(process.StartInfo, serverExe, profile.Engine == ServerEngine.Stratum
+        GameRuntime.Resolve().Configure(process.StartInfo, serverExe, profile.Engine == ServerEngine.Stratum
             ? ["--stratum-skip-bootstrap", "--genconfig", "--dataPath", profile.DirectoryPath]
             : ["--genconfig", "--dataPath", profile.DirectoryPath]);
         process.Start();

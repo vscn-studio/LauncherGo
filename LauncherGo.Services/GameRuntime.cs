@@ -4,32 +4,13 @@ namespace LauncherGo.Services;
 
 internal sealed record GameRuntime(string DotNet, Version Version)
 {
-    internal static GameRuntime Resolve(string launcherDirectory)
+    internal static GameRuntime Resolve(string? dotnetRoot = null)
     {
-        var bundled = Path.Combine(launcherDirectory, "game-runtime");
-        var roots = OperatingSystem.IsWindows() ? new[] { bundled, DotNetRuntimeRequirement.GetX64Root() } : LinuxRoots(bundled);
-        foreach (var root in roots)
-        {
-            if (string.IsNullOrEmpty(root)) continue;
-            var executable = Path.Combine(root, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
-            var version = DotNetRuntimeRequirement.FindCompatibleFramework(root, "Microsoft.NETCore.App", new Version(11, 0, 0));
-            if (version != null && File.Exists(executable)) return new(executable, version);
-        }
-        throw new InvalidOperationException(ServiceMessages.Get("GameRuntimeInstallTheXNETRuntimeOrExtract"));
-    }
-
-    private static IEnumerable<string?> LinuxRoots(string bundled)
-    {
-        yield return bundled;
-        yield return Environment.GetEnvironmentVariable("DOTNET_ROOT_X64");
-        yield return Environment.GetEnvironmentVariable("DOTNET_ROOT");
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var dotnet = new FileInfo(Path.Combine(dir, "dotnet"));
-            if (dotnet.Exists) yield return Path.GetDirectoryName(dotnet.ResolveLinkTarget(true)?.FullName ?? dotnet.FullName);
-        }
-        yield return "/usr/share/dotnet";
-        yield return "/usr/lib/dotnet";
+        dotnetRoot ??= DotNetRuntimeRequirement.GetSharedRoot();
+        var executable = Path.Combine(dotnetRoot, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
+        var version = DotNetRuntimeRequirement.FindCompatibleFramework(dotnetRoot, "Microsoft.NETCore.App", new Version(11, 0, 0));
+        if (version != null && File.Exists(executable)) return new(executable, version);
+        throw new InvalidOperationException(ServiceMessages.Get("GameRuntimeInstallX64Runtime"));
     }
 
     internal void Configure(ProcessStartInfo start, string serverExecutable, params string[] arguments)

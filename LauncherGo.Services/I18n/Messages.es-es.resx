@@ -213,8 +213,8 @@
   <data name="FrpThisStartupConfigurationHasBeenRemoved" xml:space="preserve">
     <value>Esta configuración de arranque ha sido eliminada.</value>
   </data>
-  <data name="GameRuntimeInstallTheXNETRuntimeOrExtract" xml:space="preserve">
-    <value>Instala el x64 .NET 11 tiempo de ejecución o extrae el paquete portátil completo.</value>
+  <data name="GameRuntimeInstallX64Runtime" xml:space="preserve">
+    <value>Instala el entorno de ejecución de .NET 11 para x64 para iniciar el juego.</value>
   </data>
   <data name="GameRuntimeVintageStoryServerAssemblyIsMissing" xml:space="preserve">
     <value>Vintage Story server assembly está desaparecido.</value>

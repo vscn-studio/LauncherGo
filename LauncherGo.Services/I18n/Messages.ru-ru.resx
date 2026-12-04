@@ -213,8 +213,8 @@
   <data name="FrpThisStartupConfigurationHasBeenRemoved" xml:space="preserve">
     <value>Эта конфигурация стартапа была удалена.</value>
   </data>
-  <data name="GameRuntimeInstallTheXNETRuntimeOrExtract" xml:space="preserve">
-    <value>Установите время выполнения x64 .NET 11 или извлеките полный портативный пакет.</value>
+  <data name="GameRuntimeInstallX64Runtime" xml:space="preserve">
+    <value>Установите среду выполнения .NET 11 для x64, чтобы запустить игру.</value>
   </data>
   <data name="GameRuntimeVintageStoryServerAssemblyIsMissing" xml:space="preserve">
     <value>Сервер Vintage Story отсутствует.</value>
