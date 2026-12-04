@@ -5,6 +5,8 @@
     <Version>3.0.0</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Nullable>enable</Nullable>
+    <AppHostDotNetSearch Condition="'$(RuntimeIdentifier)' == 'linux-x64'">AppRelative;EnvironmentVariable;Global</AppHostDotNetSearch>
+    <AppHostRelativeDotNet Condition="'$(RuntimeIdentifier)' == 'linux-x64'">game-runtime</AppHostRelativeDotNet>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -54,7 +56,7 @@
       <_ServerHostBuildDir Condition="'$(RuntimeIdentifier)' != ''">$(_ServerHostBuildDir)$(RuntimeIdentifier)\</_ServerHostBuildDir>
     </PropertyGroup>
     <ItemGroup>
-      <_ServerHostBuildFile Include="$(_ServerHostBuildDir)LauncherGo.ServerHost.exe" />
+      <_ServerHostBuildFile Include="$(_ServerHostBuildDir)LauncherGo.ServerHost$(_NativeExecutableExtension)" />
       <_ServerHostBuildFile Include="$(_ServerHostBuildDir)LauncherGo.ServerHost.dll" />
       <_ServerHostBuildFile Include="$(_ServerHostBuildDir)LauncherGo.ServerHost.deps.json" />
       <_ServerHostBuildFile Include="$(_ServerHostBuildDir)LauncherGo.ServerHost.runtimeconfig.json" />
@@ -74,14 +76,14 @@
   </Target>
   <Target Name="PublishServerHost" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' != ''">
     <PropertyGroup>
-      <_ServerHostProject>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\LauncherGo.ServerHost\LauncherGo.ServerHost.csproj'))</_ServerHostProject>
+      <_ServerHostProject>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../LauncherGo.ServerHost/LauncherGo.ServerHost.csproj'))</_ServerHostProject>
       <_ServerHostPublishDir>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)serverhost-publish'))\</_ServerHostPublishDir>
     </PropertyGroup>
     <RemoveDir Directories="$(_ServerHostPublishDir)" />
     <MSBuild Projects="$(_ServerHostProject)" Targets="Publish"
              Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(LauncherGoHostSelfContained);PublishSingleFile=$(LauncherGoHostPublishSingleFile);IncludeNativeLibrariesForSelfExtract=$(LauncherGoHostSelfContained);DebugType=None;DebugSymbols=false;PublishDir=$(_ServerHostPublishDir)" />
     <ItemGroup>
-      <_ServerHostPublishFile Include="$(_ServerHostPublishDir)LauncherGo.ServerHost.exe" Condition="Exists('$(_ServerHostPublishDir)LauncherGo.ServerHost.exe')" />
+      <_ServerHostPublishFile Include="$(_ServerHostPublishDir)LauncherGo.ServerHost$(_NativeExecutableExtension)" Condition="Exists('$(_ServerHostPublishDir)LauncherGo.ServerHost$(_NativeExecutableExtension)')" />
       <_ServerHostPublishFile Include="$(_ServerHostPublishDir)LauncherGo.ServerHost.dll" Condition="Exists('$(_ServerHostPublishDir)LauncherGo.ServerHost.dll')" />
       <_ServerHostPublishFile Include="$(_ServerHostPublishDir)LauncherGo.ServerHost.deps.json" Condition="Exists('$(_ServerHostPublishDir)LauncherGo.ServerHost.deps.json')" />
       <_ServerHostPublishFile Include="$(_ServerHostPublishDir)LauncherGo.ServerHost.runtimeconfig.json" Condition="Exists('$(_ServerHostPublishDir)LauncherGo.ServerHost.runtimeconfig.json')" />

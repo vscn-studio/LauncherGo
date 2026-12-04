@@ -24,13 +24,17 @@ public sealed class LauncherUpdateServiceTests
             new LauncherUpdateAsset { Name = "LauncherGo-Setup-2.0.0-win-x64.exe" },
             new LauncherUpdateAsset { Name = "LauncherGo-Small-Setup-2.0.0-win-x64.exe" },
             new LauncherUpdateAsset { Name = "LauncherGo-portable-2.0.0-win-x64.zip" },
-            new LauncherUpdateAsset { Name = "LauncherGo-small-package-2.0.0-win-x64.zip" }
+            new LauncherUpdateAsset { Name = "LauncherGo-small-package-2.0.0-win-x64.zip" },
+            new LauncherUpdateAsset { Name = "LauncherGo-portable-2.0.0-linux-x64.tar.gz" },
+            new LauncherUpdateAsset { Name = "launchergo_2.0.0_amd64.deb" }
         };
 
         Assert.Equal((LauncherPackageKind.Installer, assets[0]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.Installer));
         Assert.Equal((LauncherPackageKind.SmallInstaller, assets[1]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.SmallInstaller));
         Assert.Equal((LauncherPackageKind.Portable, assets[2]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.Portable));
         Assert.Equal((LauncherPackageKind.SmallPackage, assets[3]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.SmallPackage));
+        Assert.Equal((LauncherPackageKind.LinuxPortable, assets[4]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.LinuxPortable));
+        Assert.Equal((LauncherPackageKind.LinuxDebian, assets[5]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.LinuxDebian));
         var fullOnly = new[] { assets[0], assets[2] };
         Assert.Equal((LauncherPackageKind.Installer, assets[0]), LauncherUpdateService.SelectUpdatePackage(fullOnly, LauncherPackageKind.SmallInstaller));
         Assert.Equal((LauncherPackageKind.Portable, assets[2]), LauncherUpdateService.SelectUpdatePackage(fullOnly, LauncherPackageKind.SmallPackage));

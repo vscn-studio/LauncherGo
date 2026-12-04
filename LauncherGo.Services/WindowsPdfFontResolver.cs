@@ -15,7 +15,7 @@ internal sealed class WindowsPdfFontResolver : IFontResolver
 
     public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic)
     {
-        if (!familyName.Equals(FamilyName, StringComparison.OrdinalIgnoreCase))
+        if (OperatingSystem.IsWindows() && !familyName.Equals(FamilyName, StringComparison.OrdinalIgnoreCase))
             return PlatformFontResolver.ResolveTypeface(familyName, bold, italic);
 
         var fontPath = bold ? BoldFontPath : RegularFontPath;
@@ -37,6 +37,14 @@ internal sealed class WindowsPdfFontResolver : IFontResolver
 
     private static string? FindFont(params string[] fileNames)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            var bold = fileNames[0] == "Dengb.ttf";
+            string[] fonts = ["/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+                bold ? "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                bold ? "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf" : "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"];
+            return fonts.FirstOrDefault(File.Exists);
+        }
         return fileNames
             .Select(fileName => Path.Combine(FontsDirectory, fileName))
             .FirstOrDefault(File.Exists);

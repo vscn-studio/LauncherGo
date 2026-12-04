@@ -7,6 +7,7 @@
 
 ### 新增
 
+- 新增 Linux x64 桌面便携包与 Debian/Ubuntu `.deb` 包，集成 .NET 11。支持官方 Linux 服务端 tar.gz 的安装、后台启停、Bash 生命周期脚本与按安装方式下载更新。[Linux 安装与打包](./docs/linux-packaging.md)
 - 实例列表显示启停状态、在线玩家、TPS 和主机资源。操作列可直接打开控制台、存档、模组、配置和服务器报告。配置表单使用右侧面板，支持取消和应用。
 - 内置纯服务端模组 Server Bridge（`serverbridge`）集成 LithosProbe。可采集健康报告和线程采样，查看 Tick 分布、时间线、异常时刻、热点、调用树及模组开销，也可离线打开已有报告。
 - 扩展库支持在线目录、Git 和文件夹安装，按工作区启用、停用、重启、卸载并查看日志。四个 3.0.0 扩展提供 ServerAuth、QQ Bot、Server Map 和 TCP Gateway。SDK 开放实例、桥接、网络钩子、MCP 和页面接口。

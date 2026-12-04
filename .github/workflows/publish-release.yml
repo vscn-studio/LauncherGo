@@ -23,7 +23,13 @@ permissions:
   contents: write
 
 jobs:
+  linux:
+    uses: ./.github/workflows/linux-packages.yml
+    with:
+      version: ${{ inputs.channel == 'preview' && !contains(inputs.version, '-') && format('{0}-preview', inputs.version) || inputs.version }}
+
   publish-release:
+    needs: linux
     runs-on: windows-latest
     env:
       PROJECT_PATH: LauncherGo.App/LauncherGo.App.csproj
@@ -151,6 +157,12 @@ jobs:
             "/DOutputDir=$((Resolve-Path artifacts/installer).Path)" `
             "installer/LauncherGo.iss"
 
+      - name: Download Linux packages
+        uses: actions/download-artifact@v4
+        with:
+          name: LauncherGo-linux-x64
+          path: artifacts/linux
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -162,4 +174,6 @@ jobs:
           body_path: ${{ steps.release_notes.outputs.path }}
           files: |
             artifacts/installer/*.exe
+            artifacts/linux/*.tar.gz
+            artifacts/linux/*.deb
             artifacts/portable/LauncherGo-portable-${{ steps.meta.outputs.version }}-win-x64.zip

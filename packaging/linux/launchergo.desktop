@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LauncherGo
+Comment=Manage Vintage Story servers
+Comment[zh_CN]=管理 Vintage Story 服务器
+Exec=/opt/launchergo/LauncherGo.App
+Icon=launchergo
+Terminal=false
+Categories=Game;Utility;

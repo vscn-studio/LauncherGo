@@ -9,7 +9,7 @@ public static class LauncherPathHelper
     public const string DefaultServerDownloadCatalogUrl = "https://api.vintagestory.at/stable-unstable.json";
 
     public static string AppRoot => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "LauncherGo");
 
     public static string PreferencesFilePath => Path.Combine(AppRoot, "launcher-preferences.json");

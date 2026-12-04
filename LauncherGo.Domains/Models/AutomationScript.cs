@@ -1,7 +1,7 @@
 namespace LauncherGo.Domains.Models;
 
 /// <summary>
-///     在实例生命周期关键点执行的 Windows 批处理脚本。
+///     在实例生命周期关键点执行的本地脚本。
 /// </summary>
 public sealed class AutomationScript
 {

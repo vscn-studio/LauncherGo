@@ -26,6 +26,13 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (OperatingSystem.IsLinux() && File.Exists(Path.Combine(AppContext.BaseDirectory, "game-runtime", "dotnet")))
+        {
+            // Cached hosts and extension workers start outside the launcher's directory.
+            var runtime = Path.Combine(AppContext.BaseDirectory, "game-runtime");
+            Environment.SetEnvironmentVariable("DOTNET_ROOT_X64", runtime);
+            Environment.SetEnvironmentVariable("DOTNET_ROOT", runtime);
+        }
         ConfigureBootstrapLogger();
         RegisterUnhandledExceptionLogging();
 

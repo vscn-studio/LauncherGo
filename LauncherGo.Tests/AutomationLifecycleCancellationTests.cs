@@ -12,12 +12,10 @@ public sealed class AutomationLifecycleCancellationTests
     [Fact]
     public async Task CancellationTerminatesOwnedScriptProcess()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var root = Path.Combine(Path.GetTempPath(), $"launchergo-script-cancel-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
-        var script = Path.Combine(root, "wait.cmd");
-        // A loopback-only wait; no user scripts or server processes are involved.
-        await File.WriteAllTextAsync(script, "@echo off\r\nping.exe 127.0.0.1 -n 30 >nul\r\n");
+        var script = Path.Combine(root, OperatingSystem.IsWindows() ? "wait.cmd" : "wait.sh");
+        await File.WriteAllTextAsync(script, OperatingSystem.IsWindows() ? "@echo off\r\nping.exe 127.0.0.1 -n 30 >nul\r\n" : "exec sleep 30\n");
         var settings = new AutomationSettings
         {
             AutomationScriptsEnabled = true,

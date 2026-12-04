@@ -7,6 +7,7 @@
 /artifacts/publish/
 /artifacts/installer/
 /artifacts/portable/
+/artifacts/linux/
 /artifacts/release-notes.md
 
 # IDE state

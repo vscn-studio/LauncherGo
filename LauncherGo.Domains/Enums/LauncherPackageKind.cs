@@ -6,5 +6,7 @@ public enum LauncherPackageKind
     Installer,
     SmallInstaller,
     Portable,
-    SmallPackage
+    SmallPackage,
+    LinuxPortable,
+    LinuxDebian
 }

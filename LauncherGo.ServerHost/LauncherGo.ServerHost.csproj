@@ -2,11 +2,11 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>LauncherGo.ServerHost</AssemblyName>
-    <AppHostDotNetSearch Condition="'$(SelfContained)' != 'true'">Global</AppHostDotNetSearch>
+    <AppHostDotNetSearch Condition="'$(SelfContained)' != 'true' and '$(RuntimeIdentifier)' == 'win-x64'">Global</AppHostDotNetSearch>
   </PropertyGroup>
 
   <ItemGroup>

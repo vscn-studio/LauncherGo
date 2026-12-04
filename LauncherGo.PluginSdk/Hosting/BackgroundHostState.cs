@@ -27,7 +27,7 @@ public static class BackgroundHostFiles
     {
         Directory.CreateDirectory(directory);
         return new FileStream(Path.Combine(directory, "host.lock"), FileMode.OpenOrCreate,
-            FileAccess.ReadWrite, FileShare.Read);
+            FileAccess.ReadWrite, OperatingSystem.IsWindows() ? FileShare.Read : FileShare.None);
     }
 
     public static async Task<FileStream> AcquireControlAsync(string directory, CancellationToken token)

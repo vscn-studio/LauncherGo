@@ -91,12 +91,12 @@ public sealed class EasyTierService : IEasyTierService
 
             if (!File.Exists(CoreExecutablePath))
             {
-                throw new FileNotFoundException("未找到 EasyTier Core，请先导入 easytier-core.exe。", CoreExecutablePath);
+                throw new FileNotFoundException($"未找到 EasyTier Core，请先导入 {Path.GetFileName(CoreExecutablePath)}。", CoreExecutablePath);
             }
 
             if (!File.Exists(CliExecutablePath))
             {
-                throw new FileNotFoundException("未找到 EasyTier CLI，请先导入 easytier-cli.exe。", CliExecutablePath);
+                throw new FileNotFoundException($"未找到 EasyTier CLI，请先导入 {Path.GetFileName(CliExecutablePath)}。", CliExecutablePath);
             }
 
             var settings = GetCurrentSettings();
@@ -275,7 +275,9 @@ public sealed class EasyTierService : IEasyTierService
                 File.Copy(fullSourcePath, fullTargetPath, overwrite: true);
             }
 
-            CopyOptionalNativeDependencies(fullSourcePath, fullTargetPath);
+            if (OperatingSystem.IsLinux())
+                File.SetUnixFileMode(fullTargetPath, File.GetUnixFileMode(fullTargetPath) | UnixFileMode.UserExecute);
+            else CopyOptionalNativeDependencies(fullSourcePath, fullTargetPath);
         }
         finally
         {

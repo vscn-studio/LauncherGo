@@ -300,7 +300,8 @@ public class AutomationSettingsService : IAutomationSettingsService
             })
             .Where(script => !string.IsNullOrWhiteSpace(script.ScriptPath))
             .Where(script => script.ScriptPath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) ||
-                             script.ScriptPath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+                             script.ScriptPath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) ||
+                             script.ScriptPath.EndsWith(".sh", StringComparison.OrdinalIgnoreCase))
             .GroupBy(script => $"{script.Trigger}|{script.ScriptPath}", StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .ToList();

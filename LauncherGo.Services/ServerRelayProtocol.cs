@@ -8,7 +8,7 @@ internal static class ServerRelayProtocol
 {
     public const int CurrentSchemaVersion = 2;
     public const string LauncherArgument = "--LauncherGo-server-relay";
-    public const string ServerHostExecutableName = "LauncherGo.ServerHost.exe";
+    public static string ServerHostExecutableName => OperatingSystem.IsWindows() ? "LauncherGo.ServerHost.exe" : "LauncherGo.ServerHost";
     public const string RequestTypeDiscover = "discover";
     public const string RequestTypePing = "ping";
     public const string RequestTypeStatus = "status";

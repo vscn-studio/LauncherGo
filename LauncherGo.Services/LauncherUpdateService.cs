@@ -144,6 +144,12 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
             cancellationToken).ConfigureAwait(false);
         await VerifyDigestAsync(assetPath, asset.Digest, cancellationToken).ConfigureAwait(false);
 
+        if (update.PackageKind is LauncherPackageKind.LinuxPortable or LauncherPackageKind.LinuxDebian)
+        {
+            using var folder = Process.Start(new ProcessStartInfo("xdg-open") { UseShellExecute = false, ArgumentList = { updateRoot } });
+            return;
+        }
+
         var scriptPath = Path.Combine(updateRoot, "apply-update.ps1");
         await File.WriteAllTextAsync(scriptPath, BuildUpdateScript(), cancellationToken).ConfigureAwait(false);
         var processPath = Environment.ProcessPath ?? throw new InvalidOperationException("无法确定当前程序路径。");
@@ -202,6 +208,8 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
         {
             var prefix = kind switch
             {
+                LauncherPackageKind.LinuxPortable => "LauncherGo-portable-",
+                LauncherPackageKind.LinuxDebian => "launchergo_",
                 LauncherPackageKind.Installer => "LauncherGo-Setup-",
                 LauncherPackageKind.SmallInstaller => "LauncherGo-Small-Setup-",
                 LauncherPackageKind.Portable => "LauncherGo-portable-",
@@ -209,7 +217,13 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
                 _ => null
             };
             if (prefix == null) return null;
-            var suffix = kind is LauncherPackageKind.Installer or LauncherPackageKind.SmallInstaller ? ".exe" : ".zip";
+            var suffix = kind switch
+            {
+                LauncherPackageKind.LinuxPortable => "-linux-x64.tar.gz",
+                LauncherPackageKind.LinuxDebian => "_amd64.deb",
+                LauncherPackageKind.Installer or LauncherPackageKind.SmallInstaller => ".exe",
+                _ => ".zip"
+            };
             return assets.FirstOrDefault(asset => asset.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
                                                  asset.Name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
         }

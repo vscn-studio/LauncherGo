@@ -22,7 +22,7 @@
 
 ## Overview
 
-LauncherGo 3.0.0 helps Vintage Story server administrators manage server versions, multiple independent instances, saves, mods, logs, and scheduled tasks. Official releases target Windows x64. Instances using the same server version can share its server files while keeping separate data directories.
+LauncherGo 3.0.0 helps Vintage Story server administrators manage server versions, multiple independent instances, saves, mods, logs, and scheduled tasks. Official releases target Windows x64 and Linux x64. Instances using the same server version can share its server files while keeping separate data directories.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/images/instances-dark.png">
@@ -38,12 +38,14 @@ The dot beside each instance name shows its state. The chart button in its actio
 - **Online installer** `LauncherGo-Setup-<version>-win-x64.exe` checks for the .NET 11 and ASP.NET Core 11 runtimes and installs them when needed.
 - **Portable package** `LauncherGo-portable-<version>-win-x64.zip` includes the required runtimes. Extract the whole archive, keep `game-runtime` next to the launcher and run `LauncherGo.App.exe`.
 
+- **Linux desktop** ships as `launchergo_<version>_amd64.deb` and `LauncherGo-portable-<version>-linux-x64.tar.gz`. Both include .NET 11. On Debian or Ubuntu, run `sudo apt install ./launchergo_3.0.0_amd64.deb`, then launch `launchergo` or open the application menu. For the portable build, extract the archive and run `./LauncherGo.App` inside it. [Linux packaging](./docs/linux-packaging.md#english)
+
 > [!WARNING]
 > Before upgrading from 2.x, stop your services and back up the workspace, external instance directories and launcher preferences. For a 2.x small-package installation, download the full 3.0.0 installer or portable archive. [Upgrade and rollback steps](#upgrade-2x)
 
 ### Create your first server
 
-1. Open **Versions** and download a Windows x64 server package, or import `vs_server_win-x64_<version>.zip`.
+1. Open **Versions** and download the server for your platform, or import `vs_server_win-x64_<version>.zip` on Windows or `vs_server_linux-x64_<version>.tar.gz` on Linux.
 2. Open **Instances**, create a profile, choose a name and server version, and confirm deployment of Server Bridge. This mod runs on the server. Players can connect with their existing clients.
 3. Configure the server from the instance row, then start it from the instance list.
 4. Open its console to follow output and send server commands.
@@ -85,11 +87,11 @@ Extensions run in the launcher process. Install code from trusted sources. Netwo
 
 ## Data and Runtime
 
-The default workspace is `%LOCALAPPDATA%\LauncherGo` and can be changed in Settings. `servers` stores server packages, `servers\installed` stores extracted server files, and `profiles\profiles.json` records profiles and their data directories. Instance logs are under each profile's `Logs` directory. Backups are stored in `Backups` or the configured compression directory.
+The default workspace is `%LOCALAPPDATA%\LauncherGo` on Windows and `~/.local/share/LauncherGo` on Linux (honoring `XDG_DATA_HOME`). You can change it in Settings. `servers` stores server packages, `servers\installed` stores extracted server files, and `profiles\profiles.json` records profiles and their data directories. Instance logs are under each profile's `Logs` directory. Backups are stored in `Backups` or the configured compression directory.
 
 Each server runs in the separate `LauncherGo.ServerHost` process. Servers can continue running after the desktop window closes, and LauncherGo reconnects when reopened. Scheduled tasks are managed by the desktop application. Enable **Minimize to tray on close** to keep them running after closing the window.
 
-Generating an instance configuration, starting a server and restarting after a crash all launch the game on x64 .NET 11. The portable release prefers its bundled game runtime. The installer uses a system 11.0 patch. Profiles that share a server version keep the original game `runtimeconfig.json`. Installed extensions live in `extensions/<id>/` under the workspace. Uninstalling preserves their settings in `extensions/data/<id>/`. [Windows packaging and runtime details](./docs/windows-packaging.md)
+Generating an instance configuration, starting a server and restarting after a crash all launch the game on x64 .NET 11. Both Linux packages and the Windows portable release prefer the bundled runtime. The Windows installer uses a system 11.0 patch. Profiles that share a server version keep the original game `runtimeconfig.json`. Installed extensions live in `extensions/<id>/` under the workspace. Uninstalling preserves their settings in `extensions/data/<id>/`. [Windows packaging and runtime details](./docs/windows-packaging.md)
 
 <a id="upgrade-2x"></a>
 
@@ -114,11 +116,11 @@ Generating an instance configuration, starting a server and restarting after a c
 | `LauncherGo.PluginSdk` | Extension manifest, lifecycle, and host APIs |
 | `LauncherGo.Abstractions` / `LauncherGo.Domains` | Service contracts, domain models, and data structures |
 | `LauncherGo.Tests` | Automated tests |
-| `installer` / `.github/workflows` | Windows installer and release automation |
+| `installer` / `packaging` / `scripts` / `.github/workflows` | Windows and Linux packaging and release automation |
 
 ## Development
 
-Development requires the .NET 11 SDK. Windows x64 is the current official packaging target. Run the following PowerShell commands from the repository root.
+Development requires the .NET 11 SDK. Official packaging targets are Windows x64 and Linux x64. Run the following PowerShell commands from the repository root.
 
 ### Run Locally
 
@@ -170,6 +172,14 @@ The same `VINTAGE_STORY` directory can be used to compile Server Bridge. The mod
 
 ```powershell
 dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\LauncherGoServerBridgeMod.csproj -c Release
+```
+
+### Publish both Linux x64 packages
+
+On x86_64 Linux with the .NET 11 SDK, Bash, GNU tar and `dpkg-deb`, run the following from the repository root. Both release files are written to `artifacts/linux/`.
+
+```bash
+bash scripts/package-linux.sh 3.0.0
 ```
 
 ### Publish the Windows x64 Small Package

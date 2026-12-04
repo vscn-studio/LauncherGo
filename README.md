@@ -22,7 +22,7 @@
 
 ## 简介
 
-LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多个独立实例、存档、模组、日志和计划任务。官方发布包面向 Windows x64，同一版本的实例可以共用服务端程序和保持各自的数据目录。
+LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多个独立实例、存档、模组、日志和计划任务。官方发布包面向 Windows x64 和 Linux x64，同一版本的实例可以共用服务端程序和保持各自的数据目录。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/images/instances-dark.png">
@@ -38,12 +38,14 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 - **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
 - **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 自带运行时，完整解压后运行 `LauncherGo.App.exe`，保留与主程序同级的 `game-runtime` 目录。
 
+- **Linux 桌面版**提供 `launchergo_<版本>_amd64.deb` 和 `LauncherGo-portable-<版本>-linux-x64.tar.gz`，均随附 .NET 11。在 Debian/Ubuntu 中运行 `sudo apt install ./launchergo_3.0.0_amd64.deb`，从应用菜单或终端运行 `launchergo`。便携版解压后运行目录内的 `./LauncherGo.App`。[Linux 安装、更新与打包](./docs/linux-packaging.md)
+
 > [!WARNING]
 > 从 2.x 升级前，请先停止服务并备份工作区、外部实例目录和启动器首选项。旧版小体积包用户请下载完整的 3.0.0 安装版或便携包。[2.x 升级与回退步骤](#upgrade-2x)
 
 ### 首次开服
 
-1. 在「版本」页面下载 Windows x64 服务端，或导入 `vs_server_win-x64_<版本>.zip`。
+1. 在「版本」页面下载当前平台的服务端，或导入官方压缩包。Windows 使用 `vs_server_win-x64_<版本>.zip`，Linux 使用 `vs_server_linux-x64_<版本>.tar.gz`。
 2. 在「实例」页面创建实例，填写名称、选择服务端版本，并确认部署纯服务端模组 Server Bridge。玩家客户端无需安装它。
 3. 打开实例配置设置服务器参数，之后从实例列表启动服务器。
 4. 使用实例控制台查看输出并发送服务器命令。
@@ -85,11 +87,11 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 
 ## 数据与运行方式
 
-默认工作区位于 `%LOCALAPPDATA%\LauncherGo`，可在设置中更改。`servers` 存放服务端包，`servers\installed` 存放解压后的服务端，`profiles\profiles.json` 记录实例和数据目录。实例日志位于各自的 `Logs` 目录，备份位于 `Backups` 或所选压缩目录。
+Windows 默认工作区为 `%LOCALAPPDATA%\LauncherGo`，Linux 默认为 `~/.local/share/LauncherGo`（遵循 `XDG_DATA_HOME`），可在设置中更改。`servers` 存放服务端包，`servers\installed` 存放解压后的服务端，`profiles\profiles.json` 记录实例和数据目录。实例日志位于各自的 `Logs` 目录，备份位于 `Backups` 或所选压缩目录。
 
 服务器由独立的 `LauncherGo.ServerHost` 进程托管。关闭桌面窗口后服务器仍可运行，重新打开启动器后会恢复连接。计划任务由桌面程序调度，需要持续运行时可启用关闭窗口后最小化到托盘。
 
-创建实例时生成配置、正常启动和崩溃后重启均用 x64 .NET 11 执行游戏。便携版优先使用随包运行时，联网安装版使用系统的 11.0 补丁。多个实例共用的服务端 `runtimeconfig.json` 保持原样。安装的扩展位于工作区的 `extensions/<id>/`，各自的设置位于 `extensions/data/<id>/`，卸载扩展会保留这些设置。[Windows 发布与运行时](./docs/windows-packaging.md)
+创建实例时生成配置、正常启动和崩溃后重启均用 x64 .NET 11 执行游戏。Linux 两种包和 Windows 便携版优先使用随包运行时，Windows 联网安装版使用系统的 11.0 补丁。多个实例共用的服务端 `runtimeconfig.json` 保持原样。安装的扩展位于工作区的 `extensions/<id>/`，各自的设置位于 `extensions/data/<id>/`，卸载扩展会保留这些设置。[Windows 发布与运行时](./docs/windows-packaging.md)
 
 <a id="upgrade-2x"></a>
 
@@ -114,11 +116,11 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 | `LauncherGo.PluginSdk` | 扩展清单、生命周期和宿主 API |
 | `LauncherGo.Abstractions` / `LauncherGo.Domains` | 服务接口、领域模型和数据结构 |
 | `LauncherGo.Tests` | 自动化测试 |
-| `installer` / `.github/workflows` | Windows 安装包和自动化发布 |
+| `installer` / `packaging` / `scripts` / `.github/workflows` | Windows 与 Linux 打包和自动化发布 |
 
 ## 开发
 
-开发需要 .NET 11 SDK。Windows x64 是当前官方打包目标。以下 PowerShell 命令均从仓库根目录执行。
+开发需要 .NET 11 SDK。官方打包目标为 Windows x64 和 Linux x64。以下 PowerShell 命令均从仓库根目录执行。
 
 ### 本地运行
 
@@ -170,6 +172,14 @@ dotnet build .\LauncherGo.Services\EmbeddedMods\VsslAuthMod\VsslAuthMod.csproj -
 
 ```powershell
 dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\LauncherGoServerBridgeMod.csproj -c Release
+```
+
+### 发布 Linux x64 安装包和便携包
+
+在 x86_64 Linux 上安装 .NET 11 SDK、Bash、GNU tar 和 `dpkg-deb`，从仓库根目录运行。生成的两个包位于 `artifacts/linux/`。
+
+```bash
+bash scripts/package-linux.sh 3.0.0
 ```
 
 ### 发布 Windows x64 小体积包

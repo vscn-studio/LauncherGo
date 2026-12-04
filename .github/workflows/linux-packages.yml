@@ -1,0 +1,78 @@
+name: Build Linux packages
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version
+        type: string
+        required: true
+        default: "3.0.0"
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Build and test
+        run: |
+          dotnet build LauncherGo.slnx -c Release
+          dotnet test LauncherGo.slnx -c Release --no-build
+      - name: Package
+        env:
+          PACKAGE_VERSION: ${{ inputs.version || github.ref_name }}
+        run: bash scripts/package-linux.sh "$PACKAGE_VERSION"
+      - name: Verify archive, Debian metadata and notices
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/archive" "$RUNNER_TEMP/deb"
+          tar -xzf artifacts/linux/*.tar.gz -C "$RUNNER_TEMP/archive" --strip-components=1
+          dpkg-deb -x artifacts/linux/*.deb "$RUNNER_TEMP/deb"
+          test "$(dpkg-deb -f artifacts/linux/*.deb Architecture)" = amd64
+          for pkg in "$RUNNER_TEMP/archive" "$RUNNER_TEMP/deb/opt/launchergo"; do
+            test -x "$pkg/LauncherGo.App" && test -x "$pkg/LauncherGo.ServerHost"
+            "$pkg/game-runtime/dotnet" --list-runtimes | grep 'Microsoft.AspNetCore.App 11\.0\.'
+            pwsh -NoProfile -File ./scripts/verify-embedded-licenses.ps1 -OutputRoot "$pkg"
+          done
+      - name: Launch both desktop packages on X11
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool ./artifacts/linux/*.deb
+          for launcher in "$RUNNER_TEMP/archive/LauncherGo.App" /usr/bin/launchergo; do
+            xvfb-run -a bash -s -- "$launcher" <<'SMOKE'
+          set -euo pipefail
+          cd /
+          unset DOTNET_ROOT DOTNET_ROOT_X64
+          export XDG_DATA_HOME="$(mktemp -d)/data"
+          app_root=$(dirname "$(readlink -f "$1")")
+          log=$(mktemp)
+          "$1" >"$log" 2>&1 &
+          app_pid=$!
+          trap 'kill -KILL "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
+          if ! timeout 45s xdotool search --sync --onlyvisible --name LauncherGo ||
+             ! grep -Fq "$app_root/game-runtime/shared/Microsoft.NETCore.App/11." "/proc/$app_pid/maps"; then
+            cat "$log" >&2
+            exit 1
+          fi
+          SMOKE
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LauncherGo-linux-x64
+          path: |
+            artifacts/linux/*.tar.gz
+            artifacts/linux/*.deb
+          if-no-files-found: error

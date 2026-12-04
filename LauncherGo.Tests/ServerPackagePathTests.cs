@@ -1,3 +1,7 @@
+using System.Formats.Tar;
+using System.IO.Compression;
+using LauncherGo.Abstractions.Services;
+using LauncherGo.Domains.Models;
 using LauncherGo.Services;
 using LauncherGo.Services.Paths;
 using Xunit;
@@ -27,6 +31,50 @@ public sealed class ServerPackagePathTests
     public void TryExtractVersionFromPackageName_RejectsUnsupportedPackages(string fileName)
     {
         Assert.Null(LauncherWorkspacePathHelper.TryExtractVersionFromPackageName(fileName));
+    }
+
+    [Fact]
+    public void EnsureVersionInstalled_ExtractsTheNativePackageAndReusesTheInstallation()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-server-install-");
+        try
+        {
+            var preferences = new LauncherPreferences
+            {
+                WorkspaceRoot = root.FullName,
+                ServerDirectory = root.CreateSubdirectory("servers").FullName,
+                ProfileDirectory = Path.Combine(root.FullName, "profiles"),
+                SaveDirectory = Path.Combine(root.FullName, "saves")
+            };
+            var service = new InstanceProfileService(new Preferences(preferences));
+            var source = root.CreateSubdirectory("vintagestory");
+            var linux = OperatingSystem.IsLinux();
+            var entryName = linux ? "VintagestoryServer.dll" : "VintagestoryServer.exe";
+            File.WriteAllText(Path.Combine(source.FullName, entryName), "server");
+
+            var nativeArchive = Path.Combine(preferences.ServerDirectory, linux
+                ? "vs_server_linux-x64_1.22.7.tar.gz" : "vs_server_win-x64_1.22.7.zip");
+            if (linux)
+            {
+                using var archive = File.Create(nativeArchive);
+                using var gzip = new GZipStream(archive, CompressionMode.Compress);
+                TarFile.CreateFromDirectory(source.FullName, gzip, includeBaseDirectory: true);
+            }
+            else
+            {
+                ZipFile.CreateFromDirectory(source.FullName, nativeArchive, CompressionLevel.Fastest, includeBaseDirectory: true);
+            }
+            var otherArchive = linux ? "vs_server_win-x64_1.23.0.zip" : "vs_server_linux-x64_1.23.0.tar.gz";
+            File.WriteAllText(Path.Combine(preferences.ServerDirectory, otherArchive), "");
+
+            Assert.Equal("1.22.7", Assert.Single(service.GetInstalledVersions()));
+            var installed = service.EnsureVersionInstalled("1.22.7");
+            Assert.Equal("server", File.ReadAllText(Path.Combine(installed, entryName)));
+            File.Delete(nativeArchive);
+            Assert.Equal("1.22.7", Assert.Single(service.GetInstalledVersions()));
+            Assert.Equal(installed, service.EnsureVersionInstalled("1.22.7"));
+        }
+        finally { root.Delete(recursive: true); }
     }
 
     [Theory]
@@ -62,5 +110,11 @@ public sealed class ServerPackagePathTests
         string expected)
     {
         Assert.Equal(expected, ServerPackageService.FormatCatalogFileSize(value));
+    }
+
+    private sealed class Preferences(LauncherPreferences value) : ILauncherPreferencesService
+    {
+        public LauncherPreferences Load() => value;
+        public void Save(LauncherPreferences preferences) => throw new NotSupportedException();
     }
 }

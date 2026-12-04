@@ -26,6 +26,15 @@ public static class ServerProcessRelay
     {
         using var runtimeLease = ServerHostRuntimeStager.AcquireCurrentLease();
         var options = RelayOptions.Parse(args);
+        if (OperatingSystem.IsLinux())
+        {
+            // Holding the file open keeps ownership across awaits and releases it if the host dies.
+            Directory.CreateDirectory(Path.GetDirectoryName(options.StatePath)!);
+            FileStream lease;
+            try { lease = new FileStream(options.StatePath + ".host-lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException ex) { throw new IOException($"Cannot acquire the ServerHost lock for profile '{options.ProfileId}'.", ex); }
+            using (lease) return await RunOwnedAsync(options, cancellationToken);
+        }
         using var instanceSemaphore = new Semaphore(1, 1, $"Local\\{options.PipeName}");
         var ownsInstanceSemaphore = false;
         try

@@ -235,7 +235,7 @@ public sealed class ServerHostRuntimeStagerTests
             "bin",
             "Release",
             "net11.0"));
-        var sourcePath = Path.Combine(projectOutput, "LauncherGo.ServerHost.exe");
+        var sourcePath = Path.Combine(projectOutput, ServerRelayProtocol.ServerHostExecutableName);
         var runtimeRoot = Path.Combine(Path.GetTempPath(), $"launchergo-host-runtime-{Guid.NewGuid():N}");
 
         Assert.True(File.Exists(sourcePath), $"ServerHost build output not found: {sourcePath}");
@@ -254,21 +254,17 @@ public sealed class ServerHostRuntimeStagerTests
 
             Assert.NotNull(process);
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.NotEqual(unchecked((int)0xE0434352), process.ExitCode);
+            // The managed host rejects its missing relay arguments and returns 1.
+            Assert.Equal(1, process.ExitCode);
             Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(stagedPath)!, "LauncherGo.Services.dll")));
-            Assert.True(File.Exists(Path.Combine(
-                Path.GetDirectoryName(stagedPath)!,
-                "runtimes",
-                "win",
-                "lib",
-                "net11.0",
-                "System.Management.dll")));
+            if (OperatingSystem.IsWindows())
+                Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(stagedPath)!, "runtimes", "win", "lib", "net11.0", "System.Management.dll")));
             Assert.True(File.Exists(Path.Combine(
                 Path.GetDirectoryName(stagedPath)!,
                 "runtimes",
                 System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier,
                 "native",
-                "e_sqlite3.dll")));
+                OperatingSystem.IsWindows() ? "e_sqlite3.dll" : "libe_sqlite3.so")));
         }
         finally
         {

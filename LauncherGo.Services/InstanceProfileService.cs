@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -28,7 +29,7 @@ public sealed class InstanceProfileService(
             foreach (var directory in Directory.EnumerateDirectories(LauncherWorkspacePathHelper.InstalledServerRoot(preferences)))
             {
                 var installedVersion = Path.GetFileName(directory);
-                var isInstalled = File.Exists(Path.Combine(directory, "VintagestoryServer.exe"));
+                var isInstalled = File.Exists(LauncherWorkspacePathHelper.ResolveServerExecutablePath(directory));
                 if (isInstalled)
                 {
                     versions.Add(installedVersion);
@@ -38,7 +39,7 @@ public sealed class InstanceProfileService(
 
         if (Directory.Exists(preferences.ServerDirectory))
         {
-            foreach (var packagePath in Directory.EnumerateFiles(preferences.ServerDirectory, "vs_server_win-x64_*.zip", SearchOption.TopDirectoryOnly))
+            foreach (var packagePath in EnumerateServerPackages(preferences.ServerDirectory))
             {
                 var version = LauncherWorkspacePathHelper.TryExtractVersionFromPackageName(Path.GetFileName(packagePath));
                 if (!string.IsNullOrWhiteSpace(version))
@@ -351,7 +352,7 @@ public sealed class InstanceProfileService(
         var preferences = LoadPreferences();
         var selectedVersion = version.Trim();
         var installPath = LauncherWorkspacePathHelper.ServerInstallPath(preferences, selectedVersion);
-        var isInstalled = File.Exists(Path.Combine(installPath, "VintagestoryServer.exe"));
+        var isInstalled = File.Exists(LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath));
         if (isInstalled)
         {
             return installPath;
@@ -371,19 +372,27 @@ public sealed class InstanceProfileService(
 
         try
         {
-            ZipFile.ExtractToDirectory(packagePath, extractRoot, overwriteFiles: true);
+            if (packagePath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase))
+            {
+                using var archive = File.OpenRead(packagePath);
+                using var gzip = new GZipStream(archive, CompressionMode.Decompress);
+                TarFile.ExtractToDirectory(gzip, extractRoot, overwriteFiles: false);
+            }
+            else ZipFile.ExtractToDirectory(packagePath, extractRoot);
             var extractedExe = Directory
-                .EnumerateFiles(extractRoot, "VintagestoryServer.exe", SearchOption.AllDirectories)
+                .EnumerateFiles(extractRoot, LauncherWorkspacePathHelper.ServerEntryFileName, SearchOption.AllDirectories)
                 .FirstOrDefault();
             if (string.IsNullOrWhiteSpace(extractedExe))
             {
-                throw new InvalidOperationException("压缩包内未找到 VintagestoryServer.exe。");
+                throw new InvalidOperationException($"压缩包内未找到 {LauncherWorkspacePathHelper.ServerEntryFileName}。");
             }
 
             var extractedServerDirectory = Path.GetDirectoryName(extractedExe)
                 ?? throw new InvalidOperationException("无法识别服务端目录。");
 
             Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
+            using var installationLock = CacheDirectoryLease.EnterRoot(installPath, wait: true);
+            if (File.Exists(LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath))) return installPath;
             if (Directory.Exists(installPath))
             {
                 SafeDeleteDirectory(installPath, LauncherWorkspacePathHelper.InstalledServerRoot(preferences));
@@ -408,6 +417,9 @@ public sealed class InstanceProfileService(
         return preferences;
     }
 
+    private static IEnumerable<string> EnumerateServerPackages(string directory) =>
+        Directory.EnumerateFiles(directory, "vs_server_*").Where(path => LauncherWorkspacePathHelper.IsCurrentPlatformPackage(Path.GetFileName(path)));
+
     private static string? FindPackagePath(LauncherPreferences preferences, string version)
     {
         if (!Directory.Exists(preferences.ServerDirectory))
@@ -415,8 +427,7 @@ public sealed class InstanceProfileService(
             return null;
         }
 
-        return Directory
-            .EnumerateFiles(preferences.ServerDirectory, "vs_server_win-x64_*.zip", SearchOption.TopDirectoryOnly)
+        return EnumerateServerPackages(preferences.ServerDirectory)
             .Select(path => new
             {
                 Path = path,

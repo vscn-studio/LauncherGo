@@ -44,7 +44,7 @@ internal sealed class CacheDirectoryLease : IDisposable
         try
         {
             return new FileStream(Path.Combine(directory, fileName), FileMode.OpenOrCreate,
-                FileAccess.ReadWrite, FileShare.Delete);
+                FileAccess.ReadWrite, OperatingSystem.IsWindows() ? FileShare.Delete : FileShare.None);
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
@@ -61,9 +61,14 @@ internal sealed class CacheDirectoryLease : IDisposable
             bool acquired;
             try
             {
-                acquired = wait
-                    ? WaitHandle.WaitAny([mutex, token.WaitHandle]) == 0
-                    : mutex.WaitOne(0);
+                if (!wait) acquired = mutex.WaitOne(0);
+                else if (!token.CanBeCanceled) acquired = mutex.WaitOne();
+                else
+                {
+                    token.ThrowIfCancellationRequested();
+                    while (!mutex.WaitOne(50)) token.ThrowIfCancellationRequested();
+                    acquired = true;
+                }
             }
             catch (AbandonedMutexException) { acquired = true; }
             if (!acquired)

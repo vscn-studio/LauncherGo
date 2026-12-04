@@ -85,8 +85,7 @@ public partial class LauncherMainWindow
             if (!match.Success)
                 continue;
             var platform = match.Groups["platform"].Value;
-            if (OperatingSystem.IsWindows() && platform.StartsWith("linux", StringComparison.OrdinalIgnoreCase))
-                continue;
+            if (!ServerDownloadEntry.IsCurrentPlatform(platform)) continue;
 
             var info = new FileInfo(path);
             currentFiles.Add(path);
@@ -130,8 +129,7 @@ public partial class LauncherMainWindow
                 continue;
 
             var platform = match.Groups["platform"].Value;
-            if (OperatingSystem.IsWindows() && platform.StartsWith("linux", StringComparison.OrdinalIgnoreCase))
-                continue;
+            if (!ServerDownloadEntry.IsCurrentPlatform(platform)) continue;
 
             if (!remoteFileNames.Add(entry.FileName))
                 continue;

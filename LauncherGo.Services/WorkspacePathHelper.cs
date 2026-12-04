@@ -38,9 +38,9 @@ internal static partial class WorkspacePathHelper
 
     public static string EasyTierRoot => Path.Combine(RuntimeRoot, "easytier");
 
-    public static string EasyTierCoreExecutablePath => Path.Combine(EasyTierRoot, "easytier-core.exe");
+    public static string EasyTierCoreExecutablePath => Path.Combine(EasyTierRoot, OperatingSystem.IsWindows() ? "easytier-core.exe" : "easytier-core");
 
-    public static string EasyTierCliExecutablePath => Path.Combine(EasyTierRoot, "easytier-cli.exe");
+    public static string EasyTierCliExecutablePath => Path.Combine(EasyTierRoot, OperatingSystem.IsWindows() ? "easytier-cli.exe" : "easytier-cli");
 
     public static string GetServerRelayStatePath(string profileId) =>
         Path.Combine(ServerRelayRoot, $"{SanitizeFileName(profileId)}.json");

@@ -32,8 +32,9 @@ internal static partial class LauncherWorkspacePathHelper
     public static string ServerInstallPath(LauncherPreferences preferences, string version) =>
         Path.Combine(InstalledServerRoot(preferences), SanitizeFileName(version));
 
-    public static string ResolveServerExecutablePath(string installPath)
-        => Path.Combine(installPath, "VintagestoryServer.exe");
+    public static string ServerEntryFileName => OperatingSystem.IsLinux() ? "VintagestoryServer.dll" : "VintagestoryServer.exe";
+
+    public static string ResolveServerExecutablePath(string installPath) => Path.Combine(installPath, ServerEntryFileName);
 
     public static void EnsureWorkspace(LauncherPreferences preferences)
     {
@@ -60,6 +61,12 @@ internal static partial class LauncherWorkspacePathHelper
         return match.Success ? match.Groups["version"].Value.Trim() : null;
     }
 
+    public static bool IsCurrentPlatformPackage(string name)
+    {
+        var match = VanillaServerPackageVersionRegex().Match(name);
+        return match.Success && ServerDownloadEntry.IsCurrentPlatform(match.Groups["platform"].Value);
+    }
+
     public static bool IsSameOrChildPath(string? candidatePath, string? rootPath)
     {
         var candidate = NormalizePath(candidatePath);
@@ -69,9 +76,8 @@ internal static partial class LauncherWorkspacePathHelper
             return false;
         }
 
-        return candidate.Equals(root, StringComparison.OrdinalIgnoreCase) ||
-               candidate.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
-               candidate.StartsWith(root + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return candidate.Equals(root, comparison) || candidate.StartsWith(root + Path.DirectorySeparatorChar, comparison);
     }
 
     public static string NormalizePath(string? path)
@@ -92,7 +98,7 @@ internal static partial class LauncherWorkspacePathHelper
         }
     }
 
-    [GeneratedRegex(@"^vs_server_[a-z0-9-]+_(?<version>\d+(?:\.\d+)+(?:[-+][a-z0-9.-]+)?)\.(?:zip|tar\.gz)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^vs_server_(?<platform>[a-z0-9-]+)_(?<version>\d+(?:\.\d+)+(?:[-+][a-z0-9.-]+)?)\.(?:zip|tar\.gz)\z", RegexOptions.IgnoreCase)]
     private static partial Regex VanillaServerPackageVersionRegex();
 
 }

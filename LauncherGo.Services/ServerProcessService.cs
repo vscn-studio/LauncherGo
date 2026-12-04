@@ -3037,6 +3037,15 @@ internal sealed partial class SingleServerProcessController
 
     private string TryReadCommandLine(int processId)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            try
+            {
+                var argv = File.ReadAllText($"/proc/{processId}/cmdline").Split('\0', StringSplitOptions.RemoveEmptyEntries);
+                return string.Join(' ', argv.Select(arg => arg.Any(char.IsWhiteSpace) ? $"\"{arg}\"" : arg));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return string.Empty; }
+        }
         if (!OperatingSystem.IsWindows())
             return string.Empty;
 
@@ -3460,6 +3469,14 @@ internal sealed partial class SingleServerProcessController
                 }
             }
             catch (Exception ex) { _logger.LogDebug(ex, "Could not enumerate managed Vintage Story servers."); }
+        }
+        if (OperatingSystem.IsLinux())
+        {
+            foreach (var process in Process.GetProcessesByName("dotnet"))
+            {
+                if (GameAssemblyArgumentPattern().IsMatch(TryReadCommandLine(process.Id))) candidates.Add(process);
+                else process.Dispose();
+            }
         }
         return candidates.ToArray();
     }

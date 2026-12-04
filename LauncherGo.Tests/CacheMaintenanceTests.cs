@@ -72,7 +72,7 @@ public sealed class CacheMaintenanceTests
     }
 
     [Fact]
-    public async Task UpdaterScript_HoldsLeaseWhileWaitingForLauncherExit()
+    public async Task Cleanup_RespectsLeaseHeldByAnotherProcess()
     {
         var root = Path.Combine(Path.GetTempPath(), "launchergo-cache-test-" + Guid.NewGuid().ToString("N"));
         var directory = Path.Combine(root, "update");
@@ -81,11 +81,22 @@ public sealed class CacheMaintenanceTests
         try
         {
             using var download = CacheDirectoryLease.Acquire(directory);
-            var script = Path.Combine(directory, "apply-update.ps1");
+            var script = Path.Combine(directory, OperatingSystem.IsWindows() ? "apply-update.ps1" : "hold-lock.sh");
             await File.WriteAllTextAsync(script, LauncherUpdateService.BuildUpdateScript());
-            var start = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
-            foreach (var arg in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-ParentProcessId", Environment.ProcessId.ToString() })
-                start.ArgumentList.Add(arg);
+            var start = new ProcessStartInfo { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
+            if (OperatingSystem.IsWindows())
+            {
+                start.FileName = "powershell.exe";
+                foreach (var arg in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-ParentProcessId", Environment.ProcessId.ToString() })
+                    start.ArgumentList.Add(arg);
+            }
+            else
+            {
+                // Exercise the same cross-process shared lease with a native Linux process.
+                await File.WriteAllTextAsync(script, "exec 9<.use-lock\nflock -s 9\ntouch .updater-ready\nexec sleep 120\n");
+                start.FileName = "/bin/sh";
+                start.ArgumentList.Add(script);
+            }
             process = Process.Start(start)!;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             while (!File.Exists(Path.Combine(directory, ".updater-ready")))

@@ -1232,6 +1232,8 @@ public partial class LauncherMainWindow
         RenderUpdateNotes(string.IsNullOrWhiteSpace(update.Release.Body)
             ? "此版本没有提供更新日志。"
             : update.Release.Body);
+        InstallUpdateButton.Content = update.PackageKind is LauncherPackageKind.LinuxDebian or LauncherPackageKind.LinuxPortable
+            ? L("下载更新包", "Download package") : L("安装并重启", "Install and restart");
         InstallUpdateButton.IsEnabled = update.IsUpdateAvailable && update.SelectedAsset is not null;
         UpdateProgress.IsVisible = UpdateProgressText.IsVisible = false;
         CloseInstanceDrawers();
@@ -1402,6 +1404,13 @@ public partial class LauncherMainWindow
         try
         {
             await _updates.PrepareAndLaunchUpdateAsync(update, _preferencesService.Load().GitHubProxy, progress);
+            if (update.PackageKind is LauncherPackageKind.LinuxDebian or LauncherPackageKind.LinuxPortable)
+            {
+                UpdateProgressText.Text = update.PackageKind == LauncherPackageKind.LinuxDebian
+                    ? L("已打开下载目录，使用系统软件安装器打开 .deb 包。", "The download folder is open. Open the .deb with your package installer.")
+                    : L("已打开下载目录，将便携包解压到新目录后启动。", "The download folder is open. Extract the archive to a new directory and launch it.");
+                return;
+            }
             UpdateProgressText.Text = "更新程序已启动，正在重启 LauncherGo。";
             await Task.Delay(300);
             if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)

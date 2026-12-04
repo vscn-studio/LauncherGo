@@ -105,23 +105,23 @@ public sealed class AutomationLifecycleService : IAutomationLifecycleService
             return;
         }
 
-        if (!File.Exists(path) ||
-            (!path.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) &&
-             !path.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)))
+        if (!File.Exists(path))
         {
-            _logger.LogWarning("自动化脚本不存在或不是 .bat/.cmd 文件：{ScriptPath}", path);
-            _history?.Record(profile, $"未找到可执行的批处理文件 · {path}", LogSeverity.Warning);
+            _logger.LogWarning("找不到自动化脚本：{ScriptPath}", path);
+            _history?.Record(profile, $"未找到脚本文件 · {path}", LogSeverity.Warning);
             return;
         }
 
-        if (!OperatingSystem.IsWindows())
+        var windows = OperatingSystem.IsWindows();
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        if (windows ? extension is not (".bat" or ".cmd") : extension != ".sh")
         {
-            _logger.LogWarning("当前平台不支持 Windows 自动化脚本：{ScriptPath}", path);
+            _logger.LogWarning("当前平台不支持此脚本格式：{ScriptPath}", path);
             _history?.Record(profile, $"平台不支持此脚本 · {path}", LogSeverity.Warning);
             return;
         }
 
-        var commandShell = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
+        var commandShell = windows ? Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe" : "/bin/bash";
         var startInfo = new ProcessStartInfo
         {
             FileName = commandShell,
@@ -131,8 +131,12 @@ public sealed class AutomationLifecycleService : IAutomationLifecycleService
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        startInfo.ArgumentList.Add("/d");
-        startInfo.ArgumentList.Add("/c");
+        if (windows)
+        {
+            startInfo.ArgumentList.Add("/d");
+            startInfo.ArgumentList.Add("/c");
+        }
+        else startInfo.ArgumentList.Add("--");
         startInfo.ArgumentList.Add(path);
 
         using var process = new Process { StartInfo = startInfo };

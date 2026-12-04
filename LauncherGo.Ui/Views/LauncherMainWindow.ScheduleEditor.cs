@@ -269,7 +269,7 @@ public partial class LauncherMainWindow
             periods.Any(p => p.Type is BackupScheduleType.EveryNDays or BackupScheduleType.EveryNHours or BackupScheduleType.EveryNMinutes && !DateOnly.TryParse(p.AnchorDate, out _)))
             throw new InvalidDataException(L("请检查计划的起止日期。","Check schedule dates."));
         if (s.BroadcastMessages.Any(b => b.Message.Length == 0) || s.ScheduledCommands.Any(c => c.Command.Length == 0) ||
-            s.AutomationScripts.Any(a => !new[] { ".bat", ".cmd" }.Contains(Path.GetExtension(a.ScriptPath), StringComparer.OrdinalIgnoreCase)))
-            throw new InvalidDataException(L("请填写广播内容、命令或有效的批处理脚本路径。","Enter a broadcast message, command or valid batch script path."));
+            s.AutomationScripts.Any(a => !new[] { ".bat", ".cmd", ".sh" }.Contains(Path.GetExtension(a.ScriptPath), StringComparer.OrdinalIgnoreCase)))
+            throw new InvalidDataException(L("请填写广播内容、命令或有效的脚本路径。","Enter a broadcast message, command or valid script path."));
     }
 }

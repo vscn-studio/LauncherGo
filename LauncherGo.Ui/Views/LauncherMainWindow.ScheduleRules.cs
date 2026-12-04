@@ -161,11 +161,11 @@ public partial class LauncherMainWindow
     private DockPanel ScriptPathCell(AutomationScript script)
     {
         var path = ScheduleText(L("脚本路径", "Script path"), script.ScriptPath, v => script.ScriptPath = v);
-        var browse = TableIconButton(LucideIconKind.FolderOpen, L("选择批处理脚本", "Choose a batch script"));
+        var browse = TableIconButton(LucideIconKind.FolderOpen, L("选择脚本", "Choose a script"));
         browse.Click += async (_, _) => await RunAction(L("选择脚本", "Choose script"), async () =>
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
-                FileTypeFilter = [new("Windows batch") { Patterns = ["*.cmd", "*.bat"] }] });
+                FileTypeFilter = [OperatingSystem.IsWindows() ? new("Windows batch") { Patterns = ["*.cmd", "*.bat"] } : new("Bash") { Patterns = ["*.sh"] }] });
             if (files.FirstOrDefault()?.TryGetLocalPath() is { } selected) path.Text = selected;
         });
         var cell = new DockPanel();

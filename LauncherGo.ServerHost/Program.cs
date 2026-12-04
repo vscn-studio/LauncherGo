@@ -21,10 +21,7 @@ internal static class Program
     {
         try
         {
-            var logRoot = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LauncherGo",
-                "logs");
+            var logRoot = LauncherGo.Services.Paths.LauncherPathHelper.LogDirectory;
             Directory.CreateDirectory(logRoot);
             var logPath = Path.Combine(logRoot, $"LauncherGo.ServerHost-{DateTime.Now:yyyyMMdd}.log");
             File.AppendAllText(

@@ -7,8 +7,8 @@ internal sealed record GameRuntime(string DotNet, Version Version)
     internal static GameRuntime Resolve(string launcherDirectory)
     {
         var bundled = Path.Combine(launcherDirectory, "game-runtime");
-        var system = OperatingSystem.IsWindows() ? DotNetRuntimeRequirement.GetX64Root() : Environment.GetEnvironmentVariable("DOTNET_ROOT");
-        foreach (var root in new[] { bundled, system })
+        var roots = OperatingSystem.IsWindows() ? new[] { bundled, DotNetRuntimeRequirement.GetX64Root() } : LinuxRoots(bundled);
+        foreach (var root in roots)
         {
             if (string.IsNullOrEmpty(root)) continue;
             var executable = Path.Combine(root, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
@@ -16,6 +16,20 @@ internal sealed record GameRuntime(string DotNet, Version Version)
             if (version != null && File.Exists(executable)) return new(executable, version);
         }
         throw new InvalidOperationException("启动游戏需要 x64 .NET 11 运行时，请运行 LauncherGo 安装程序或使用完整便携包。 / Install the x64 .NET 11 runtime or extract the complete portable package.");
+    }
+
+    private static IEnumerable<string?> LinuxRoots(string bundled)
+    {
+        yield return bundled;
+        yield return Environment.GetEnvironmentVariable("DOTNET_ROOT_X64");
+        yield return Environment.GetEnvironmentVariable("DOTNET_ROOT");
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var dotnet = new FileInfo(Path.Combine(dir, "dotnet"));
+            if (dotnet.Exists) yield return Path.GetDirectoryName(dotnet.ResolveLinkTarget(true)?.FullName ?? dotnet.FullName);
+        }
+        yield return "/usr/share/dotnet";
+        yield return "/usr/lib/dotnet";
     }
 
     internal void Configure(ProcessStartInfo start, string serverExecutable, params string[] arguments)

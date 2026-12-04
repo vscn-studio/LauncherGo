@@ -16,6 +16,9 @@ public sealed class ServerDownloadEntry
 
     public required string CdnUrl { get; init; }
 
+    public static bool IsCurrentPlatform(string platform) => platform.Equals(
+        OperatingSystem.IsLinux() ? "linux-x64" : "win-x64", StringComparison.OrdinalIgnoreCase);
+
     public override string ToString()
     {
         return $"{Version} ({FileSize})";

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Text.RegularExpressions;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using ModelContextProtocol;
@@ -11,15 +10,7 @@ internal sealed partial class LauncherMcpTools
     private IInstanceSaveService Saves => Service<IInstanceSaveService>();
     private IInstanceModService Mods => Service<IInstanceModService>();
     private ILauncherPreferencesService Preferences => Service<ILauncherPreferencesService>();
-    private static readonly Regex PackageName = new(@"^vs_server_(?<platform>[a-z0-9-]+)_[0-9]+(?:\.[0-9]+)+(?:[-+][a-z0-9.-]+)?\.(?:zip|tar\.gz)$",
-        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
-
-    private static bool SupportsPackage(string name)
-    {
-        var match = PackageName.Match(name);
-        return match.Success && match.Length == name.Length && (!OperatingSystem.IsWindows() ||
-            !match.Groups["platform"].Value.StartsWith("linux", StringComparison.OrdinalIgnoreCase));
-    }
+    private static bool SupportsPackage(string name) => Paths.LauncherWorkspacePathHelper.IsCurrentPlatformPackage(name);
 
     [LauncherTool("list_versions", "列出本地服务端版本"), Description("List locally available server versions usable when creating instances.")]
     public object ListVersions() => Profiles.GetInstalledVersions();

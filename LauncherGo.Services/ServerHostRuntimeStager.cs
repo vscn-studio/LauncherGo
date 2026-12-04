@@ -168,7 +168,8 @@ internal static class ServerHostRuntimeStager
         {
             sourceExecutablePath
         };
-        var baseName = Path.GetFileNameWithoutExtension(sourceExecutablePath);
+        var baseName = Path.GetFileName(sourceExecutablePath);
+        if (baseName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) baseName = baseName[..^4];
         var dependencyPath = Path.Combine(sourceDirectory, baseName + ".deps.json");
         var runtimeConfigPath = Path.Combine(sourceDirectory, baseName + ".runtimeconfig.json");
 

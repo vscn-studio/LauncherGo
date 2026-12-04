@@ -1,5 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+*.sh text eol=lf
+*.desktop text eol=lf
 # Package-provided licenses are checksum-verified and must retain their bytes.
 THIRD-PARTY-LICENSES/packages/*.txt -text -whitespace
 # Keep upstream legal text formatting, including original trailing spaces.
