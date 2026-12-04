@@ -19,6 +19,8 @@ public sealed class ServerBridgeService : IServerBridgeService
 {
     private const string ModId = "serverbridge";
     private const string LegacyModId = "launchergoserverbridge";
+    private const string CommandBridgeId = "launchergocommandbridge";
+    private static readonly string[] BridgeIds = [ModId, LegacyModId, CommandBridgeId];
     private const string ModVersion = "3.0.0";
     private const string ModFolderName = "serverbridge";
     private const string ModDllName = "serverbridge.dll";
@@ -57,9 +59,9 @@ public sealed class ServerBridgeService : IServerBridgeService
         var path = GetSettingsPath(profile);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-        var legacyPath = Path.Combine(Path.GetDirectoryName(path)!, LegacyModId + ".json");
-        var source = File.Exists(path) ? path : legacyPath;
-        if (!File.Exists(source))
+        var source = File.Exists(path) ? path : new[] { LegacyModId, CommandBridgeId }
+            .Select(id => Path.Combine(Path.GetDirectoryName(path)!, id + ".json")).FirstOrDefault(File.Exists);
+        if (source == null)
         {
             var defaults = NormalizeSettings(profile, new ServerBridgeSettings());
             await SaveSettingsAsync(profile, defaults, cancellationToken).ConfigureAwait(false);
@@ -71,6 +73,10 @@ public sealed class ServerBridgeService : IServerBridgeService
             var json = await File.ReadAllTextAsync(source, cancellationToken).ConfigureAwait(false);
             var settings = JsonSerializer.Deserialize<ServerBridgeSettings>(json, JsonOptions)
                            ?? new ServerBridgeSettings();
+            if (Path.GetFileNameWithoutExtension(source) == CommandBridgeId &&
+                JsonNode.Parse(json, new JsonNodeOptions { PropertyNameCaseInsensitive = true })?["commandTimeoutMilliseconds"] is JsonValue timeout &&
+                timeout.TryGetValue<int>(out var milliseconds))
+                settings = settings with { QueryTimeoutMilliseconds = milliseconds };
             var normalized = NormalizeSettings(profile, settings);
             if (source != path ||
                 !string.Equals(settings.AccessToken, normalized.AccessToken, StringComparison.Ordinal) ||
@@ -138,6 +144,29 @@ public sealed class ServerBridgeService : IServerBridgeService
 
     public bool IsServerBridgeModInstalled(InstanceProfile profile) =>
         EmbeddedModIdentity.IsInstalled(WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath), ModId);
+
+    public async Task<ServerBridgeDeployment> InspectDeploymentAsync(InstanceProfile profile, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var mods = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
+        var source = ResolveEmbeddedSourceRoot();
+        var destination = Path.Combine(mods, EmbeddedModIdentity.GetDeploymentFolderName(source, ModId, ModVersion, ModDllName));
+        if (!Directory.Exists(destination))
+            return EmbeddedModIdentity.IsInstalled(mods, BridgeIds) ? ServerBridgeDeployment.Repair : ServerBridgeDeployment.Install;
+        if (!PackageMatches(source, destination, Directory.GetFiles(source, "*", SearchOption.AllDirectories)) ||
+            OtherInstalledCopies(mods, destination).Any())
+            return ServerBridgeDeployment.Repair;
+        var path = GetSettingsPath(profile);
+        if (!File.Exists(path)) return ServerBridgeDeployment.Repair;
+        try
+        {
+            var settings = JsonSerializer.Deserialize<ServerBridgeSettings>(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false), JsonOptions);
+            if (settings == null || !IsValidToken(settings.AccessToken)) return ServerBridgeDeployment.Repair;
+            return settings.Enabled && !await IsModDisabledAsync(profile, cancellationToken).ConfigureAwait(false)
+                ? ServerBridgeDeployment.Ready : ServerBridgeDeployment.Enable;
+        }
+        catch (JsonException) { return ServerBridgeDeployment.Repair; }
+    }
 
     public async Task<bool> GetServerBridgeModEnabledAsync(
         InstanceProfile profile,
@@ -554,10 +583,7 @@ public sealed class ServerBridgeService : IServerBridgeService
     private static void DeployFiles(string source, string destination, string backup, CancellationToken token)
     {
         var files = Directory.GetFiles(source, "*", SearchOption.AllDirectories);
-        if (Directory.Exists(destination) &&
-            (File.GetAttributes(destination) & FileAttributes.ReparsePoint) == 0 &&
-            Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories).Count() == files.Length &&
-            files.All(file => SameFile(file, Path.Combine(destination, Path.GetRelativePath(source, file)))))
+        if (PackageMatches(source, destination, files))
             return;
 
         var staging = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(destination)!)!, ".serverbridge-" + Guid.NewGuid().ToString("N"));
@@ -602,6 +628,11 @@ public sealed class ServerBridgeService : IServerBridgeService
         return left.Length == right.Length && SHA256.HashData(left).AsSpan().SequenceEqual(SHA256.HashData(right));
     }
 
+    private static bool PackageMatches(string source, string destination, string[] files) =>
+        Directory.Exists(destination) && !File.GetAttributes(destination).HasFlag(FileAttributes.ReparsePoint) &&
+        Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories).Count() == files.Length &&
+        files.All(file => SameFile(file, Path.Combine(destination, Path.GetRelativePath(source, file))));
+
     private static string ResolveEmbeddedSourceRoot()
     {
         var primary = Path.Combine(AppContext.BaseDirectory, "EmbeddedMods", ModFolderName);
@@ -624,6 +655,16 @@ public sealed class ServerBridgeService : IServerBridgeService
     }
 
     private static void MoveOtherInstalledCopies(string modsPath, string destination, string backup)
+    {
+        foreach (var path in OtherInstalledCopies(modsPath, destination))
+        {
+            Directory.CreateDirectory(backup);
+            var target = Path.Combine(backup, Path.GetFileName(path));
+            if (Directory.Exists(path)) Directory.Move(path, target); else File.Move(path, target);
+        }
+    }
+
+    private static IEnumerable<string> OtherInstalledCopies(string modsPath, string destination)
     {
         var destinationFull = Path.GetFullPath(destination);
         foreach (var path in Directory.EnumerateFileSystemEntries(modsPath, "*", SearchOption.TopDirectoryOnly))
@@ -649,11 +690,8 @@ public sealed class ServerBridgeService : IServerBridgeService
                 }
             }
             catch (InvalidDataException) { continue; }
-            if (!string.Equals(modId, ModId, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(modId, LegacyModId, StringComparison.OrdinalIgnoreCase)) continue;
-            Directory.CreateDirectory(backup);
-            var target = Path.Combine(backup, Path.GetFileName(fullPath));
-            if (Directory.Exists(fullPath)) Directory.Move(fullPath, target); else File.Move(fullPath, target);
+            if (!BridgeIds.Contains(modId, StringComparer.OrdinalIgnoreCase)) continue;
+            yield return fullPath;
         }
     }
 
@@ -705,10 +743,7 @@ public sealed class ServerBridgeService : IServerBridgeService
     }
 
     private static bool IsModDisabledKey(string item) =>
-        item.Equals(ModId, StringComparison.OrdinalIgnoreCase) ||
-        item.StartsWith(ModId + "@", StringComparison.OrdinalIgnoreCase) ||
-        item.Equals(LegacyModId, StringComparison.OrdinalIgnoreCase) ||
-        item.StartsWith(LegacyModId + "@", StringComparison.OrdinalIgnoreCase);
+        BridgeIds.Contains(item.Split('@', 2)[0], StringComparer.OrdinalIgnoreCase);
 
     private static string GetSettingsPath(InstanceProfile profile) =>
         Path.Combine(WorkspacePathHelper.ResolveProfileDataPath(profile.DirectoryPath), SettingsRelativePath);

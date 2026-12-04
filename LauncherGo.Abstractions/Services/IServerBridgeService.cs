@@ -3,6 +3,8 @@ using LauncherGo.Domains.Models;
 
 namespace LauncherGo.Abstractions.Services;
 
+public enum ServerBridgeDeployment { Ready, Install, Repair, Enable }
+
 /// <summary>Local-only v2 server bridge for query, command and event access.</summary>
 public interface IServerBridgeService
 {
@@ -10,6 +12,7 @@ public interface IServerBridgeService
     Task SaveSettingsAsync(InstanceProfile profile, ServerBridgeSettings settings, CancellationToken cancellationToken = default);
     Task EnsureServerBridgeModDeployedAsync(InstanceProfile profile, CancellationToken cancellationToken = default, bool enableMod = true);
     bool IsServerBridgeModInstalled(InstanceProfile profile);
+    Task<ServerBridgeDeployment> InspectDeploymentAsync(InstanceProfile profile, CancellationToken cancellationToken = default);
     Task<bool> GetServerBridgeModEnabledAsync(InstanceProfile profile, CancellationToken cancellationToken = default);
     Task SetServerBridgeModEnabledAsync(InstanceProfile profile, bool enabled, CancellationToken cancellationToken = default);
     Task<ServerBridgeRuntimeStatus> GetRuntimeStatusAsync(InstanceProfile profile, CancellationToken cancellationToken = default);

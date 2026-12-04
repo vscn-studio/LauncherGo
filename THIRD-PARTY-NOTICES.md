@@ -5,9 +5,9 @@ license texts are shipped in `THIRD-PARTY-LICENSES/`; this file provides the
 package mapping and release checks. When making a release, keep this file,
 `NOTICE`, `LICENSE`, and `THIRD-PARTY-LICENSES/` in the distributed package.
 
-Runtime dependency notice audit: 2026-09-09.
+Runtime dependency notice audit: 2026-12-04.
 
-`THIRD-PARTY-LICENSES/nuget-packages.json` inventories 88 runtime NuGet
+`THIRD-PARTY-LICENSES/nuget-packages.json` inventories the runtime NuGet
 packages (including transitive dependencies) with their published
 copyright, license metadata and repository references. Package-supplied
 licenses/notices are retained byte-for-byte in `packages/`, deduplicated by
@@ -42,17 +42,11 @@ LauncherGo.slnx package --include-transitive` and local `.nuspec` metadata.
 | Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | LICENSE file in NuGet package | https://github.com/AvaloniaUI/angle |
 | HarfBuzzSharp and native asset packages | 8.3.1.3 | MIT | https://github.com/mono/SkiaSharp |
 | MicroCom.Runtime | 0.11.7 | MIT | https://github.com/AvaloniaUI/MicroCom |
-| Microsoft.Data.Sqlite and Microsoft.Data.Sqlite.Core | 10.0.7 | MIT | https://github.com/dotnet/efcore |
-| Microsoft.Extensions.* packages | 10.0.0–10.0.7 | MIT | https://github.com/dotnet/runtime |
+| Microsoft.Data.Sqlite.Core | 11.0.0 | MIT | https://github.com/dotnet/efcore |
 | ModelContextProtocol.AspNetCore, ModelContextProtocol and ModelContextProtocol.Core | 1.4.2 | Apache-2.0 with upstream MIT transition notice | https://github.com/modelcontextprotocol/csharp-sdk |
 | Microsoft.Extensions.AI.Abstractions | 10.5.2 | MIT | https://github.com/dotnet/extensions |
-| Microsoft.IO.RecyclableMemoryStream | 3.0.1 | MIT | https://github.com/microsoft/Microsoft.IO.RecyclableMemoryStream |
 | Microsoft.VisualStudio.Validation | 17.13.22 | MIT | https://github.com/microsoft/vs-validation |
-| System.CodeDom | 10.0.8 | MIT | https://github.com/dotnet/runtime |
-| System.Diagnostics.EventLog | 10.0.1 | MIT | https://github.com/dotnet/runtime |
-| System.Management | 10.0.8 | MIT | https://github.com/dotnet/runtime |
-| System.Security.Cryptography.Pkcs | 10.0.6 | MIT | https://github.com/dotnet/runtime |
-| System.Security.Cryptography.Xml | 10.0.6 | MIT | https://github.com/dotnet/runtime |
+| System.CodeDom and System.Management | 11.0.0 | MIT | https://github.com/dotnet/runtime |
 | System.ServiceModel.Primitives | 10.0.652802 | MIT | https://github.com/dotnet/wcf |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | https://github.com/tmds/Tmds.DBus |
 | Tomlyn | 2.11.1 | BSD-2-Clause | https://github.com/xoofx/Tomlyn |
@@ -61,7 +55,8 @@ LauncherGo.slnx package --include-transitive` and local `.nuspec` metadata.
 | Lucide.Avalonia | 0.2.32 | MIT; embedded Lucide icon paths are ISC with Feather-derived MIT icons | https://github.com/dme-compunet/Lucide.Avalonia |
 | Serilog, Serilog.Enrichers.Thread, Serilog.Extensions.Logging, Serilog.Sinks.File | 4.0.0-10.0.0 | Apache-2.0 | https://github.com/serilog |
 | protobuf-net and protobuf-net.Core | 3.2.56 | Apache-2.0 | https://github.com/protobuf-net/protobuf-net |
-| SQLitePCLRaw.bundle_e_sqlite3, SQLitePCLRaw.batteries_v2, SQLitePCLRaw.core, SQLitePCLRaw.lib.e_sqlite3, SQLitePCLRaw.provider.e_sqlite3 | 2.1.11 | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
+| SQLitePCLRaw.config.e_sqlite3, SQLitePCLRaw.core, SQLitePCLRaw.provider.e_sqlite3 | 3.0.5 | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
+| SQLite native library | 3.53.4 | Public domain | https://sqlite.org/copyright.html |
 | Nerdbank.MessagePack | 1.3.29-beta | MIT | https://github.com/AArnott/Nerdbank.MessagePack |
 | PolyType | 1.4.1 | MIT | https://github.com/eiriktsarpalis/PolyType |
 | SkiaSharp and native asset packages | 3.119.4 | MIT | https://github.com/mono/SkiaSharp |

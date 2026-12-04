@@ -189,7 +189,8 @@ internal static class ServerHostRuntimeStager
 
         foreach (var library in target.EnumerateObject())
         {
-            AddManagedAssets(files, sourceDirectory, library.Value, "runtime");
+            AddFlatAssets(files, sourceDirectory, library.Value, "runtime");
+            AddFlatAssets(files, sourceDirectory, library.Value, "native");
             AddResourceAssets(files, sourceDirectory, library.Value);
             AddRuntimeTargets(files, sourceDirectory, library.Value);
         }
@@ -197,7 +198,7 @@ internal static class ServerHostRuntimeStager
         return files.OrderBy(static path => path, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private static void AddManagedAssets(
+    private static void AddFlatAssets(
         HashSet<string> files,
         string sourceDirectory,
         JsonElement library,
@@ -286,6 +287,7 @@ internal static class ServerHostRuntimeStager
         cached ??= new();
         var updated = new Dictionary<string, CachedHash>();
         var readCount = 0;
+        byte[]? buffer = null;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (var file in files)
         {
@@ -297,7 +299,7 @@ internal static class ServerHostRuntimeStager
             {
                 using var contentHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 using var input = File.OpenRead(file);
-                var buffer = new byte[64 * 1024];
+                buffer ??= new byte[64 * 1024];
                 int read;
                 while ((read = input.Read(buffer)) > 0)
                 {

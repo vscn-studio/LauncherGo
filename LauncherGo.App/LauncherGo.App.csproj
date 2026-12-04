@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Version>3.0.0</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Nullable>enable</Nullable>
@@ -15,6 +15,8 @@
     <BaseOutputPath>bin\watch\</BaseOutputPath>
   </PropertyGroup>
   <ItemGroup>
+    <_SdkProject Include="LauncherGo.Abstractions;LauncherGo.Domains;LauncherGo.PluginSdk" />
+    <_SdkPackage Include="@(_SdkProject->'$(MSBuildProjectDirectory)\..\%(Identity)\bin\$(Configuration)\%(Identity).$(LauncherGoSdkVersion).nupkg')" />
     <AvaloniaResource Include="Assets\**\*" />
     <Content Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -29,7 +31,7 @@
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.1" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Serilog" Version="4.3.1" />
     <PackageReference Include="Serilog.Enrichers.Thread" Version="4.0.0" />
     <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
@@ -39,7 +41,7 @@
     <ProjectReference Include="..\LauncherGo.Abstractions\LauncherGo.Abstractions.csproj" />
     <ProjectReference Include="..\LauncherGo.Domains\LauncherGo.Domains.csproj" />
     <ProjectReference Include="..\LauncherGo.Services\LauncherGo.Services.csproj" />
-    <ProjectReference Include="..\LauncherGo.ServerHost\LauncherGo.ServerHost.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\LauncherGo.ServerHost\LauncherGo.ServerHost.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="..\LauncherGo.Ui\LauncherGo.Ui.csproj" />
   </ItemGroup>
   <Target Name="RemovePublishSymbolsFromOutput" AfterTargets="Publish" Condition="'$(StripPublishSymbols)' == 'true' and Exists('$(PublishDir)')">
@@ -48,7 +50,7 @@
   </Target>
   <Target Name="CopyServerHostBuildOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
-      <_ServerHostBuildDir>$(MSBuildProjectDirectory)\..\LauncherGo.ServerHost\bin\$(Configuration)\net10.0\</_ServerHostBuildDir>
+      <_ServerHostBuildDir>$(MSBuildProjectDirectory)\..\LauncherGo.ServerHost\bin\$(Configuration)\$(TargetFramework)\</_ServerHostBuildDir>
       <_ServerHostBuildDir Condition="'$(RuntimeIdentifier)' != ''">$(_ServerHostBuildDir)$(RuntimeIdentifier)\</_ServerHostBuildDir>
     </PropertyGroup>
     <ItemGroup>
@@ -64,21 +66,11 @@
       <_ExtensionPackageOutput>$(TargetDir)extensions\packages</_ExtensionPackageOutput>
     </PropertyGroup>
     <MakeDir Directories="$(_ExtensionPackageOutput)" />
-    <ItemGroup>
-      <_ExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.Abstractions\bin\$(Configuration)\LauncherGo.Abstractions.*.nupkg" />
-      <_ExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.Domains\bin\$(Configuration)\LauncherGo.Domains.*.nupkg" />
-      <_ExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.PluginSdk\bin\$(Configuration)\LauncherGo.PluginSdk.*.nupkg" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_ExtensionSdkPackage)" DestinationFolder="$(_ExtensionPackageOutput)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_SdkPackage)" DestinationFolder="$(_ExtensionPackageOutput)" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="CopyExtensionSdkPackagesToPublish" AfterTargets="Publish" Condition="'$(PublishDir)' != ''">
     <MakeDir Directories="$(PublishDir)extensions\packages" />
-    <ItemGroup>
-      <_PublishedExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.Abstractions\bin\$(Configuration)\LauncherGo.Abstractions.*.nupkg" />
-      <_PublishedExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.Domains\bin\$(Configuration)\LauncherGo.Domains.*.nupkg" />
-      <_PublishedExtensionSdkPackage Include="$(MSBuildProjectDirectory)\..\LauncherGo.PluginSdk\bin\$(Configuration)\LauncherGo.PluginSdk.*.nupkg" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_PublishedExtensionSdkPackage)" DestinationFolder="$(PublishDir)extensions\packages" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_SdkPackage)" DestinationFolder="$(PublishDir)extensions\packages" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="PublishServerHost" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' != ''">
     <PropertyGroup>

@@ -13,7 +13,7 @@ try {
         foreach ($framework in $frameworks) {
             if ($null -eq $framework) { continue }
             $version = [version]$framework.version
-            if ($version.Major -ne 10 -or $version.Minor -ne 0) { throw 'Only stable .NET 10.0 hosts are supported.' }
+            if ($version.Major -ne 11 -or $version.Minor -ne 0) { throw 'Only stable .NET 11.0 hosts are supported.' }
             if (!$required.ContainsKey($framework.name) -or $required[$framework.name] -lt $version) {
                 $required[$framework.name] = $version
             }
@@ -32,7 +32,7 @@ try {
         $installed = @{}
         if (Test-Path -LiteralPath $dotnetExe) {
             foreach ($line in @(& $dotnetExe --list-runtimes)) {
-                if ($line -match '^(Microsoft\.(?:NETCore|AspNetCore)\.App) (10\.0\.\d+) \[') {
+                if ($line -match '^(Microsoft\.(?:NETCore|AspNetCore)\.App) (11\.0\.\d+) \[') {
                     $name = $Matches[1]; $version = [version]$Matches[2]
                     if (!$installed.ContainsKey($name) -or $installed[$name] -lt $version) { $installed[$name] = $version }
                 }
@@ -51,11 +51,11 @@ try {
     if (Test-Requirements $installed) { exit 0 }
     if ($CheckOnly) { exit 1 }
 
-    $metadata = Invoke-RestMethod -Uri 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json'
+    $metadata = Invoke-RestMethod -Uri 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json'
     $release = $metadata.releases | Where-Object {
-        $_.runtime.version -match '^10\.0\.\d+$' -and $_.'aspnetcore-runtime'.version -eq $_.runtime.version
+        $_.runtime.version -match '^11\.0\.\d+$' -and $_.'aspnetcore-runtime'.version -eq $_.runtime.version
     } | Sort-Object { [version]$_.runtime.version } -Descending | Select-Object -First 1
-    if (!$release) { throw 'No stable matching .NET 10 runtime pair found.' }
+    if (!$release) { throw 'No stable matching .NET 11 runtime pair found.' }
     $selected = [version]$release.runtime.version
     foreach ($version in @($required.Values) + @($installed.Values)) {
         if ($selected -lt $version) { throw "Published runtime $selected is older than required/installed $version." }

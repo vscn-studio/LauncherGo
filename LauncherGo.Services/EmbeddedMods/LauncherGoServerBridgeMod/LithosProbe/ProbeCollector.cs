@@ -81,12 +81,15 @@ public sealed class ProbeCollector
 		monitoring = enabled;
 	}
 
-	public void RecordTick(long durationTicks)
+	internal void RecordCompletedTick(float elapsedSeconds)
 	{
-		if (!monitoring) return;
-		if (durationTicks < 0) durationTicks = 0;
-
-		int durationUs = (int)Math.Min(int.MaxValue, durationTicks * 1_000_000 / Stopwatch.Frequency);
+		if (!monitoring || server?.StatsCollector is not { Length: > 0 } buckets) return;
+		// The game writes its measured work time before sleeping. During this callback the last
+		// completed tick is the entry immediately before the bucket's next write position.
+		var stats = buckets[server.StatsCollectorIndex];
+		if (stats == null || stats.ticksTotal == 0 || stats.tickTimes.Length == 0) return;
+		var previous = (stats.tickTimeIndex + stats.tickTimes.Length - 1) % stats.tickTimes.Length;
+		int durationUs = (int)Math.Clamp(stats.tickTimes[previous], 0, int.MaxValue / 1000) * 1000;
 		ticks.Record(durationUs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
 		// The census reads collections the tick thread already owns, so it happens here rather than on the polling thread where a chunk load could tear the read.

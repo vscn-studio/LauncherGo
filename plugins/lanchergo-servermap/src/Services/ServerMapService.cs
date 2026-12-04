@@ -208,7 +208,6 @@ internal sealed partial class ServerMapService
             throw new InvalidOperationException(L("自定义 WebRoot 缺少 index.html，请先重置网页。", "Reset the web files to restore index.html in the custom WebRoot."));
         if (settings.UseHttps && !await ValidateCertificateAsync(profile, settings, cancellationToken))
             throw new InvalidOperationException(L("HTTPS 证书或私钥无效、已过期，或两者不匹配。", "The HTTPS certificate or private key is invalid, expired, or mismatched."));
-        var sourceHost = hostExecutable;
         stages.Stage("write-host-config");
         var runtimeConfig = Path.Combine(runtime, "host.json");
         var stop = Path.Combine(runtime, "host.stop");
@@ -231,12 +230,11 @@ internal sealed partial class ServerMapService
         await File.WriteAllTextAsync(runtimeConfig, snapshot.ToJsonString(), cancellationToken);
         stages.Stage("launch-host");
         cancellationToken.ThrowIfCancellationRequested();
-        var hostPath = sourceHost;
-        if (!File.Exists(hostPath)) throw new FileNotFoundException(L("LauncherGo.ServerMapHost 未部署。", "LauncherGo.ServerMapHost has not been deployed."), hostPath);
-        var start = new ProcessStartInfo(hostPath)
+        if (!File.Exists(hostExecutable)) throw new FileNotFoundException(L("地图扩展缺少后台程序，请重新安装 Server Map。", "The map extension executable is missing. Reinstall Server Map."), hostExecutable);
+        var start = new ProcessStartInfo(hostExecutable)
         {
             UseShellExecute = false, CreateNoWindow = true,
-            WorkingDirectory = Path.GetDirectoryName(hostPath)!
+            WorkingDirectory = Path.GetDirectoryName(hostExecutable)!
         };
         start.ArgumentList.Add("--config"); start.ArgumentList.Add(runtimeConfig);
         start.ArgumentList.Add("--stop"); start.ArgumentList.Add(stop);

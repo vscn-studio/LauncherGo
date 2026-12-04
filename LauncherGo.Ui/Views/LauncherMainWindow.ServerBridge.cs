@@ -17,11 +17,39 @@ public partial class LauncherMainWindow
 {
     private IServerBridgeService Bridge => ServiceLocator.GetRequiredService<IServerBridgeService>();
 
-    private Task<bool> ConfirmBridgeDeployment(string instance, bool creating) =>
-        ConfirmationWindow.Ask(this, creating ? L("创建实例", "Create instance") : L("启动服务器", "Start server"),
-            instance + Environment.NewLine + L("LauncherGo 将检查并部署此实例必需的 Server Bridge 服务端模组。",
-                "LauncherGo will verify and deploy the required Server Bridge mod for this instance."),
-            creating ? L("创建并部署", "Create and deploy") : L("部署并启动", "Deploy and start"));
+    private async Task<bool> ConfirmBridgeForStart(IReadOnlyList<InstanceProfile> profiles, bool restart = false)
+    {
+        var changes = new List<string>();
+        try
+        {
+            foreach (var profile in profiles)
+            {
+                var state = await Task.Run(() => Bridge.InspectDeploymentAsync(profile));
+                if (state == ServerBridgeDeployment.Ready) continue;
+                var action = state switch
+                {
+                    ServerBridgeDeployment.Install => L("安装服务端模组", "Install the server mod"),
+                    ServerBridgeDeployment.Enable => L("重新启用桥接", "Re-enable the bridge"),
+                    _ => L("修复或更新桥接文件", "Repair or update the bridge files")
+                };
+                changes.Add($"{profile.Name} · {action}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Report("Server Bridge", ex.Message, isError: true);
+            return false;
+        }
+        if (restart)
+        {
+            var message = string.Join(", ", profiles.Select(profile => profile.Name)) + Environment.NewLine +
+                L("服务器将保存并重启，在线玩家会断开连接。", "The server will save and restart, disconnecting online players.");
+            if (changes.Count > 0) message += Environment.NewLine + string.Join(Environment.NewLine, changes);
+            return await ConfirmationWindow.Ask(this, L("重启服务器", "Restart server"), message, L("重启", "Restart"));
+        }
+        return changes.Count == 0 || await ConfirmationWindow.Ask(this, L("启动前准备 Server Bridge", "Prepare Server Bridge"),
+            string.Join(Environment.NewLine, changes), L("应用并启动", "Apply and start"));
+    }
 
     private sealed class BridgeSettingsDraft(ServerBridgeSettings initial, Func<ServerBridgeSettings> read,
         Func<ServerBridgeSettings, Task> write)

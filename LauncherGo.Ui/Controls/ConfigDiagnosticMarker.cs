@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -16,14 +15,11 @@ namespace LauncherGo.Ui.Controls;
 
 internal sealed class ConfigDiagnosticMarker : IBackgroundRenderer
 {
-    private const double TipGap = 4;
     private readonly TextView _view;
     private readonly LucideIcon _icon = new() { Kind = LucideIconKind.CircleX, Size = 14, IsVisible = false };
     private readonly ToolTip _tip = new() { Opacity = 1 };
     private readonly Popup _popup;
-    private readonly MatrixTransform _arrowTransform = new();
     private readonly DispatcherTimer _hoverDelay = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    private Control? _arrow;
     private PointerEventArgs? _lastPointer;
     private ConfigDiagnostic? _problem;
     public KnownLayer Layer => KnownLayer.Selection;
@@ -36,7 +32,7 @@ internal sealed class ConfigDiagnosticMarker : IBackgroundRenderer
             Child = _tip,
             PlacementTarget = _view,
             Placement = PlacementMode.Custom,
-            CustomPopupPlacementCallback = PlaceToolTip,
+            CustomPopupPlacementCallback = ToolTipPositioning.Place,
             ShouldUseOverlayLayer = true,
             IsHitTestVisible = false,
             TakesFocusFromNativeControl = false
@@ -54,11 +50,6 @@ internal sealed class ConfigDiagnosticMarker : IBackgroundRenderer
         {
             _hoverDelay.Stop();
             _popup.IsOpen = true;
-        };
-        _tip.TemplateApplied += (_, e) =>
-        {
-            _arrow = e.NameScope.Find<Control>("TipArrow");
-            if (_arrow != null) _arrow.RenderTransform = _arrowTransform;
         };
         _view.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
         {
@@ -125,27 +116,6 @@ internal sealed class ConfigDiagnosticMarker : IBackgroundRenderer
     {
         _lastPointer = null;
         UpdateHover();
-    }
-
-    private void PlaceToolTip(CustomPopupPlacement placement)
-    {
-        if (TopLevel.GetTopLevel(_view) is not { } window) return;
-        var anchor = placement.AnchorRectangle;
-        var size = placement.PopupSize;
-        double roomBelow = window.ClientSize.Height - anchor.Bottom;
-        bool below = anchor.Top < size.Height + TipGap && roomBelow > anchor.Top;
-        double idealLeft = anchor.Center.X - size.Width / 2;
-        double left = Math.Clamp(idealLeft, 0, Math.Max(0, window.ClientSize.Width - size.Width));
-        double shift = left - idealLeft;
-
-        placement.Anchor = below ? PopupAnchor.Bottom : PopupAnchor.Top;
-        placement.Gravity = below ? PopupGravity.Bottom : PopupGravity.Top;
-        placement.Offset = new Point(shift, below ? TipGap : -TipGap);
-        placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.SlideY;
-        _tip.MaxHeight = Math.Max(1, Math.Max(anchor.Top, roomBelow) - TipGap);
-        if (_arrow != null) DockPanel.SetDock(_arrow, below ? Dock.Top : Dock.Bottom);
-        // Keep the arrow on the hovered character when the balloon slides at a window edge.
-        _arrowTransform.Matrix = Matrix.CreateScale(1, below ? -1 : 1) * Matrix.CreateTranslation(-shift, 0);
     }
 
     public void Draw(TextView textView, DrawingContext drawingContext)

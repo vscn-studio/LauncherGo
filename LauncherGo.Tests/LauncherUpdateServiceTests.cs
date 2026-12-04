@@ -27,10 +27,13 @@ public sealed class LauncherUpdateServiceTests
             new LauncherUpdateAsset { Name = "LauncherGo-small-package-2.0.0-win-x64.zip" }
         };
 
-        Assert.Equal("LauncherGo-Setup-2.0.0-win-x64.exe", LauncherUpdateService.SelectAsset(assets, LauncherPackageKind.Installer)?.Name);
-        Assert.Equal("LauncherGo-Small-Setup-2.0.0-win-x64.exe", LauncherUpdateService.SelectAsset(assets, LauncherPackageKind.SmallInstaller)?.Name);
-        Assert.Equal("LauncherGo-portable-2.0.0-win-x64.zip", LauncherUpdateService.SelectAsset(assets, LauncherPackageKind.Portable)?.Name);
-        Assert.Equal("LauncherGo-small-package-2.0.0-win-x64.zip", LauncherUpdateService.SelectAsset(assets, LauncherPackageKind.SmallPackage)?.Name);
+        Assert.Equal((LauncherPackageKind.Installer, assets[0]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.Installer));
+        Assert.Equal((LauncherPackageKind.SmallInstaller, assets[1]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.SmallInstaller));
+        Assert.Equal((LauncherPackageKind.Portable, assets[2]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.Portable));
+        Assert.Equal((LauncherPackageKind.SmallPackage, assets[3]), LauncherUpdateService.SelectUpdatePackage(assets, LauncherPackageKind.SmallPackage));
+        var fullOnly = new[] { assets[0], assets[2] };
+        Assert.Equal((LauncherPackageKind.Installer, assets[0]), LauncherUpdateService.SelectUpdatePackage(fullOnly, LauncherPackageKind.SmallInstaller));
+        Assert.Equal((LauncherPackageKind.Portable, assets[2]), LauncherUpdateService.SelectUpdatePackage(fullOnly, LauncherPackageKind.SmallPackage));
     }
 
     [Fact]

@@ -911,11 +911,11 @@ public sealed class LauncherGoServerBridgeModSystem : ModSystem
             AddNumericProperty(performance, "entityCount", api.World, "EntityCount");
             if (LithosProbe.ProbeModSystem.Collector is { IsMonitoring: true } collector)
             {
-                var samples = collector.Series.Snapshot(0);
-                if (samples.Times.Length > 0)
+                Span<float> sample = stackalloc float[LithosProbe.MetricSeries.FieldCount];
+                if (collector.Series.TryReadLatest(sample))
                 {
                     for (int index = 0; index < LithosProbe.MetricSeries.FieldCount; index++)
-                        performance[LithosProbe.MetricSeries.FieldNames[index]] = samples.Columns[index][^1];
+                        performance[LithosProbe.MetricSeries.FieldNames[index]] = sample[index];
                 }
             }
             if (performance.Count > 0) status["performance"] = performance;

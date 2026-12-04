@@ -1033,7 +1033,7 @@ public partial class LauncherMainWindow
                 running > 0 || starting > 0 || restarting > 0 ? "Stop all servers" : "Start all servers"));
 
         UpdateProcessResourceStatus(runningServers);
-        UpdateDiskStatus(_preferencesService.Load().WorkspaceRoot);
+        if (_activeWorkspace != null) UpdateDiskStatus(_activeWorkspace);
         UpdateVersionTooltip();
     }
 
@@ -1072,6 +1072,8 @@ public partial class LauncherMainWindow
         ButtonToolTips.SetCustomTip(RamStatus, string.Join(Environment.NewLine, memoryDetails));
         ButtonToolTips.SetCustomTip(CpuStatus, string.Join(Environment.NewLine, cpuDetails));
     }
+
+    private string? _activeWorkspace;
 
     private void UpdateDiskStatus(string workspace)
     {
@@ -1158,7 +1160,7 @@ public partial class LauncherMainWindow
             }
             else
             {
-                if (!await ConfirmBridgeDeployment(L("全部实例", "All instances"), creating: false)) return;
+                if (!await ConfirmBridgeForStart(profiles)) return;
                 foreach (var profile in profiles)
                 {
                     _serverOperations[profile.Id] = "starting";
@@ -1447,8 +1449,7 @@ public partial class LauncherMainWindow
     private async void OnRestartServer(object? sender, RoutedEventArgs e)
     {
         if (TroubleTarget.SelectedItem is not InstanceProfile profile || !CanRestartInstance(profile)) return;
-        if (!await ConfirmationWindow.Ask(this, L("重启服务器", "Restart server"), profile.Name + Environment.NewLine +
-            L("启动前将检查并部署 Server Bridge 模组。", "Server Bridge will be verified and deployed before startup."), L("重启", "Restart")) ||
+        if (!await ConfirmBridgeForStart([profile], restart: true) ||
             !CanRestartInstance(profile)) return;
         _serverBusy = true;
         UpdateStatus();

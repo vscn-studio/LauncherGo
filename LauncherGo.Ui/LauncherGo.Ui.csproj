@@ -12,9 +12,6 @@
     <PackageReference Include="Lucide.Avalonia" Version="0.2.32" />
     <PackageReference Include="Semi.Avalonia.DataGrid" Version="12.0.0" />
     <PackageReference Include="Tomlyn" Version="2.11.1" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.1" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.1" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,15 +19,8 @@
     <AvaloniaResource Remove="Assets\I18n\**\*.resx" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Remove="Views\FirstLaunchGuideWindow.axaml.cs;Views\Mod*.axaml.cs;Views\ServerPlayerDetailsWindow.axaml.cs;Views\LauncherUpdateWindow.axaml.cs;Views\LauncherExitConfirmationWindow.axaml.cs" />
-    <AvaloniaXaml Remove="Views\FirstLaunchGuideWindow.axaml;Views\Mod*.axaml;Views\ServerPlayerDetailsWindow.axaml;Views\LauncherUpdateWindow.axaml;Views\LauncherExitConfirmationWindow.axaml" />
-    <Compile Include="Views\ModConfigEditorWindow.axaml.cs" />
-    <AvaloniaXaml Include="Views\ModConfigEditorWindow.axaml" />
-  </ItemGroup>
-
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

@@ -27,7 +27,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Restore
         run: dotnet restore $env:PROJECT_PATH
@@ -70,6 +70,7 @@ jobs:
       - name: Verify release payloads
         shell: pwsh
         run: |
+          ./scripts/copy-game-runtime.ps1 -PublishDirectory artifacts/publish/portable
           $dotnetRoot = Split-Path -Parent (Get-Command dotnet).Source
           foreach ($publishRoot in @("artifacts/publish/win-x64", "artifacts/publish/portable")) {
             Copy-Item (Join-Path $dotnetRoot "LICENSE.txt") (Join-Path $publishRoot "LICENSE.txt") -Force

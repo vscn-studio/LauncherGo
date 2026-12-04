@@ -54,7 +54,7 @@ internal static class DotNetRuntimeRequirement
             requirements["Microsoft.NETCore.App"] = coreMinimum;
     }
 
-    private static Version? FindCompatibleFramework(string root, string name, Version required)
+    internal static Version? FindCompatibleFramework(string root, string name, Version required)
     {
         var directory = Path.Combine(root, "shared", name);
         if (!Directory.Exists(directory)) return null;
@@ -66,7 +66,7 @@ internal static class DotNetRuntimeRequirement
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static string GetX64Root()
+    internal static string GetX64Root()
     {
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var key = machine.OpenSubKey(@"SOFTWARE\dotnet\Setup\InstalledVersions\x64");

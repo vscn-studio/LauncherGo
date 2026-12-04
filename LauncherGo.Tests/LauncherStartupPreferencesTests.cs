@@ -1,6 +1,9 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using LauncherGo.Domains.Models;
+using LauncherGo.Gateway.Configuration;
+using LauncherGo.QQBot.Configuration;
 using LauncherGo.Services;
 using Xunit;
 
@@ -8,6 +11,78 @@ namespace LauncherGo.Tests;
 
 public sealed class LauncherStartupPreferencesTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Upgrade2xPreservesOriginalAndImportsSettingsOnce(bool hasGateway)
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-v2-upgrade-");
+        try
+        {
+            string path = Path.Combine(root.FullName, "launcher-preferences.json");
+            var legacy = new JsonObject
+            {
+                ["WorkspaceRoot"] = root.FullName, ["AutoStartRobotOnLaunch"] = true,
+                ["DefaultLaunchProfileId"] = "valley", ["AutoStartServerOnLaunch"] = false,
+                ["Robot"] = JsonNode.Parse("""
+                    {"BoundGroupIdsText":"30，40;30\ninvalid -2","SuperUsersText":"123",
+                     "AccessToken":"old-credential","OneBotWsUrl":"ws://localhost:3020",
+                     "ProfileBindings":[{"ProfileId":"valley","GroupId":"40"}],"DatabasePath":"qqbot/old.db"}
+                    """)
+            };
+            if (hasGateway)
+            {
+                legacy["AutoStartGatewayOnLaunch"] = true;
+                legacy["TcpGateway"] = JsonNode.Parse("""
+                    {"ListenPort":42423,"Backends":[{"Id":"test","RoutingState":"Draining","ProfileId":"valley"}]}
+                    """);
+            }
+            else
+            {
+                legacy["OpenServerQuery"] = new JsonObject { ["Port"] = 8080 };
+                legacy["AutoStartOpenServerQueryOnLaunch"] = true;
+            }
+            File.WriteAllText(path, legacy.ToJsonString(), new System.Text.UTF8Encoding(true));
+            var original = File.ReadAllBytes(path);
+            void Upgrade() => ServerConfigFileIO.UpdateTextFile(path, json => LegacyPreferences.Upgrade(path, json));
+            Upgrade();
+            var upgraded = JsonNode.Parse(File.ReadAllText(path))!;
+            Assert.Equal("valley", (string?)upgraded["DefaultLaunchProfileId"]);
+            Assert.Equal(root.FullName, (string?)upgraded["WorkspaceRoot"]);
+            Assert.False(LegacyPreferences.NeedsUpgrade(upgraded.ToJsonString()));
+            Assert.Equal(original, File.ReadAllBytes(path + ".v2.bak"));
+            var data = Path.Combine(root.FullName, "extensions", "data");
+            var botPath = Path.Combine(data, "qqbot", "settings.json");
+            var bot = JsonSerializer.Deserialize<RobotSettings>(File.ReadAllText(botPath))!;
+            Assert.True(bot.AutoStart);
+            Assert.Equal("old-credential", bot.AccessToken);
+            Assert.Equal("ws://localhost:3020", bot.OneBotWsUrl);
+            Assert.Equal(new long[] { 30, 40 }, bot.BoundGroupIds);
+            Assert.Equal(123, Assert.Single(bot.SuperUsers));
+            Assert.Equal("valley", Assert.Single(bot.ProfileBindings).ProfileId);
+            Assert.Equal(Path.Combine(root.FullName, "qqbot", "old.db"), bot.DatabasePath);
+            var gatewayPath = Path.Combine(data, "gateway", "settings.json");
+            Assert.Equal(hasGateway, File.Exists(gatewayPath));
+            if (hasGateway)
+            {
+                var gateway = JsonSerializer.Deserialize<TcpGatewaySettings>(File.ReadAllText(gatewayPath))!;
+                Assert.True(gateway.AutoStart);
+                Assert.Equal(42423, gateway.ListenPort);
+                Assert.Equal(TcpGatewayBackendRoutingState.Draining, Assert.Single(gateway.Backends).RoutingState);
+            }
+
+            // Simulate an interrupted migration after extension files were written.
+            File.WriteAllBytes(path, original);
+            File.WriteAllText(botPath, """{"AccessToken":"user-edited"}""");
+            Upgrade();
+            Upgrade();
+            Assert.Equal("""{"AccessToken":"user-edited"}""", File.ReadAllText(botPath));
+            Assert.Equal(original, File.ReadAllBytes(path + ".v2.bak"));
+            Assert.False(LegacyPreferences.NeedsUpgrade(File.ReadAllText(path)));
+        }
+        finally { root.Delete(true); }
+    }
+
     [Fact]
     public void ServerAutoStartProfiles_SurvivePreferenceNormalizationAndSerialization()
     {

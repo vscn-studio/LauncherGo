@@ -160,6 +160,7 @@ public partial class LauncherMainWindow
                 }
                 if (switching)
                 {
+                    _activeWorkspace = prefs.WorkspaceRoot;
                     _ownedFrp.Clear();
                     _startedEasyTier = false;
                     LeaveInstancePage();

@@ -14,7 +14,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Diagnostics.NETCore.Client" Version="0.2.510501" />
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.6" />
-    <Reference Include="0Harmony" HintPath="$(VintageStoryDir)\Lib\0Harmony.dll" Private="false" />
     <Reference Include="Newtonsoft.Json" HintPath="$(VintageStoryDir)\Lib\Newtonsoft.Json.dll" Private="false" />
     <Compile Include="..\..\Shared\ServerDeathLogParser.cs" Link="Shared\ServerDeathLogParser.cs" />
     <Compile Include="..\..\Shared\ServerBroadcastLogParser.cs" Link="Shared\ServerBroadcastLogParser.cs" />

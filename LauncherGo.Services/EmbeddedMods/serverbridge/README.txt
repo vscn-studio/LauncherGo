@@ -14,3 +14,9 @@ Protocol version 2 supports authenticated queries, commands, and long-lived even
 LithosProbe by imtsubaki (tsu) adds health monitoring, export, and sampling
 through the original /probe commands. See LithosProbe-LICENSE.txt and
 Diagnostics-NOTICES.txt for the incorporated code and dependencies.
+
+Open the chart in the instance row to collect a health report or a 1–300
+second thread profile. Reports are written to Logs/lithosprobe-*.json.gz
+and can be opened after shutdown. Tick durations come from the game's
+completed-tick work timer (millisecond resolution). Sleeping between
+ticks is excluded. Thread stacks are collected on demand using EventPipe.

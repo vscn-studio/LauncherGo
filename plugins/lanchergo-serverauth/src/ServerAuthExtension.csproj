@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Version>3.0.0</Version>
     <AssemblyName>LauncherGo.ServerAuthExtension</AssemblyName>
     <RootNamespace>LauncherGo.ServerAuth</RootNamespace>
@@ -8,6 +8,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LauncherGo.PluginSdk" Version="1.6.0" />
+    <PackageReference Include="LauncherGo.PluginSdk" Version="3.0.0" />
   </ItemGroup>
 </Project>

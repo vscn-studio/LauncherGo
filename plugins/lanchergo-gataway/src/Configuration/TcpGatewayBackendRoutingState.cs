@@ -3,6 +3,7 @@ namespace LauncherGo.Gateway.Configuration;
 /// <summary>
 ///     后端服务器在网关中的路由状态。
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<TcpGatewayBackendRoutingState>))]
 public enum TcpGatewayBackendRoutingState
 {
     /// <summary>

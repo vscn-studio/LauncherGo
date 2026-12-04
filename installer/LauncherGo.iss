@@ -62,7 +62,7 @@ begin
   Result := '';
   ExtractTemporaryFile('Install-DotNetRuntimes.ps1');
   ExtractTemporaryFile('LauncherGo.ServerHost.runtimeconfig.json');
-  WizardForm.StatusLabel.Caption := 'Checking / installing Microsoft .NET 10 runtimes...';
+  WizardForm.StatusLabel.Caption := 'Checking / installing Microsoft .NET 11 runtimes...';
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     ExpandConstant('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{tmp}\Install-DotNetRuntimes.ps1" -PayloadRoot "{tmp}"'),
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
@@ -72,5 +72,5 @@ begin
   end;
   NeedsRestart := (ResultCode = 3010) or (ResultCode = 1641);
   if (ResultCode <> 0) and not NeedsRestart then
-    Result := ExpandConstant('Could not install the required x64 .NET 10 runtimes. Check your network and retry. Details: {tmp}\dotnet-install.log');
+    Result := ExpandConstant('Could not install the required x64 .NET 11 runtimes. Check your network and retry. Details: {tmp}\dotnet-install.log');
 end;

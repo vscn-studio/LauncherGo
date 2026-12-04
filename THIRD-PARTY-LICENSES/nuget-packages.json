@@ -261,12 +261,12 @@
     "documents": []
   },
   {
-    "package": "Microsoft.Data.Sqlite.Core/10.0.7",
+    "package": "Microsoft.Data.Sqlite.Core/11.0.0",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f",
     "project": "https://docs.microsoft.com/dotnet/standard/data/sqlite/",
     "documents": []
   },
@@ -279,470 +279,6 @@
     "commit": "2a86d759c251eee39274c191bd9f8e14c58f875a",
     "project": "https://dot.net/",
     "documents": []
-  },
-  {
-    "package": "Microsoft.Extensions.Caching.Abstractions/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Configuration.Abstractions/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Configuration.Binder/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Configuration.CommandLine/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Configuration.EnvironmentVariables/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Configuration.FileExtensions/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Configuration.Json/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Configuration.UserSecrets/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Configuration/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.DependencyInjection.Abstractions/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.DependencyInjection/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Diagnostics.Abstractions/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Diagnostics/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.FileProviders.Abstractions/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.FileProviders.Physical/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.FileSystemGlobbing/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Hosting.Abstractions/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Hosting/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Logging.Abstractions/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Logging.Configuration/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Logging.Console/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Logging.Debug/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Logging.EventLog/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Logging.EventSource/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Logging/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.ObjectPool/10.0.0",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b0f34d51fccc69fd334253924abd8d6853fad7aa",
-    "project": "https://asp.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/307d014f65d8482314f1400ddeae7a0cbabb96c2207bcc77f6233cc10588e5d9.txt",
-        "sha256": "307d014f65d8482314f1400ddeae7a0cbabb96c2207bcc77f6233cc10588e5d9"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Options.ConfigurationExtensions/10.0.1",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Options/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "Microsoft.Extensions.Primitives/10.0.7",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "b16286c2284fecf303dbc12a0bb152476d662e44",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
   },
   {
     "package": "Microsoft.VisualStudio.Validation/17.13.22",
@@ -1044,122 +580,80 @@
     ]
   },
   {
-    "package": "SQLitePCLRaw.bundle_e_sqlite3/2.1.11",
-    "copyright": "Copyright 2014-2024 SourceGear, LLC",
-    "license": "Apache-2.0",
-    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
-    "repository": "https://github.com/ericsink/SQLitePCL.raw",
+    "package": "SQLite/3.53.4",
+    "copyright": "Copyright 2014-2026 SourceGear, LLC",
+    "license": "LICENSE.txt",
+    "licenseUrl": "https://aka.ms/deprecateLicenseUrl",
+    "repository": "",
     "commit": "",
-    "project": "",
-    "documents": []
-  },
-  {
-    "package": "SQLitePCLRaw.core/2.1.11",
-    "copyright": "Copyright 2014-2024 SourceGear, LLC",
-    "license": "Apache-2.0",
-    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
-    "repository": "https://github.com/ericsink/SQLitePCL.raw",
-    "commit": "",
-    "project": "",
-    "documents": []
-  },
-  {
-    "package": "SQLitePCLRaw.lib.e_sqlite3/2.1.11",
-    "copyright": "Copyright 2014-2024 SourceGear, LLC",
-    "license": "Apache-2.0",
-    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
-    "repository": "https://github.com/ericsink/SQLitePCL.raw",
-    "commit": "",
-    "project": "",
-    "documents": []
-  },
-  {
-    "package": "SQLitePCLRaw.provider.e_sqlite3/2.1.11",
-    "copyright": "Copyright 2014-2024 SourceGear, LLC",
-    "license": "Apache-2.0",
-    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
-    "repository": "https://github.com/ericsink/SQLitePCL.raw",
-    "commit": "",
-    "project": "",
-    "documents": []
-  },
-  {
-    "package": "System.CodeDom/10.0.8",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "94ea82652cdd4e0f8046b5bd5becbd11461482ca",
-    "project": "https://dot.net/",
+    "project": "https://sqlite.org/",
     "documents": [
       {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
+        "source": "LICENSE.txt",
+        "file": "packages/99464c3a88df7b708ce59e462cdcb85f72dfc9b1335b4fcc68be56131b634b95.txt",
+        "sha256": "99464c3a88df7b708ce59e462cdcb85f72dfc9b1335b4fcc68be56131b634b95"
       }
     ]
   },
   {
-    "package": "System.Diagnostics.EventLog/10.0.1",
+    "package": "SQLitePCLRaw.config.e_sqlite3/3.0.5",
+    "copyright": "Copyright 2014-2026 SourceGear, LLC",
+    "license": "Apache-2.0",
+    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
+    "repository": "https://github.com/ericsink/SQLitePCL.raw",
+    "commit": "96043b8cff323f21919df86a431c136655d81b4a",
+    "project": "",
+    "documents": []
+  },
+  {
+    "package": "SQLitePCLRaw.core/3.0.5",
+    "copyright": "Copyright 2014-2025 SourceGear, LLC",
+    "license": "Apache-2.0",
+    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
+    "repository": "https://github.com/ericsink/SQLitePCL.raw",
+    "commit": "ed046114d5a30534e13294d94d78eb73de896ad4",
+    "project": "",
+    "documents": []
+  },
+  {
+    "package": "SQLitePCLRaw.provider.e_sqlite3/3.0.5",
+    "copyright": "Copyright 2014-2025 SourceGear, LLC",
+    "license": "Apache-2.0",
+    "licenseUrl": "https://licenses.nuget.org/Apache-2.0",
+    "repository": "https://github.com/ericsink/SQLitePCL.raw",
+    "commit": "ed046114d5a30534e13294d94d78eb73de896ad4",
+    "project": "",
+    "documents": []
+  },
+  {
+    "package": "System.CodeDom/11.0.0",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "fad253f51b461736dfd3cd9c15977bb7493becef",
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f",
     "project": "https://dot.net/",
     "documents": [
       {
         "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
+        "file": "packages/e3a241a6cf35167d82bf7e081de9641c59d10d2dbd8824409817bed31980d407.txt",
+        "sha256": "e3a241a6cf35167d82bf7e081de9641c59d10d2dbd8824409817bed31980d407"
       }
     ]
   },
   {
-    "package": "System.Management/10.0.8",
+    "package": "System.Management/11.0.0",
     "copyright": "© Microsoft Corporation. All rights reserved.",
     "license": "MIT",
     "licenseUrl": "https://licenses.nuget.org/MIT",
     "repository": "https://github.com/dotnet/dotnet",
-    "commit": "94ea82652cdd4e0f8046b5bd5becbd11461482ca",
+    "commit": "297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f",
     "project": "https://dot.net/",
     "documents": [
       {
         "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "System.Security.Cryptography.Pkcs/10.0.6",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "47fb725acf5d7094af51aebbb5b7e5c44a3b2a77",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
-      }
-    ]
-  },
-  {
-    "package": "System.Security.Cryptography.Xml/10.0.6",
-    "copyright": "© Microsoft Corporation. All rights reserved.",
-    "license": "MIT",
-    "licenseUrl": "https://licenses.nuget.org/MIT",
-    "repository": "https://github.com/dotnet/dotnet",
-    "commit": "47fb725acf5d7094af51aebbb5b7e5c44a3b2a77",
-    "project": "https://dot.net/",
-    "documents": [
-      {
-        "source": "THIRD-PARTY-NOTICES.TXT",
-        "file": "packages/6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21.txt",
-        "sha256": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21"
+        "file": "packages/e3a241a6cf35167d82bf7e081de9641c59d10d2dbd8824409817bed31980d407.txt",
+        "sha256": "e3a241a6cf35167d82bf7e081de9641c59d10d2dbd8824409817bed31980d407"
       }
     ]
   },

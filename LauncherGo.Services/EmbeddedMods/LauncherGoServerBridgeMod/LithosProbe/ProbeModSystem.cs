@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using HarmonyLib;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Server;
@@ -9,12 +8,10 @@ namespace LithosProbe;
 
 public class ProbeModSystem : ModSystem
 {
-	private const string HarmonyId = "com.lithos.probe";
-
 	internal static ProbeCollector Collector { get; private set; }
 	internal static ILogger Log { get; private set; }
 
-	private Harmony harmony;
+	private long tickListener;
 	private ICoreServerAPI sapi;
 
 	public override bool ShouldLoad(EnumAppSide side)
@@ -42,9 +39,7 @@ public class ProbeModSystem : ModSystem
 		Collector = new ProbeCollector(api);
 		Collector.Start();
 
-		TickHooks.Bind(Collector);
-		harmony = new Harmony(HarmonyId);
-		harmony.PatchAll(typeof(ProbeModSystem).Assembly);
+		tickListener = api.Event.RegisterGameTickListener(Collector.RecordCompletedTick, 0);
 
 		RegisterCommands(api);
 
@@ -158,9 +153,7 @@ public class ProbeModSystem : ModSystem
 
 	public override void Dispose()
 	{
-		TickHooks.Bind(null);
-		harmony?.UnpatchAll(HarmonyId);
-		harmony = null;
+		if (tickListener != 0) sapi.Event.UnregisterGameTickListener(tickListener);
 
 		Collector?.Stop();
 		Collector = null;

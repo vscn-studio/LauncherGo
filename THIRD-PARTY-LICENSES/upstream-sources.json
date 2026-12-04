@@ -38,21 +38,6 @@
   },
   {
     "packages": [
-      "Microsoft.IO.RecyclableMemoryStream/3.0.1"
-    ],
-    "url": "https://raw.githubusercontent.com/Microsoft/Microsoft.IO.RecyclableMemoryStream/e29a28387da9018fa9605a1dcb3f7a0435aa9974/LICENSE",
-    "file": "THIRD-PARTY-LICENSES/upstream/Microsoft.IO.RecyclableMemoryStream-3.0.1.txt"
-  },
-  {
-    "packages": [
-      "Microsoft.Data.Sqlite/10.0.7",
-      "Microsoft.Data.Sqlite.Core/10.0.7"
-    ],
-    "url": "https://raw.githubusercontent.com/dotnet/dotnet/b16286c2284fecf303dbc12a0bb152476d662e44/LICENSE.TXT",
-    "file": "THIRD-PARTY-LICENSES/upstream/Microsoft.Data.Sqlite-10.0.7.txt"
-  },
-  {
-    "packages": [
       "Microsoft.VisualStudio.Validation/17.13.22"
     ],
     "url": "https://raw.githubusercontent.com/microsoft/vs-validation/fd7027e236db97b472614237b1453022e24ef146/LICENSE",
@@ -67,40 +52,6 @@
   },
   {
     "packages": [
-      "Microsoft.Extensions.Configuration/10.0.1",
-      "Microsoft.Extensions.Configuration.Abstractions/10.0.1",
-      "Microsoft.Extensions.Configuration.Binder/10.0.1",
-      "Microsoft.Extensions.Configuration.CommandLine/10.0.1",
-      "Microsoft.Extensions.Configuration.EnvironmentVariables/10.0.1",
-      "Microsoft.Extensions.Configuration.FileExtensions/10.0.1",
-      "Microsoft.Extensions.Configuration.Json/10.0.1",
-      "Microsoft.Extensions.Configuration.UserSecrets/10.0.1",
-      "Microsoft.Extensions.DependencyInjection/10.0.1",
-      "Microsoft.Extensions.DependencyInjection.Abstractions/10.0.1",
-      "Microsoft.Extensions.Diagnostics/10.0.1",
-      "Microsoft.Extensions.Diagnostics.Abstractions/10.0.1",
-      "Microsoft.Extensions.FileProviders.Abstractions/10.0.1",
-      "Microsoft.Extensions.FileProviders.Physical/10.0.1",
-      "Microsoft.Extensions.FileSystemGlobbing/10.0.1",
-      "Microsoft.Extensions.Hosting/10.0.1",
-      "Microsoft.Extensions.Hosting.Abstractions/10.0.1",
-      "Microsoft.Extensions.Logging/10.0.1",
-      "Microsoft.Extensions.Logging.Abstractions/10.0.1",
-      "Microsoft.Extensions.Logging.Configuration/10.0.1",
-      "Microsoft.Extensions.Logging.Console/10.0.1",
-      "Microsoft.Extensions.Logging.Debug/10.0.1",
-      "Microsoft.Extensions.Logging.EventLog/10.0.1",
-      "Microsoft.Extensions.Logging.EventSource/10.0.1",
-      "Microsoft.Extensions.Options/10.0.1",
-      "Microsoft.Extensions.Options.ConfigurationExtensions/10.0.1",
-      "Microsoft.Extensions.Primitives/10.0.1",
-      "System.Diagnostics.EventLog/10.0.1"
-    ],
-    "url": "https://raw.githubusercontent.com/dotnet/dotnet/fad253f51b461736dfd3cd9c15977bb7493becef/LICENSE.TXT",
-    "file": "THIRD-PARTY-LICENSES/upstream/Microsoft.Extensions.Configuration-10.0.1.txt"
-  },
-  {
-    "packages": [
       "Nerdbank.MessagePack/1.3.29-beta"
     ],
     "url": "https://raw.githubusercontent.com/AArnott/Nerdbank.MessagePack/9d65963c1d2ad5eadc40336c7a03771703beb39b/LICENSE",
@@ -112,13 +63,6 @@
     ],
     "url": "https://raw.githubusercontent.com/zeromq/netmq/69fc0a3448d6e825413dda097efcb905a8e9e7a7/COPYING.LESSER",
     "file": "THIRD-PARTY-LICENSES/upstream/NetMQ-4.0.4.2.txt"
-  },
-  {
-    "packages": [
-      "Microsoft.Extensions.ObjectPool/10.0.0"
-    ],
-    "url": "https://raw.githubusercontent.com/dotnet/dotnet/b0f34d51fccc69fd334253924abd8d6853fad7aa/LICENSE.TXT",
-    "file": "THIRD-PARTY-LICENSES/upstream/Microsoft.Extensions.ObjectPool-10.0.0.txt"
   },
   {
     "packages": [
@@ -173,51 +117,10 @@
   },
   {
     "packages": [
-      "System.Interactive.Async/6.0.1",
-      "System.Linq.Async/6.0.1"
-    ],
-    "url": "https://raw.githubusercontent.com/dotnet/reactive/8d8c10ceb7cc0bdb1e49b362efe5826e577dfeff/LICENSE",
-    "file": "THIRD-PARTY-LICENSES/upstream/System.Interactive.Async-6.0.1.txt"
-  },
-  {
-    "packages": [
-      "System.Reactive/6.0.0"
-    ],
-    "url": "https://raw.githubusercontent.com/dotnet/reactive/e29c7a50db88513a87651c366088da8b7f40b1f0/LICENSE",
-    "file": "THIRD-PARTY-LICENSES/upstream/System.Reactive-6.0.0.txt"
-  },
-  {
-    "packages": [
-      "SQLitePCLRaw.bundle_e_sqlite3/2.1.11",
-      "SQLitePCLRaw.core/2.1.11",
-      "SQLitePCLRaw.lib.e_sqlite3/2.1.11",
-      "SQLitePCLRaw.provider.e_sqlite3/2.1.11"
-    ],
-    "url": "https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/v2.1.11/LICENSE.TXT",
-    "file": "THIRD-PARTY-LICENSES/upstream/SQLitePCLRaw.bundle_e_sqlite3-2.1.11.txt"
-  },
-  {
-    "packages": [
-      "System.CodeDom/10.0.8",
-      "System.Management/10.0.8"
-    ],
-    "url": "https://raw.githubusercontent.com/dotnet/dotnet/94ea82652cdd4e0f8046b5bd5becbd11461482ca/LICENSE.TXT",
-    "file": "THIRD-PARTY-LICENSES/upstream/System.CodeDom-10.0.8.txt"
-  },
-  {
-    "packages": [
       "ZstdSharp.Port/0.8.6"
     ],
     "url": "https://raw.githubusercontent.com/oleg-st/ZstdSharp/f475a7d4746d305094fbb09563cb0fcb167bec18/LICENSE",
     "file": "THIRD-PARTY-LICENSES/upstream/ZstdSharp.Port-0.8.6.txt"
-  },
-  {
-    "packages": [
-      "System.Security.Cryptography.Pkcs/10.0.6",
-      "System.Security.Cryptography.Xml/10.0.6"
-    ],
-    "url": "https://raw.githubusercontent.com/dotnet/dotnet/47fb725acf5d7094af51aebbb5b7e5c44a3b2a77/LICENSE.TXT",
-    "file": "THIRD-PARTY-LICENSES/upstream/System.Security.Cryptography.Pkcs-10.0.6.txt"
   },
   {
     "packages": [
@@ -267,21 +170,6 @@
   },
   {
     "packages": [
-      "Microsoft.Extensions.Caching.Abstractions/10.0.7",
-      "Microsoft.Extensions.Configuration.Abstractions/10.0.7",
-      "Microsoft.Extensions.DependencyInjection.Abstractions/10.0.7",
-      "Microsoft.Extensions.Diagnostics.Abstractions/10.0.7",
-      "Microsoft.Extensions.FileProviders.Abstractions/10.0.7",
-      "Microsoft.Extensions.Hosting.Abstractions/10.0.7",
-      "Microsoft.Extensions.Logging.Abstractions/10.0.7",
-      "Microsoft.Extensions.Options/10.0.7",
-      "Microsoft.Extensions.Primitives/10.0.7"
-    ],
-    "url": "https://raw.githubusercontent.com/dotnet/dotnet/b16286c2284fecf303dbc12a0bb152476d662e44/LICENSE.TXT",
-    "file": "THIRD-PARTY-LICENSES/upstream/Microsoft.Extensions-10.0.7.txt"
-  },
-  {
-    "packages": [
       "Microsoft.Extensions.AI.Abstractions/10.5.2"
     ],
     "url": "https://raw.githubusercontent.com/dotnet/extensions/2a86d759c251eee39274c191bd9f8e14c58f875a/LICENSE",
@@ -300,5 +188,29 @@
     ],
     "url": "https://raw.githubusercontent.com/xoofx/Tomlyn/aad5eb369cf6790d7dbf493aa7dd191b4dbd876b/license.txt",
     "file": "THIRD-PARTY-LICENSES/upstream/Tomlyn-2.11.1.txt"
+  },
+  {
+    "packages": [
+      "Microsoft.Data.Sqlite.Core/11.0.0",
+      "System.CodeDom/11.0.0",
+      "System.Management/11.0.0"
+    ],
+    "url": "https://raw.githubusercontent.com/dotnet/dotnet/297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f/LICENSE.TXT",
+    "file": "THIRD-PARTY-LICENSES/upstream/dotnet-11.0.0.txt"
+  },
+  {
+    "packages": [
+      "SQLitePCLRaw.core/3.0.5",
+      "SQLitePCLRaw.provider.e_sqlite3/3.0.5"
+    ],
+    "url": "https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/ed046114d5a30534e13294d94d78eb73de896ad4/LICENSE.TXT",
+    "file": "THIRD-PARTY-LICENSES/upstream/SQLitePCLRaw-3.0.5.txt"
+  },
+  {
+    "packages": [
+      "SQLitePCLRaw.config.e_sqlite3/3.0.5"
+    ],
+    "url": "https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/96043b8cff323f21919df86a431c136655d81b4a/LICENSE.TXT",
+    "file": "THIRD-PARTY-LICENSES/upstream/SQLitePCLRaw-3.0.5.txt"
   }
 ]

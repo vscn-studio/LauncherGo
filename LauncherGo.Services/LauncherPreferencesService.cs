@@ -28,16 +28,22 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
             return defaults;
         }
 
+        var path = LauncherPathHelper.PreferencesFilePath;
         try
         {
-            var rawJson = File.ReadAllText(LauncherPathHelper.PreferencesFilePath);
+            var rawJson = File.ReadAllText(path);
+            if (LegacyPreferences.NeedsUpgrade(rawJson))
+            {
+                ServerConfigFileIO.UpdateTextFile(path, current => LegacyPreferences.Upgrade(path, current));
+                rawJson = File.ReadAllText(path);
+            }
             var parsed = JsonSerializer.Deserialize<LauncherPreferences>(rawJson, JsonOptions) ?? LauncherPathHelper.BuildDefaults();
             var normalized = Normalize(parsed);
             WorkspacePathHelper.SetWorkspaceRoot(normalized.WorkspaceRoot);
             LauncherPathHelper.EnsureBaseDirectories(normalized);
             return normalized;
         }
-        catch
+        catch (JsonException)
         {
             var fallback = Normalize(LauncherPathHelper.BuildDefaults());
             WorkspacePathHelper.SetWorkspaceRoot(fallback.WorkspaceRoot);
@@ -55,7 +61,12 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
         LauncherPathHelper.EnsureBaseDirectories(normalized);
 
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
-        File.WriteAllText(LauncherPathHelper.PreferencesFilePath, json);
+        var path = LauncherPathHelper.PreferencesFilePath;
+        ServerConfigFileIO.UpdateTextFile(path, current =>
+        {
+            LegacyPreferences.Upgrade(path, current);
+            return json;
+        });
     }
 
     private static LauncherPreferences Normalize(LauncherPreferences source)

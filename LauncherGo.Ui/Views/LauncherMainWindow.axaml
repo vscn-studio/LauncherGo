@@ -32,13 +32,13 @@
                 <SolidColorBrush x:Key="ToastPressed">#20172030</SolidColorBrush>
             </ResourceDictionary>
             <ResourceDictionary x:Key="Dark">
-                <SolidColorBrush x:Key="TableHeaderBackground">#303136</SolidColorBrush>
+                <SolidColorBrush x:Key="TableHeaderBackground">#2B3442</SolidColorBrush>
                 <SolidColorBrush x:Key="LogFatalBrush">#FF9BC8</SolidColorBrush>
-                <SolidColorBrush x:Key="SidebarBrush">#28292C</SolidColorBrush>
-                <SolidColorBrush x:Key="UpdateOverlayBrush">#1F2023</SolidColorBrush>
-                <SolidColorBrush x:Key="NotificationCardBrush">#303136</SolidColorBrush>
+                <SolidColorBrush x:Key="SidebarBrush">#202733</SolidColorBrush>
+                <SolidColorBrush x:Key="UpdateOverlayBrush">#232B37</SolidColorBrush>
+                <SolidColorBrush x:Key="NotificationCardBrush">#2B3442</SolidColorBrush>
                 <SolidColorBrush x:Key="NotificationTextBrush">#F2F2F3</SolidColorBrush>
-                <SolidColorBrush x:Key="NotificationMutedBrush">#B4B7BF</SolidColorBrush>
+                <SolidColorBrush x:Key="NotificationMutedBrush">#B6C3D5</SolidColorBrush>
                 <SolidColorBrush x:Key="ToastHover">#3B3C41</SolidColorBrush>
                 <SolidColorBrush x:Key="ToastPressed">#4B4C52</SolidColorBrush>
             </ResourceDictionary>
@@ -73,7 +73,7 @@
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover">
-                <Setter Property="Background" Value="#2044A7" />
+                <Setter Property="Background" Value="{DynamicResource CaptionHover}" />
             </Style>
             <Style Selector="^.close:pointerover">
                 <Setter Property="Background" Value="#C42B1C" />
@@ -82,7 +82,7 @@
                 <Setter Property="controls:ButtonRipple.RippleBrush" Value="#FF7165" />
             </Style>
             <Style Selector="^:focus-visible:pressed">
-                <Setter Property="Background" Value="#5276DB" />
+                <Setter Property="Background" Value="{DynamicResource CaptionPressed}" />
             </Style>
             <Style Selector="^.close:focus-visible:pressed">
                 <Setter Property="Background" Value="#A82317" />
@@ -96,7 +96,7 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="Padding" Value="8,2" />
-            <Setter Property="Foreground" Value="#2955D1" />
+            <Setter Property="Foreground" Value="{DynamicResource ActionForeground}" />
             <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
@@ -197,10 +197,10 @@
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" /><Setter Property="Height" Value="40" />
             <Setter Property="Background" Value="Transparent" /><Setter Property="CornerRadius" Value="0" />
-            <Setter Property="Foreground" Value="#171717" />
+            <Setter Property="Foreground" Value="{DynamicResource NavText}" />
         </Style>
-        <Style Selector="Button.nav.active"><Setter Property="Background" Value="#232955D1" /></Style>
-        <Style Selector="Button.nav:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
+        <Style Selector="Button.nav.active"><Setter Property="Background" Value="{DynamicResource ActionSelected}" /></Style>
+        <Style Selector="Button.nav:pointerover"><Setter Property="Background" Value="{DynamicResource ActionHover}" /></Style>
         <Style Selector="Button.toastClose:pointerover"><Setter Property="Background" Value="{DynamicResource ToastHover}" /></Style>
         <Style Selector="Button.toastClose:pressed"><Setter Property="Background" Value="{DynamicResource ToastPressed}" /></Style>
         <Style Selector="LucideIcon.spinning">
@@ -298,8 +298,8 @@
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
-        <Style Selector="Border.instanceRow:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
-        <Style Selector="Border.instanceRow.selected, DataGridRow:selected DataGridCell /template/ Border.instanceRow"><Setter Property="Background" Value="#232955D1" /></Style>
+        <Style Selector="Border.instanceRow:pointerover"><Setter Property="Background" Value="{DynamicResource ActionHover}" /></Style>
+        <Style Selector="Border.instanceRow.selected, DataGridRow:selected DataGridCell /template/ Border.instanceRow"><Setter Property="Background" Value="{DynamicResource ActionSelected}" /></Style>
         <Style Selector="Grid#ProfilesTable > ContentControl.leading"><Setter Property="BorderThickness" Value="1" /></Style>
         <Style Selector="Grid#ProfilesTable > Border.instanceRow.leading"><Setter Property="BorderThickness" Value="1,0,1,1" /></Style>
         <Style Selector="Run.modUpdate"><Setter Property="Foreground" Value="{DynamicResource SemiColorSuccess}" /><Setter Property="FontWeight" Value="Bold" /></Style>
@@ -324,16 +324,16 @@
             <Setter Property="Opacity" Value="1" />
             <Setter Property="IsHitTestVisible" Value="True" />
         </Style>
-        <Style Selector="Button.sort:pointerover"><Setter Property="Foreground" Value="#2955D1" /></Style>
-        <Style Selector="Button.sort:pointerover"><Setter Property="Background" Value="#142955D1" /></Style>
-        <Style Selector="Button.sort:pressed"><Setter Property="Background" Value="#232955D1" /></Style>
+        <Style Selector="Button.sort:pointerover"><Setter Property="Foreground" Value="{DynamicResource ActionForeground}" /></Style>
+        <Style Selector="Button.sort:pointerover"><Setter Property="Background" Value="{DynamicResource ActionHover}" /></Style>
+        <Style Selector="Button.sort:pressed"><Setter Property="Background" Value="{DynamicResource ActionSelected}" /></Style>
         <Style Selector="Button.sort LucideIcon"><Setter Property="Foreground" Value="#8792A2" /></Style>
-        <Style Selector="Button.sort:pointerover LucideIcon"><Setter Property="Foreground" Value="#2955D1" /></Style>
-        <Style Selector="Button.danger LucideIcon"><Setter Property="Foreground" Value="#C62828" /></Style>
+        <Style Selector="Button.sort:pointerover LucideIcon"><Setter Property="Foreground" Value="{DynamicResource ActionForeground}" /></Style>
+        <Style Selector="Button.danger LucideIcon"><Setter Property="Foreground" Value="{DynamicResource DangerForeground}" /></Style>
         <Style Selector="TextBlock.heading"><Setter Property="FontSize" Value="22" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
     </Window.Styles>
     <Grid RowDefinitions="64,*,32">
-        <Border Grid.Row="0" Padding="20,0,10,0" Background="#2955d1">
+        <Border Grid.Row="0" Padding="20,0,10,0" Background="{DynamicResource CaptionFill}">
             <Grid ColumnDefinitions="*,Auto">
                 <Border Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="9">
@@ -382,39 +382,39 @@
                         <Border x:Name="Sidebar" Width="258" Background="{DynamicResource SidebarBrush}" BorderBrush="Transparent" BorderThickness="0" Padding="8,18">
                             <StackPanel>
                                 <Button x:Name="InstancesNav" Classes="nav sidebarTooltip active" AutomationProperties.Name="{DynamicResource ShellInstances}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Server" Size="18" Foreground="#171717" /><TextBlock x:Name="InstancesLabel" Text="{DynamicResource ShellInstances}" Foreground="#171717" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Server" Size="18" Foreground="{DynamicResource NavText}" /><TextBlock x:Name="InstancesLabel" Text="{DynamicResource ShellInstances}" Foreground="{DynamicResource NavText}" /></StackPanel>
                                 </Button>
                                 <Button x:Name="VersionsNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellVersions}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Package" Size="18" Foreground="#171717" /><TextBlock x:Name="VersionsLabel" Text="{DynamicResource ShellVersions}" Foreground="#171717" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Package" Size="18" Foreground="{DynamicResource NavText}" /><TextBlock x:Name="VersionsLabel" Text="{DynamicResource ShellVersions}" Foreground="{DynamicResource NavText}" /></StackPanel>
                                 </Button>
                                 <Button x:Name="LogsNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellLogs}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="ScrollText" Size="18" Foreground="#171717" /><TextBlock x:Name="LogsLabel" Text="{DynamicResource ShellLogs}" Foreground="#171717" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="ScrollText" Size="18" Foreground="{DynamicResource NavText}" /><TextBlock x:Name="LogsLabel" Text="{DynamicResource ShellLogs}" Foreground="{DynamicResource NavText}" /></StackPanel>
                                 </Button>
                                 <Button x:Name="SchedulesNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellSchedules}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="CalendarClock" Size="18" Foreground="#171717" /><TextBlock x:Name="SchedulesLabel" Text="{DynamicResource ShellSchedules}" Foreground="#171717" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="CalendarClock" Size="18" Foreground="{DynamicResource NavText}" /><TextBlock x:Name="SchedulesLabel" Text="{DynamicResource ShellSchedules}" Foreground="{DynamicResource NavText}" /></StackPanel>
                                 </Button>
                                 <Button x:Name="PlayersNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellPlayers}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Users" Size="18" Foreground="#171717" /><TextBlock x:Name="PlayersLabel" Text="{DynamicResource ShellPlayers}" Foreground="#171717" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Users" Size="18" Foreground="{DynamicResource NavText}" /><TextBlock x:Name="PlayersLabel" Text="{DynamicResource ShellPlayers}" Foreground="{DynamicResource NavText}" /></StackPanel>
                                 </Button>
                                 <Button x:Name="NetworkNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellNetworkServices}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Network" Size="18" Foreground="#171717" /><TextBlock x:Name="NetworkLabel" Text="{DynamicResource ShellNetworkServices}" Foreground="#171717" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Network" Size="18" Foreground="{DynamicResource NavText}" /><TextBlock x:Name="NetworkLabel" Text="{DynamicResource ShellNetworkServices}" Foreground="{DynamicResource NavText}" /></StackPanel>
                                 </Button>
                                 <Button x:Name="McpNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellMcp}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Plug" Size="18" Foreground="#171717" /><TextBlock x:Name="McpLabel" Text="{DynamicResource ShellMcp}" Foreground="#171717" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Plug" Size="18" Foreground="{DynamicResource NavText}" /><TextBlock x:Name="McpLabel" Text="{DynamicResource ShellMcp}" Foreground="{DynamicResource NavText}" /></StackPanel>
                                 </Button>
                                 <Button x:Name="HooksNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellHooks}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Webhook" Size="18" Foreground="#171717" /><TextBlock x:Name="HooksLabel" Text="{DynamicResource ShellHooks}" Foreground="#171717" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Webhook" Size="18" Foreground="{DynamicResource NavText}" /><TextBlock x:Name="HooksLabel" Text="{DynamicResource ShellHooks}" Foreground="{DynamicResource NavText}" /></StackPanel>
                                 </Button>
                                 <Button x:Name="ExtensionsNav" Classes="nav sidebarTooltip" AutomationProperties.Name="{DynamicResource ShellExtensions}" Click="OnNavigate">
-                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Puzzle" Size="18" Foreground="#171717" /><TextBlock x:Name="ExtensionsLabel" Text="{DynamicResource ShellExtensions}" Foreground="#171717" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12"><LucideIcon Kind="Puzzle" Size="18" Foreground="{DynamicResource NavText}" /><TextBlock x:Name="ExtensionsLabel" Text="{DynamicResource ShellExtensions}" Foreground="{DynamicResource NavText}" /></StackPanel>
                                 </Button>
                             </StackPanel>
                         </Border>
                         <Grid x:Name="SidebarToggleSurface" Width="36" Height="36" VerticalAlignment="Top" Grid.ColumnSpan="2" HorizontalAlignment="Right" Margin="0,40,0,0" IsVisible="False">
-                            <Border Background="White" BorderBrush="#D8DEE8" BorderThickness="1" CornerRadius="18" BoxShadow="0 2 8 0 #30000000" />
+                            <Border Background="{DynamicResource SidebarToggleFill}" BorderBrush="{DynamicResource SidebarToggleBorder}" BorderThickness="1" CornerRadius="18" BoxShadow="0 2 8 0 #30000000" />
                             <Button x:Name="ToggleSidebar" Classes="noTooltip" Theme="{StaticResource RoundStatusIconButton}" Width="36" Height="36" CornerRadius="18"
                                     AutomationProperties.Name="{DynamicResource ShellCollapseSidebar}" Click="OnToggleSidebar">
-                                <LucideIcon x:Name="SidebarToggleIcon" Kind="PanelLeftClose" Size="16" Foreground="#2955D1" />
+                                <LucideIcon x:Name="SidebarToggleIcon" Kind="PanelLeftClose" Size="16" Foreground="{DynamicResource ActionForeground}" />
                             </Button>
                         </Grid>
                     </Grid>
@@ -430,7 +430,7 @@
                                 <Button x:Name="ProfileColumnsButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}">
                                     <LucideIcon Kind="Columns3" Size="16" />
                                 </Button>
-                                <Border Grid.Column="3" VerticalAlignment="Center" Background="#2955D1" CornerRadius="{DynamicResource ButtonCornerRadius}" BoxShadow="0 2 6 0 #402955D1">
+                                <Border Grid.Column="3" VerticalAlignment="Center" Background="{DynamicResource PrimaryFill}" CornerRadius="{DynamicResource ButtonCornerRadius}" BoxShadow="0 2 6 0 #402955D1">
                                     <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
                                 </Border>
                             </Grid>
@@ -964,7 +964,7 @@
                             <Button Content="{DynamicResource ShellImportServerDirectory}" HorizontalAlignment="Left" Click="OnImportProfileClick" />
                         </StackPanel>
                     </ScrollViewer>
-                    <Border Grid.Row="2" Background="#2955D1" BorderBrush="#2955D1" BorderThickness="0" CornerRadius="{DynamicResource ButtonCornerRadius}" BoxShadow="0 2 6 0 #402955D1">
+                    <Border Grid.Row="2" Background="{DynamicResource PrimaryFill}" BorderBrush="{DynamicResource PrimaryFill}" BorderThickness="0" CornerRadius="{DynamicResource ButtonCornerRadius}" BoxShadow="0 2 6 0 #402955D1">
                         <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
                     </Border>
                 </Grid>
@@ -1096,7 +1096,7 @@
                 <Button x:Name="UpdateVersionButton" Grid.Column="2" Margin="4,0,12,0"
                         Theme="{StaticResource FlatStatusActionButton}" Click="OnShowUpdate">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <LucideIcon x:Name="UpdateVersionIcon" Kind="Info" Size="15" Foreground="#2955D1" />
+                        <LucideIcon x:Name="UpdateVersionIcon" Kind="Info" Size="15" Foreground="{DynamicResource ActionForeground}" />
                         <TextBlock x:Name="UpdateVersionButtonText" Text="{DynamicResource ShellUpdateVersion}" FontWeight="Normal" />
                     </StackPanel>
                 </Button>

@@ -25,17 +25,9 @@ public sealed class ServerReportService(IServerBridgeService bridge) : IServerRe
     public async Task<ServerPerformanceReport> ReadAsync(string path, CancellationToken cancellationToken = default)
     {
         await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.Asynchronous);
-        await using var gzip = path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ? new GZipStream(file, CompressionMode.Decompress, leaveOpen: true) : null;
-        var input = (Stream?)gzip ?? file;
-        using var buffer = new MemoryStream();
-        var block = new byte[65536];
-        int count;
-        while ((count = await input.ReadAsync(block, cancellationToken).ConfigureAwait(false)) > 0)
-        {
-            if (buffer.Length + count > MaximumDocumentBytes) throw new InvalidDataException("The report exceeds 128 MiB.");
-            buffer.Write(block, 0, count);
-        }
-        var report = await Task.Run(() => JsonSerializer.Deserialize<ServerPerformanceReport>(buffer.GetBuffer().AsSpan(0, (int)buffer.Length), JsonOptions), cancellationToken).ConfigureAwait(false);
+        await using var gzip = path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ? new ReportGZipStream(file) : null;
+        if (gzip == null && file.Length > MaximumDocumentBytes) throw ReportTooLarge();
+        var report = await JsonSerializer.DeserializeAsync<ServerPerformanceReport>((Stream?)gzip ?? file, JsonOptions, cancellationToken).ConfigureAwait(false);
         if (report is not { Schema: 1 or 2, Kind: "lithos-probe", Server: not null, Mods: not null, Windows: not null, Series.Tiers: not null, Census: not null })
             throw new InvalidDataException("Unsupported or incomplete LithosProbe report.");
         foreach (var tier in report.Series.Tiers)
@@ -67,6 +59,21 @@ public sealed class ServerReportService(IServerBridgeService bridge) : IServerRe
             }
         }
         return report;
+    }
+
+    private static InvalidDataException ReportTooLarge() => new("The report exceeds 128 MiB.");
+
+    private sealed class ReportGZipStream(Stream file) : GZipStream(file, CompressionMode.Decompress, leaveOpen: true)
+    {
+        private int remaining = MaximumDocumentBytes;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int count = await base.ReadAsync(buffer[..Math.Min(buffer.Length, remaining + 1)], cancellationToken).ConfigureAwait(false);
+            if (count > remaining) throw ReportTooLarge();
+            remaining -= count;
+            return count;
+        }
     }
 
     public async Task<ServerReportFile> CaptureAsync(InstanceProfile profile, int? profilerSeconds = null, CancellationToken cancellationToken = default)

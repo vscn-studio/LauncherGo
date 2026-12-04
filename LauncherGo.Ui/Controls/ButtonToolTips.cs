@@ -18,12 +18,8 @@ public static class ButtonToolTips
     {
         if (_initialized) return;
         _initialized = true;
+        ToolTipPositioning.Initialize();
         Control.LoadedEvent.AddClassHandler<Button>((button, _) => Update(button));
-        Control.LoadedEvent.AddClassHandler<ToolTip>((tip, _) =>
-        {
-            if (tip.Parent is Popup { PlacementTarget: Button owner } popup && owner.Classes.Contains(GeneratedClass))
-                popup.IsHitTestVisible = false;
-        });
         Button.ContentProperty.Changed.AddClassHandler<Button, object?>((button, _) => Update(button));
         AutomationProperties.NameProperty.Changed.AddClassHandler<Button, string?>((button, _) => Update(button));
         TextBlock.TextProperty.Changed.AddClassHandler<TextBlock, string?>((text, _) =>
@@ -38,22 +34,16 @@ public static class ButtonToolTips
 
     public static void SetCustomTip(Control control, string? tip, PlacementMode placement = PlacementMode.Top)
     {
-        ToolTip.SetTip(control, tip);
         if (string.IsNullOrWhiteSpace(tip))
+        {
+            if (ToolTip.GetIsOpen(control)) ToolTip.SetIsOpen(control, false);
+            ToolTip.SetTip(control, null);
             return;
-
-        ToolTip.SetPlacement(control, placement);
+        }
+        ToolTipPositioning.Prefer(control, placement);
         ToolTip.SetShowDelay(control, 120);
         ToolTip.SetBetweenShowDelay(control, 800);
-        if (placement == PlacementMode.Right)
-        {
-            ToolTip.SetHorizontalOffset(control, 8);
-            ToolTip.SetVerticalOffset(control, 0);
-        }
-        else
-        {
-            ToolTip.SetVerticalOffset(control, -6);
-        }
+        ToolTip.SetTip(control, tip);
     }
 
     private static void Update(Button button)

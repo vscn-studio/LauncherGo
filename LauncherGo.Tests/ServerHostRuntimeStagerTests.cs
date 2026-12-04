@@ -7,6 +7,54 @@ namespace LauncherGo.Tests;
 public sealed class ServerHostRuntimeStagerTests
 {
     [Fact]
+    public void GameUsesLatestBundled11PatchAndPreservesArgumentsWithSpaces()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-game-runtime-");
+        try
+        {
+            var bundled = root.CreateSubdirectory("game-runtime");
+            string executable = Path.Combine(bundled.FullName, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
+            File.WriteAllText(executable, "");
+            foreach (var version in new[] { "10.0.9", "11.0.2", "11.0.10", "11.0.11-preview", "12.0.0" })
+            {
+                var framework = bundled.CreateSubdirectory(Path.Combine("shared", "Microsoft.NETCore.App", version));
+                File.WriteAllText(Path.Combine(framework.FullName, "Microsoft.NETCore.App.deps.json"), "{}");
+            }
+            var runtime = GameRuntime.Resolve(root.FullName);
+            var server = Path.Combine(root.CreateSubdirectory("game files").FullName, "VintagestoryServer.dll");
+            var data = Path.Combine(root.FullName, "test world");
+            File.WriteAllText(server, "");
+            var start = new ProcessStartInfo();
+            runtime.Configure(start, Path.ChangeExtension(server, ".exe"), "--dataPath", data);
+            Assert.Equal(executable, start.FileName);
+            Assert.Equal(new[] { "exec", "--fx-version", "11.0.10", server, "--dataPath", data }, start.ArgumentList);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public void Prepare_IncludesPublishedNativeLibrariesBesideHost()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-published-host-");
+        try
+        {
+            var source = root.CreateSubdirectory("source").FullName;
+            var host = Path.Combine(source, "host.exe");
+            File.WriteAllText(host, "");
+            File.WriteAllText(Path.Combine(source, "e_sqlite3.dll"), "native library");
+            File.WriteAllText(Path.Combine(source, "host.deps.json"), """
+                {"runtimeTarget":{"name":"net11.0/win-x64"},"targets":{"net11.0/win-x64":{
+                    "SQLite/3.53.4":{"native":{"runtimes/win-x64/native/e_sqlite3.dll":{}}}
+                }}}
+                """);
+            using var staged = ServerHostRuntimeStager.Prepare(host, Path.Combine(root.FullName, "cache"));
+            var stagedNative = Path.Combine(Path.GetDirectoryName(staged.ExecutablePath)!, "e_sqlite3.dll");
+            Assert.Equal("native library", File.ReadAllText(stagedNative));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public void Prepare_WarmCacheDoesNotReadUnchangedFileContents_AndOnlyHashesChanges()
     {
         var root = Path.Combine(Path.GetTempPath(), $"launchergo-stage-reuse-{Guid.NewGuid():N}");
@@ -186,7 +234,7 @@ public sealed class ServerHostRuntimeStagerTests
             "LauncherGo.ServerHost",
             "bin",
             "Release",
-            "net10.0"));
+            "net11.0"));
         var sourcePath = Path.Combine(projectOutput, "LauncherGo.ServerHost.exe");
         var runtimeRoot = Path.Combine(Path.GetTempPath(), $"launchergo-host-runtime-{Guid.NewGuid():N}");
 
@@ -213,7 +261,7 @@ public sealed class ServerHostRuntimeStagerTests
                 "runtimes",
                 "win",
                 "lib",
-                "net10.0",
+                "net11.0",
                 "System.Management.dll")));
             Assert.True(File.Exists(Path.Combine(
                 Path.GetDirectoryName(stagedPath)!,

@@ -150,6 +150,7 @@ public partial class LauncherMainWindow : Window
     private async void OnWindowOpened(object? sender, EventArgs e)
     {
         var preferences = _preferencesService.Load();
+        _activeWorkspace = preferences.WorkspaceRoot;
         RefreshVersions();
         RefreshProfiles();
         StartStatusTimer();
@@ -271,7 +272,10 @@ public partial class LauncherMainWindow : Window
             return;
         }
 
-        if (!await ConfirmBridgeDeployment(name, creating: true)) return;
+        if (!await ConfirmationWindow.Ask(this, L("创建实例", "Create instance"),
+            name + Environment.NewLine + L("将在实例 Mods 目录安装 Server Bridge，用于读取状态、玩家事件和性能报告。",
+                "Server Bridge will be installed in this instance’s Mods directory for status, player events and performance reports."),
+            L("创建并部署", "Create and deploy"))) return;
         await RunAction($"创建实例 {name}", async () =>
         {
             var profileDirectory = Path.GetDirectoryName(CreateSavesPathTextBox.Text) ?? _preferencesService.Load().ProfileDirectory;
@@ -317,7 +321,7 @@ public partial class LauncherMainWindow : Window
         OnStatusTimer(this, EventArgs.Empty);
         try
         {
-            if (!running && !await ConfirmBridgeDeployment(profile.Name, creating: false)) return;
+            if (!running && !await ConfirmBridgeForStart([profile])) return;
             await RunAction($"{(running ? "停止" : "启动")} {profile.Name}", () => running
                 ? _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(20))
                 : _serverProcessService.StartAsync(profile));

@@ -11,7 +11,7 @@
   <a href="https://github.com/vscn-studio/LauncherGo/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/vscn-studio/LauncherGo?logo=github&amp;style=flat"></a>
   <a href="https://github.com/vscn-studio/LauncherGo/actions/workflows/windows-packages.yml"><img alt="Windows Build" src="https://github.com/vscn-studio/LauncherGo/actions/workflows/windows-packages.yml/badge.svg?branch=3.0.0"></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/github/license/vscn-studio/LauncherGo"></a>
-  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&amp;logoColor=white">
+  <img alt=".NET 11" src="https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&amp;logoColor=white">
   <img alt="Avalonia 12" src="https://img.shields.io/badge/Avalonia-12.2.0-8B44AC">
 </p>
 
@@ -24,17 +24,27 @@
 
 LauncherGo 3.0.0 helps Vintage Story server administrators manage server versions, multiple independent instances, saves, mods, logs, and scheduled tasks. Official releases target Windows x64. Instances using the same server version can share its server files while keeping separate data directories.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/instances-dark.png">
+  <img src="./docs/images/instances-light.png" alt="LauncherGo 3.0.0 instance list with three example servers, status indicators, ports and row actions">
+</picture>
+
+The dot beside each instance name shows its state. The chart button in its action column opens that server's report. The screenshots show example profiles in the Chinese interface. [Light theme](./docs/images/instances-light.png) · [Dark theme](./docs/images/instances-dark.png)
+
 ## Download and Install
 
-[Download a release](https://github.com/vscn-studio/LauncherGo/releases)
+[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.0 release notes](./docs/releases/v3.0.0.en-US.md)
 
-- **Online installer** `LauncherGo-Setup-<version>-win-x64.exe` checks for the .NET 10 and ASP.NET Core 10 runtimes and installs them when needed.
-- **Portable package** `LauncherGo-portable-<version>-win-x64.zip` includes the required runtimes. Extract it and run `LauncherGo.App.exe`.
+- **Online installer** `LauncherGo-Setup-<version>-win-x64.exe` checks for the .NET 11 and ASP.NET Core 11 runtimes and installs them when needed.
+- **Portable package** `LauncherGo-portable-<version>-win-x64.zip` includes the required runtimes. Extract the whole archive, keep `game-runtime` next to the launcher and run `LauncherGo.App.exe`.
 
-To create a server:
+> [!WARNING]
+> Before upgrading from 2.x, stop your services and back up the workspace, external instance directories and launcher preferences. For a 2.x small-package installation, download the full 3.0.0 installer or portable archive. [Upgrade and rollback steps](#upgrade-2x)
+
+### Create your first server
 
 1. Open **Versions** and download a Windows x64 server package, or import `vs_server_win-x64_<version>.zip`.
-2. Open **Instances**, create a profile, enter a name, and select a server version.
+2. Open **Instances**, create a profile, choose a name and server version, and confirm deployment of Server Bridge. This mod runs on the server. Players can connect with their existing clients.
 3. Configure the server from the instance row, then start it from the instance list.
 4. Open its console to follow output and send server commands.
 
@@ -53,17 +63,45 @@ To import an existing server, prepare the matching server version and choose **I
 | Extensions | Install from Git or a local directory, enable, disable, restart, or uninstall extensions, and view their logs and custom pages. |
 | Settings | Configure the workspace, downloads, language, theme, startup behavior, updates, and troubleshooting options. |
 
-The [extension development guide](./docs/extensions.md) covers the SDK, manifest, lifecycle, host APIs, and page conventions. Extensions run in the launcher process, so install extensions only from trusted sources.
+### Server reports
 
-The four reference extensions under `plugins/` are ServerAuth, QQ Bot, Server Map, and TCP Gateway, all at version 3.0.0. In the extension library, open **Available** to install from the catalog and **Installed** to manage extensions. You can also import from Git or a local directory containing `manifest.json`. The installer copies the source to `extensions/<id>/` and stores extension data in `extensions/data/<id>/` within the workspace. QQ Bot supports per-instance OneBot connections and AI settings, with optional instance queries through LauncherGo MCP.
+1. Open **Server Bridge** in the instance settings and enable performance information. Start the instance and open **Server report** using the chart button in its row.
+2. Choose **Collect health report** to inspect TPS, tick times, CPU, memory, GC, chunks, entities and traffic. Use **Overview**, **Tick health**, **Timeline** and **Worst moments** to find when a slowdown occurred.
+3. To see which threads, methods and mods appeared in samples, set a duration of 1–300 seconds and choose **Run profiler**. Expand stacks in **Profiler** and inspect attributed samples and loaded mods in **Mods**.
+4. Reports are saved under the instance's `Logs/lithosprobe-*.json.gz`. Saved reports remain available after shutdown. **Open report file** also reads JSON and GZip reports from another machine. Server Bridge incorporates LithosProbe by imtsubaki (tsu). [Mod notes and attribution](./LauncherGo.Services/EmbeddedMods/serverbridge/README.txt)
 
-LauncherGo deploys the required Server Bridge 3.0.0 server mod when it creates or starts an instance. Open **Server Bridge** in the instance configuration to check its connection, choose the information it shares, or reset its settings. The bridge supplies server TPS, player information, and events, and includes LithosProbe health monitoring and profiling. Network hooks can deliver supported bridge and extension events per instance over HTTP or SMTP.
+### Extension library
+
+Open **Extensions → Extension library → Available** to install from the online catalog, or import a Git repository or local folder containing `manifest.json`. Catalog and Git installs require Git. Building a source extension also requires the .NET 11 SDK. Enable an extension under **Installed** to open its pages in the secondary sidebar. You can stop, restart or uninstall it and review its logs.
+
+| Official extension | What it provides |
+| --- | --- |
+| ServerAuth | Authentication mod deployment, player authentication, Discourse and OAuth2/OIDC. |
+| QQ Bot | Per-instance OneBot WebSocket connections, tokens, groups and AI, with optional queries through the running MCP service. |
+| Server Map | Per-instance web maps, map mod deployment, rendering progress and cache management. |
+| TCP Gateway | Multi-backend routing, health checks, player transfers and maintenance draining. |
+
+Extensions run in the launcher process. Install code from trusted sources. Network hooks can deliver the bridge and extension events available to an instance over HTTP or SMTP. [Extension development guide](./docs/extensions.en-US.md) · [Official extension sources](./plugins)
 
 ## Data and Runtime
 
 The default workspace is `%LOCALAPPDATA%\LauncherGo` and can be changed in Settings. `servers` stores server packages, `servers\installed` stores extracted server files, and `profiles\profiles.json` records profiles and their data directories. Instance logs are under each profile's `Logs` directory. Backups are stored in `Backups` or the configured compression directory.
 
 Each server runs in the separate `LauncherGo.ServerHost` process. Servers can continue running after the desktop window closes, and LauncherGo reconnects when reopened. Scheduled tasks are managed by the desktop application. Enable **Minimize to tray on close** to keep them running after closing the window.
+
+Generating an instance configuration, starting a server and restarting after a crash all launch the game on x64 .NET 11. The portable release prefers its bundled game runtime. The installer uses a system 11.0 patch. Profiles that share a server version keep the original game `runtimeconfig.json`. Installed extensions live in `extensions/<id>/` under the workspace. Uninstalling preserves their settings in `extensions/data/<id>/`. [Windows packaging and runtime details](./docs/windows-packaging.md)
+
+<a id="upgrade-2x"></a>
+
+## Upgrade from 2.x or roll back
+
+1. **Stop 2.x and back up.** Record the workspace, server versions and instance data paths. Temporarily turn off automatic server, bot and network startup. Gracefully stop each server and wait for its world to save. Stop map and gateway workers, then quit the launcher in the system tray. Back up the entire workspace, external instance directories, custom databases and `%LOCALAPPDATA%\LauncherGo\launcher-preferences.json`. Keep these backups private because they can contain credentials.
+2. **Install 3.0.0.** Extract the portable release into a new program directory. On first launch, verify the workspace in Settings and check the instance versions, paths, saves and ports. Run only one launcher version against a given data directory at a time.
+3. **Review migrated settings.** On detecting 2.x preferences, LauncherGo saves the original beside them as `launcher-preferences.json.v2.bak`. Profile IDs, default profiles and common settings carry over. Bot and gateway settings are imported into `extensions/data/qqbot/settings.json` and `extensions/data/gateway/settings.json`. Existing extension settings take precedence. QQ bindings use the original database. FRP imports the old launch profiles on first use. Install and enable the relevant extensions for QQ, gateway, maps or authentication. Review any integrations that relied on a legacy Open API listener or its automatic startup.
+4. **Start one instance first.** Bridge preflight recognizes both Command Bridge and Server Bridge from 2.x and identifies instances requiring installation, repair or re-enabling. Superseded copies go to the instance's `Backups/serverbridge/`. Confirm that the world finishes loading, collect a health report and check players, mods, maps and bot connections. Test third-party mods that use older Harmony or other native patches with .NET 11 on a copy of the world before restoring automation.
+5. **To roll back**, stop 3.x and its services gracefully, keep a copy of any new data you wish to retain, then restore the workspace, external instance files and launcher preferences from the same pre-upgrade backup. Start the original 2.x launcher and server version. The preferences backup by itself covers only launcher settings.
+
+[3.0.0 release notes](./docs/releases/v3.0.0.en-US.md) · [Full changelog](./CHANGELOG.md)
 
 ## Project Structure
 
@@ -80,7 +118,7 @@ Each server runs in the separate `LauncherGo.ServerHost` process. Servers can co
 
 ## Development
 
-Development requires the .NET 10 SDK. Windows x64 is the current official packaging target. Run the following PowerShell commands from the repository root.
+Development requires the .NET 11 SDK. Windows x64 is the current official packaging target. Run the following PowerShell commands from the repository root.
 
 ### Run Locally
 
@@ -128,9 +166,15 @@ dotnet build .\LauncherGo.Services\EmbeddedMods\VsslAuthMod\VsslAuthMod.csproj -
 
 After editing an instance’s `ModConfig/serverauth.json` manually, run `/serverauth reload` in the server console to reload its authentication settings. [ServerAuth configuration guide](./docs/serverauth-oauth2.md)
 
+The same `VINTAGE_STORY` directory can be used to compile Server Bridge. The mod targets the game's API framework and runs inside the .NET 11 server process. To test a changed mod, replace the DLL in `LauncherGo.Services/EmbeddedMods/serverbridge/`, rebuild the desktop app and deploy it to a test instance.
+
+```powershell
+dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\LauncherGoServerBridgeMod.csproj -c Release
+```
+
 ### Publish the Windows x64 Small Package
 
-Restore the Windows x64 dependencies from the repository root, then publish with the small-package profile. The output goes to `artifacts\publish\small-package`. The target machine needs the .NET 10 and ASP.NET Core 10 x64 runtimes.
+Restore the Windows x64 dependencies from the repository root, then publish with the small-package profile. The output goes to `artifacts\publish\small-package`. The target machine needs the .NET 11 and ASP.NET Core 11 x64 runtimes.
 
 ```powershell
 dotnet restore .\LauncherGo.slnx -r win-x64

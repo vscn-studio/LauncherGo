@@ -2112,6 +2112,7 @@ internal sealed partial class SingleServerProcessController
             ct.ThrowIfCancellationRequested();
             var source = ResolveServerHostPath();
             DotNetRuntimeRequirement.EnsureForHost(source);
+            GameRuntime.Resolve(AppContext.BaseDirectory);
             return Task.FromResult(source);
         }, cancellationToken).ConfigureAwait(false);
         var prepared = await stages.RunAsync("准备 Host 缓存 / Stage Host files", ServerStartStages.PreparationTimeout,
@@ -2149,6 +2150,8 @@ internal sealed partial class SingleServerProcessController
                 startInfo.ArgumentList.Add(statePath);
                 startInfo.ArgumentList.Add("--server-exe");
                 startInfo.ArgumentList.Add(serverExe);
+                startInfo.ArgumentList.Add("--launcher-dir");
+                startInfo.ArgumentList.Add(AppContext.BaseDirectory);
                 startInfo.ArgumentList.Add("--working-dir");
                 startInfo.ArgumentList.Add(installPath);
                 startInfo.ArgumentList.Add("--data-path");
@@ -2784,12 +2787,13 @@ internal sealed partial class SingleServerProcessController
             try
             {
                 var pid = TryGetProcessId(candidate);
-                if (!pid.HasValue || IsProcessTerminated(candidate) || !IsWorkspaceServerProcess(candidate, serversRoot))
+                if (!pid.HasValue || IsProcessTerminated(candidate))
                     continue;
 
                 var commandLine = TryReadCommandLine(pid.Value);
+                var version = TryResolveServerVersion(candidate, serversRoot, commandLine);
+                if (version == null) continue;
                 var dataPath = TryExtractDataPath(commandLine);
-                var version = TryResolveVersionFromExecutable(candidate, serversRoot);
                 var profile = ResolveProfileForProcess(preferredProfile, profiles, dataPath, version);
                 if (preferredProfile is not null &&
                     profile?.Id.Equals(preferredProfile.Id, StringComparison.OrdinalIgnoreCase) != true)
@@ -3040,8 +3044,9 @@ internal sealed partial class SingleServerProcessController
         {
             using var searcher = new ManagementObjectSearcher(
                 $"SELECT CommandLine FROM Win32_Process WHERE ProcessId = {processId}");
-            foreach (ManagementObject item in searcher.Get())
-                return item["CommandLine"]?.ToString() ?? string.Empty;
+            using var results = searcher.Get();
+            foreach (ManagementObject item in results)
+                using (item) return item["CommandLine"]?.ToString() ?? string.Empty;
         }
         catch (Exception ex)
         {
@@ -3060,26 +3065,24 @@ internal sealed partial class SingleServerProcessController
         return match.Success ? match.Groups["path"].Value : string.Empty;
     }
 
-    private static string TryResolveVersionFromExecutable(Process process, string serversRoot)
+    private static string? TryResolveServerVersion(Process process, string serversRoot, string commandLine)
     {
         try
         {
             var executablePath = process.MainModule?.FileName;
-            if (string.IsNullOrWhiteSpace(executablePath))
-                return string.Empty;
-
-            var executableDirectory = NormalizePath(Path.GetDirectoryName(Path.GetFullPath(executablePath)));
-            if (string.IsNullOrWhiteSpace(executableDirectory) ||
-                !executableDirectory.StartsWith(serversRoot, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Path.GetFileNameWithoutExtension(executablePath), "dotnet", StringComparison.OrdinalIgnoreCase))
             {
-                return string.Empty;
+                var match = GameAssemblyArgumentPattern().Match(commandLine);
+                if (!match.Success) return null;
+                executablePath = match.Groups["assembly"].Value;
             }
-
-            return Path.GetFileName(executableDirectory) ?? string.Empty;
+            if (string.IsNullOrEmpty(executablePath) || !Path.IsPathFullyQualified(executablePath) ||
+                !LauncherWorkspacePathHelper.IsSameOrChildPath(executablePath, serversRoot)) return null;
+            return Path.GetFileName(Path.GetDirectoryName(executablePath));
         }
         catch
         {
-            return string.Empty;
+            return null;
         }
     }
 
@@ -3163,9 +3166,9 @@ internal sealed partial class SingleServerProcessController
                     continue;
                 if (IsProcessTerminated(candidate))
                     continue;
-                if (!IsWorkspaceServerProcess(candidate, serversRoot))
-                    continue;
-                if (!IsTargetDataPathMatch(pid.Value, normalizedTargetDataPath))
+                var commandLine = TryReadCommandLine(pid.Value);
+                if (TryResolveServerVersion(candidate, serversRoot, commandLine) == null ||
+                    !IsTargetDataPathMatch(commandLine, normalizedTargetDataPath))
                     continue;
 
                 matchedCount++;
@@ -3210,9 +3213,9 @@ internal sealed partial class SingleServerProcessController
                     continue;
                 if (IsProcessTerminated(candidate))
                     continue;
-                if (!IsWorkspaceServerProcess(candidate, serversRoot))
-                    continue;
-                if (!IsTargetDataPathMatch(pid.Value, normalizedTargetDataPath))
+                var commandLine = TryReadCommandLine(pid.Value);
+                if (TryResolveServerVersion(candidate, serversRoot, commandLine) == null ||
+                    !IsTargetDataPathMatch(commandLine, normalizedTargetDataPath))
                     continue;
 
                 try
@@ -3232,12 +3235,11 @@ internal sealed partial class SingleServerProcessController
         return killedCount;
     }
 
-    private bool IsTargetDataPathMatch(int processId, string normalizedTargetDataPath)
+    private static bool IsTargetDataPathMatch(string commandLine, string normalizedTargetDataPath)
     {
         if (string.IsNullOrWhiteSpace(normalizedTargetDataPath))
             return true;
 
-        var commandLine = TryReadCommandLine(processId);
         var processDataPath = NormalizeProfileDataPath(TryExtractDataPath(commandLine));
         if (string.IsNullOrWhiteSpace(processDataPath))
             return false;
@@ -3438,31 +3440,32 @@ internal sealed partial class SingleServerProcessController
         }
     }
 
-    private static Process[] GetServerProcessCandidates()
+    private Process[] GetServerProcessCandidates()
     {
-        return Process.GetProcessesByName("VintagestoryServer");
+        var candidates = Process.GetProcessesByName("VintagestoryServer").ToList();
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var searcher = new ManagementObjectSearcher(
+                    "SELECT ProcessId FROM Win32_Process WHERE Name = 'dotnet.exe' AND CommandLine LIKE '%VintagestoryServer.dll%'");
+                using var results = searcher.Get();
+                foreach (ManagementObject item in results)
+                {
+                    using (item)
+                    {
+                        try { candidates.Add(Process.GetProcessById(Convert.ToInt32(item["ProcessId"]))); }
+                        catch (ArgumentException) { } // Process exited after enumeration.
+                    }
+                }
+            }
+            catch (Exception ex) { _logger.LogDebug(ex, "Could not enumerate managed Vintage Story servers."); }
+        }
+        return candidates.ToArray();
     }
 
-    private static bool IsWorkspaceServerProcess(Process process, string serversRoot)
-    {
-        try
-        {
-            var executablePath = process.MainModule?.FileName;
-            if (string.IsNullOrWhiteSpace(executablePath))
-                return false;
-
-            var executableDirectory = Path.GetDirectoryName(Path.GetFullPath(executablePath));
-            var normalizedExecutableDirectory = NormalizePath(executableDirectory);
-            if (string.IsNullOrWhiteSpace(normalizedExecutableDirectory))
-                return false;
-
-            return normalizedExecutableDirectory.StartsWith(serversRoot, StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    [GeneratedRegex("""^\s*(?:"[^"]+"|\S+)\s+exec\s+--fx-version\s+11\.0\.\d+\s+(?:"(?<assembly>[^"]+[\\/]VintagestoryServer\.dll)"|(?<assembly>\S+[\\/]VintagestoryServer\.dll))\s+--dataPath\s""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex GameAssemblyArgumentPattern();
 
     private static string NormalizeProfileDataPath(string? path)
     {

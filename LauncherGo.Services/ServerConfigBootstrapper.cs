@@ -51,9 +51,7 @@ internal static class ServerConfigBootstrapper
         {
             StartInfo = new ProcessStartInfo
             {
-                FileName = serverExe,
                 WorkingDirectory = installPath,
-                Arguments = $"--genconfig --dataPath \"{profile.DirectoryPath}\"",
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true,
@@ -62,7 +60,6 @@ internal static class ServerConfigBootstrapper
         };
 
         var stderr = new StringBuilder();
-        process.OutputDataReceived += (_, _) => { };
         process.ErrorDataReceived += (_, args) =>
         {
             if (!string.IsNullOrWhiteSpace(args.Data))
@@ -71,15 +68,12 @@ internal static class ServerConfigBootstrapper
             }
         };
 
+        GameRuntime.Resolve(AppContext.BaseDirectory).Configure(process.StartInfo, serverExe, "--genconfig", "--dataPath", profile.DirectoryPath);
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
-        var timeoutMilliseconds = Path.GetFileName(serverExe).Equals(
-            StringComparison.OrdinalIgnoreCase)
-            ? 60_000
-            : 30_000;
-        if (!process.WaitForExit(timeoutMilliseconds))
+        if (!process.WaitForExit(60_000))
         {
             TryKill(process);
             throw new InvalidOperationException("生成 serverconfig 超时。");

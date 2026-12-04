@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Interactivity;
 
 namespace LauncherGo.Ui.Controls;
@@ -11,6 +11,10 @@ public sealed class TableTextTip : AvaloniaObject
         AvaloniaProperty.RegisterAttached<TableTextTip, TextBlock, bool>("Enabled");
     public static bool GetEnabled(TextBlock text) => text.GetValue(EnabledProperty);
     public static void SetEnabled(TextBlock text, bool value) => text.SetValue(EnabledProperty, value);
+    private static readonly AttachedProperty<object> PreviewProperty =
+        AvaloniaProperty.RegisterAttached<TableTextTip, TextBlock, object>("Preview", new object());
+    private static readonly AttachedProperty<IDisposable?> PreviewBindingProperty =
+        AvaloniaProperty.RegisterAttached<TableTextTip, TextBlock, IDisposable?>("PreviewBinding");
 
     static TableTextTip()
     {
@@ -19,17 +23,19 @@ public sealed class TableTextTip : AvaloniaObject
             if (GetEnabled(text))
             {
                 // Supply the content when opening so recycled cells and resized columns use their current layout.
-                ToolTip.SetTip(text, string.Empty);
-                ToolTip.SetPlacement(text, PlacementMode.Top);
+                // An explicit cell hint (for example a player's UID) takes precedence over the preview.
+                var binding = text.Bind(ToolTip.TipProperty, text.GetObservable(PreviewProperty), BindingPriority.Style);
+                text.SetValue(PreviewBindingProperty, binding);
                 ToolTip.SetShowDelay(text, 120);
                 ToolTip.SetBetweenShowDelay(text, 800);
-                ToolTip.SetVerticalOffset(text, -6);
                 ToolTip.AddToolTipOpeningHandler(text, OnOpening);
             }
             else
             {
                 ToolTip.RemoveToolTipOpeningHandler(text, OnOpening);
-                ToolTip.SetTip(text, null);
+                text.GetValue(PreviewBindingProperty)?.Dispose();
+                text.ClearValue(PreviewBindingProperty);
+                text.ClearValue(PreviewProperty);
             }
         });
     }
@@ -37,14 +43,18 @@ public sealed class TableTextTip : AvaloniaObject
     private static void OnOpening(object? sender, CancelRoutedEventArgs e)
     {
         var text = (TextBlock)sender!;
+        var preview = text.GetValue(PreviewProperty);
+        if (!ReferenceEquals(preview, ToolTip.GetTip(text))) return;
         var full = text.Text ?? text.Inlines?.Text;
-        if (text.Tag is LogMessagePreview preview) full = preview.FullText;
+        if (text.Tag is LogMessagePreview log) full = log.FullText;
         if (string.IsNullOrEmpty(full) || !(text.Tag is LogMessagePreview || text.TextLayout.TextLines.Any(line => line.HasCollapsed || line.HasOverflowed)))
         {
             e.Cancel = true;
             return;
         }
-        ToolTip.SetTip(text, full);
+        var tip = preview as ToolTip ?? new ToolTip();
+        tip.Content = full;
+        text.SetValue(PreviewProperty, tip);
     }
 }
 

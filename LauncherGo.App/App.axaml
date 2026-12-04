@@ -3,6 +3,7 @@
     x:DataType="app:App"
     xmlns="https://github.com/avaloniaui"
     xmlns:app="clr-namespace:LauncherGo.App"
+    xmlns:controls="using:LauncherGo.Ui.Controls"
     xmlns:edit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:semi="https://irihi.tech/semi"
@@ -16,14 +17,54 @@
             </ResourceDictionary.MergedDictionaries>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="NavText">#171717</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActionForeground">#2955D1</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActionHover">#142955D1</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActionSelected">#232955D1</SolidColorBrush>
+                    <SolidColorBrush x:Key="PrimaryFill">#2955D1</SolidColorBrush>
+                    <SolidColorBrush x:Key="PrimaryHover">#234BB8</SolidColorBrush>
+                    <SolidColorBrush x:Key="PrimaryPressed">#1D3F9C</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerForeground">#C62828</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerHover">#FFF1F0</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerPressed">#FEE4E2</SolidColorBrush>
+                    <SolidColorBrush x:Key="CaptionFill">#2955d1</SolidColorBrush>
+                    <SolidColorBrush x:Key="CaptionHover">#2044A7</SolidColorBrush>
+                    <SolidColorBrush x:Key="CaptionPressed">#5276DB</SolidColorBrush>
+                    <SolidColorBrush x:Key="SidebarToggleFill">White</SolidColorBrush>
+                    <SolidColorBrush x:Key="SidebarToggleBorder">#D8DEE8</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextBoxDefaultBorderBrush">#909090</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextBoxPointeroverBorderBrush">Black</SolidColorBrush>
+                    <SolidColorBrush x:Key="ComboBoxSelectorDisabledBorderBrush">#909090</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextBoxFocusBorderBrush">#2955D1</SolidColorBrush>
                     <SolidColorBrush x:Key="ComboBoxPopupBorderBrush">#D0D5DD</SolidColorBrush>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="NavText">#E1E7F0</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActionForeground">#9CBEFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActionHover">#269CBEFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="ActionSelected">#409CBEFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="PrimaryFill">#365DA7</SolidColorBrush>
+                    <SolidColorBrush x:Key="PrimaryHover">#426BAD</SolidColorBrush>
+                    <SolidColorBrush x:Key="PrimaryPressed">#2A4B89</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerForeground">#FFAAA3</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerHover">#493035</SolidColorBrush>
+                    <SolidColorBrush x:Key="DangerPressed">#61383F</SolidColorBrush>
+                    <SolidColorBrush x:Key="CaptionFill">#233450</SolidColorBrush>
+                    <SolidColorBrush x:Key="CaptionHover">#374E72</SolidColorBrush>
+                    <SolidColorBrush x:Key="CaptionPressed">#405D86</SolidColorBrush>
+                    <SolidColorBrush x:Key="SidebarToggleFill">#2C394B</SolidColorBrush>
+                    <SolidColorBrush x:Key="SidebarToggleBorder">#617189</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextBoxDefaultBorderBrush">#68788D</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextBoxPointeroverBorderBrush">#A2B2C8</SolidColorBrush>
+                    <SolidColorBrush x:Key="ComboBoxSelectorDisabledBorderBrush">#68788D</SolidColorBrush>
+                    <SolidColorBrush x:Key="TextBoxFocusBorderBrush">#9CBEFF</SolidColorBrush>
                     <SolidColorBrush x:Key="ComboBoxPopupBorderBrush">#45484F</SolidColorBrush>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="LauncherToolTipSurface" Color="#D9363940" />
             <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip">
+                <Setter Property="MaxWidth" Value="{CompiledBinding $parent[Popup].PlacementTarget.(controls:ToolTipPositioning.Layout).MaxWidth}" />
+                <Setter Property="MaxHeight" Value="{CompiledBinding $parent[Popup].PlacementTarget.(controls:ToolTipPositioning.Layout).MaxHeight}" />
                 <Setter Property="Background" Value="{StaticResource LauncherToolTipSurface}" />
                 <Setter Property="Foreground" Value="White" />
                 <Setter Property="Padding" Value="8,5" />
@@ -34,7 +75,8 @@
                 <Setter Property="Template">
                     <ControlTemplate>
                         <DockPanel>
-                            <Path Name="TipArrow" DockPanel.Dock="Bottom" Data="M 0,0 L 12,0 L 6,6 Z"
+                            <Path Name="TipArrow" DataContext="{CompiledBinding $parent[Popup].PlacementTarget.(controls:ToolTipPositioning.Layout)}"
+                                  DockPanel.Dock="{ReflectionBinding Edge}" Data="{ReflectionBinding Arrow}" RenderTransform="{ReflectionBinding Translation}"
                                   Fill="{TemplateBinding Background}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Border Background="{TemplateBinding Background}"
                                     CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
@@ -57,12 +99,8 @@
             <SolidColorBrush x:Key="TextBoxPointeroverBackground">Transparent</SolidColorBrush>
             <SolidColorBrush x:Key="TextBoxPressedBackground">Transparent</SolidColorBrush>
             <SolidColorBrush x:Key="TextBoxDisabledBackground">Transparent</SolidColorBrush>
-            <SolidColorBrush x:Key="TextBoxDefaultBorderBrush">#909090</SolidColorBrush>
-            <SolidColorBrush x:Key="TextBoxPointeroverBorderBrush">Black</SolidColorBrush>
-            <SolidColorBrush x:Key="TextBoxFocusBorderBrush">#2955D1</SolidColorBrush>
             <Thickness x:Key="TextBoxBorderThickness">1</Thickness>
             <StaticResource x:Key="ComboBoxSelectorDisabledBackground" ResourceKey="TextBoxDisabledBackground" />
-            <StaticResource x:Key="ComboBoxSelectorDisabledBorderBrush" ResourceKey="TextBoxDefaultBorderBrush" />
         </ResourceDictionary>
     </Application.Resources>
     <Application.DataTemplates>
@@ -80,10 +118,6 @@
             <Setter Property="Height" Value="32" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Popup[Placement=Right] > ToolTip /template/ Path#TipArrow">
-            <Setter Property="DockPanel.Dock" Value="Left" />
-            <Setter Property="Data" Value="M 6,0 L 6,12 L 0,6 Z" />
         </Style>
         <Style Selector="ComboBox">
             <Setter Property="Background" Value="Transparent" />
@@ -136,7 +170,7 @@
             <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector="MenuItem:pointerover">
-            <Setter Property="Background" Value="#142955D1" />
+            <Setter Property="Background" Value="{DynamicResource ActionHover}" />
         </Style>
         <Style Selector="MenuItem:checked">
             <Setter Property="Background" Value="Transparent" />
@@ -145,10 +179,10 @@
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#142955D1" />
+            <Setter Property="Background" Value="{DynamicResource ActionHover}" />
         </Style>
         <Style Selector="ComboBoxItem:selected /template/ ContentPresenter">
-            <Setter Property="Background" Value="#232955D1" />
+            <Setter Property="Background" Value="{DynamicResource ActionSelected}" />
         </Style>
         <Style Selector="NumericUpDown:pointerover /template/ TextBox#PART_TextBox /template/ Border#PART_ContentPresenterBorder">
             <Setter Property="BorderBrush" Value="{DynamicResource TextBoxPointeroverBorderBrush}" />

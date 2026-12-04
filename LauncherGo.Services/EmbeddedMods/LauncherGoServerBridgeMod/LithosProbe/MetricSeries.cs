@@ -171,4 +171,16 @@ public sealed class MetricSeries
 			return tiers[tierIndex].Snapshot();
 		}
 	}
+
+	internal bool TryReadLatest(Span<float> destination)
+	{
+		lock (sync)
+		{
+			var tier = tiers[0];
+			if (tier.Count == 0) return false;
+			int index = (tier.WriteIndex + tier.Capacity - 1) % tier.Capacity;
+			tier.Values.AsSpan(index * FieldCount, FieldCount).CopyTo(destination);
+			return true;
+		}
+	}
 }

@@ -61,6 +61,22 @@ public sealed class ServerReportTests : IDisposable
     }
 
     [Fact]
+    public async Task CompressedReportLimitAppliesToExpandedContent()
+    {
+        string path = Path.Combine(_root.FullName, "oversize.json.gz");
+        var whitespace = new byte[64 * 1024];
+        Array.Fill(whitespace, (byte)' ');
+        await using (var output = File.Create(path))
+        await using (var gzip = new GZipStream(output, CompressionLevel.Fastest))
+        {
+            await gzip.WriteAsync("{}"u8.ToArray());
+            for (int i = 0; i < 2048; i++) await gzip.WriteAsync(whitespace);
+        }
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => _reader.ReadAsync(path));
+        Assert.Contains("128 MiB", error.Message);
+    }
+
+    [Fact]
     public void ListsOnlyCompletedReportsInsideTheSelectedInstance()
     {
         var logs = _root.CreateSubdirectory("Logs").FullName;
@@ -181,6 +197,7 @@ public sealed class ServerReportTests : IDisposable
         public Task SaveSettingsAsync(InstanceProfile p, ServerBridgeSettings s, CancellationToken token = default) => throw new NotSupportedException();
         public Task EnsureServerBridgeModDeployedAsync(InstanceProfile p, CancellationToken token = default, bool enableMod = true) => throw new NotSupportedException();
         public bool IsServerBridgeModInstalled(InstanceProfile p) => throw new NotSupportedException();
+        public Task<ServerBridgeDeployment> InspectDeploymentAsync(InstanceProfile p, CancellationToken token = default) => throw new NotSupportedException();
         public Task<bool> GetServerBridgeModEnabledAsync(InstanceProfile p, CancellationToken token = default) => throw new NotSupportedException();
         public Task SetServerBridgeModEnabledAsync(InstanceProfile p, bool enabled, CancellationToken token = default) => throw new NotSupportedException();
         public Task RotateAccessTokenAsync(InstanceProfile p, CancellationToken token = default) => throw new NotSupportedException();

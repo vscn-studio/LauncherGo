@@ -11,7 +11,7 @@
   <a href="https://github.com/vscn-studio/LauncherGo/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/vscn-studio/LauncherGo?logo=github&amp;style=flat"></a>
   <a href="https://github.com/vscn-studio/LauncherGo/actions/workflows/windows-packages.yml"><img alt="Windows Build" src="https://github.com/vscn-studio/LauncherGo/actions/workflows/windows-packages.yml/badge.svg?branch=3.0.0"></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/github/license/vscn-studio/LauncherGo"></a>
-  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&amp;logoColor=white">
+  <img alt=".NET 11" src="https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&amp;logoColor=white">
   <img alt="Avalonia 12" src="https://img.shields.io/badge/Avalonia-12.2.0-8B44AC">
 </p>
 
@@ -24,17 +24,27 @@
 
 LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多个独立实例、存档、模组、日志和计划任务。官方发布包面向 Windows x64，同一版本的实例可以共用服务端程序和保持各自的数据目录。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/instances-dark.png">
+  <img src="./docs/images/instances-light.png" alt="LauncherGo 3.0.0 实例页，显示三个示例服务器、运行状态、端口和每行的操作按钮">
+</picture>
+
+实例名称左侧的圆点表示服务器状态。操作列的折线图按钮打开该实例的服务器报告。截图使用示例实例，可查看[日间](./docs/images/instances-light.png)或[夜间](./docs/images/instances-dark.png)界面。
+
 ## 下载与安装
 
 [下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.0 版本说明](./docs/releases/v3.0.0.zh-CN.md)
 
-- **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 10 和 ASP.NET Core 10 运行时。
-- **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 自带运行时，解压后运行 `LauncherGo.App.exe`。
+- **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
+- **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 自带运行时，完整解压后运行 `LauncherGo.App.exe`，保留与主程序同级的 `game-runtime` 目录。
 
-首次开服的步骤如下：
+> [!WARNING]
+> 从 2.x 升级前，请先停止服务并备份工作区、外部实例目录和启动器首选项。旧版小体积包用户请下载完整的 3.0.0 安装版或便携包。[2.x 升级与回退步骤](#upgrade-2x)
+
+### 首次开服
 
 1. 在「版本」页面下载 Windows x64 服务端，或导入 `vs_server_win-x64_<版本>.zip`。
-2. 在「实例」页面创建实例，填写名称并选择服务端版本。
+2. 在「实例」页面创建实例，填写名称、选择服务端版本，并确认部署纯服务端模组 Server Bridge。玩家客户端无需安装它。
 3. 打开实例配置设置服务器参数，之后从实例列表启动服务器。
 4. 使用实例控制台查看输出并发送服务器命令。
 
@@ -53,17 +63,45 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 | 扩展 | 从 Git 仓库或本地目录安装扩展，启用、停用、重启或卸载，并查看扩展日志和自定义页面。 |
 | 设置 | 管理工作区、下载、语言、主题、启动行为和更新；查看故障排查信息。 |
 
-扩展 SDK、清单格式、生命周期、宿主 API 和页面规范见[扩展开发指南](./docs/extensions.md)。扩展在启动器进程内运行，请仅启用可信来源的扩展。
+### 服务器报告
 
-`plugins/` 提供 ServerAuth、QQ Bot、Server Map 和 TCP Gateway 四个 3.0.0 参考扩展。在“扩展 → 扩展库 → 可安装”从在线列表安装，在“已安装”标签中管理，也可以从 Git 或含 `manifest.json` 的本地目录导入。安装器将源码复制到当前工作目录的 `extensions/<id>/`，将扩展数据保存在 `extensions/data/<id>/`。QQ Bot 支持按实例配置 OneBot 连接和 AI，也可以通过 LauncherGo MCP 查询当前实例。
+1. 在「实例配置 → 服务器桥接」检查连接并开启性能信息。启动实例后，点击实例操作列的「服务器报告」。
+2. 选择「采集健康报告」查看 TPS、Tick 耗时、CPU、内存、GC、区块、实体和网络的变化。总览、Tick 健康状况、性能时间线和异常时刻可以配合定位卡顿发生的时间。
+3. 要查哪个线程、函数或模组占用采样时间，设置 1–300 秒后点击「性能采样」，在「性能分析器」展开调用树，在「模组分析」查看采样归属和已加载模组。
+4. 报告保存在实例的 `Logs/lithosprobe-*.json.gz`。服务器停机后仍可选择历史报告，或用「打开报告文件」查看其他机器导出的 JSON 或 GZip 文件。桥接集成了 imtsubaki（tsu）的 LithosProbe。[模组说明及署名](./LauncherGo.Services/EmbeddedMods/serverbridge/README.txt)
 
-创建或启动实例时会部署内置服务端模组 Server Bridge 3.0.0。实例配置中的“服务器桥接”页可查看连接状态、选择开放信息和重置配置。桥接从游戏服务端提供 TPS、玩家信息和事件，还集成了 LithosProbe 的健康监控与性能采样功能。网络钩子可按实例订阅可用的桥接和扩展事件，并通过 HTTP 或 SMTP 投递。
+### 扩展库
+
+在「扩展 → 扩展库 → 可安装」选择在线目录中的扩展，也可从 Git 或含 `manifest.json` 的本地目录导入。在线目录和 Git 安装需要 Git，编译源码扩展还需要 .NET 11 SDK。安装后到「已安装」启用，扩展页面随即出现在二级侧栏。支持停用、重启、卸载和查看日志。
+
+| 官方扩展 | 用途 |
+| --- | --- |
+| ServerAuth | 管理实例认证模组、玩家认证、Discourse 和 OAuth2/OIDC。 |
+| QQ Bot | 按实例配置 OneBot WebSocket、令牌、群组和 AI，可通过已开启的 MCP 查询该实例。 |
+| Server Map | 部署地图模组，管理每个实例的网页地图、渲染进度和缓存。 |
+| TCP Gateway | 管理多后端路由、健康检查、玩家转移和维护疏散。 |
+
+扩展运行在启动器进程内，请选择可信来源。网络钩子会根据实例启用的桥接事件及扩展功能提供可订阅的事件，通过 HTTP 或 SMTP 投递。[扩展开发指南](./docs/extensions.md) · [四个扩展的源码](./plugins)
 
 ## 数据与运行方式
 
 默认工作区位于 `%LOCALAPPDATA%\LauncherGo`，可在设置中更改。`servers` 存放服务端包，`servers\installed` 存放解压后的服务端，`profiles\profiles.json` 记录实例和数据目录。实例日志位于各自的 `Logs` 目录，备份位于 `Backups` 或所选压缩目录。
 
 服务器由独立的 `LauncherGo.ServerHost` 进程托管。关闭桌面窗口后服务器仍可运行，重新打开启动器后会恢复连接。计划任务由桌面程序调度，需要持续运行时可启用关闭窗口后最小化到托盘。
+
+创建实例时生成配置、正常启动和崩溃后重启均用 x64 .NET 11 执行游戏。便携版优先使用随包运行时，联网安装版使用系统的 11.0 补丁。多个实例共用的服务端 `runtimeconfig.json` 保持原样。安装的扩展位于工作区的 `extensions/<id>/`，各自的设置位于 `extensions/data/<id>/`，卸载扩展会保留这些设置。[Windows 发布与运行时](./docs/windows-packaging.md)
+
+<a id="upgrade-2x"></a>
+
+## 从 2.x 升级或回退
+
+1. **在 2.x 中停服并备份。** 记下工作区、每个实例的版本及数据目录，暂时关闭服务器、机器人和网络服务的自启动。正常停服并等待存档写完，停止地图、网关等后台进程，再退出托盘中的启动器。备份整个工作区、位于工作区以外的实例和自定义数据库，以及 `%LOCALAPPDATA%\LauncherGo\launcher-preferences.json`。其中可能有令牌和凭据，请私下保存。
+2. **安装 3.0.0。** 便携包解压到新的程序目录。首次打开后在设置中核对原工作区，在实例列表中核对版本、数据目录、存档和端口。使用同一数据目录时只运行一个版本的启动器。
+3. **核对迁移结果。** 启动器识别旧首选项时，先在原文件旁保留 `launcher-preferences.json.v2.bak`。实例 ID、默认实例及通用设置继续使用。旧机器人和网关设置分别写入工作区的 `extensions/data/qqbot/settings.json`、`extensions/data/gateway/settings.json`，保留已有扩展配置。QQ 账号绑定继续使用原数据库。FRP 首次打开时导入旧启动配置。需要地图、认证、QQ 或网关的实例请在扩展库安装并启用对应扩展。旧开放 API 的监听端口和自启动选项需按当前用途重新配置。
+4. **先试运行一个实例。** 桥接检查会识别旧 Command Bridge 和 Server Bridge，列出需要安装、修复或启用的实例。旧模组副本归档到该实例的 `Backups/serverbridge/`。在控制台确认世界加载完成，采集一份健康报告，再检查玩家、模组、地图或机器人，最后恢复自启动和计划任务。使用旧 Harmony 等原生补丁的第三方模组需要与 .NET 11 兼容，可先在存档副本上验证。
+5. **需要回退时**，先在 3.x 正常停服并退出全部相关进程，保留需要留档的新数据，再从升级前同一份备份还原工作区、外部实例及启动器首选项，使用原来的 2.x 程序和服务端版本启动。单独还原首选项备份无法还原存档、数据库和模组。
+
+[3.0.0 更新说明](./docs/releases/v3.0.0.zh-CN.md) · [完整更新日志](./CHANGELOG.md)
 
 ## 项目结构
 
@@ -80,7 +118,7 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 
 ## 开发
 
-开发需要 .NET 10 SDK。Windows x64 是当前官方打包目标。以下 PowerShell 命令均从仓库根目录执行。
+开发需要 .NET 11 SDK。Windows x64 是当前官方打包目标。以下 PowerShell 命令均从仓库根目录执行。
 
 ### 本地运行
 
@@ -128,9 +166,15 @@ dotnet build .\LauncherGo.Services\EmbeddedMods\VsslAuthMod\VsslAuthMod.csproj -
 
 手动修改实例的 `ModConfig/serverauth.json` 后，可在服务器控制台执行 `/serverauth reload` 重载认证配置。[ServerAuth 配置说明](./docs/serverauth-oauth2.md)
 
+同一 `VINTAGE_STORY` 目录也可用于编译 Server Bridge。游戏模组按游戏 API 的目标框架编译，启动器使用 .NET 11 加载服务端。调试模组时，将编译产物替换到 `LauncherGo.Services/EmbeddedMods/serverbridge/`，重新构建启动器后用测试实例验证部署。
+
+```powershell
+dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\LauncherGoServerBridgeMod.csproj -c Release
+```
+
 ### 发布 Windows x64 小体积包
 
-从仓库根目录还原 Windows x64 依赖，再用小包配置发布。输出目录为 `artifacts\publish\small-package`。目标机器需安装 .NET 10 和 ASP.NET Core 10 的 x64 运行时。
+从仓库根目录还原 Windows x64 依赖，再用小包配置发布。输出目录为 `artifacts\publish\small-package`。目标机器需安装 .NET 11 和 ASP.NET Core 11 的 x64 运行时。
 
 ```powershell
 dotnet restore .\LauncherGo.slnx -r win-x64

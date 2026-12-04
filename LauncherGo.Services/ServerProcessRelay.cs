@@ -78,7 +78,6 @@ public static class ServerProcessRelay
         using var relayCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var stateGate = new object();
         var processGate = new object();
-        var processes = new List<Process>();
         Process? currentProcess = null;
         var stopRequested = 0;
         var restartCount = 0;
@@ -129,7 +128,6 @@ public static class ServerProcessRelay
                 lock (processGate)
                 {
                     currentProcess = process;
-                    processes.Add(process);
                 }
 
                 currentProcessStartedAt = DateTimeOffset.UtcNow;
@@ -192,6 +190,7 @@ public static class ServerProcessRelay
                     if (ReferenceEquals(currentProcess, process))
                         currentProcess = null;
                 }
+                process.Dispose();
 
                 state.ServerProcessId = null;
                 state.ServerProcessStartedAtUtc = null;
@@ -261,20 +260,8 @@ public static class ServerProcessRelay
                 }
             }
 
-            var allServerProcessesTerminated = processes.All(IsProcessTerminated);
-
-            foreach (var process in processes.Distinct())
-            {
-                try
-                {
-                    process.Dispose();
-                }
-                catch
-                {
-                    // Best-effort disposal only.
-                }
-            }
-
+            var allServerProcessesTerminated = liveProcess == null || IsProcessTerminated(liveProcess);
+            liveProcess?.Dispose();
             if (allServerProcessesTerminated)
                 lifetimeGuard.CompleteNormalShutdown();
 
@@ -288,9 +275,7 @@ public static class ServerProcessRelay
         {
             StartInfo = new ProcessStartInfo
             {
-                FileName = options.ServerExecutablePath,
                 WorkingDirectory = options.WorkingDirectory,
-                Arguments = $"--dataPath \"{options.DataPath}\"",
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 RedirectStandardInput = true,
@@ -303,11 +288,9 @@ public static class ServerProcessRelay
             EnableRaisingEvents = true
         };
 
-        process.OutputDataReceived += (_, _) => { };
-        process.ErrorDataReceived += (_, _) => { };
-
         try
         {
+            options.Runtime.Configure(process.StartInfo, options.ServerExecutablePath, "--dataPath", options.DataPath);
             if (!process.Start())
                 throw new InvalidOperationException("Failed to start Vintage Story server process.");
 
@@ -851,6 +834,7 @@ public static class ServerProcessRelay
         public string StatePath { get; private init; } = string.Empty;
 
         public string ServerExecutablePath { get; private init; } = string.Empty;
+        public required GameRuntime Runtime { get; init; }
 
         public string WorkingDirectory { get; private init; } = string.Empty;
 
@@ -889,6 +873,7 @@ public static class ServerProcessRelay
                 PipeName = Require(values, "--pipe-name"),
                 StatePath = Require(values, "--state-path"),
                 ServerExecutablePath = Require(values, "--server-exe"),
+                Runtime = GameRuntime.Resolve(values.GetValueOrDefault("--launcher-dir") ?? AppContext.BaseDirectory),
                 WorkingDirectory = Require(values, "--working-dir"),
                 DataPath = Require(values, "--data-path"),
                 PlayerReviewPath = values.GetValueOrDefault("--player-review"),

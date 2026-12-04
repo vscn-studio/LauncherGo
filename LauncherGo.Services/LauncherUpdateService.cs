@@ -80,14 +80,14 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
         var current = CurrentVersion;
         var latest = NormalizeVersion(releaseModel.TagName);
         var isAvailable = CompareVersions(latest, current) > 0;
-        var packageKind = PackageKind;
+        var package = SelectUpdatePackage(releaseModel.Assets, PackageKind);
         return new LauncherUpdateCheckResult
         {
             Release = releaseModel,
             CurrentVersion = current,
             LatestVersion = latest,
-            PackageKind = packageKind,
-            SelectedAsset = SelectAsset(releaseModel.Assets, packageKind),
+            PackageKind = package.Kind,
+            SelectedAsset = package.Asset,
             IsUpdateAvailable = isAvailable
         };
     }
@@ -195,19 +195,33 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
             : LauncherPackageKind.Unknown;
     }
 
-    internal static LauncherUpdateAsset? SelectAsset(IEnumerable<LauncherUpdateAsset> assets, LauncherPackageKind kind)
+    internal static (LauncherPackageKind Kind, LauncherUpdateAsset? Asset) SelectUpdatePackage(
+        IReadOnlyList<LauncherUpdateAsset> assets, LauncherPackageKind installed)
     {
-        var prefix = kind switch
+        LauncherUpdateAsset? Find(LauncherPackageKind kind)
         {
-            LauncherPackageKind.Installer => "LauncherGo-Setup-",
-            LauncherPackageKind.SmallInstaller => "LauncherGo-Small-Setup-",
-            LauncherPackageKind.Portable => "LauncherGo-portable-",
-            LauncherPackageKind.SmallPackage => "LauncherGo-small-package-",
-            _ => string.Empty
+            var prefix = kind switch
+            {
+                LauncherPackageKind.Installer => "LauncherGo-Setup-",
+                LauncherPackageKind.SmallInstaller => "LauncherGo-Small-Setup-",
+                LauncherPackageKind.Portable => "LauncherGo-portable-",
+                LauncherPackageKind.SmallPackage => "LauncherGo-small-package-",
+                _ => null
+            };
+            if (prefix == null) return null;
+            var suffix = kind is LauncherPackageKind.Installer or LauncherPackageKind.SmallInstaller ? ".exe" : ".zip";
+            return assets.FirstOrDefault(asset => asset.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                                                 asset.Name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var exact = Find(installed);
+        if (exact != null) return (installed, exact);
+        return installed switch
+        {
+            LauncherPackageKind.SmallInstaller => (LauncherPackageKind.Installer, Find(LauncherPackageKind.Installer)),
+            LauncherPackageKind.SmallPackage => (LauncherPackageKind.Portable, Find(LauncherPackageKind.Portable)),
+            _ => (installed, null)
         };
-        if (string.IsNullOrWhiteSpace(prefix)) return null;
-        return assets.FirstOrDefault(asset => asset.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-                                              asset.Name.EndsWith(kind is LauncherPackageKind.Installer or LauncherPackageKind.SmallInstaller ? ".exe" : ".zip", StringComparison.OrdinalIgnoreCase));
     }
 
     internal static string BuildProxyUrl(string url, GitHubProxyKind proxy)

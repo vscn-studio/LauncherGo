@@ -14,11 +14,11 @@
                     <SolidColorBrush x:Key="PageTabViolet">#7160AC</SolidColorBrush>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="PageTabSurface">#2B2C2F</SolidColorBrush>
-                    <SolidColorBrush x:Key="PageTabHover">#36373B</SolidColorBrush>
-                    <SolidColorBrush x:Key="PageTabSelected">#424347</SolidColorBrush>
-                    <SolidColorBrush x:Key="PageTabText">#B4B4BA</SolidColorBrush>
-                    <SolidColorBrush x:Key="PageTabSelectedText">#F3F3F5</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabSurface">#2A3341</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabHover">#364355</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabSelected">#354E73</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabText">#BCC8D8</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageTabSelectedText">#F4F7FF</SolidColorBrush>
                     <SolidColorBrush x:Key="PageTabBlue">#72A2DF</SolidColorBrush>
                     <SolidColorBrush x:Key="PageTabGreen">#72B68A</SolidColorBrush>
                     <SolidColorBrush x:Key="PageTabOrange">#D99A70</SolidColorBrush>
