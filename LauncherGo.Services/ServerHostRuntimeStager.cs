@@ -42,59 +42,51 @@ internal static class ServerHostRuntimeStager
                 files.OrderBy(path => path, StringComparer.OrdinalIgnoreCase), cancellationToken, Checkpoint);
             Checkpoint("validate-cache");
             var targetDirectory = Path.Combine(runtimeRoot, versionKey);
-            var targetExecutablePath = Path.Combine(targetDirectory, Path.GetFileName(sourceExecutablePath));
-            var completionMarkerPath = Path.Combine(targetDirectory, CompletionMarkerName);
-
-            if (!IsStagedCopyComplete(sourceDirectory, targetDirectory, files, completionMarkerPath))
+            bool IsComplete(string directory) => IsStagedCopyComplete(sourceDirectory, directory, files);
+            var complete = IsComplete(targetDirectory);
+            if (!complete && Directory.Exists(targetDirectory))
             {
-                // A Host may still be using the other files in an incomplete directory.
-                if (Directory.Exists(targetDirectory))
-                {
-                    targetDirectory = Path.Combine(runtimeRoot, $"{versionKey}-{Guid.NewGuid():N}");
-                    targetExecutablePath = Path.Combine(targetDirectory, Path.GetFileName(sourceExecutablePath));
-                    completionMarkerPath = Path.Combine(targetDirectory, CompletionMarkerName);
-                }
+                // A Host can still hold the damaged version. Reuse a completed repair
+                // for subsequent launches without overwriting files under that Host.
+                var previousRepair = Directory.EnumerateDirectories(runtimeRoot, versionKey + "-*")
+                    .FirstOrDefault(directory => Guid.TryParseExact(Path.GetFileName(directory).AsSpan(versionKey.Length + 1), "N", out _) &&
+                        IsComplete(directory));
+                complete = previousRepair != null;
+                targetDirectory = previousRepair ?? Path.Combine(runtimeRoot, $"{versionKey}-{Guid.NewGuid():N}");
+            }
 
-                var temporaryDirectory = targetDirectory + $".{Guid.NewGuid():N}.tmp";
+            var completionMarkerPath = Path.Combine(targetDirectory, CompletionMarkerName);
+            if (!complete)
+            {
+                // All preparers and collectors share the root mutex. Publish by writing
+                // the completion marker last, without renaming a freshly copied binary tree.
+                Directory.CreateDirectory(targetDirectory);
                 try
                 {
+                    File.WriteAllText(Path.Combine(targetDirectory, CacheDirectoryLease.ProtocolMarker), "1");
+                    using (File.Create(Path.Combine(targetDirectory, CacheDirectoryLease.FileName))) { }
                     Checkpoint("copy-files");
-                    Directory.CreateDirectory(temporaryDirectory);
-                    using (File.Create(Path.Combine(temporaryDirectory, CacheDirectoryLease.FileName))) { }
                     foreach (var sourcePath in files)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         var relativePath = Path.GetRelativePath(sourceDirectory, sourcePath);
-                        var targetPath = Path.Combine(temporaryDirectory, relativePath);
+                        var targetPath = Path.Combine(targetDirectory, relativePath);
                         Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-                        File.Copy(sourcePath, targetPath, overwrite: true);
+                        File.Copy(sourcePath, targetPath);
                     }
 
+                    Checkpoint("verify-staged-files");
+                    if (!StagedFilesMatch(sourceDirectory, targetDirectory, files))
+                        throw new IOException(ServiceMessages.Format("ServerHostRuntimeStagerHostRuntimeStagingDidNotProduceA", targetDirectory));
                     Checkpoint("write-completion-marker");
-                    File.WriteAllText(Path.Combine(temporaryDirectory, CompletionMarkerName), versionKey);
-                    try
-                    {
-                        Checkpoint("move-cache-directory");
-                        Directory.Move(temporaryDirectory, targetDirectory);
-                    }
-                    catch (IOException) when (IsStagedCopyComplete(
-                               sourceDirectory,
-                               targetDirectory,
-                               files,
-                               completionMarkerPath))
-                    {
-                        // Another LauncherGo process completed the same immutable version first.
-                    }
+                    File.WriteAllText(completionMarkerPath, versionKey);
                 }
-                finally
+                catch
                 {
-                    TryDeleteIncompleteDirectory(temporaryDirectory);
+                    TryDeleteIncompleteDirectory(targetDirectory);
+                    throw;
                 }
             }
-
-            Checkpoint("verify-staged-files");
-            if (!IsStagedCopyComplete(sourceDirectory, targetDirectory, files, completionMarkerPath))
-                throw new IOException(ServiceMessages.Format("ServerHostRuntimeStagerHostRuntimeStagingDidNotProduceA", targetDirectory));
 
             Checkpoint("touch-completion-marker");
             File.SetLastWriteTimeUtc(completionMarkerPath, DateTime.UtcNow);
@@ -104,7 +96,7 @@ internal static class ServerHostRuntimeStager
             {
                 Checkpoint("ready");
                 CacheMaintenance.Request(runtimeRoot, CacheKind.Host);
-                return new PreparedHost(targetExecutablePath, lease);
+                return new PreparedHost(Path.Combine(targetDirectory, Path.GetFileName(sourceExecutablePath)), lease);
             }
             catch { lease.Dispose(); throw; }
         }
@@ -137,12 +129,13 @@ internal static class ServerHostRuntimeStager
     private static bool IsStagedCopyComplete(
         string sourceDirectory,
         string targetDirectory,
-        IEnumerable<string> sourceFiles,
-        string completionMarkerPath)
-    {
-        if (!File.Exists(completionMarkerPath) || !File.Exists(Path.Combine(targetDirectory, CacheDirectoryLease.FileName)))
-            return false;
+        IEnumerable<string> sourceFiles) =>
+        File.Exists(Path.Combine(targetDirectory, CompletionMarkerName)) && File.Exists(Path.Combine(targetDirectory, CacheDirectoryLease.FileName)) &&
+        !File.GetAttributes(targetDirectory).HasFlag(FileAttributes.ReparsePoint) &&
+        StagedFilesMatch(sourceDirectory, targetDirectory, sourceFiles);
 
+    private static bool StagedFilesMatch(string sourceDirectory, string targetDirectory, IEnumerable<string> sourceFiles)
+    {
         foreach (var sourcePath in sourceFiles)
         {
             var relativePath = Path.GetRelativePath(sourceDirectory, sourcePath);

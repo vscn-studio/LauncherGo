@@ -3,6 +3,7 @@ using LauncherGo.PluginSdk;
 using LauncherGo.Services.Logging;
 using LauncherGo.Services.Players;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace LauncherGo.Services.Extensions;
 
@@ -41,6 +42,7 @@ public static class ServiceCollectionExtension
         services.AddSingleton<ILauncherUpdateService, LauncherUpdateService>();
         services.AddSingleton<IServerProcessService>(provider => new ServerProcessService(
             provider.GetRequiredService<IInstanceProfileService>(),
+            logger: provider.GetService<ILogger<ServerProcessService>>(),
             serverAuthService: provider.GetRequiredService<IServerAuthService>(),
             serverBridgeService: provider.GetRequiredService<IServerBridgeService>(),
             serverBridgeStateStore: provider.GetRequiredService<ServerBridgeStateStore>(),

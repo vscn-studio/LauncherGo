@@ -231,7 +231,7 @@ public partial class LauncherMainWindow
         });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } directory) return;
         if (await RunExtensionAction(L("安装扩展", "Install extension"),
-                () => _extensions.InstallFromDirectoryAsync(directory)))
+                () => Task.Run(() => _extensions.InstallFromDirectoryAsync(directory))))
         {
             _showAvailableExtensions = false;
             ShowExtensions();

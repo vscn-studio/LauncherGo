@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -18,7 +19,7 @@ public sealed class ServerBridgeServiceTests
     {
         var root = Directory.CreateTempSubdirectory("launchergo-required-bridge-");
         var profile = new InstanceProfile { Id = "bridge-migration", DirectoryPath = root.FullName };
-        var destination = Path.Combine(root.FullName, "Mods", "Server Bridge-3.0.0");
+        var archive = Path.Combine(root.FullName, "Mods", "Server Bridge-3.0.0.zip");
         var config = Path.Combine(root.FullName, "serverconfig.json");
         var legacy = root.CreateSubdirectory(Path.Combine("Mods", "Old Bridge")).FullName;
         var legacyConfig = Path.Combine(root.CreateSubdirectory("ModConfig").FullName, legacyId + ".json");
@@ -42,22 +43,76 @@ public sealed class ServerBridgeServiceTests
             Assert.Equal("other@1.0.0", JsonDocument.Parse(File.ReadAllText(config)).RootElement
                 .GetProperty("WorldConfig").GetProperty("DisabledMods").EnumerateArray().Single().GetString());
 
-            var dll = Path.Combine(destination, "serverbridge.dll");
-            var original = await File.ReadAllBytesAsync(dll);
-            var lastWrite = File.GetLastWriteTimeUtc(dll);
+            var original = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "EmbeddedMods", "serverbridge", "serverbridge.dll"));
+            var lastWrite = File.GetLastWriteTimeUtc(archive);
             var settingsPath = Path.Combine(root.FullName, "ModConfig", "serverbridge.json");
             var settingsWrite = File.GetLastWriteTimeUtc(settingsPath);
             await service.EnsureServerBridgeModDeployedAsync(profile);
-            Assert.Equal(lastWrite, File.GetLastWriteTimeUtc(dll));
+            Assert.Equal(lastWrite, File.GetLastWriteTimeUtc(archive));
             Assert.Equal(settingsWrite, File.GetLastWriteTimeUtc(settingsPath));
             await service.SetServerBridgeModEnabledAsync(profile, false);
             Assert.Equal(ServerBridgeDeployment.Enable, await service.InspectDeploymentAsync(profile));
-            await File.WriteAllBytesAsync(dll, [0]);
+            using (var zip = ZipFile.Open(archive, ZipArchiveMode.Update))
+            {
+                using var dll = zip.GetEntry("serverbridge.dll")!.Open();
+                dll.WriteByte((byte)(original[0] ^ 0xff));
+            }
             Assert.Equal(ServerBridgeDeployment.Repair, await service.InspectDeploymentAsync(profile));
             await Task.WhenAll(service.EnsureServerBridgeModDeployedAsync(profile), service.EnsureServerBridgeModDeployedAsync(profile));
-            Assert.Equal(original, await File.ReadAllBytesAsync(dll));
+            using var repaired = ZipFile.OpenRead(archive);
+            using var content = new MemoryStream();
+            using (var dll = repaired.GetEntry("serverbridge.dll")!.Open()) await dll.CopyToAsync(content);
+            Assert.Equal(original, content.ToArray());
+            Assert.Single(Directory.EnumerateFiles(Path.Combine(root.FullName, "Backups"), "*.zip", SearchOption.AllDirectories));
             Assert.Equal(ServerBridgeDeployment.Ready, await service.InspectDeploymentAsync(profile));
             Assert.Single(Directory.EnumerateFileSystemEntries(Path.Combine(root.FullName, "Mods")));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public async Task HealthyDirectoryIsReusedAndDamagedDirectoryIsBackedUpOnMigration()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-existing-bridge-");
+        try
+        {
+            var service = new ServerBridgeService(new InstanceServerConfigService());
+            var profile = new InstanceProfile { Id = "existing", DirectoryPath = root.FullName };
+            var folder = root.CreateSubdirectory(Path.Combine("Mods", "Server Bridge-3.0.0")).FullName;
+            foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "EmbeddedMods", "serverbridge")))
+                File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+            File.WriteAllText(Path.Combine(root.FullName, "serverconfig.json"), "{}");
+            await service.EnsureServerBridgeModDeployedAsync(profile);
+            Assert.Equal(ServerBridgeDeployment.Ready, await service.InspectDeploymentAsync(profile));
+            Assert.False(File.Exists(folder + ".zip"));
+
+            File.Delete(Path.Combine(folder, "modinfo.json"));
+            Assert.Equal(ServerBridgeDeployment.Repair, await service.InspectDeploymentAsync(profile));
+            await service.EnsureServerBridgeModDeployedAsync(profile);
+            Assert.False(Directory.Exists(folder));
+            Assert.True(File.Exists(folder + ".zip"));
+            Assert.Single(Directory.EnumerateFiles(Path.Combine(root.FullName, "Backups"), "serverbridge.dll", SearchOption.AllDirectories));
+            Assert.Equal(ServerBridgeDeployment.Ready, await service.InspectDeploymentAsync(profile));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public async Task RepairPreservesForeignArchiveAtDeploymentPath()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-bridge-collision-");
+        try
+        {
+            var service = new ServerBridgeService(new InstanceServerConfigService());
+            var profile = new InstanceProfile { Id = "collision", DirectoryPath = root.FullName };
+            var path = Path.Combine(root.CreateSubdirectory("Mods").FullName, "Server Bridge-3.0.0.zip");
+            using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            using (var writer = new StreamWriter(zip.CreateEntry("modinfo.json").Open()))
+                writer.Write("""{"modid":"othermod"}""");
+            var original = File.ReadAllBytes(path);
+            await Assert.ThrowsAsync<IOException>(() => service.EnsureServerBridgeModDeployedAsync(profile));
+            Assert.Equal(original, File.ReadAllBytes(path));
+            Assert.Single(Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(path)!));
         }
         finally { root.Delete(true); }
     }

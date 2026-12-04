@@ -99,7 +99,7 @@ public sealed class ServerHostRuntimeStagerTests
 
     [Theory]
     [InlineData("write-completion-marker")]
-    [InlineData("move-cache-directory")]
+    [InlineData("verify-staged-files")]
     [InlineData("acquire-cache-lease")]
     [InlineData("ready")]
     public void Prepare_CancellationAtCheckpointDoesNotReturnHostOrLeakLease(string stopAt)
@@ -117,6 +117,8 @@ public sealed class ServerHostRuntimeStagerTests
                 progress: (step, _) => { checkpoints.Add(step); if (step == stopAt) cts.Cancel(); }));
             Assert.Equal(stopAt, checkpoints[^1]);
             Assert.Empty(Directory.GetDirectories(runtime, "*.tmp"));
+            if (stopAt is "verify-staged-files" or "write-completion-marker")
+                Assert.Empty(Directory.GetDirectories(runtime));
             foreach (var directory in Directory.GetDirectories(runtime))
             {
                 using var cleanup = CacheDirectoryLease.TryAcquireForCleanup(directory);
@@ -187,6 +189,9 @@ public sealed class ServerHostRuntimeStagerTests
 
             Assert.True(File.Exists(rebuiltPath));
             Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(rebuiltPath)!, Path.GetFileName(dependencyPath))));
+            using var reused = ServerHostRuntimeStager.Prepare(sourcePath, runtimeRoot);
+            Assert.Equal(rebuiltPath, reused.ExecutablePath);
+            Assert.False(File.Exists(stagedDependency));
         }
         finally
         {

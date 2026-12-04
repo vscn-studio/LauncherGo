@@ -63,9 +63,12 @@ public partial class WorkspaceSetupWindow : Window
             if (!Path.IsPathFullyQualified(path))
                 throw new ArgumentException(_localization["WorkspacePathAbsolute"]);
             path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-            Directory.CreateDirectory(path);
-            using (new FileStream(Path.Combine(path, Path.GetRandomFileName()), FileMode.CreateNew,
-                       FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+            await Task.Run(() =>
+            {
+                Directory.CreateDirectory(path);
+                using var probe = new FileStream(Path.Combine(path, Path.GetRandomFileName()), FileMode.CreateNew,
+                    FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            });
             applied = await apply(this, path);
         }
         catch (Exception ex) { ShowError(ex.Message); }

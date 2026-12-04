@@ -411,7 +411,7 @@ public partial class LauncherMainWindow
                 if (name.EndsWith(".zst", StringComparison.OrdinalIgnoreCase)) name = Path.GetFileNameWithoutExtension(name);
                 if (IsActiveSave(page.Profile, Path.Combine(page.Profile.SaveDirectory, name)) && _serverProcessService.GetCurrentStatus(page.Profile.Id).IsRunning)
                     throw new InvalidOperationException(L("请先停止正在使用此存档的服务器。", "Stop the server using this save first."));
-                await _saves.ImportSaveAsync(page.Profile, path);
+                await Task.Run(() => _saves.ImportSaveAsync(page.Profile, path));
             });
         });
     }

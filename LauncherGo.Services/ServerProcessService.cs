@@ -1061,7 +1061,7 @@ internal sealed partial class SingleServerProcessController
                 {
                     // Graceful 停止超时，继续进入强制终止。
                 }
-                catch (ObjectDisposedException)
+                catch (InvalidOperationException) when (IsProcessTerminated(process))
                 {
                     // 进程退出事件可能已释放 Process 对象，按已退出处理。
                 }
@@ -1074,6 +1074,10 @@ internal sealed partial class SingleServerProcessController
                     process.Kill(entireProcessTree: true);
                     await process.WaitForExitAsync(cancellationToken);
                     OutputReceived?.Invoke(this, "[system] 服务器未在超时时间内退出，已强制终止。");
+                }
+                catch (InvalidOperationException) when (IsProcessTerminated(process))
+                {
+                    // The exit callback may already have released this Process handle.
                 }
                 catch (Exception ex)
                 {
