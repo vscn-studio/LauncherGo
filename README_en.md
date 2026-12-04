@@ -104,7 +104,7 @@ The default workspace is `%LOCALAPPDATA%\LauncherGo` on Windows and `~/.local/sh
 
 Each server runs in the separate `LauncherGo.ServerHost` process. Servers can continue running after the desktop window closes, and LauncherGo reconnects when reopened. Scheduled tasks are managed by the desktop application. Enable **Minimize to tray on close** to keep them running after closing the window.
 
-Generating an instance configuration, starting a server and restarting after a crash all launch the game on x64 .NET 11. On Windows and Linux, the game uses a stable 11.0 patch from the same system installation as the launcher. Profiles that share a server version keep the original game `runtimeconfig.json`. Installed extensions live in `extensions/<id>/` under the workspace. Uninstalling preserves their settings in `extensions/data/<id>/`. [Windows packaging and runtime details](./docs/windows-packaging.md)
+The game uses the installed x64 .NET frameworks and roll-forward policy declared in its own `runtimeconfig.json`. Vintage Story 1.22.7, for example, requires .NET 10 by default. When the file is missing, choose an installed runtime for that launch. Background crash restarts reuse your choice. Installed extensions live in `extensions/<id>/` under the workspace. Uninstalling preserves their settings in `extensions/data/<id>/`. [Windows packaging and runtime details](./docs/windows-packaging.md)
 
 <a id="upgrade-2x"></a>
 
@@ -181,7 +181,7 @@ dotnet build .\LauncherGo.Services\EmbeddedMods\VsslAuthMod\VsslAuthMod.csproj -
 
 After editing an instance’s `ModConfig/serverauth.json` manually, run `/serverauth reload` in the server console to reload its authentication settings. [ServerAuth configuration guide](./docs/serverauth-oauth2.md)
 
-The same `VINTAGE_STORY` directory can be used to compile Server Bridge. The mod targets the game's API framework and runs inside the .NET 11 server process. To test a changed mod, replace the DLL in `LauncherGo.Services/EmbeddedMods/serverbridge/`, rebuild the desktop app and deploy it to a test instance.
+The same `VINTAGE_STORY` directory can be used to compile Server Bridge. The mod targets the game's API framework and runs inside the game process on its selected runtime. To test a changed mod, replace the DLL in `LauncherGo.Services/EmbeddedMods/serverbridge/`, rebuild the desktop app and deploy it to a test instance.
 
 ```powershell
 dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\LauncherGoServerBridgeMod.csproj -c Release

@@ -8,9 +8,9 @@ using LauncherGo.Services.Players;
 namespace LauncherGo.Services;
 
 internal sealed class StratumService(ILauncherPreferencesService preferences, InstanceProfileService profiles,
-    IServerProcessService processes) : IStratumService
+    IServerProcessService processes, IGameRuntimePicker? runtimePicker = null) : IStratumService
 {
-    private readonly StratumInstallation installation = new(preferences);
+    private readonly StratumInstallation installation = new(preferences, runtimePicker);
     public IReadOnlyList<StratumBuildInfo> GetBuilds() => installation.Builds();
     public Task RemoveBuildAsync(string build, CancellationToken token) => Task.Run(() => profiles.RemoveStratumBuild(build, token), token);
     public Task<IReadOnlyList<StratumRelease>> GetReleasesAsync(CancellationToken token) => installation.GetReleasesAsync(token);

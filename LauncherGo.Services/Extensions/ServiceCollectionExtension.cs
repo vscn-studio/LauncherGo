@@ -45,7 +45,8 @@ public static class ServiceCollectionExtension
             serverBridgeService: provider.GetRequiredService<IServerBridgeService>(),
             serverBridgeStateStore: provider.GetRequiredService<ServerBridgeStateStore>(),
             preferencesService: provider.GetRequiredService<ILauncherPreferencesService>(),
-            automationLifecycleService: provider.GetRequiredService<IAutomationLifecycleService>()));
+            automationLifecycleService: provider.GetRequiredService<IAutomationLifecycleService>(),
+            runtimePicker: provider.GetService<IGameRuntimePicker>()));
         return services;
     }
 }

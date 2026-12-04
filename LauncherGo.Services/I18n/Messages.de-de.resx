@@ -852,4 +852,8 @@
   <data name="UpdateTheUpdaterCouldNotOpenTheUpdate" xml:space="preserve">
     <value>Der Updater konnte das Updatepaket nicht öffnen.</value>
   </data>
+  <data name="GameRuntimeCannotResolve" xml:space="preserve"><value>Keine kompatible x64-.NET-Installation für {0} gefunden. Installieren Sie die in runtimeconfig.json angegebenen Frameworks ({1}).</value></data>
+  <data name="GameRuntimeNoVersions" xml:space="preserve"><value>Für diesen Server ist keine x64-.NET-Laufzeit installiert.</value></data>
+  <data name="GameRuntimeSelectInLauncher" xml:space="preserve"><value>Die runtimeconfig.json für {0} fehlt. Öffnen Sie den Launcher und wählen Sie eine .NET-Version.</value></data>
+  <data name="GameRuntimeSelectionCancelled" xml:space="preserve"><value>Die Auswahl der Spiellaufzeit wurde abgebrochen.</value></data>
 </root>

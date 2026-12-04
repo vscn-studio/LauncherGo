@@ -28,7 +28,7 @@ internal static class ServerConfigBootstrapper
         }, forceRegenerate);
     }
 
-    public static void EnsureGenerated(string installPath, InstanceProfile profile, bool forceRegenerate = false)
+    public static void EnsureGenerated(string installPath, InstanceProfile profile, bool forceRegenerate = false, GameRuntime? runtime = null)
     {
         var configPath = Path.Combine(profile.DirectoryPath, "serverconfig.json");
         if (File.Exists(configPath) && !forceRegenerate)
@@ -68,7 +68,8 @@ internal static class ServerConfigBootstrapper
             }
         };
 
-        GameRuntime.Resolve().Configure(process.StartInfo, serverExe, profile.Engine == ServerEngine.Stratum
+        runtime ??= GameRuntime.ResolveAsync(serverExe, null, default).GetAwaiter().GetResult();
+        runtime.Configure(process.StartInfo, serverExe, profile.Engine == ServerEngine.Stratum
             ? ["--stratum-skip-bootstrap", "--genconfig", "--dataPath", profile.DirectoryPath]
             : ["--genconfig", "--dataPath", profile.DirectoryPath]);
         process.Start();

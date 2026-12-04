@@ -852,4 +852,8 @@
   <data name="UpdateTheUpdaterCouldNotOpenTheUpdate" xml:space="preserve">
     <value>Обновитель не смог открыть пакет обновлений.</value>
   </data>
+  <data name="GameRuntimeCannotResolve" xml:space="preserve"><value>Не найдена совместимая установка x64 .NET для {0}. Установите платформы, указанные в runtimeconfig.json ({1}).</value></data>
+  <data name="GameRuntimeNoVersions" xml:space="preserve"><value>Нет установленной среды x64 .NET для запуска этого сервера.</value></data>
+  <data name="GameRuntimeSelectInLauncher" xml:space="preserve"><value>Отсутствует runtimeconfig.json для {0}. Откройте лаунчер и выберите версию .NET.</value></data>
+  <data name="GameRuntimeSelectionCancelled" xml:space="preserve"><value>Выбор игровой среды выполнения отменён.</value></data>
 </root>

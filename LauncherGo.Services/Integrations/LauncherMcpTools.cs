@@ -44,11 +44,11 @@ internal sealed partial class LauncherMcpTools(IServiceProvider services)
     }
 
     [LauncherTool("create_instance", "使用本地版本创建实例", Management = true), Description("Create an instance in the launcher workspace using a version returned by list_versions.")]
-    public object CreateInstance(string name, string version)
+    public async Task<object> CreateInstance(string name, string version, CancellationToken cancellationToken)
     {
         var installed = Profiles.GetInstalledVersions().FirstOrDefault(v => v.Equals(version, StringComparison.OrdinalIgnoreCase))
             ?? throw new McpException(ServiceMessages.Get("McpToolsUnknownLocalVersionDownloadAServerPackage"));
-        var p = Profiles.CreateProfile(name, installed);
+        var p = await Profiles.CreateProfileAsync(name, installed, "", ServerEngine.Vanilla, "", cancellationToken);
         return new { instanceId = p.Id, p.Name, p.Version };
     }
 

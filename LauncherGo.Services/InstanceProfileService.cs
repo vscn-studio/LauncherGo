@@ -10,7 +10,7 @@ namespace LauncherGo.Services;
 
 public sealed class InstanceProfileService(
     ILauncherPreferencesService preferencesService,
-    IServerBridgeService? serverBridgeService = null) : IInstanceProfileService
+    IServerBridgeService? serverBridgeService = null, IGameRuntimePicker? runtimePicker = null) : IInstanceProfileService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -86,6 +86,14 @@ public sealed class InstanceProfileService(
         => CreateProfile(profileName, version, directoryPath, ServerEngine.Vanilla, "");
 
     public InstanceProfile CreateProfile(string profileName, string version, string directoryPath, ServerEngine engine, string build)
+        => CreateProfileCoreAsync(profileName, version, directoryPath, engine, build, null, default).GetAwaiter().GetResult();
+
+    public Task<InstanceProfile> CreateProfileAsync(string profileName, string version, string directoryPath, ServerEngine engine,
+        string build, CancellationToken token = default) =>
+        CreateProfileCoreAsync(profileName, version, directoryPath, engine, build, runtimePicker, token);
+
+    private async Task<InstanceProfile> CreateProfileCoreAsync(string profileName, string version, string directoryPath,
+        ServerEngine engine, string build, IGameRuntimePicker? picker, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(profileName))
         {
@@ -103,11 +111,18 @@ public sealed class InstanceProfileService(
             ? null
             : Path.GetFullPath(directoryPath.Trim());
 
+        var installPath = await Task.Run(() =>
+        {
+            lock (_gate)
+                return engine == ServerEngine.Stratum ? StratumInstallation.Resolve(preferences.ServerDirectory, selectedVersion, build)
+                    : EnsureVersionInstalled(selectedVersion);
+        }, token).ConfigureAwait(false);
+        var executable = engine == ServerEngine.Stratum ? Path.Combine(installPath, StratumInstallation.Executable)
+            : LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath);
+        var runtime = await GameRuntime.ResolveAsync(executable, picker, token).ConfigureAwait(false);
         lock (_gate)
         {
-            var installPath = engine == ServerEngine.Stratum
-                ? StratumInstallation.Resolve(preferences.ServerDirectory, selectedVersion, build)
-                : EnsureVersionInstalled(selectedVersion);
+            token.ThrowIfCancellationRequested();
             var profileId = Guid.NewGuid().ToString("N");
             var profileDirectory = requestedDirectory ?? LauncherWorkspacePathHelper.ProfileDataPath(preferences, profileId);
             var existingProfiles = ReadIndex(preferences).Profiles;
@@ -136,7 +151,7 @@ public sealed class InstanceProfileService(
                 LastUpdatedUtc = DateTimeOffset.UtcNow
             };
 
-            PrepareNewProfile(installPath, profile, () =>
+            PrepareNewProfile(installPath, profile, runtime, () =>
             {
                 var index = ReadIndex(preferences);
                 index.Profiles.Add(profile);
@@ -147,7 +162,7 @@ public sealed class InstanceProfileService(
         }
     }
 
-    private void PrepareNewProfile(string installPath, InstanceProfile profile, Action register)
+    private void PrepareNewProfile(string installPath, InstanceProfile profile, GameRuntime runtime, Action register)
     {
         var staged = Clone(profile);
         staged.DirectoryPath = Path.Combine(Path.GetFullPath(profile.DirectoryPath), ".launchergo-create-" + Guid.NewGuid().ToString("N"));
@@ -158,7 +173,7 @@ public sealed class InstanceProfileService(
         var published = new Stack<(string Source, string Destination, bool IsDirectory)>();
         try
         {
-            ServerConfigBootstrapper.EnsureGenerated(installPath, staged);
+            ServerConfigBootstrapper.EnsureGenerated(installPath, staged, runtime: runtime);
             (serverBridgeService ?? new ServerBridgeService(new InstanceServerConfigService()))
                 .EnsureServerBridgeModDeployedAsync(staged).GetAwaiter().GetResult();
             ServerConfigFileIO.UpdateTextFile(LauncherWorkspacePathHelper.ProfileConfigPath(staged), json =>

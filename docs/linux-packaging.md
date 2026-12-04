@@ -29,6 +29,8 @@ Ubuntu 24.04 若找不到 APT 包，可启用 `ppa:dotnet/backports` 或使用 S
 
 安装后重新打开启动器。自定义安装目录可通过 `DOTNET_ROOT_X64` 或 `DOTNET_ROOT` 指定，前者优先。启动器会验证所选目录的两个框架，ServerHost 继承同一运行时目录。
 
+游戏进程会单独查找其 `runtimeconfig.json` 声明的框架。例如，运行 Vintage Story 1.22.7 还需安装 x64 .NET 10 运行时。APT 可用 `sudo apt install dotnet-runtime-10.0`，Snap 可用 `sudo snap install dotnet-runtime-100`。若游戏缺少运行时配置文件，首次启动该进程时可以从弹窗选择已安装的版本。
+
 ## 升级与卸载
 
 「更新」会选择当前安装方式的包，下载并校验后打开文件夹。更新前正常停服并退出启动器。Debian 安装执行 `sudo apt install ./新版文件名.deb`，便携版解压到新目录。卸载 Debian 版执行 `sudo apt remove launchergo`，便携版可移除原程序目录。工作区与程序目录分开保存，备份时也请包含自定义实例目录。
@@ -70,3 +72,5 @@ Choose one x64 ASP.NET Core 11 package. Each command also installs the .NET 11 r
 Both LauncherGo packages can use the mounted Snap runtime even when there is no `dotnet` command on your shell's `PATH`. On Arch, choose the 11.0.x AUR packages, extract the portable archive and run `./LauncherGo.App`. [Snap runtime](https://snapcraft.io/aspnetcore-runtime-110) · [AUR runtime](https://aur.archlinux.org/packages/aspnet-runtime-bin)
 
 Reopen LauncherGo after installation. For a custom directory, set `DOTNET_ROOT_X64` or `DOTNET_ROOT`. The architecture-specific variable takes precedence. The launcher verifies both frameworks in the selected directory and passes it to ServerHost.
+
+The game resolves the frameworks in its own `runtimeconfig.json`. Vintage Story 1.22.7 also needs the x64 .NET 10 runtime. Use `sudo apt install dotnet-runtime-10.0` for APT or `sudo snap install dotnet-runtime-100` for Snap. If the game has no runtime configuration, a dialog lets you choose an installed version for that launch.

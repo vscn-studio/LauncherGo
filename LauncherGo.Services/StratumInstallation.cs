@@ -11,7 +11,7 @@ using LauncherGo.Services.Downloads;
 
 namespace LauncherGo.Services;
 
-internal sealed partial class StratumInstallation(ILauncherPreferencesService preferences)
+internal sealed partial class StratumInstallation(ILauncherPreferencesService preferences, IGameRuntimePicker? runtimePicker = null)
 {
     private const string ReleasesApi = "https://api.github.com/repos/StratumServer/Stratum/releases/";
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(10), DefaultRequestHeaders = { { "User-Agent", "LauncherGo" } } };
@@ -163,7 +163,7 @@ internal sealed partial class StratumInstallation(ILauncherPreferencesService pr
             var exe = Path.Combine(install, Executable);
             if (!File.Exists(exe)) throw new FileNotFoundException(ServiceMessages.Get("StratumInstallationStratumServerWasNotFoundInTheRelease"), exe);
             if (OperatingSystem.IsLinux()) File.SetUnixFileMode(exe, File.GetUnixFileMode(exe) | UnixFileMode.UserExecute);
-            var runtime = GameRuntime.Resolve(AppContext.BaseDirectory);
+            var runtime = await GameRuntime.ResolveAsync(exe, runtimePicker, token).ConfigureAwait(false);
             var probe = await RunAsync(exe, runtime, token, "--stratum-version");
             var build = probe.Split('\n').Select(s => s.Trim()).FirstOrDefault(s => s.StartsWith("Stratum ", StringComparison.Ordinal))?[8..]
                 ?? throw new InvalidDataException(ServiceMessages.Get("StratumInstallationStratumDidNotReportABuildVersion"));

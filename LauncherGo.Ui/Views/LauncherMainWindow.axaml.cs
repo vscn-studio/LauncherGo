@@ -285,7 +285,7 @@ public partial class LauncherMainWindow : Window
         await RunAction(L("创建实例", "Create instance") + " · " + name, async () =>
         {
             var profileDirectory = Path.GetDirectoryName(CreateSavesPathTextBox.Text) ?? _preferencesService.Load().ProfileDirectory;
-            var profile = await Task.Run(() => _profileService.CreateProfile(name, version, profileDirectory, engine, build));
+            var profile = await _profileService.CreateProfileAsync(name, version, profileDirectory, engine, build);
             ProfileNameTextBox.Text = string.Empty;
             RefreshProfiles(profile.Id);
             InstanceCreateOverlay.IsVisible = false;

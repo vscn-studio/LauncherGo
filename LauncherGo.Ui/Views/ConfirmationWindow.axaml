@@ -14,7 +14,11 @@
     <controls:DialogFrame>
         <controls:DialogFrame.Body>
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <TextBlock x:Name="Description" Margin="20" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText0}" />
+                <StackPanel Margin="20" Spacing="12">
+                    <TextBlock x:Name="Description" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText0}" />
+                    <ComboBox x:Name="RuntimeVersions" IsVisible="False" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name=".NET runtime" />
+                </StackPanel>
             </ScrollViewer>
         </controls:DialogFrame.Body>
         <controls:DialogFrame.Footer>

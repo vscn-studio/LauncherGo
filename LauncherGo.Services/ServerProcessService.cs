@@ -34,6 +34,7 @@ public sealed partial class ServerProcessService : IServerProcessService
     private readonly IServerAuthService? _serverAuthService;
     private readonly IServerBridgeService? _serverBridgeService;
     private readonly ServerBridgeStateStore? _serverBridgeStateStore;
+    private readonly IGameRuntimePicker? _runtimePicker;
     private readonly IAutomationLifecycleService? _automationLifecycleService;
     private readonly ILogger<ServerProcessService> _logger;
     private string _activeProfileId = string.Empty;
@@ -52,13 +53,15 @@ public sealed partial class ServerProcessService : IServerProcessService
         ILauncherPreferencesService? preferencesService = null,
         IServerBridgeService? serverBridgeService = null,
         IAutomationLifecycleService? automationLifecycleService = null,
-        ServerBridgeStateStore? serverBridgeStateStore = null)
+        ServerBridgeStateStore? serverBridgeStateStore = null,
+        IGameRuntimePicker? runtimePicker = null)
     {
         _profileService = profileService;
         _preferencesService = preferencesService;
         _serverAuthService = serverAuthService;
         _serverBridgeService = serverBridgeService;
         _serverBridgeStateStore = serverBridgeStateStore;
+        _runtimePicker = runtimePicker;
         _automationLifecycleService = automationLifecycleService;
         _logger = logger ?? NullLogger<ServerProcessService>.Instance;
     }
@@ -355,7 +358,7 @@ public sealed partial class ServerProcessService : IServerProcessService
                 _logger,
                 _preferencesService,
                 _serverBridgeService,
-                _automationLifecycleService);
+                _automationLifecycleService, _runtimePicker);
             _controllers[profile.Id] = controller;
             _controllerProfiles[profile.Id] = profile;
             _statuses[profile.Id] = new ServerRuntimeStatus { ProfileId = profile.Id };
@@ -628,6 +631,7 @@ public sealed partial class ServerProcessService : IServerProcessService
 
 internal sealed partial class SingleServerProcessController
 {
+    private readonly IGameRuntimePicker? _runtimePicker;
     private const long PlayerCountBootstrapWindowBytes = 4L * 1024 * 1024;
     private const long CommandAckReadWindowBytes = 256L * 1024;
     private const int CommandAckDelayMilliseconds = 3000;
@@ -670,8 +674,10 @@ internal sealed partial class SingleServerProcessController
         ILogger<ServerProcessService>? logger = null,
         ILauncherPreferencesService? preferencesService = null,
         IServerBridgeService? serverBridgeService = null,
-        IAutomationLifecycleService? automationLifecycleService = null)
+        IAutomationLifecycleService? automationLifecycleService = null,
+        IGameRuntimePicker? runtimePicker = null)
     {
+        _runtimePicker = runtimePicker;
         _profileService = profileService;
         _preferencesService = preferencesService;
         _serverAuthService = serverAuthService;
@@ -827,6 +833,8 @@ internal sealed partial class SingleServerProcessController
             if (!File.Exists(serverExe))
                 throw new InvalidOperationException(ServiceMessages.Format("ServerConfigBootstrapperServerExecutableNotFound", serverExe));
 
+            // User input must not consume a startup stage's deadline.
+            var runtime = await GameRuntime.ResolveAsync(serverExe, _runtimePicker, cancellationToken).ConfigureAwait(false);
             if (_automationLifecycleService is not null)
             {
                 await stages.RunAsync("启动前自动化 / Before-start automation", ServerStartStages.AutomationTimeout,
@@ -853,7 +861,7 @@ internal sealed partial class SingleServerProcessController
             await stages.RunAsync("准备配置与存档 / Prepare configuration and save", ServerStartStages.StandardTimeout, async ct =>
             {
                 ct.ThrowIfCancellationRequested();
-                ServerConfigBootstrapper.EnsureGenerated(installPath, profile);
+                ServerConfigBootstrapper.EnsureGenerated(installPath, profile, runtime: runtime);
                 if (_serverBridgeService is not null)
                     await _serverBridgeService.EnsureServerBridgeModDeployedAsync(profile, ct).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
@@ -864,7 +872,7 @@ internal sealed partial class SingleServerProcessController
                 SqliteConnection.ClearAllPools();
             }, cancellationToken).ConfigureAwait(false);
 
-            var relayState = await StartRelayAsync(profile, serverExe, installPath, stages, cancellationToken);
+            var relayState = await StartRelayAsync(profile, serverExe, installPath, runtime, stages, cancellationToken);
             AttachToRelayState(relayState, profile, emitOutput: false);
 
             OutputReceived?.Invoke(this,
@@ -2114,6 +2122,7 @@ internal sealed partial class SingleServerProcessController
         InstanceProfile profile,
         string serverExe,
         string installPath,
+        GameRuntime runtime,
         ServerStartStages stages,
         CancellationToken cancellationToken)
     {
@@ -2122,7 +2131,6 @@ internal sealed partial class SingleServerProcessController
             ct.ThrowIfCancellationRequested();
             var source = ResolveServerHostPath();
             DotNetRuntimeRequirement.EnsureForHost(source);
-            GameRuntime.Resolve();
             return Task.FromResult(source);
         }, cancellationToken).ConfigureAwait(false);
         var prepared = await stages.RunAsync("准备 Host 缓存 / Stage Host files", ServerStartStages.PreparationTimeout,
@@ -2160,6 +2168,13 @@ internal sealed partial class SingleServerProcessController
                 startInfo.ArgumentList.Add(statePath);
                 startInfo.ArgumentList.Add("--server-exe");
                 startInfo.ArgumentList.Add(serverExe);
+                startInfo.ArgumentList.Add("--game-dotnet-root");
+                startInfo.ArgumentList.Add(runtime.Root);
+                if (runtime.FallbackConfig is not null)
+                {
+                    startInfo.ArgumentList.Add("--game-runtimeconfig");
+                    startInfo.ArgumentList.Add(runtime.FallbackConfig);
+                }
                 startInfo.ArgumentList.Add("--hide-stratum-banner");
                 startInfo.ArgumentList.Add(profile.HideStratumBanner.ToString());
                 startInfo.ArgumentList.Add("--working-dir");
@@ -3096,7 +3111,7 @@ internal sealed partial class SingleServerProcessController
                 executablePath = match.Groups["assembly"].Value;
             }
             if (string.IsNullOrEmpty(executablePath) || !Path.IsPathFullyQualified(executablePath)) return null;
-            var programs = Path.GetFileName(executablePath).Equals(StratumInstallation.Executable, StringComparison.OrdinalIgnoreCase)
+            var programs = Path.GetFileNameWithoutExtension(executablePath).Equals("StratumServer", StringComparison.OrdinalIgnoreCase)
                 ? Path.Combine(Path.GetDirectoryName(serversRoot)!, "stratum") : serversRoot;
             if (!LauncherWorkspacePathHelper.IsSameOrChildPath(executablePath, programs)) return null;
             return Path.GetFileName(Path.GetDirectoryName(executablePath));
@@ -3469,7 +3484,7 @@ internal sealed partial class SingleServerProcessController
             try
             {
                 using var searcher = new ManagementObjectSearcher(
-                    "SELECT ProcessId FROM Win32_Process WHERE Name = 'dotnet.exe' AND CommandLine LIKE '%VintagestoryServer.dll%'");
+                    "SELECT ProcessId FROM Win32_Process WHERE Name = 'dotnet.exe' AND (CommandLine LIKE '%VintagestoryServer.dll%' OR CommandLine LIKE '%StratumServer.dll%')");
                 using var results = searcher.Get();
                 foreach (ManagementObject item in results)
                 {
@@ -3493,8 +3508,8 @@ internal sealed partial class SingleServerProcessController
         return candidates.ToArray();
     }
 
-    [GeneratedRegex("""^\s*(?:"[^"]+"|\S+)\s+exec\s+--fx-version\s+11\.0\.\d+\s+(?:"(?<assembly>[^"]+[\\/]VintagestoryServer\.dll)"|(?<assembly>\S+[\\/]VintagestoryServer\.dll))\s+--dataPath\s""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex GameAssemblyArgumentPattern();
+    [GeneratedRegex("""^\s*(?:"[^"]+"|\S+)\s+exec\s+(?:(?:--fx-version|--runtimeconfig)\s+(?:"[^"]+"|\S+)\s+)?(?:"(?<assembly>[^"]+[\\/](?:VintagestoryServer|StratumServer)\.dll)"|(?<assembly>\S+[\\/](?:VintagestoryServer|StratumServer)\.dll))\s+(?:--stratum-skip-bootstrap\s+(?:--stratum-no-banner\s+)?)?--dataPath\s""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    internal static partial Regex GameAssemblyArgumentPattern();
 
     private static string NormalizeProfileDataPath(string? path)
     {

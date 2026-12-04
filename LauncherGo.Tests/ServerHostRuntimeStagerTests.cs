@@ -7,31 +7,6 @@ namespace LauncherGo.Tests;
 public sealed class ServerHostRuntimeStagerTests
 {
     [Fact]
-    public void GameUsesLatestShared11PatchAndPreservesArgumentsWithSpaces()
-    {
-        var root = Directory.CreateTempSubdirectory("launchergo-game-runtime-");
-        try
-        {
-            string executable = Path.Combine(root.FullName, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
-            File.WriteAllText(executable, "");
-            foreach (var version in new[] { "10.0.9", "11.0.2", "11.0.10", "11.0.11-preview", "12.0.0" })
-            {
-                var framework = root.CreateSubdirectory(Path.Combine("shared", "Microsoft.NETCore.App", version));
-                File.WriteAllText(Path.Combine(framework.FullName, "Microsoft.NETCore.App.deps.json"), "{}");
-            }
-            var runtime = GameRuntime.Resolve(root.FullName);
-            var server = Path.Combine(root.CreateSubdirectory("game files").FullName, "VintagestoryServer.dll");
-            var data = Path.Combine(root.FullName, "test world");
-            File.WriteAllText(server, "");
-            var start = new ProcessStartInfo();
-            runtime.Configure(start, Path.ChangeExtension(server, ".exe"), "--dataPath", data);
-            Assert.Equal(executable, start.FileName);
-            Assert.Equal(new[] { "exec", "--fx-version", "11.0.10", server, "--dataPath", data }, start.ArgumentList);
-        }
-        finally { root.Delete(true); }
-    }
-
-    [Fact]
     public void Prepare_IncludesPublishedNativeLibrariesBesideHost()
     {
         var root = Directory.CreateTempSubdirectory("launchergo-published-host-");

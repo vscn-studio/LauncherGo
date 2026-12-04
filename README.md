@@ -104,7 +104,7 @@ Windows 默认工作区为 `%LOCALAPPDATA%\LauncherGo`，Linux 默认为 `~/.loc
 
 服务器由独立的 `LauncherGo.ServerHost` 进程托管。关闭桌面窗口后服务器仍可运行，重新打开启动器后会恢复连接。计划任务由桌面程序调度，需要持续运行时可启用关闭窗口后最小化到托盘。
 
-创建实例时生成配置、正常启动和崩溃后重启均用 x64 .NET 11 执行游戏。Windows 和 Linux 的游戏进程均使用启动器所在系统运行时目录中的稳定 11.0 补丁。多个实例共用的服务端 `runtimeconfig.json` 保持原样。安装的扩展位于工作区的 `extensions/<id>/`，各自的设置位于 `extensions/data/<id>/`，卸载扩展会保留这些设置。[Windows 发布与运行时](./docs/windows-packaging.md)
+游戏子进程按服务端自己的 `runtimeconfig.json` 选择已安装的 x64 .NET，包括配置声明的补丁和跨版本策略。例如 Vintage Story 1.22.7 默认需要 .NET 10。缺少配置文件时，启动器会弹窗选择本次使用的运行时，后台崩溃重启沿用该选择。安装的扩展位于工作区的 `extensions/<id>/`，各自的设置位于 `extensions/data/<id>/`，卸载扩展会保留这些设置。[Windows 发布与运行时](./docs/windows-packaging.md)
 
 <a id="upgrade-2x"></a>
 
@@ -181,7 +181,7 @@ dotnet build .\LauncherGo.Services\EmbeddedMods\VsslAuthMod\VsslAuthMod.csproj -
 
 手动修改实例的 `ModConfig/serverauth.json` 后，可在服务器控制台执行 `/serverauth reload` 重载认证配置。[ServerAuth 配置说明](./docs/serverauth-oauth2.md)
 
-同一 `VINTAGE_STORY` 目录也可用于编译 Server Bridge。游戏模组按游戏 API 的目标框架编译，启动器使用 .NET 11 加载服务端。调试模组时，将编译产物替换到 `LauncherGo.Services/EmbeddedMods/serverbridge/`，重新构建启动器后用测试实例验证部署。
+同一 `VINTAGE_STORY` 目录也可用于编译 Server Bridge。游戏模组按游戏 API 的目标框架编译，在服务端选用的运行时中加载。调试模组时，将编译产物替换到 `LauncherGo.Services/EmbeddedMods/serverbridge/`，重新构建启动器后用测试实例验证部署。
 
 ```powershell
 dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\LauncherGoServerBridgeMod.csproj -c Release

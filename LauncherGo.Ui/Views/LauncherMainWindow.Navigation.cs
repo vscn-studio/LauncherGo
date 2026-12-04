@@ -823,6 +823,10 @@ public partial class LauncherMainWindow
         {
             await action();
         }
+        catch (OperationCanceledException)
+        {
+            Report(name, L("操作已取消。", "Operation cancelled."));
+        }
         catch (Exception ex)
         {
             Report(L("错误", "Error"), $"{name} · {ex.Message}", isError: true);

@@ -895,12 +895,15 @@ public static class ServerProcessRelay
                 values[arg] = args[++i];
             }
 
+            var executable = Require(values, "--server-exe");
             var options = new RelayOptions
             {
                 PipeName = Require(values, "--pipe-name"),
                 StatePath = Require(values, "--state-path"),
-                ServerExecutablePath = Require(values, "--server-exe"),
-                Runtime = GameRuntime.Resolve(),
+                ServerExecutablePath = executable,
+                Runtime = values.TryGetValue("--game-dotnet-root", out var root)
+                    ? new GameRuntime(root, values.GetValueOrDefault("--game-runtimeconfig"))
+                    : GameRuntime.ResolveAsync(executable, null, default).GetAwaiter().GetResult(),
                 HideStratumBanner = bool.TryParse(values.GetValueOrDefault("--hide-stratum-banner"), out var hide) && hide,
                 WorkingDirectory = Require(values, "--working-dir"),
                 DataPath = Require(values, "--data-path"),
