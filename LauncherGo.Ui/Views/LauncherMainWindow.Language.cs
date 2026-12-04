@@ -9,6 +9,12 @@ public partial class LauncherMainWindow
 
     private void ApplyLanguage()
     {
+        Resources["ShellServerEngine"] = L("服务端类型", "Server engine");
+        Resources["ShellVanillaServer"] = L("Vintage Story 原版", "Vintage Story (vanilla)");
+        Resources["ShellVanillaTab"] = L("原版", "Vanilla");
+        Resources["ShellInstanceSettings"] = L("实例设置", "Instance settings");
+        Resources["ShellStratumFolder"] = L("导入发行目录或源码目录", "Import release folder or checkout");
+        Resources["ShellStratumZip"] = L("导入 Stratum ZIP", "Import Stratum ZIP");
         Resources["ShellTerminal"] = _localization.Resolve("终端", "Terminal");
         Resources["ShellResizeDrawer"] = L("调整面板宽度", "Resize panel");
         Resources["ShellMoveLogSearch"] = L("移动搜索栏", "Move search bar");

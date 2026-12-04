@@ -19,4 +19,8 @@ public interface ILauncherUpdateService
         GitHubProxyKind proxy,
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default);
+
+    Task PrepareAndLaunchUpdateAsync(LauncherUpdateCheckResult update, GitHubProxyKind proxy, IProgress<double>? progress,
+        CancellationToken cancellationToken, IProgress<DownloadProgress>? transfer) =>
+        PrepareAndLaunchUpdateAsync(update, proxy, progress, cancellationToken);
 }

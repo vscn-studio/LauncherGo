@@ -46,6 +46,8 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
         foreach (var profile in profiles)
         {
             var directory = tail.GetLogDirectory(profile);
+            if (profile.Engine == ServerEngine.Stratum)
+                ReadFile(new(Path.Combine(directory, "stratum-audit.log"), profile.ToString(), profile.Id));
             foreach (var name in ServerFiles) ReadFile(new(Path.Combine(directory, name), profile.ToString(), profile.Id));
         }
         foreach (var path in _files.Keys.Where(p => !seen.Contains(p)).ToArray())

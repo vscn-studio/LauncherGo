@@ -207,13 +207,13 @@ public partial class LauncherMainWindow
         fields.Children.Add(Caption(L("Git 仓库", "Git repository"), repository));
         fields.Children.Add(Caption(L("分支", "Branch"), branch));
         var install = new Button { Content = L("安装", "Install") };
+        const string key = "extension:git";
+        WatchDownloadButton(install, key, showText: true);
         install.Click += async (_, _) =>
         {
-            install.IsEnabled = false;
-            bool success = await RunExtensionAction(L("安装扩展", "Install extension"),
-                () => _extensions.InstallFromGitAsync(repository.Text ?? "", branch.Text, _networkLifetime.Token));
-            install.IsEnabled = true;
-            if (!success) return;
+            bool success = await RunDownloadAsync(key, L("从 Git 安装扩展", "Install extension from Git"),
+                _ => _extensions.InstallFromGitAsync(repository.Text ?? "", branch.Text, _networkLifetime.Token), L("安装中", "Installing"));
+            if (!success || AdministrationDrawerPrimary.Content != install) return;
             CloseAdministrationDrawer();
             _showAvailableExtensions = false;
             ShowExtensions();

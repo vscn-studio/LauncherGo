@@ -137,7 +137,7 @@ internal static class ServerConfigFileIO
     private static void BackupExistingServerConfig(string destinationPath)
     {
         if (!File.Exists(destinationPath) ||
-            !Path.GetFileName(destinationPath).Equals("serverconfig.json", StringComparison.OrdinalIgnoreCase))
+            Path.GetFileName(destinationPath).ToLowerInvariant() is not ("serverconfig.json" or "serverroles.json" or "stratum.json" or "stratum-performance.json" or "stratum-commands.json"))
         {
             return;
         }
@@ -148,10 +148,10 @@ internal static class ServerConfigFileIO
         Directory.CreateDirectory(backupDirectory);
 
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fffffff");
-        var backupPath = Path.Combine(backupDirectory, $"serverconfig-{stamp}.json");
+        var backupPath = Path.Combine(backupDirectory, $"{Path.GetFileNameWithoutExtension(destinationPath)}-{stamp}.json");
         if (File.Exists(backupPath))
         {
-            backupPath = Path.Combine(backupDirectory, $"serverconfig-{stamp}-{Guid.NewGuid():N}.json");
+            backupPath = Path.Combine(backupDirectory, $"{Path.GetFileNameWithoutExtension(destinationPath)}-{stamp}-{Guid.NewGuid():N}.json");
         }
 
         File.Copy(destinationPath, backupPath, overwrite: false);

@@ -15,6 +15,8 @@ public sealed partial class InstanceServerConfigService
         var root = await LoadRootAsync(profile, cancellationToken).ConfigureAwait(false);
         var install = preferences == null ? WorkspacePathHelper.GetServerInstallPath(profile.Version) :
             LauncherWorkspacePathHelper.ServerInstallPath(preferences.Load(), profile.Version);
+        if (profile.Engine == ServerEngine.Stratum && preferences != null)
+            install = StratumInstallation.BuildPath(preferences.Load().ServerDirectory, profile.StratumBuild);
         return await Task.Run(() => ReadWorldOptions(profile, root, install, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 

@@ -18,6 +18,9 @@ internal static partial class LogFileParser
     [GeneratedRegex(@"^(?<time>\d{1,2}\.\d{1,2}\.\d{4} \d{1,2}:\d\d:\d\d(?:\.\d+)?|\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?)\s+\[(?:Server )?(?<level>[^]]+)\]\s*(?<message>.*)$", RegexOptions.IgnoreCase)]
     private static partial Regex ServerHeader();
 
+    [GeneratedRegex(@"^(?<time>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)\s+(?<message>.*)$")]
+    private static partial Regex StratumAuditHeader();
+
     [GeneratedRegex(@"^(?:(?:\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d\d-\d\d) \d{1,2}:\d\d:\d\d(?:\.\d+)?\s+)?\[(?:Server )?(?<level>[^]\r\n]+)\]\s*(?<message>[^\r\n]*)", RegexOptions.IgnoreCase)]
     private static partial Regex ServerOutputHeader();
 
@@ -55,7 +58,8 @@ internal static partial class LogFileParser
     public static IEnumerable<LogEntry> Enumerate(Stream stream, LogFileSource file, long start, long end, CancellationToken token)
     {
         var raw = new StringBuilder();
-        var header = file.IsServer ? ServerHeader() : LauncherHeader();
+        var audit = file.IsServer && Path.GetFileName(file.Path).Equals("stratum-audit.log", StringComparison.OrdinalIgnoreCase);
+        var header = audit ? StratumAuditHeader() : file.IsServer ? ServerHeader() : LauncherHeader();
         Match? current = null;
         long offset = start;
         string separator = "";
@@ -64,7 +68,8 @@ internal static partial class LogFileParser
         {
             var text = raw.ToString();
             string? field(string name) => current?.Groups[name].Value is { Length: > 0 } value ? value : null;
-            var timestamp = ParseTime(field("time"));
+            var timestamp = audit && DateTimeOffset.TryParse(field("time"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var utc)
+                ? utc.LocalDateTime : ParseTime(field("time"));
             var message = current == null ? text : text[current.Groups["message"].Index..];
             var exception = ExceptionStart().Match(message);
             var stack = exception.Success ? message[exception.Index..] : null;
@@ -78,7 +83,7 @@ internal static partial class LogFileParser
                 category = module.Success ? module.Groups["module"].Value : Path.GetFileNameWithoutExtension(file.Path);
             }
             var eventId = field("event") ?? EventField().Match(message).Groups["value"].Value;
-            return new LogEntry(timestamp, LogSeverityParser.FromLabel(field("level")), file.Instance ?? "LauncherGo",
+            return new LogEntry(timestamp, audit ? LogSeverity.Information : LogSeverityParser.FromLabel(field("level")), file.Instance ?? "LauncherGo",
                 category,
                 obj.Success ? obj.Groups["value"].Value.TrimEnd('.') : file.Instance, string.IsNullOrEmpty(eventId) ? null : eventId,
                 message, stack, text, file.Path, offset) { InstanceId = file.InstanceId };

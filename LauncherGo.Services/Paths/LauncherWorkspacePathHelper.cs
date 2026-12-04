@@ -8,6 +8,14 @@ internal static partial class LauncherWorkspacePathHelper
     public static string InstalledServerRoot(LauncherPreferences preferences) =>
         Path.Combine(preferences.ServerDirectory, "installed");
 
+    public static IReadOnlyDictionary<string, string> InstalledVanillaDirectories(string serverDirectory)
+    {
+        var root = Path.Combine(serverDirectory, "installed");
+        return Directory.Exists(root) ? Directory.EnumerateDirectories(root)
+            .Where(d => File.Exists(ResolveServerExecutablePath(d)))
+            .ToDictionary(d => Path.GetFileName(d), StringComparer.Ordinal) : new Dictionary<string, string>();
+    }
+
     public static string TempRoot(LauncherPreferences preferences) =>
         Path.Combine(preferences.ServerDirectory, ".tmp");
 
@@ -35,6 +43,9 @@ internal static partial class LauncherWorkspacePathHelper
     public static string ServerEntryFileName => OperatingSystem.IsLinux() ? "VintagestoryServer.dll" : "VintagestoryServer.exe";
 
     public static string ResolveServerExecutablePath(string installPath) => Path.Combine(installPath, ServerEntryFileName);
+
+    public static string ResolveServerExecutablePath(string installPath, InstanceProfile profile) =>
+        profile.Engine == ServerEngine.Stratum ? Path.Combine(installPath, StratumInstallation.Executable) : ResolveServerExecutablePath(installPath);
 
     public static void EnsureWorkspace(LauncherPreferences preferences)
     {

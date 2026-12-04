@@ -26,6 +26,10 @@ public interface IInstanceModService
         CancellationToken cancellationToken = default,
         string? expectedVersion = null);
 
+    Task<ModEntry> UpdateModAsync(InstanceProfile profile, ModEntry installedMod, string downloadUrl,
+        CancellationToken cancellationToken, string? expectedVersion, IProgress<DownloadProgress>? transfer) =>
+        UpdateModAsync(profile, installedMod, downloadUrl, cancellationToken, expectedVersion);
+
     /// <summary>
     ///     导入一个或多个 Mod ZIP 文件或模组文件夹。
     /// </summary>

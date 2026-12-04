@@ -34,6 +34,16 @@ internal sealed record GameRuntime(string DotNet, Version Version)
 
     internal void Configure(ProcessStartInfo start, string serverExecutable, params string[] arguments)
     {
+        if (Path.GetFileName(serverExecutable).Equals(StratumInstallation.Executable, StringComparison.OrdinalIgnoreCase))
+        {
+            start.FileName = serverExecutable;
+            var root = Path.GetDirectoryName(DotNet)!;
+            start.Environment["DOTNET_ROOT_X64"] = root;
+            start.Environment["DOTNET_ROOT"] = root;
+            start.Environment["DOTNET_ROLL_FORWARD"] = "LatestMajor";
+            foreach (var argument in arguments) start.ArgumentList.Add(argument);
+            return;
+        }
         var server = Path.ChangeExtension(serverExecutable, ".dll");
         if (!File.Exists(server)) throw new FileNotFoundException("Vintage Story server assembly is missing.", server);
         start.FileName = DotNet;

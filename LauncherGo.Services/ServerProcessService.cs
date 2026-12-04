@@ -268,6 +268,7 @@ public sealed partial class ServerProcessService : IServerProcessService
         }
 
         using var lease = await Players.InstanceStartLock.AcquireAsync([profile.Id], cancellationToken);
+        profile = _profileService?.GetProfileById(profile.Id) ?? profile;
         _activeProfileId = profile.Id;
         await GetOrCreateController(profile).StartAsync(profile, cancellationToken);
     }
@@ -816,10 +817,13 @@ internal sealed partial class SingleServerProcessController
             var installPath = await stages.RunAsync("检查服务端文件 / Check server files", ServerStartStages.StandardTimeout, ct =>
             {
                 ct.ThrowIfCancellationRequested();
+                if (profile.Engine == ServerEngine.Stratum)
+                    return Task.FromResult(StratumInstallation.Resolve(_preferencesService?.Load().ServerDirectory
+                        ?? Path.GetDirectoryName(WorkspacePathHelper.ServersRoot)!, profile.Version, profile.StratumBuild));
                 return Task.FromResult(_profileService?.EnsureVersionInstalled(profile.Version)
                                        ?? WorkspacePathHelper.GetServerInstallPath(profile.Version));
             }, cancellationToken).ConfigureAwait(false);
-            var serverExe = LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath);
+            var serverExe = LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath, profile);
             if (!File.Exists(serverExe))
                 throw new InvalidOperationException($"未找到服务端程序：{serverExe}");
 
@@ -2150,6 +2154,8 @@ internal sealed partial class SingleServerProcessController
                 startInfo.ArgumentList.Add(statePath);
                 startInfo.ArgumentList.Add("--server-exe");
                 startInfo.ArgumentList.Add(serverExe);
+                startInfo.ArgumentList.Add("--hide-stratum-banner");
+                startInfo.ArgumentList.Add(profile.HideStratumBanner.ToString());
                 startInfo.ArgumentList.Add("--launcher-dir");
                 startInfo.ArgumentList.Add(AppContext.BaseDirectory);
                 startInfo.ArgumentList.Add("--working-dir");
@@ -2994,14 +3000,14 @@ internal sealed partial class SingleServerProcessController
             var dataPathMatch = profiles.FirstOrDefault(profile =>
                 NormalizePath(WorkspacePathHelper.ResolveProfileDataPath(profile.DirectoryPath))
                     .Equals(normalizedDataPath, StringComparison.OrdinalIgnoreCase));
-            if (dataPathMatch is not null)
-                return dataPathMatch;
+            return dataPathMatch;
         }
 
         if (!string.IsNullOrWhiteSpace(version))
         {
             var versionMatches = profiles
-                .Where(profile => profile.Version.Equals(version, StringComparison.OrdinalIgnoreCase))
+                .Where(profile => (profile.Engine == ServerEngine.Stratum ? profile.StratumBuild : profile.Version)
+                    .Equals(version, StringComparison.OrdinalIgnoreCase))
                 .ToList();
             if (versionMatches.Count == 1)
             {
@@ -3085,8 +3091,10 @@ internal sealed partial class SingleServerProcessController
                 if (!match.Success) return null;
                 executablePath = match.Groups["assembly"].Value;
             }
-            if (string.IsNullOrEmpty(executablePath) || !Path.IsPathFullyQualified(executablePath) ||
-                !LauncherWorkspacePathHelper.IsSameOrChildPath(executablePath, serversRoot)) return null;
+            if (string.IsNullOrEmpty(executablePath) || !Path.IsPathFullyQualified(executablePath)) return null;
+            var programs = Path.GetFileName(executablePath).Equals(StratumInstallation.Executable, StringComparison.OrdinalIgnoreCase)
+                ? Path.Combine(Path.GetDirectoryName(serversRoot)!, "stratum") : serversRoot;
+            if (!LauncherWorkspacePathHelper.IsSameOrChildPath(executablePath, programs)) return null;
             return Path.GetFileName(Path.GetDirectoryName(executablePath));
         }
         catch
@@ -3451,7 +3459,7 @@ internal sealed partial class SingleServerProcessController
 
     private Process[] GetServerProcessCandidates()
     {
-        var candidates = Process.GetProcessesByName("VintagestoryServer").ToList();
+        var candidates = Process.GetProcessesByName("VintagestoryServer").Concat(Process.GetProcessesByName("StratumServer")).ToList();
         if (OperatingSystem.IsWindows())
         {
             try

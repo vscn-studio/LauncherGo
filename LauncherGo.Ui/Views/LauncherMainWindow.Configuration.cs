@@ -33,6 +33,8 @@ public partial class LauncherMainWindow
         public List<Control> CreationFields { get; } = [];
         public List<Control> Fields { get; } = [];
         public string? Baseline { get; set; }
+        public StratumSettingsDraft? Stratum { get; set; }
+        public bool ShowingStratum { get; set; }
         public BridgeSettingsDraft? Bridge { get; set; }
         public Action UpdateWorldLock { get; set; } = null!;
         public Action<string> Filter { get; set; } = null!;
@@ -98,7 +100,7 @@ public partial class LauncherMainWindow
     {
         var form = _configForm;
         SaveConfigButton.IsEnabled = _instancePage is { Writing: false } && form?.Baseline != null &&
-            (ConfigSignature(form) != form.Baseline || form.Bridge?.HasChanges == true);
+            (ConfigSignature(form) != form.Baseline || form.Bridge?.HasChanges == true || form.Stratum?.HasChanges == true);
     }
     private async Task<ConfigData> LoadConfigData(InstanceProfile profile, CancellationToken token)
     {
@@ -140,7 +142,7 @@ public partial class LauncherMainWindow
 
     private void BuildConfigForm(InstancePage page, ConfigData data, IReadOnlyDictionary<string, string?>? editedRules = null)
     {
-        var form = new ConfigForm(data);
+        var form = new ConfigForm(data) { Stratum = editedRules == null ? null : _configForm?.Stratum };
         var groups = new StackPanel { Spacing = 10 };
         var sections = new List<ConfigSection>();
         var presetFields = new List<Action<WorldPlayStyle?>>();
@@ -227,7 +229,8 @@ public partial class LauncherMainWindow
         Grid.SetColumn(role, 1);
         roleField.Children.Add(roles);
         roleField.Children.Add(role);
-        Field(nameof(s.DefaultRoleCode), L("默认角色代码", "Default role code"), roleField, () => s.DefaultRoleCode = role.Text ?? "");
+        if (page.Profile.Engine == ServerEngine.Vanilla)
+            Field(nameof(s.DefaultRoleCode), L("默认角色代码", "Default role code"), roleField, () => s.DefaultRoleCode = role.Text ?? "");
         Text(nameof(s.ServerDescription), L("服务器描述", "Server description"), s.ServerDescription, v => s.ServerDescription = v, multiline: true);
         Text(nameof(s.WelcomeMessage), L("进服提示", "Welcome message"), s.WelcomeMessage, v => s.WelcomeMessage = v, multiline: true);
 
@@ -409,7 +412,21 @@ public partial class LauncherMainWindow
             page.ConfigCategoryChosenForSearch = true;
             form.Filter(ConfigSearch.Text?.Trim() ?? "");
         };
-        if (page.ConfigCategory is not ("modfiles" or "serverbridge") && !sections.Any(section => section.Key == page.ConfigCategory))
+        var forkTitle = L("Stratum 专属配置", "Stratum settings");
+        var forkButton = CategoryButton(forkTitle, LucideIconKind.SlidersHorizontal);
+        var forkHost = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        if (page.Profile.Engine == ServerEngine.Stratum)
+        {
+            ConfigCategoryItems.Children.Add(forkButton);
+            groups.Children.Add(forkHost);
+            forkButton.Click += (_, _) =>
+            {
+                page.ConfigCategory = "stratum";
+                page.ConfigCategoryChosenForSearch = true;
+                form.Filter(ConfigSearch.Text?.Trim() ?? "");
+            };
+        }
+        if (page.ConfigCategory is not ("modfiles" or "serverbridge" or "stratum") && !sections.Any(section => section.Key == page.ConfigCategory))
             page.ConfigCategory = sections[0].Key;
         form.Filter = query =>
         {
@@ -429,7 +446,22 @@ public partial class LauncherMainWindow
             var selected = useExactMatch ? visible.FirstOrDefault(s => s.Names.Contains(categoryQuery, StringComparer.OrdinalIgnoreCase)) : null;
             if (selected != null) showFiles = false;
             if (!showFiles && !showBridge) selected ??= visible.FirstOrDefault(s => s.Key == page.ConfigCategory) ?? visible.FirstOrDefault();
-            if (showBridge) selected = null;
+            bool forkMatches = page.Profile.Engine == ServerEngine.Stratum && (forkTitle.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                StratumFileNames.Any(f => f.Contains(query, StringComparison.OrdinalIgnoreCase)));
+            bool showFork = forkMatches && (page.ConfigCategory == "stratum" || !showBridge && !showFiles && selected == null);
+            forkButton.IsVisible = forkMatches;
+            forkButton.Classes.Set("active", showFork);
+            forkHost.IsVisible = showFork;
+            ConfigScroll.HorizontalScrollBarVisibility = showFork
+                ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+            form.ShowingStratum = showFork;
+            if (showFork)
+            {
+                showBridge = showFiles = false;
+                forkHost.Content ??= BuildStratumSettings(page, form);
+            }
+            ConfigPathText.Text = Path.Combine(page.Profile.DirectoryPath, showFork ? form.Stratum!.SelectedFile : "serverconfig.json");
+            if (showBridge || showFork) selected = null;
             bridgeButton.IsVisible = bridgeMatches;
             bridgeButton.Classes.Set("active", showBridge);
             bridgeHost.IsVisible = showBridge;
@@ -445,9 +477,9 @@ public partial class LauncherMainWindow
                 section.Table.IsVisible = section == selected;
                 section.Navigation.Classes.Set("active", section == selected);
             }
-            ConfigSectionTitle.Text = showBridge ? bridgeTitle : showFiles ? filesTitle : selected?.Title;
-            ConfigSectionTitle.IsVisible = selected != null || showFiles || showBridge;
-            noMatches.IsVisible = selected == null && !showFiles && !showBridge;
+            ConfigSectionTitle.Text = showFork ? forkTitle : showBridge ? bridgeTitle : showFiles ? filesTitle : selected?.Title;
+            ConfigSectionTitle.IsVisible = selected != null || showFiles || showBridge || showFork;
+            noMatches.IsVisible = selected == null && !showFiles && !showBridge && !showFork;
             form.UpdateWorldLock();
             ConfigScroll.ScrollToHome();
         };
@@ -487,8 +519,15 @@ public partial class LauncherMainWindow
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 { Title = label, FileTypeFilter = [new("JSON") { Patterns = ["*.json"] }] });
-            if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
-                await ChangeInstancePage(page, () => _configService.ImportRawJsonAsync(page.Profile, path), reloadOnFailure: false);
+            if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path || _instancePage != page) return;
+            if (_configForm is { ShowingStratum: true, Stratum: { } fork })
+            {
+                var draft = fork.Files[fork.SelectedFile];
+                draft.ReplaceJson(await File.ReadAllTextAsync(path, page.Lifetime.Token));
+                fork.RefreshEditor?.Invoke();
+                UpdateConfigActions();
+            }
+            else await ChangeInstancePage(page, () => _configService.ImportRawJsonAsync(page.Profile, path), reloadOnFailure: false);
         });
     }
 
@@ -497,8 +536,22 @@ public partial class LauncherMainWindow
         if (_instancePage is not { Section: InstanceSection.Configuration } page) return;
         await RunAction(L("编辑原始 JSON", "Edit raw JSON"), async () =>
         {
+            if (_configForm is { ShowingStratum: true, Stratum: { } fork })
+            {
+                var draft = fork.Files[fork.SelectedFile];
+                var forkEditor = new ModConfigEditorWindow(Path.Combine(page.Profile.DirectoryPath, fork.SelectedFile),
+                    _localization.CurrentCulture.TwoLetterISOLanguageName == "zh", text =>
+                    {
+                        draft.ReplaceJson(text);
+                        return Task.CompletedTask;
+                    }, draft.EditorJson);
+                await forkEditor.ShowDialog(this);
+                if (forkEditor.WasSaved) { fork.RefreshEditor?.Invoke(); UpdateConfigActions(); }
+                return;
+            }
             var editor = new ModConfigEditorWindow(Path.Combine(page.Profile.DirectoryPath, "serverconfig.json"),
-                _localization.CurrentCulture.TwoLetterISOLanguageName == "zh", json => _configService.SaveRawJsonAsync(page.Profile, json));
+                _localization.CurrentCulture.TwoLetterISOLanguageName == "zh", json => _configService.SaveRawJsonAsync(page.Profile, json),
+                page.Profile.Engine == ServerEngine.Stratum ? await _configService.LoadRawJsonAsync(page.Profile) : null);
             await editor.ShowDialog(this);
             if (editor.WasSaved) await ReadInstancePage(page);
         });
@@ -509,6 +562,7 @@ public partial class LauncherMainWindow
         if (!SaveConfigButton.IsEnabled || _instancePage is not { Section: InstanceSection.Configuration } page || _configForm is not { } form) return;
         await RunAction(L("应用配置", "Apply configuration") + " · " + page.Profile.Name, () => ChangeInstancePage(page, async () =>
         {
+            if (form.Stratum is { HasChanges: true } fork) fork.Save(Stratum, page.Profile);
             if (ConfigSignature(form) != form.Baseline)
             {
                 form.UpdateWorldLock();

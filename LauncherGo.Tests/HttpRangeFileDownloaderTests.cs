@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using LauncherGo.Domains.Models;
 using LauncherGo.Services.Downloads;
 using Xunit;
 
@@ -7,6 +8,36 @@ namespace LauncherGo.Tests;
 
 public sealed class HttpRangeFileDownloaderTests
 {
+    private sealed class TransferLog : List<DownloadProgress>, IProgress<DownloadProgress>
+    {
+        public void Report(DownloadProgress value) => Add(value);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SingleStreamReportsIntermediateBytesWithOrWithoutContentLength(bool knownSize)
+    {
+        const int length = 400000;
+        using var content = new ByteArrayContent(new byte[length]);
+        content.Headers.ContentLength = knownSize ? length : null;
+        var progress = new TransferLog();
+        await HttpDownloadStream.CopyAsync(content, Stream.Null, default, progress);
+        Assert.All(progress, item => Assert.Equal(knownSize ? length : (long?)null, item.TotalBytes));
+        Assert.Contains(progress, item => item.BytesReceived is > 0 and < length);
+        Assert.Equal(length, progress[^1].BytesReceived);
+    }
+
+    [Fact]
+    public async Task ShortTransferIsNotReportedAsSuccessful()
+    {
+        using var content = new ByteArrayContent(new byte[15]);
+        content.Headers.ContentLength = 30;
+        var progress = new TransferLog();
+        await Assert.ThrowsAsync<EndOfStreamException>(() => HttpDownloadStream.CopyAsync(content, Stream.Null, default, progress));
+        Assert.Equal(new DownloadProgress(15, 30), progress[^1]);
+    }
+
     [Fact]
     public async Task DownloadAsync_ReassemblesAllRanges()
     {
@@ -14,15 +45,20 @@ public sealed class HttpRangeFileDownloaderTests
         var path = Path.Combine(Path.GetTempPath(), $"LauncherGo-range-test-{Guid.NewGuid():N}.bin");
         using var client = new HttpClient(new RangeDownloadHandler(expected));
         var downloader = new HttpRangeFileDownloader(client);
+        var progress = new TransferLog();
 
         try
         {
             var result = await downloader.DownloadAsync(
                 "https://example.test/update.bin",
                 path,
-                new HttpRangeFileDownloadOptions { SegmentCount = 4 });
+                new HttpRangeFileDownloadOptions { SegmentCount = 4 }, transfer: progress);
 
             Assert.True(result.UsedRanges);
+            Assert.All(progress, item => Assert.Equal(expected.Length, item.TotalBytes));
+            Assert.Equal(progress.OrderBy(item => item.BytesReceived), progress);
+            Assert.Contains(progress, item => item.BytesReceived > 0 && item.BytesReceived < expected.Length);
+            Assert.Equal(expected.Length, progress[^1].BytesReceived);
             Assert.Equal(expected.Length, result.BytesDownloaded);
             Assert.Equal(expected, await File.ReadAllBytesAsync(path));
         }

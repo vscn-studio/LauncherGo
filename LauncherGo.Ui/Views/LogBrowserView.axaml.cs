@@ -34,6 +34,7 @@ public partial class LogBrowserView : UserControl
     private bool _refreshPending;
     private long _lastManualScroll;
     private bool _reading, _earlier, _follow = true, _updatingFilters;
+    private string? _requestedFile;
     private string _query = "", _readError = "", _searchError = "";
     private Regex? _regex;
     private Func<CancellationToken, IReadOnlyList<LogEntry>>? _readScope;
@@ -132,15 +133,16 @@ public partial class LogBrowserView : UserControl
 
     internal void Stop() => _timer.Stop();
 
-    internal void ShowSource(string? profileId)
+    internal void ShowSource(string? profileId, string? file = null)
     {
         _updatingFilters = true;
         Search.Clear();
+        _requestedFile = file;
         LevelFilter.SelectedIndex = 0;
         SourceFilter.SelectedItem = SourceFilter.Items.OfType<SourceChoice>().Skip(1)
             .FirstOrDefault(source => source.InstanceId == profileId);
         UpdateFileFilter();
-        FileFilter.SelectedIndex = 0;
+        FileFilter.SelectedIndex = file == null ? 0 : FileFilter.Items.IndexOf(file);
         Filters.IsVisible = true;
         FiltersButton.Classes.Add("engaged");
         _updatingFilters = false;
@@ -288,7 +290,7 @@ public partial class LogBrowserView : UserControl
 
     private void UpdateFileFilter() => ResetOptions(FileFilter, L("全部文件", "All files"),
         _files.Where(file => MatchesSource(file.Value[0].Entry)).Select(file => Path.GetFileName(file.Key))
-            .Distinct().Order(StringComparer.OrdinalIgnoreCase));
+            .Concat(_requestedFile == null ? [] : new[] { _requestedFile }).Distinct().Order(StringComparer.OrdinalIgnoreCase));
 
     private static void ResetOptions(ComboBox combo, string all, IEnumerable<string> options)
     {
@@ -309,8 +311,10 @@ public partial class LogBrowserView : UserControl
     private void OnFilterChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_updatingFilters) return;
+        if (sender == FileFilter && FileFilter.SelectedItem as string != _requestedFile) _requestedFile = null;
         if (sender == SourceFilter)
         {
+            _requestedFile = null;
             _updatingFilters = true;
             UpdateFileFilter();
             _updatingFilters = false;

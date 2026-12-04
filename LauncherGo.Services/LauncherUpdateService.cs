@@ -105,11 +105,15 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
             .Select(static release => release.TagName)
             .FirstOrDefault();
 
+    public Task PrepareAndLaunchUpdateAsync(LauncherUpdateCheckResult update, GitHubProxyKind proxy, IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default) => PrepareAndLaunchUpdateAsync(update, proxy, progress, cancellationToken, null);
+
     public async Task PrepareAndLaunchUpdateAsync(
         LauncherUpdateCheckResult update,
         GitHubProxyKind proxy,
-        IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+        IProgress<double>? progress,
+        CancellationToken cancellationToken,
+        IProgress<DownloadProgress>? transfer)
     {
         if (!update.IsUpdateAvailable)
             throw new InvalidOperationException("当前已经是最新版本。");
@@ -141,7 +145,8 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
                 MaxConcurrentDownloads = preferences.DownloadThreadCount
             },
             progress,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, transfer).ConfigureAwait(false);
+        transfer?.Report(DownloadProgress.Preparing);
         await VerifyDigestAsync(assetPath, asset.Digest, cancellationToken).ConfigureAwait(false);
 
         if (update.PackageKind is LauncherPackageKind.LinuxPortable or LauncherPackageKind.LinuxDebian)

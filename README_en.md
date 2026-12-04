@@ -50,6 +50,10 @@ The dot beside each instance name shows its state. The chart button in its actio
 3. Configure the server from the instance row, then start it from the instance list.
 4. Open its console to follow output and send server commands.
 
+### Stratum servers
+
+The **Vanilla** and **Stratum** tabs in **Versions** show downloads for your platform. The Stratum table lists stable releases, prereleases and installed builds. You can also import a ZIP, release folder or official source checkout. Check download progress on the action button or in **Notifications**. In the instance action column, open **Instance settings** to rename an instance or change its build while stopped. Switching engines requires the same Vintage Story base version. **Configuration** covers gameplay, protection, performance, command access and roles. **Stratum operations** opens live metrics, diagnostics, chunk pregeneration and the audit log. [Engine comparison and operator guide](./docs/stratum.md)
+
 To import an existing server, prepare the matching server version and choose **Import server directory**. Select the directory containing `serverconfig.json` and verify the version shown in the instance list before starting it.
 
 ## Features

@@ -68,8 +68,9 @@ public partial class LauncherMainWindow
             : L("服务器已停止", "Server stopped"));
         try
         {
-            bool available = _profileService.GetInstalledVersions().Contains(profile.Version, StringComparer.OrdinalIgnoreCase);
-            result.Add(L("服务端版本", "Server version") + $" · {profile.Version} · " +
+            bool available = profile.Engine == ServerEngine.Stratum ? Stratum.GetBuilds().Any(b => b.Build == profile.StratumBuild)
+                : _profileService.GetInstalledVersions().Contains(profile.Version, StringComparer.OrdinalIgnoreCase);
+            result.Add(L("服务端版本", "Server version") + $" · {EngineLabel(profile)} · " +
                 (available ? L("本地可用", "Available locally") : L("缺少服务端，请在版本页下载或导入", "Missing server package. Download or import it on the Versions page.")));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)

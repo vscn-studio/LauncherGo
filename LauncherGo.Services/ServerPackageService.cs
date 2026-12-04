@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
+using LauncherGo.Services.Downloads;
 using LauncherGo.Services.Paths;
 
 namespace LauncherGo.Services;
@@ -16,6 +17,9 @@ public sealed partial class ServerPackageService : IServerPackageService
     {
         _preferencesService = preferencesService;
     }
+
+    public IReadOnlyDictionary<string, string> GetInstalledVanillaDirectories(string serverDirectory) =>
+        LauncherWorkspacePathHelper.InstalledVanillaDirectories(serverDirectory);
 
     public async Task<IReadOnlyList<ServerDownloadEntry>> GetServerDownloadEntriesAsync(
         CancellationToken cancellationToken = default)
@@ -153,80 +157,19 @@ public sealed partial class ServerPackageService : IServerPackageService
         return $"{bytes} B";
     }
 
-    public async Task DownloadByCdnAsync(
-        string cdnUrl,
-        string targetFilePath,
-        IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+    public Task DownloadByCdnAsync(string cdnUrl, string targetFilePath, IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default) => DownloadByCdnAsync(cdnUrl, targetFilePath, progress, cancellationToken, null);
+
+    public Task DownloadByCdnAsync(string cdnUrl, string targetFilePath, IProgress<double>? progress,
+        CancellationToken cancellationToken, IProgress<DownloadProgress>? transfer)
     {
-        if (string.IsNullOrWhiteSpace(cdnUrl))
-        {
-            throw new ArgumentException("Download URL cannot be empty.", nameof(cdnUrl));
-        }
-
-        if (string.IsNullOrWhiteSpace(targetFilePath))
-        {
-            throw new ArgumentException("Target file path cannot be empty.", nameof(targetFilePath));
-        }
-
-        var fullFilePath = Path.GetFullPath(targetFilePath);
-        var parent = Path.GetDirectoryName(fullFilePath);
-        if (!string.IsNullOrWhiteSpace(parent))
-        {
-            Directory.CreateDirectory(parent);
-        }
-
         var preferences = _preferencesService.Load();
-        if (preferences.EnableChunkedDownloads && preferences.DownloadChunkCount > 1)
+        return new HttpRangeFileDownloader(HttpClient).DownloadAsync(cdnUrl, targetFilePath, new()
         {
-            try
-            {
-                var downloadedInChunks = await TryDownloadByRangesAsync(
-                    cdnUrl,
-                    fullFilePath,
-                    preferences.DownloadChunkCount,
-                    preferences.DownloadThreadCount,
-                    progress,
-                    cancellationToken);
-                if (downloadedInChunks)
-                {
-                    return;
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch
-            {
-                TryDeletePartialDownload(fullFilePath);
-                progress?.Report(0d);
-            }
-        }
-
-        using var response = await HttpClient.GetAsync(cdnUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
-
-        var contentLength = response.Content.Headers.ContentLength;
-
-        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using var destination = new FileStream(fullFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
-
-        var buffer = new byte[1024 * 128];
-        long totalRead = 0;
-        int read;
-        while ((read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken)) > 0)
-        {
-            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            totalRead += read;
-
-            if (contentLength is > 0)
-            {
-                progress?.Report((double)totalRead / contentLength.Value);
-            }
-        }
-
-        progress?.Report(1d);
+            EnableRangeRequests = preferences.EnableChunkedDownloads && preferences.DownloadChunkCount > 1,
+            SegmentCount = preferences.DownloadChunkCount,
+            MaxConcurrentDownloads = preferences.DownloadThreadCount
+        }, progress, cancellationToken, transfer);
     }
 
     public Task DeleteServerPackageAsync(
@@ -279,113 +222,6 @@ public sealed partial class ServerPackageService : IServerPackageService
         return Task.FromResult(deleted);
     }
 
-    private static async Task<bool> TryDownloadByRangesAsync(
-        string url,
-        string targetFilePath,
-        int requestedChunkCount,
-        int requestedThreadCount,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken)
-    {
-        using var headRequest = new HttpRequestMessage(HttpMethod.Head, url);
-        using var headResponse = await HttpClient.SendAsync(headRequest, cancellationToken);
-        if (!headResponse.IsSuccessStatusCode)
-        {
-            return false;
-        }
-
-        var contentLength = headResponse.Content.Headers.ContentLength;
-        var supportsRanges = headResponse.Headers.AcceptRanges.Any(x => x.Equals("bytes", StringComparison.OrdinalIgnoreCase));
-        if (contentLength is not > 0 || !supportsRanges)
-        {
-            return false;
-        }
-
-        var chunkCount = Math.Clamp(requestedChunkCount, 2, 32);
-        chunkCount = (int)Math.Min(chunkCount, contentLength.Value);
-        var threadCount = Math.Min(Math.Clamp(requestedThreadCount, 1, 32), chunkCount);
-
-        await using (var file = new FileStream(targetFilePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
-        {
-            file.SetLength(contentLength.Value);
-        }
-
-        long totalRead = 0;
-        var chunkSize = contentLength.Value / chunkCount;
-        await Parallel.ForEachAsync(
-            Enumerable.Range(0, chunkCount),
-            new ParallelOptions
-            {
-                MaxDegreeOfParallelism = threadCount,
-                CancellationToken = cancellationToken
-            },
-            async (index, token) =>
-            {
-                var start = index * chunkSize;
-                var end = index == chunkCount - 1
-                    ? contentLength.Value - 1
-                    : start + chunkSize - 1;
-                await DownloadRangeAsync(url, targetFilePath, start, end, contentLength.Value, value =>
-                {
-                    var read = Interlocked.Add(ref totalRead, value);
-                    progress?.Report((double)read / contentLength.Value);
-                }, token);
-            });
-        progress?.Report(1d);
-        return true;
-    }
-
-    private static async Task DownloadRangeAsync(
-        string url,
-        string targetFilePath,
-        long start,
-        long end,
-        long contentLength,
-        Action<long> reportBytes,
-        CancellationToken cancellationToken)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(start, end);
-        using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.StatusCode != System.Net.HttpStatusCode.PartialContent)
-        {
-            throw new InvalidOperationException("服务器不支持分片下载。");
-        }
-
-        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using var destination = new FileStream(targetFilePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
-        destination.Seek(start, SeekOrigin.Begin);
-
-        var buffer = new byte[1024 * 128];
-        long written = 0;
-        var expectedLength = end - start + 1;
-        int read;
-        while ((read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken)) > 0)
-        {
-            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            written += read;
-            reportBytes(read);
-            if (written > expectedLength || written > contentLength)
-            {
-                throw new InvalidOperationException("分片下载返回的数据长度异常。");
-            }
-        }
-    }
-
-    private static void TryDeletePartialDownload(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Fall back to overwriting the file with the normal downloader.
-        }
-    }
 
     public async Task<string> ImportServerPackageAsync(
         string sourceFilePath,

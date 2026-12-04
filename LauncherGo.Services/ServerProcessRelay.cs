@@ -299,7 +299,14 @@ public static class ServerProcessRelay
 
         try
         {
-            options.Runtime.Configure(process.StartInfo, options.ServerExecutablePath, "--dataPath", options.DataPath);
+            var arguments = new List<string>();
+            if (Path.GetFileName(options.ServerExecutablePath) == StratumInstallation.Executable)
+            {
+                arguments.Add("--stratum-skip-bootstrap");
+                if (options.HideStratumBanner) arguments.Add("--stratum-no-banner");
+            }
+            arguments.AddRange(["--dataPath", options.DataPath]);
+            options.Runtime.Configure(process.StartInfo, options.ServerExecutablePath, arguments.ToArray());
             if (!process.Start())
                 throw new InvalidOperationException("Failed to start Vintage Story server process.");
 
@@ -843,6 +850,7 @@ public static class ServerProcessRelay
         public string StatePath { get; private init; } = string.Empty;
 
         public string ServerExecutablePath { get; private init; } = string.Empty;
+        public bool HideStratumBanner { get; init; }
         public required GameRuntime Runtime { get; init; }
 
         public string WorkingDirectory { get; private init; } = string.Empty;
@@ -883,6 +891,7 @@ public static class ServerProcessRelay
                 StatePath = Require(values, "--state-path"),
                 ServerExecutablePath = Require(values, "--server-exe"),
                 Runtime = GameRuntime.Resolve(values.GetValueOrDefault("--launcher-dir") ?? AppContext.BaseDirectory),
+                HideStratumBanner = bool.TryParse(values.GetValueOrDefault("--hide-stratum-banner"), out var hide) && hide,
                 WorkingDirectory = Require(values, "--working-dir"),
                 DataPath = Require(values, "--data-path"),
                 PlayerReviewPath = values.GetValueOrDefault("--player-review"),

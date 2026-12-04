@@ -12,7 +12,9 @@ public static class ServiceCollectionExtension
     {
         services.AddSingleton<ILauncherPreferencesService, LauncherPreferencesService>();
         services.AddSingleton<IExtensionManager, ExtensionManager>();
-        services.AddSingleton<IInstanceProfileService, InstanceProfileService>();
+        services.AddSingleton<InstanceProfileService>();
+        services.AddSingleton<IInstanceProfileService>(p => p.GetRequiredService<InstanceProfileService>());
+        services.AddSingleton<IStratumService, StratumService>();
         services.AddSingleton<IInstanceServerConfigService, InstanceServerConfigService>();
         services.AddSingleton<ILogTailService, LogTailService>();
         services.AddTransient<ILogBrowserSession, LogBrowserSession>();

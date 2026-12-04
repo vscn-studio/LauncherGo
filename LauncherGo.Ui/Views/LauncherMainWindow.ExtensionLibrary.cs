@@ -16,7 +16,6 @@ public partial class LauncherMainWindow
     private bool _showAvailableExtensions;
     private ExtensionCatalogResult? _onlineCatalog;
     private CancellationTokenSource? _catalogRequest;
-    private readonly HashSet<string> _installingExtensions = new(StringComparer.OrdinalIgnoreCase);
 
     private async Task ShowAvailableExtensionsAsync(ContentControl host, bool refresh)
     {
@@ -89,24 +88,18 @@ public partial class LauncherMainWindow
         Grid.SetColumn(description, 1);
         layout.Children.Add(description);
 
-        bool busy = _installingExtensions.Contains(entry.Id);
-        var label = new TextBlock { Text = busy ? L("安装中…", "Installing…") : L("安装", "Install"), VerticalAlignment = VerticalAlignment.Center };
-        var install = new Button { IsEnabled = !busy, Theme = (ControlTheme)this.FindResource("PrimaryActionButton")!,
+        var label = new TextBlock { Text = L("安装", "Install"), VerticalAlignment = VerticalAlignment.Center };
+        var install = new Button { Theme = (ControlTheme)this.FindResource("PrimaryActionButton")!,
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = {
                 new LucideIcon { Kind = LucideIconKind.Download, Size = 15, VerticalAlignment = VerticalAlignment.Center }, label } } };
         AutomationProperties.SetName(install, L("安装", "Install") + " · " + entry.Name);
+        var key = "extension:" + entry.Id;
+        WatchDownloadButton(install, key, showText: true);
         install.Click += async (_, _) =>
         {
-            if (!_installingExtensions.Add(entry.Id)) return;
-            install.IsEnabled = false;
-            label.Text = L("安装中…", "Installing…");
-            try { await RunExtensionAction(entry.Name, () => _extensions.InstallFromCatalogAsync(entry, _networkLifetime.Token)); }
-            finally
-            {
-                _installingExtensions.Remove(entry.Id);
-                if (_selectedExtensionPage == null && _extensionSection == "library") ShowExtensions();
-            }
+            await RunDownloadAsync(key, entry.Name, _ => _extensions.InstallFromCatalogAsync(entry, _networkLifetime.Token), L("安装中", "Installing"));
+            if (_selectedExtensionPage == null && _extensionSection == "library") ShowExtensions();
         };
         Grid.SetRow(install, 2);
         Grid.SetColumnSpan(install, 2);

@@ -57,10 +57,8 @@ public partial class LauncherMainWindow
             var delete = DeleteButton(L("删除模组", "Delete mod"), mod.Name + Environment.NewLine + mod.FilePath, () => ChangeInstancePage(page,
                 () => _mods.DeleteModsAsync(page.Profile, [mod])));
             var result = page.VersionChecks.GetValueOrDefault((mod.FilePath, mod.Version));
-            var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"),
-                result is { IsUpdateAvailable: true } && !string.IsNullOrWhiteSpace(result.LatestVersion) && !string.IsNullOrWhiteSpace(result.DownloadUrl)
-                    ? () => ChangeInstancePage(page, () => _mods.UpdateModAsync(page.Profile, mod, result.DownloadUrl, expectedVersion: result.LatestVersion))
-                    : null);
+            var update = ModDownloadButton(page, mod, result?.LatestVersion, result?.DownloadUrl, result is { IsUpdateAvailable: true },
+                LucideIconKind.Download, L("更新模组", "Update mod"));
             var enabled = DetailSwitch(!mod.IsDisabled, L("启用模组", "Enable mod"));
             enabled.IsEnabled = hasId;
             enabled.Click += async (_, _) => await RunAction(L("切换模组", "Toggle mod") + " · " + mod.Name,
@@ -202,9 +200,8 @@ public partial class LauncherMainWindow
             {
                 bool available = !release.IsInstalledVersion && !string.IsNullOrWhiteSpace(release.DownloadUrl) &&
                     !string.Equals(release.Version, mod.Version, StringComparison.OrdinalIgnoreCase);
-                var replace = DetailButton(LucideIconKind.Replace, L("替换版本", "Replace version"), available
-                    ? () => ChangeInstancePage(page, () => _mods.UpdateModAsync(page.Profile, mod, release.DownloadUrl,
-                        expectedVersion: release.Version)) : null);
+                var replace = ModDownloadButton(page, mod, release.Version, release.DownloadUrl, available,
+                    LucideIconKind.Replace, L("替换版本", "Replace version"));
                 AddDetailRow(releases, string.IsNullOrWhiteSpace(release.FileName) ? mod.Name : release.FileName,
                     mod.ModId, release.Version, replace);
             }
@@ -218,6 +215,23 @@ public partial class LauncherMainWindow
             if (!load.IsCancellationRequested) ModReleaseStatus.Text = L("版本加载失败", "Release lookup failed") + " · " + ex.Message;
         }
         finally { if (_detailLoad == load) _detailLoad = null; }
+    }
+
+    private Button ModDownloadButton(InstancePage page, ModEntry mod, string? version, string? url, bool available,
+        LucideIconKind icon, string label)
+    {
+        var button = TableIconButton(icon, label);
+        button.IsEnabled = available && !string.IsNullOrWhiteSpace(version) && !string.IsNullOrWhiteSpace(url);
+        if (!button.IsEnabled) return button;
+        var key = $"mod:{page.Profile.Id}:{mod.FilePath}:{version}";
+        WatchDownloadButton(button, key);
+        button.Click += async (_, _) =>
+        {
+            if (page.Writing || _instancePage != page) return;
+            await RunDownloadAsync(key, $"{page.Profile.Name} · {mod.Name} {version}", progress =>
+                ChangeInstancePage(page, () => _mods.UpdateModAsync(page.Profile, mod, url!, _networkLifetime.Token, version, progress)));
+        };
+        return button;
     }
 
     private static Bitmap? ReadModIcon(string packagePath, int pixelWidth, string assetPath)

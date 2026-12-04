@@ -91,6 +91,7 @@ public partial class LauncherMainWindow : Window
         ProfilesTable.AddHandler(PointerPressedEvent, OnProfileTablePointerPressed, RoutingStrategies.Tunnel);
         ProfilesListBox.ItemsSource = _profiles;
         NotificationItems.ItemsSource = _notifications;
+        InitializeDownloads();
         _serverProcessService.ProfileOutputReceived += OnServerOutput;
         _serverProcessService.StatusChanged += OnServerStatusChanged;
         _logTailService.ProfileLogLineReceived += OnProfileLogLineReceived;
@@ -265,7 +266,7 @@ public partial class LauncherMainWindow : Window
     private async void OnCreateProfileClick(object? sender, RoutedEventArgs e)
     {
         var name = ProfileNameTextBox.Text?.Trim();
-        var version = InstalledVersionsComboBox.SelectedItem as string;
+        var (engine, version, build) = SelectedCreateVersion();
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(version))
         {
             AppendLog("[系统] 请输入实例名称并选择已安装的服务端版本。");
@@ -279,7 +280,7 @@ public partial class LauncherMainWindow : Window
         await RunAction($"创建实例 {name}", async () =>
         {
             var profileDirectory = Path.GetDirectoryName(CreateSavesPathTextBox.Text) ?? _preferencesService.Load().ProfileDirectory;
-            var profile = await Task.Run(() => _profileService.CreateProfile(name, version, profileDirectory));
+            var profile = await Task.Run(() => _profileService.CreateProfile(name, version, profileDirectory, engine, build));
             ProfileNameTextBox.Text = string.Empty;
             RefreshProfiles(profile.Id);
             InstanceCreateOverlay.IsVisible = false;
@@ -290,7 +291,7 @@ public partial class LauncherMainWindow : Window
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择现有 Vintage Story 服务端目录",
+            Title = L("选择含 serverconfig.json 的实例数据目录", "Select an instance data folder containing serverconfig.json"),
             AllowMultiple = false
         });
         if (folders.Count == 0 || string.IsNullOrWhiteSpace(folders[0].TryGetLocalPath()))
@@ -299,7 +300,10 @@ public partial class LauncherMainWindow : Window
         await RunAction("导入服务端目录", async () =>
         {
             var path = folders[0].TryGetLocalPath()!;
-            var profile = await Task.Run(() => _profileService.ImportProfile(path));
+            var (engine, version, build) = SelectedCreateVersion();
+            if (engine == ServerEngine.Stratum && build.Length == 0)
+                throw new InvalidOperationException(L("请先选择已安装的 Stratum 构建。", "Select an installed Stratum build."));
+            var profile = await Task.Run(() => _profileService.ImportProfile(path, engine, version, build));
             RefreshProfiles(profile.Id);
             InstanceCreateOverlay.IsVisible = false;
         });

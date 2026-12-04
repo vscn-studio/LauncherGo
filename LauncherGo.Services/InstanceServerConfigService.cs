@@ -49,7 +49,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
             StartupCommands = ReadString(root["StartupCommands"], string.Empty),
             VerifyPlayerAuth = ReadBool(root["VerifyPlayerAuth"], true),
             ServerLanguage = ReadString(root["ServerLanguage"], ResolveDefaultServerLanguage()),
-            DefaultRoleCode = ReadString(root["DefaultRoleCode"], "suplayer"),
+            DefaultRoleCode = StratumConfiguration.ReadDefaultRole(profile, ReadString(root["DefaultRoleCode"], "suplayer")),
             WelcomeMessage = ReadString(root["WelcomeMessage"], string.Empty)
         };
     }
@@ -194,6 +194,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
         CancellationToken cancellationToken = default)
     {
         var root = await LoadRootAsync(profile, cancellationToken);
+        StratumConfiguration.MirrorAuthoritativeRoles(profile, root);
         return root.ToJsonString(JsonWriteOptions);
     }
 
@@ -224,8 +225,9 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
             throw new InvalidOperationException("配置根节点必须是 JSON 对象。");
         }
 
-        if (importing && root["WorldConfig"] is not JsonObject && !root.ContainsKey("ServerName") &&
-            !root.ContainsKey("Port") && !root.ContainsKey("ModPaths"))
+        var flatWorld = importing && root["WorldConfig"] is not JsonObject && !root.ContainsKey("ServerName") &&
+            !root.ContainsKey("Port") && !root.ContainsKey("ModPaths");
+        if (flatWorld)
         {
             // The game also exports world settings as a flat object (the
             // worldConfigAttributes format). Merge that form into the
@@ -238,7 +240,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
         }
         else if (importing)
             NormalizeImportedConfigPaths(profile, root);
-        await SaveRootAsync(profile, root, cancellationToken);
+        await SaveRootAsync(profile, root, cancellationToken, rejectRoleEdits: !flatWorld);
     }
 
     public async Task ImportRawJsonAsync(
@@ -296,8 +298,9 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
         }
     }
 
-    private static async Task SaveRootAsync(InstanceProfile profile, JsonObject root, CancellationToken cancellationToken)
+    private static async Task SaveRootAsync(InstanceProfile profile, JsonObject root, CancellationToken cancellationToken, bool rejectRoleEdits = false)
     {
+        StratumConfiguration.MirrorAuthoritativeRoles(profile, root, rejectRoleEdits);
         var configPath = LauncherWorkspacePathHelper.ProfileConfigPath(profile);
         await ServerConfigFileIO.WriteAllTextAtomicAsync(
             configPath,

@@ -14,7 +14,8 @@ public sealed class ServerPackageDeletionTests
             const string selected = "vs_server_win-x64_1.22.6.zip";
             var selectedPath = Path.Combine(root.FullName, selected);
             var otherPath = Path.Combine(root.FullName, "vs_server_win-x64_1.22.5.zip");
-            var installedPath = Path.Combine(root.FullName, "installed", "1.22.6", "VintagestoryServer.exe");
+            var installedPath = Path.Combine(root.FullName, "installed", "1.22.6",
+                OperatingSystem.IsLinux() ? "VintagestoryServer.dll" : "VintagestoryServer.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(installedPath)!);
             await File.WriteAllTextAsync(selectedPath, "selected archive");
             await File.WriteAllTextAsync(otherPath, "other archive");
@@ -26,6 +27,7 @@ public sealed class ServerPackageDeletionTests
             Assert.False(File.Exists(selectedPath));
             Assert.Equal("other archive", await File.ReadAllTextAsync(otherPath));
             Assert.Equal("installed server", await File.ReadAllTextAsync(installedPath));
+            Assert.Equal(Path.GetDirectoryName(installedPath), service.GetInstalledVanillaDirectories(root.FullName)["1.22.6"]);
             await service.DeleteServerPackageAsync(root.FullName, selected);
         }
         finally

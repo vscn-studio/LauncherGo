@@ -22,20 +22,8 @@ public sealed class InstanceProfileService(
     public IReadOnlyList<string> GetInstalledVersions()
     {
         var preferences = LoadPreferences();
-        var versions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        if (Directory.Exists(LauncherWorkspacePathHelper.InstalledServerRoot(preferences)))
-        {
-            foreach (var directory in Directory.EnumerateDirectories(LauncherWorkspacePathHelper.InstalledServerRoot(preferences)))
-            {
-                var installedVersion = Path.GetFileName(directory);
-                var isInstalled = File.Exists(LauncherWorkspacePathHelper.ResolveServerExecutablePath(directory));
-                if (isInstalled)
-                {
-                    versions.Add(installedVersion);
-                }
-            }
-        }
+        var versions = LauncherWorkspacePathHelper.InstalledVanillaDirectories(preferences.ServerDirectory)
+            .Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         if (Directory.Exists(preferences.ServerDirectory))
         {
@@ -95,6 +83,9 @@ public sealed class InstanceProfileService(
     }
 
     public InstanceProfile CreateProfile(string profileName, string version, string directoryPath)
+        => CreateProfile(profileName, version, directoryPath, ServerEngine.Vanilla, "");
+
+    public InstanceProfile CreateProfile(string profileName, string version, string directoryPath, ServerEngine engine, string build)
     {
         if (string.IsNullOrWhiteSpace(profileName))
         {
@@ -108,13 +99,15 @@ public sealed class InstanceProfileService(
 
         var preferences = LoadPreferences();
         var selectedVersion = version.Trim();
-        var installPath = EnsureVersionInstalled(selectedVersion);
         var requestedDirectory = string.IsNullOrWhiteSpace(directoryPath)
             ? null
             : Path.GetFullPath(directoryPath.Trim());
 
         lock (_gate)
         {
+            var installPath = engine == ServerEngine.Stratum
+                ? StratumInstallation.Resolve(preferences.ServerDirectory, selectedVersion, build)
+                : EnsureVersionInstalled(selectedVersion);
             var profileId = Guid.NewGuid().ToString("N");
             var profileDirectory = requestedDirectory ?? LauncherWorkspacePathHelper.ProfileDataPath(preferences, profileId);
             var existingProfiles = ReadIndex(preferences).Profiles;
@@ -134,6 +127,8 @@ public sealed class InstanceProfileService(
                 Id = profileId,
                 Name = profileName.Trim(),
                 Version = selectedVersion,
+                Engine = engine,
+                StratumBuild = engine == ServerEngine.Stratum ? build : "",
                 DirectoryPath = profileDirectory,
                 SaveDirectory = Path.Combine(profileDirectory, "Saves"),
                 ActiveSaveFile = Path.Combine(profileDirectory, "Saves", "default.vcdbs"),
@@ -198,7 +193,10 @@ public sealed class InstanceProfileService(
         }
     }
 
-    public InstanceProfile ImportProfile(string directoryPath)
+    public InstanceProfile ImportProfile(string directoryPath) =>
+        ImportProfile(directoryPath, ServerEngine.Vanilla, "", "");
+
+    public InstanceProfile ImportProfile(string directoryPath, ServerEngine engine, string version, string build)
     {
         if (string.IsNullOrWhiteSpace(directoryPath))
         {
@@ -229,7 +227,8 @@ public sealed class InstanceProfileService(
             }
 
             var profileId = Guid.NewGuid().ToString("N");
-            var version = GetInstalledVersions().FirstOrDefault() ?? string.Empty;
+            if (engine == ServerEngine.Stratum) StratumInstallation.Resolve(preferences.ServerDirectory, version, build);
+            else if (string.IsNullOrWhiteSpace(version)) version = GetInstalledVersions().FirstOrDefault() ?? string.Empty;
             var saveDirectory = Path.Combine(fullPath, "Saves");
             var activeSaveFile = ResolveImportedActiveSaveFile(fullPath, saveDirectory);
             var profile = new InstanceProfile
@@ -237,6 +236,8 @@ public sealed class InstanceProfileService(
                 Id = profileId,
                 Name = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
                 Version = version,
+                Engine = engine,
+                StratumBuild = engine == ServerEngine.Stratum ? build : "",
                 DirectoryPath = fullPath,
                 SaveDirectory = Path.GetDirectoryName(activeSaveFile) ?? saveDirectory,
                 ActiveSaveFile = activeSaveFile,
@@ -248,6 +249,55 @@ public sealed class InstanceProfileService(
             ServerConfigBootstrapper.ApplySaveLocation(Path.Combine(profile.DirectoryPath, "serverconfig.json"), profile.ActiveSaveFile);
 
             index.Profiles.Add(profile);
+            WriteIndex(preferences, index);
+            return Clone(profile);
+        }
+    }
+
+    internal void RemoveStratumBuild(string build, CancellationToken token)
+    {
+        var preferences = LoadPreferences();
+        lock (_gate)
+        {
+            var path = StratumInstallation.BuildPath(preferences.ServerDirectory, build);
+            using var lease = CacheDirectoryLease.EnterRoot(Path.GetDirectoryName(path)!, wait: true, token);
+            var profile = ReadIndex(preferences).Profiles.FirstOrDefault(p =>
+                p.Engine == ServerEngine.Stratum && p.StratumBuild == build ||
+                LauncherWorkspacePathHelper.IsSameOrChildPath(p.DirectoryPath, path) ||
+                LauncherWorkspacePathHelper.IsSameOrChildPath(p.SaveDirectory, path));
+            if (profile != null) throw new InvalidOperationException($"实例正在使用此构建 / Build in use: {profile.Name}");
+            if (!Directory.Exists(path)) return;
+            StratumInstallation.Resolve(preferences.ServerDirectory, StratumInstallation.BaseVersion(build), build);
+            Directory.Delete(path, true);
+        }
+    }
+
+    internal InstanceProfile SetEngine(string id, ServerEngine engine, string version, string build, bool hideBanner,
+        string? name = null, bool running = false)
+    {
+        var preferences = LoadPreferences();
+        lock (_gate)
+        {
+            var index = ReadIndex(preferences);
+            var profile = index.Profiles.Single(p => p.Id == id);
+            if (name != null) ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            bool changeBuild = profile.Engine != engine || profile.Version != version || profile.StratumBuild != build;
+            if (running && (changeBuild || profile.HideStratumBanner != hideBanner))
+                throw new InvalidOperationException("请先停止实例再更改服务端。 / Stop this instance before changing the server engine.");
+            if (changeBuild)
+            {
+                if (profile.Engine != engine && profile.Version.Length > 0 && profile.Version != version)
+                    throw new InvalidOperationException("切换服务端类型时请选择相同的游戏基础版本。 / Switch engines on the same base game version.");
+                if (engine == ServerEngine.Stratum) StratumInstallation.Resolve(preferences.ServerDirectory, version, build);
+                else EnsureVersionInstalled(version);
+            }
+            if (profile.Engine != engine) StratumConfiguration.TransferRoles(profile.DirectoryPath, engine);
+            if (name != null) profile.Name = name.Trim();
+            profile.Version = version;
+            profile.Engine = engine;
+            profile.StratumBuild = engine == ServerEngine.Stratum ? build : "";
+            profile.HideStratumBanner = engine == ServerEngine.Stratum && hideBanner;
+            profile.LastUpdatedUtc = DateTimeOffset.UtcNow;
             WriteIndex(preferences, index);
             return Clone(profile);
         }
@@ -272,6 +322,8 @@ public sealed class InstanceProfileService(
             }
 
             existing.Name = string.IsNullOrWhiteSpace(profile.Name) ? existing.Name : profile.Name.Trim();
+            if (existing.Engine == ServerEngine.Stratum && existing.Version != profile.Version)
+                throw new InvalidOperationException("Stratum 构建与基础版本必须一起切换。 / Change the Stratum build and base version together.");
             existing.Version = profile.Version;
             existing.DirectoryPath = profile.DirectoryPath;
             existing.SaveDirectory = profile.SaveDirectory;
@@ -667,6 +719,9 @@ public sealed class InstanceProfileService(
             Id = profile.Id,
             Name = profile.Name,
             Version = profile.Version,
+            Engine = profile.Engine,
+            StratumBuild = profile.StratumBuild,
+            HideStratumBanner = profile.HideStratumBanner,
             DirectoryPath = profile.DirectoryPath,
             SaveDirectory = profile.SaveDirectory,
             ActiveSaveFile = profile.ActiveSaveFile,

@@ -38,7 +38,7 @@ internal static class ServerConfigBootstrapper
             return;
         }
 
-        var serverExe = LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath);
+        var serverExe = LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath, profile);
         if (!File.Exists(serverExe))
         {
             throw new InvalidOperationException($"未找到服务端程序：{serverExe}");
@@ -68,7 +68,9 @@ internal static class ServerConfigBootstrapper
             }
         };
 
-        GameRuntime.Resolve(AppContext.BaseDirectory).Configure(process.StartInfo, serverExe, "--genconfig", "--dataPath", profile.DirectoryPath);
+        GameRuntime.Resolve(AppContext.BaseDirectory).Configure(process.StartInfo, serverExe, profile.Engine == ServerEngine.Stratum
+            ? ["--stratum-skip-bootstrap", "--genconfig", "--dataPath", profile.DirectoryPath]
+            : ["--genconfig", "--dataPath", profile.DirectoryPath]);
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();

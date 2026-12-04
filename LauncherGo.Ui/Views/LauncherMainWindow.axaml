@@ -288,6 +288,9 @@
         <Style Selector="Border.instanceRow NumericUpDown">
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+        <Style Selector="Border.editorCell NumericUpDown /template/ TextBox#PART_TextBox">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
         <Style Selector="Button.cellAction">
             <Setter Property="Width" Value="0" />
             <Setter Property="Opacity" Value="0" />
@@ -594,17 +597,24 @@
                                 </Border>
                             </Grid>
                         </Grid>
-                        <Grid x:Name="VersionsPage" IsVisible="False" RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                        <Grid x:Name="VersionsPage" IsVisible="False" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
                             <TextBlock Classes="heading" Text="{DynamicResource ShellVersions}" />
-                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                <controls:SearchTextBox x:Name="VersionSearch" Width="200" HorizontalAlignment="Left" PlaceholderText="{DynamicResource ShellSearchVersions}" TextChanged="OnVersionSearch" />
-                                <Button x:Name="VersionColumnsButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="16" /></Button>
-                                <Button x:Name="ImportServerPackageButton" Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}"
+                            <TabControl x:Name="VersionTabs" Grid.Row="1" HorizontalAlignment="Left" SelectedIndex="0" SelectionChanged="OnVersionTabChanged">
+                                <TabItem Header="{DynamicResource ShellVanillaTab}" />
+                                <TabItem Header="Stratum" />
+                            </TabControl>
+                            <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+                                <controls:SearchTextBox x:Name="VersionSearch" MaxWidth="260" HorizontalAlignment="Stretch" PlaceholderText="{DynamicResource ShellSearchVersions}" TextChanged="OnVersionSearch" />
+                                <Button x:Name="RefreshVersionCatalog" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnRefreshVersionCatalog"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
+                                <Button x:Name="VersionColumnsButton" Grid.Column="2" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="16" /></Button>
+                                <Button x:Name="ImportServerPackageButton" Grid.Column="3" Theme="{StaticResource RoundStatusIconButton}"
                                         AutomationProperties.Name="{DynamicResource ShellImportServerPackage}" Click="OnImportPackage">
                                     <LucideIcon Kind="Import" Size="16" />
                                 </Button>
+                                <Button Grid.Column="4" x:Name="ImportStratumZip" IsVisible="False" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellStratumZip}" Click="OnInstallStratumZip"><LucideIcon Kind="FileArchive" Size="16" /></Button>
+                                <Button Grid.Column="5" x:Name="ImportStratumFolder" IsVisible="False" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellStratumFolder}" Click="OnInstallStratumFolder"><LucideIcon Kind="FolderInput" Size="16" /></Button>
                             </Grid>
-                            <ScrollViewer x:Name="ServerPackagesScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer x:Name="ServerPackagesScrollViewer" Grid.Row="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                                 <ContentControl x:Name="ServerPackagesTableHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" />
                             </ScrollViewer>
                         </Grid>
@@ -910,6 +920,22 @@
                         <Button Grid.Column="1" Theme="{StaticResource FlatStatusActionButton}" Content="{DynamicResource ShellClearNotifications}" Click="OnClearNotifications" />
                     </Grid>
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                      <StackPanel>
+                        <ItemsControl x:Name="DownloadItems">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,8" Padding="12" CornerRadius="8" Background="{DynamicResource NotificationCardBrush}">
+                                        <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+                                            <LucideIcon Kind="Download" Size="18" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{ReflectionBinding Title}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                                            <ProgressBar Grid.Row="1" Grid.Column="1" Height="5" Maximum="100" Value="{ReflectionBinding Percent}"
+                                                         IsIndeterminate="{ReflectionBinding Indeterminate}" />
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{ReflectionBinding Status}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <ItemsControl x:Name="NotificationItems">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -928,6 +954,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                      </StackPanel>
                     </ScrollViewer>
                 </Grid>
             </Border>
@@ -947,6 +974,11 @@
                         <StackPanel Spacing="10">
                             <TextBlock Text="{DynamicResource ShellNewInstanceName}" />
                             <TextBox x:Name="ProfileNameTextBox" PlaceholderText="{DynamicResource ShellNewInstanceName}" TextChanged="OnInstanceNameChanged" />
+                            <TextBlock Text="{DynamicResource ShellServerEngine}" />
+                            <ComboBox x:Name="CreateEngine" SelectionChanged="OnCreateEngineChanged">
+                                <ComboBoxItem Content="{DynamicResource ShellVanillaServer}" />
+                                <ComboBoxItem Content="Stratum" />
+                            </ComboBox>
                             <TextBlock Text="{DynamicResource ShellInstalledServerVersion}" />
                             <ComboBox x:Name="InstalledVersionsComboBox" PlaceholderText="{DynamicResource ShellInstalledServerVersion}" />
                             <TextBlock Text="{DynamicResource ShellInstanceDirectory}" />

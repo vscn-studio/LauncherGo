@@ -121,7 +121,7 @@ public partial class LauncherMainWindow
             button.Classes.Set("active", sender == button);
         if (VersionsPage.IsVisible)
         {
-            _ = LoadServerPackageCatalogAsync();
+            _ = LoadVersionCatalogAsync();
             RefreshVersions();
         }
         if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());
@@ -185,7 +185,6 @@ public partial class LauncherMainWindow
 
     private void MeasureProfileColumns()
     {
-        if (_manualProfileWidths != null) return;
         Array.Clear(_preferredProfileWidths);
         foreach (var cell in ProfilesTable.Children)
         {
@@ -206,16 +205,18 @@ public partial class LauncherMainWindow
         {
             0 => 40,
             1 => 106,
-            8 => Math.Max(64, _preferredProfileWidths[index]),
             _ => MinProfileColumnWidth
         };
+        var singleLine = Math.Max(64, _preferredProfileWidths[8]);
+        var dataMinimum = visible.Where(i => i != 8).Sum(MinimumWidth);
+        var actionWidth = Math.Clamp(viewportWidth - dataMinimum, Math.Min(singleLine, 160), singleLine);
         if (_manualProfileWidths is { } manual)
         {
-            foreach (var i in visible) widths[i] = Math.Max(MinimumWidth(i), manual[i]);
+            foreach (var i in visible) widths[i] = i == 8 ? actionWidth : Math.Max(MinimumWidth(i), manual[i]);
         }
         else
         {
-            foreach (var i in visible) widths[i] = MinimumWidth(i);
+            foreach (var i in visible) widths[i] = i == 8 ? actionWidth : MinimumWidth(i);
             var remaining = Math.Max(0, viewportWidth - widths.Sum());
             foreach (var index in ProfileColumnPriority)
             {
@@ -347,7 +348,7 @@ public partial class LauncherMainWindow
         foreach (var profile in GetSortedProfiles())
         {
             var rowIndex = ProfilesTable.RowDefinitions.Count;
-            ProfilesTable.RowDefinitions.Add(new RowDefinition(new GridLength(40)));
+            ProfilesTable.RowDefinitions.Add(new RowDefinition(GridLength.Auto) { MinHeight = 40 });
             var isSelected = _selectedProfileIds.Contains(profile.Id);
             var select = new CheckBox
             {
@@ -368,20 +369,30 @@ public partial class LauncherMainWindow
             AddProfileCell(instanceName, profile, 1, rowIndex);
             AddProfileCell(_profilePorts.TryGetValue(profile.Id, out var port) ? port?.ToString() ?? "—" : "…", profile, 2, rowIndex);
             AddProfileCell(CopyCell(CreateProfileText(profile.Id), (string)Resources["ShellCopyInstanceId"]!), profile, 3, rowIndex);
-            AddProfileCell(profile.Version, profile, 4, rowIndex);
+            AddProfileCell(EngineLabel(profile), profile, 4, rowIndex);
             AddProfileCell(GetProfileSizeText(profile), profile, 5, rowIndex);
             AddProfileCell(profile.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), profile, 6, rowIndex);
             AddProfileCell(DirectoryCell(profile.DirectoryPath, profile.DirectoryPath, 0.72), profile, 7, rowIndex);
-            var actions = new StackPanel
+            var actions = new WrapPanel
             {
                 Orientation = Avalonia.Layout.Orientation.Horizontal,
-                Spacing = 2,
+                ItemSpacing = 2,
+                LineSpacing = 2,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
             };
             AddProfileAction(actions, profile, "Console", Lucide.Avalonia.LucideIconKind.Terminal, "ShellConsole");
             AddProfileAction(actions, profile, "Saves", Lucide.Avalonia.LucideIconKind.FolderOpen, "ShellSaves");
             AddProfileAction(actions, profile, "Mods", Lucide.Avalonia.LucideIconKind.Puzzle, "ShellMods");
+            var settings = CreateProfileIconButton(profile, LucideIconKind.Settings, "ShellInstanceSettings");
+            settings.Click += (_, _) => OpenEngineSettings(profile);
+            actions.Children.Add(settings);
             AddProfileAction(actions, profile, "Configuration", Lucide.Avalonia.LucideIconKind.Settings2, "ShellConfiguration");
+            if (profile.Engine == ServerEngine.Stratum)
+            {
+                var monitor = TableIconButton(LucideIconKind.Activity, L("Stratum 运行管理", "Stratum operations"));
+                monitor.Click += (_, _) => OpenStratumOperations(profile);
+                actions.Children.Add(monitor);
+            }
             var report = TableIconButton(LucideIconKind.ChartNoAxesCombined, L("服务器报告", "Server report"));
             report.Click += (_, _) => OpenServerReport(profile);
             actions.Children.Add(report);
@@ -463,7 +474,7 @@ public partial class LauncherMainWindow
             "Name" => profiles.OrderBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase),
             "Port" => profiles.OrderBy(profile => _profilePorts.GetValueOrDefault(profile.Id)),
             "Id" => profiles.OrderBy(profile => profile.Id, StringComparer.OrdinalIgnoreCase),
-            "Version" => profiles.OrderBy(profile => profile.Version, StringComparer.OrdinalIgnoreCase),
+            "Version" => profiles.OrderBy(EngineLabel, StringComparer.OrdinalIgnoreCase),
             "Size" => profiles.OrderBy(profile => _profileSizes.GetValueOrDefault(profile.Id)),
             "Path" => profiles.OrderBy(profile => profile.DirectoryPath, StringComparer.OrdinalIgnoreCase),
             "Status" => profiles.OrderBy(profile => _serverProcessService.GetCurrentStatus(profile.Id).IsRunning),
@@ -478,7 +489,7 @@ public partial class LauncherMainWindow
         if (string.IsNullOrEmpty(query)) return _profiles;
         return _profiles.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
             || _profilePorts.GetValueOrDefault(p.Id)?.ToString().Contains(query, StringComparison.Ordinal) == true
-            || p.Id.Contains(query, StringComparison.OrdinalIgnoreCase) || p.Version.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || p.Id.Contains(query, StringComparison.OrdinalIgnoreCase) || EngineLabel(p).Contains(query, StringComparison.OrdinalIgnoreCase)
             || p.DirectoryPath.Contains(query, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -501,7 +512,7 @@ public partial class LauncherMainWindow
         catch (Exception ex) { Report(L("无法打开目录", "Could not open folder"), ex.Message); }
     }
 
-    private void AddProfileAction(StackPanel panel, InstanceProfile profile, string action, Lucide.Avalonia.LucideIconKind icon, string resource)
+    private void AddProfileAction(Panel panel, InstanceProfile profile, string action, Lucide.Avalonia.LucideIconKind icon, string resource)
     {
         var button = CreateProfileIconButton(profile, icon, resource);
         button.Tag = (profile, action);
@@ -830,8 +841,9 @@ public partial class LauncherMainWindow
 
     private void RefreshVersions()
     {
-        var versions = _profileService.GetInstalledVersions();
-        InstalledVersionsComboBox.ItemsSource = versions;
+        _stratumBuilds = Stratum.GetBuilds();
+        if (CreateEngine.SelectedIndex < 0) CreateEngine.SelectedIndex = 0;
+        RefreshCreateVersions();
         _ = RefreshServerPackageTableAsync();
     }
 
@@ -840,7 +852,12 @@ public partial class LauncherMainWindow
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
             Title = "导入服务端版本包", FileTypeFilter = [new("服务端压缩包") { Patterns = ["*.zip", "*.tar.gz"] }] });
         if (files.FirstOrDefault()?.TryGetLocalPath() is not { } file) return;
-            await RunAction("导入服务端包", async () => {
+        if (Path.GetFileName(file).StartsWith("stratum-", StringComparison.OrdinalIgnoreCase))
+        {
+            await InstallStratum(file);
+            return;
+        }
+        await RunAction("导入服务端包", async () => {
             await _packages.ImportServerPackageAsync(file, _preferencesService.Load().ServerDirectory);
             RefreshVersions();
         });
@@ -1232,10 +1249,13 @@ public partial class LauncherMainWindow
         RenderUpdateNotes(string.IsNullOrWhiteSpace(update.Release.Body)
             ? "此版本没有提供更新日志。"
             : update.Release.Body);
-        InstallUpdateButton.Content = update.PackageKind is LauncherPackageKind.LinuxDebian or LauncherPackageKind.LinuxPortable
-            ? L("下载更新包", "Download package") : L("安装并重启", "Install and restart");
-        InstallUpdateButton.IsEnabled = update.IsUpdateAvailable && update.SelectedAsset is not null;
-        UpdateProgress.IsVisible = UpdateProgressText.IsVisible = false;
+        if (!_downloads.Any(t => t.Key == LauncherDownloadKey))
+        {
+            InstallUpdateButton.Content = update.PackageKind is LauncherPackageKind.LinuxDebian or LauncherPackageKind.LinuxPortable
+                ? L("下载更新包", "Download package") : L("安装并重启", "Install and restart");
+            InstallUpdateButton.IsEnabled = update.IsUpdateAvailable && update.SelectedAsset is not null;
+            UpdateProgress.IsVisible = UpdateProgressText.IsVisible = false;
+        }
         CloseInstanceDrawers();
         UpdateOverlay.IsVisible = true;
     }
@@ -1394,34 +1414,24 @@ public partial class LauncherMainWindow
     private async void OnInstallUpdate(object? sender, RoutedEventArgs e)
     {
         if (_availableUpdate is not { SelectedAsset: not null } update) return;
+        bool success = await RunDownloadAsync(LauncherDownloadKey, "LauncherGo · " + update.LatestVersion, progress =>
+            _updates.PrepareAndLaunchUpdateAsync(update, _preferencesService.Load().GitHubProxy, null, _networkLifetime.Token, progress),
+            expectedSize: update.SelectedAsset.Size);
+        UpdateProgress.IsVisible = false;
+        UpdateProgressText.IsVisible = true;
+        if (!success) { UpdateProgressText.Text = L("下载失败，详情见通知。", "Download failed. See Notifications for details."); return; }
         InstallUpdateButton.IsEnabled = false;
-        UpdateProgress.IsVisible = UpdateProgressText.IsVisible = true;
-        var progress = new Progress<double>(value =>
+        if (update.PackageKind is LauncherPackageKind.LinuxDebian or LauncherPackageKind.LinuxPortable)
         {
-            UpdateProgress.Value = Math.Clamp(value * 100, 0, 100);
-            UpdateProgressText.Text = $"正在下载更新 {value:P0}";
-        });
-        try
-        {
-            await _updates.PrepareAndLaunchUpdateAsync(update, _preferencesService.Load().GitHubProxy, progress);
-            if (update.PackageKind is LauncherPackageKind.LinuxDebian or LauncherPackageKind.LinuxPortable)
-            {
-                UpdateProgressText.Text = update.PackageKind == LauncherPackageKind.LinuxDebian
-                    ? L("已打开下载目录，使用系统软件安装器打开 .deb 包。", "The download folder is open. Open the .deb with your package installer.")
-                    : L("已打开下载目录，将便携包解压到新目录后启动。", "The download folder is open. Extract the archive to a new directory and launch it.");
-                return;
-            }
-            UpdateProgressText.Text = "更新程序已启动，正在重启 LauncherGo。";
-            await Task.Delay(300);
-            if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
-                desktop.Shutdown();
+            UpdateProgressText.Text = update.PackageKind == LauncherPackageKind.LinuxDebian
+                ? L("已打开下载目录，使用系统软件安装器打开 .deb 包。", "The download folder is open. Open the .deb with your package installer.")
+                : L("已打开下载目录，将便携包解压到新目录后启动。", "The download folder is open. Extract the archive to a new directory and launch it.");
+            return;
         }
-        catch (Exception ex)
-        {
-            UpdateProgressText.Text = $"更新失败：{ex.Message}";
-            InstallUpdateButton.IsEnabled = true;
-            Report("更新失败", ex.Message);
-        }
+        UpdateProgressText.Text = L("更新程序已启动，正在重启 LauncherGo。", "The updater is restarting LauncherGo.");
+        await Task.Delay(300);
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown();
     }
 
     private async void OnCompressBackups(object? sender, RoutedEventArgs e) =>

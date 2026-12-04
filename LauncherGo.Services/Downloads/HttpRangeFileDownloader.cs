@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using LauncherGo.Domains.Models;
 using Microsoft.Win32.SafeHandles;
 
 namespace LauncherGo.Services.Downloads;
@@ -19,7 +20,8 @@ public sealed class HttpRangeFileDownloader
         string targetPath,
         HttpRangeFileDownloadOptions? options = null,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<DownloadProgress>? transfer = null)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
@@ -55,6 +57,7 @@ public sealed class HttpRangeFileDownloader
                         segmentCount,
                         maxConcurrentDownloads,
                         progress,
+                        transfer,
                         cancellationToken)
                         .ConfigureAwait(false);
                     return new HttpFileDownloadResult(contentLength.Value, UsedRanges: true);
@@ -68,10 +71,14 @@ public sealed class HttpRangeFileDownloader
             {
                 TryDeletePartialDownload(fullPath);
                 progress?.Report(0d);
+                transfer?.Report(default);
             }
         }
 
-        var bytesDownloaded = await DownloadSingleAsync(uri, fullPath, progress, cancellationToken).ConfigureAwait(false);
+        using var response = await _client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await using var target = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        var bytesDownloaded = await HttpDownloadStream.CopyAsync(response.Content, target, cancellationToken, transfer, progress).ConfigureAwait(false);
         return new HttpFileDownloadResult(bytesDownloaded, UsedRanges: false);
     }
 
@@ -131,6 +138,7 @@ public sealed class HttpRangeFileDownloader
         int requestedSegmentCount,
         int requestedMaxConcurrentDownloads,
         IProgress<double>? progress,
+        IProgress<DownloadProgress>? transfer,
         CancellationToken cancellationToken)
     {
         var segmentCount = (int)Math.Min(requestedSegmentCount, contentLength);
@@ -146,6 +154,8 @@ public sealed class HttpRangeFileDownloader
         RandomAccess.SetLength(fileHandle, contentLength);
 
         long totalRead = 0;
+        var progressGate = new object();
+        transfer?.Report(new(0, contentLength));
         await Parallel.ForEachAsync(
             Enumerable.Range(0, segmentCount),
             new ParallelOptions
@@ -161,8 +171,12 @@ public sealed class HttpRangeFileDownloader
                     : start + segmentSize - 1;
                 await DownloadRangeAsync(uri, fileHandle, start, end, contentLength, read =>
                 {
-                    var completed = Interlocked.Add(ref totalRead, read);
-                    progress?.Report((double)completed / contentLength);
+                    lock (progressGate)
+                    {
+                        totalRead += read;
+                        transfer?.Report(new(totalRead, contentLength));
+                        progress?.Report((double)totalRead / contentLength);
+                    }
                 }, token).ConfigureAwait(false);
             }).ConfigureAwait(false);
 
@@ -213,35 +227,6 @@ public sealed class HttpRangeFileDownloader
         {
             throw new InvalidDataException("A download range ended before all bytes were received.");
         }
-    }
-
-    private async Task<long> DownloadSingleAsync(
-        Uri uri,
-        string targetPath,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken)
-    {
-        using var response = await _client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        var contentLength = response.Content.Headers.ContentLength;
-        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await using var target = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
-
-        var buffer = new byte[BufferSize];
-        long totalRead = 0;
-        int read;
-        while ((read = await source.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
-        {
-            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-            totalRead += read;
-            if (contentLength is > 0)
-            {
-                progress?.Report((double)totalRead / contentLength.Value);
-            }
-        }
-
-        progress?.Report(1d);
-        return totalRead;
     }
 
     private static void TryDeletePartialDownload(string path)

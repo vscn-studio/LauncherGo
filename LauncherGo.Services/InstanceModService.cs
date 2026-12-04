@@ -165,12 +165,17 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
     }
 
     /// <inheritdoc />
+    public Task<ModEntry> UpdateModAsync(InstanceProfile profile, ModEntry installedMod, string downloadUrl,
+        CancellationToken cancellationToken = default, string? expectedVersion = null) =>
+        UpdateModAsync(profile, installedMod, downloadUrl, cancellationToken, expectedVersion, null);
+
     public async Task<ModEntry> UpdateModAsync(
         InstanceProfile profile,
         ModEntry installedMod,
         string downloadUrl,
-        CancellationToken cancellationToken = default,
-        string? expectedVersion = null)
+        CancellationToken cancellationToken,
+        string? expectedVersion,
+        IProgress<DownloadProgress>? transfer)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(installedMod);
@@ -200,11 +205,11 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         {
             using var response = await UpdateHttpClient.GetAsync(downloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
-            await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken))
             await using (var target = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                await source.CopyToAsync(target, cancellationToken);
+                await Downloads.HttpDownloadStream.CopyAsync(response.Content, target, cancellationToken, transfer);
             }
+            transfer?.Report(DownloadProgress.Preparing);
 
             var downloadedMod = ReadModFromZip(tempPath, disabledSet, modConfigPath);
             if (downloadedMod.Status.Equals("InvalidMetadata", StringComparison.OrdinalIgnoreCase) ||

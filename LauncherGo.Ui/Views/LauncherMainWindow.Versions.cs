@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Media;
+using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using Lucide.Avalonia;
 
@@ -23,7 +25,11 @@ public partial class LauncherMainWindow
         string SizeLabel,
         string Md5,
         ServerDownloadEntry? DownloadEntry,
-        bool IsDownloaded);
+        bool IsDownloaded,
+        string? InstallDirectory)
+    {
+        public string DisplayName => DownloadEntry == null && !IsDownloaded ? "Vintage Story " + Version : GetServerPackageDisplayName(FileName);
+    }
 
     private sealed record Md5CacheEntry(long SizeBytes, DateTime LastWriteTimeUtc, string Md5);
 
@@ -36,7 +42,12 @@ public partial class LauncherMainWindow
     private int _serverPackageRefreshRequest;
     private bool _serverCatalogLoaded;
     private bool _serverCatalogLoading;
-    private readonly DetailLayout _versionTableLayout = new();
+    private readonly DetailLayout _versionTableLayout = new() { Hidden = { 3, 6 } };
+    private readonly DetailLayout _stratumTableLayout = new() { Hidden = { 4, 6 } };
+    private IReadOnlyList<StratumRelease> _stratumReleases = [];
+    private bool _stratumCatalogLoaded;
+    private bool _stratumCatalogLoading;
+    private string? _stratumCatalogError;
     private IReadOnlyList<ServerPackageRow> _versionRows = [];
 
     private async Task RefreshServerPackageTableAsync()
@@ -49,11 +60,11 @@ public partial class LauncherMainWindow
                 return;
 
             var serverDirectory = _preferencesService.Load().ServerDirectory;
-            var localPackages = await Task.Run(() => ReadLocalServerPackages(serverDirectory));
+            var (localPackages, installed) = await Task.Run(() => (ReadLocalServerPackages(serverDirectory), _packages.GetInstalledVanillaDirectories(serverDirectory)));
             if (request != Volatile.Read(ref _serverPackageRefreshRequest))
                 return;
 
-            _versionRows = CreateServerPackageRows(localPackages);
+            _versionRows = CreateServerPackageRows(localPackages, installed);
             _serverPackageReadError = null;
             RenderServerPackageTable();
         }
@@ -112,7 +123,8 @@ public partial class LauncherMainWindow
         return packages;
     }
 
-    private IReadOnlyList<ServerPackageRow> CreateServerPackageRows(IReadOnlyList<LocalServerPackage> localPackages)
+    private IReadOnlyList<ServerPackageRow> CreateServerPackageRows(IReadOnlyList<LocalServerPackage> localPackages,
+        IReadOnlyDictionary<string, string> installed)
     {
         var localByName = localPackages.ToDictionary(package => package.FileName, StringComparer.OrdinalIgnoreCase);
         var remoteFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -143,7 +155,7 @@ public partial class LauncherMainWindow
                 entry.FileSize,
                 local?.Md5 ?? entry.Md5,
                 entry,
-                local != null));
+                local != null, installed.GetValueOrDefault(entry.Version)));
         }
 
         foreach (var local in localPackages)
@@ -159,8 +171,12 @@ public partial class LauncherMainWindow
                 FileSizeLabel(local.SizeBytes),
                 local.Md5,
                 null,
-                true));
+                true, installed.GetValueOrDefault(local.Version)));
         }
+
+        var listedVersions = rows.Select(row => row.Version).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var (version, directory) in installed.Where(item => !listedVersions.Contains(item.Key)))
+            rows.Add(new(version, version, FormatServerPlatform(ServerDownloadEntry.CurrentPlatform), null, "—", "", null, false, directory));
 
         return rows
             .OrderByDescending(row => row.Version, StringComparer.OrdinalIgnoreCase)
@@ -171,11 +187,110 @@ public partial class LauncherMainWindow
 
     private void OnVersionSearch(object? sender, TextChangedEventArgs e) => RenderServerPackageTable();
 
+    private bool StratumTab => VersionTabs.SelectedIndex == 1;
+    private void OnVersionTabChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source != VersionTabs || ServerPackagesTableHost == null) return;
+        ServerPackagesScrollViewer.Offset = default;
+        RenderServerPackageTable();
+        if (VersionsPage.IsVisible) _ = LoadVersionCatalogAsync();
+    }
+
+    private async void OnRefreshVersionCatalog(object? sender, RoutedEventArgs e)
+    {
+        if (StratumTab) _stratumCatalogLoaded = false;
+        else _serverCatalogLoaded = false;
+        RefreshVersions();
+        await LoadVersionCatalogAsync();
+    }
+
+    private Task LoadVersionCatalogAsync() => StratumTab ? LoadStratumCatalogAsync() : LoadServerPackageCatalogAsync();
+
+    private async Task LoadStratumCatalogAsync()
+    {
+        if (_stratumCatalogLoaded || _stratumCatalogLoading) return;
+        _stratumCatalogLoading = true;
+        _stratumCatalogError = null;
+        RenderServerPackageTable();
+        try
+        {
+            _stratumReleases = await Stratum.GetReleasesAsync(_networkLifetime.Token);
+            _stratumCatalogLoaded = true;
+        }
+        catch (OperationCanceledException) when (_networkLifetime.IsCancellationRequested) { }
+        catch (Exception ex) { _stratumCatalogError = L("获取 Stratum 发行列表失败", "Could not load Stratum releases") + " · " + ex.Message; }
+        finally { _stratumCatalogLoading = false; RenderServerPackageTable(); }
+    }
+
+    private void RenderStratumPackages(string query)
+    {
+        var table = CreateDetailTable(_stratumTableLayout, (L("构建", "Build"), 226), (L("游戏版本", "Game version"), 110),
+            (L("发行通道", "Channel"), 104), (L("大小", "Size"), 94), (L("平台", "Platform"), 104),
+            (L("状态", "Status"), 92), (L("目录", "Directory"), 200), (L("操作", "Actions"), 90));
+        var installed = _stratumBuilds.ToDictionary(b => b.Build);
+        var remote = _stratumReleases.DistinctBy(r => r.Build).ToDictionary(r => r.Build);
+        foreach (var build in installed.Keys.Union(remote.Keys))
+        {
+            installed.TryGetValue(build, out var local);
+            remote.TryGetValue(build, out var release);
+            var version = local?.BaseVersion ?? release!.BaseVersion;
+            var platform = FormatServerPlatform(release?.Platform ?? (OperatingSystem.IsWindows() ? "win-x64" : "linux-x64"));
+            string channel = release == null ? "—" : release.Prerelease ? L("预发行", "Prerelease") : L("稳定版", "Stable");
+            string state = local != null ? L("已安装", "Installed") : release is { SupportsPreparation: false }
+                ? L("旧版安装器", "Legacy installer") : L("可下载", "Available");
+            if (!string.Join(' ', "Stratum", build, version, platform, channel, state).Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+            Button action;
+            if (local != null)
+                action = DeleteButton(L("删除 Stratum 构建", "Remove Stratum build"), build, async () =>
+                {
+                    await Stratum.RemoveBuildAsync(build, _networkLifetime.Token);
+                    RefreshVersions();
+                });
+            else if (release is { SupportsPreparation: false })
+            {
+                action = TableIconButton(LucideIconKind.ExternalLink, L("此构建缺少独立安装接口，查看上游发行页", "Legacy bootstrap. Open the upstream release page"));
+                action.Click += (_, _) => OpenPath("https://github.com/StratumServer/Stratum/releases/tag/v" + build);
+            }
+            else
+            {
+                var key = "stratum:" + build;
+                action = VersionDownloadButton(key, L("安装 Stratum 构建", "Install Stratum build"), () =>
+                    RunDownloadAsync(key, "Stratum · " + build, async progress =>
+                    {
+                        await Task.Run(() => Stratum.InstallReleaseAsync(release!, _networkLifetime.Token, progress));
+                        RefreshVersions();
+                    }));
+            }
+            var size = CreateProfileText(release == null ? "—" : FileSizeLabel(release.SizeBytes));
+            size.Tag = release?.SizeBytes ?? -1L;
+            AddDetailRow(table, build, version, channel, size, platform, state,
+                local == null ? CreateProfileText("—") : DirectoryCell(local.Directory, local.Directory), Actions(action));
+        }
+        if (_stratumCatalogLoading) AddTableMessage(table, L("正在获取 Stratum 发行列表…", "Loading Stratum releases…"));
+        else if (_stratumCatalogError != null) AddTableMessage(table, _stratumCatalogError);
+        else if (table.RowDefinitions.Count == 1) AddTableMessage(table, L("没有匹配的 Stratum 构建", "No matching Stratum builds"));
+        ServerPackagesTableHost.Content = table;
+    }
+
+    private Button VersionDownloadButton(string key, string label, Func<Task> download)
+    {
+        var button = TableIconButton(LucideIconKind.Download, label);
+        button.Width = 72;
+        button.Click += async (_, _) => await download();
+        WatchDownloadButton(button, key, showText: true, percentOnly: true);
+        return button;
+    }
+
     private void RenderServerPackageTable()
     {
+        if (ServerPackagesTableHost == null) return;
+        ImportServerPackageButton.IsVisible = !StratumTab;
+        ImportStratumFolder.IsVisible = ImportStratumZip.IsVisible = StratumTab;
+        RefreshVersionCatalog.IsEnabled = !(StratumTab ? _stratumCatalogLoading : _serverCatalogLoading);
         var query = VersionSearch.Text?.Trim() ?? "";
+        if (StratumTab) { RenderStratumPackages(query); return; }
         var rows = _versionRows.Where(row => row.FileName.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || GetServerPackageDisplayName(row.FileName).Contains(query, StringComparison.OrdinalIgnoreCase)
+            || row.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)
             || row.Version.Contains(query, StringComparison.OrdinalIgnoreCase)
             || row.Platform.Contains(query, StringComparison.OrdinalIgnoreCase)
             || row.Md5.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -185,8 +300,9 @@ public partial class LauncherMainWindow
             (L("大小", "Size"), 92),
             ("MD5", 220),
             (L("平台", "Platform"), 116),
+            (L("状态", "Status"), 92),
             (L("目录", "Directory"), 320),
-            (L("操作", "Actions"), 64));
+            (L("操作", "Actions"), 90));
         var serverDirectory = _preferencesService.Load().ServerDirectory;
 
         foreach (var row in rows)
@@ -196,8 +312,7 @@ public partial class LauncherMainWindow
                 : row.SizeLabel);
             size.Tag = row.SizeBytes ?? -1L;
 
-            var displayName = GetServerPackageDisplayName(row.FileName);
-            var name = CopyCell(CreateProfileText(displayName), L("复制名称", "Copy name"));
+            var name = CopyCell(CreateProfileText(row.DisplayName), L("复制名称", "Copy name"));
 
             var md5Text = CreateProfileText(string.IsNullOrWhiteSpace(row.Md5) ? "—" : row.Md5);
             md5Text.Tag = row.Md5;
@@ -211,19 +326,21 @@ public partial class LauncherMainWindow
                 packageAction = DeleteButton(L("删除服务端包", "Delete server package"), row.FileName,
                     () => DeleteServerPackageAsync(row.FileName));
             }
+            else if (row.DownloadEntry is { } entry)
+            {
+                packageAction = VersionDownloadButton("vanilla:" + row.FileName, L("下载服务端", "Download server package"),
+                    () => DownloadServerPackageAsync(entry));
+            }
             else
             {
-                var download = TableIconButton(LucideIconKind.Download, L("下载服务端", "Download server package"));
-                if (row.DownloadEntry is { } entry)
-                    download.Click += async (_, _) => await DownloadServerPackageAsync(entry);
-                else
-                    download.IsEnabled = false;
-                packageAction = download;
+                var open = TableIconButton(LucideIconKind.FolderOpen, L("打开安装目录", "Open installation folder"));
+                open.Tag = row.InstallDirectory;
+                open.Click += OnOpenDirectory;
+                packageAction = open;
             }
 
-            Control directory = row.IsDownloaded
-                ? DirectoryCell(serverDirectory, serverDirectory)
-                : CreateProfileText("—", 0.6);
+            var path = row.InstallDirectory ?? (row.IsDownloaded ? serverDirectory : null);
+            Control directory = path == null ? CreateProfileText("—", 0.6) : DirectoryCell(path, path);
 
             AddDetailRow(table,
                 name,
@@ -231,6 +348,7 @@ public partial class LauncherMainWindow
                 size,
                 md5,
                 row.Platform,
+                row.InstallDirectory != null ? L("已安装", "Installed") : row.IsDownloaded ? L("已下载", "Downloaded") : L("可下载", "Available"),
                 directory,
                 Actions(packageAction));
         }
@@ -256,9 +374,10 @@ public partial class LauncherMainWindow
         _serverCatalogLoaded = false;
         _serverCatalogLoading = true;
         _serverCatalogError = null;
+        RenderServerPackageTable();
         try
         {
-            _serverCatalogEntries = await _packages.GetServerDownloadEntriesAsync();
+            _serverCatalogEntries = await _packages.GetServerDownloadEntriesAsync(_networkLifetime.Token);
             _loadedServerCatalogUrl = catalogUrl;
             _serverCatalogLoaded = true;
         }
@@ -275,7 +394,7 @@ public partial class LauncherMainWindow
 
     private async Task DownloadServerPackageAsync(ServerDownloadEntry entry)
     {
-        await RunAction($"下载服务端 {entry.Version}", async () =>
+        await RunDownloadAsync("vanilla:" + entry.FileName, "Vintage Story · " + entry.Version, async progress =>
         {
             var root = _preferencesService.Load().ServerDirectory;
             var fileName = entry.FileName;
@@ -288,7 +407,7 @@ public partial class LauncherMainWindow
             var partial = Path.Combine(root, Guid.NewGuid().ToString("N") + ".part");
             try
             {
-                await _packages.DownloadByCdnAsync(entry.CdnUrl, partial);
+                await _packages.DownloadByCdnAsync(entry.CdnUrl, partial, null, _networkLifetime.Token, progress);
                 File.Move(partial, Path.Combine(root, fileName), overwrite: true);
             }
             finally
@@ -297,7 +416,7 @@ public partial class LauncherMainWindow
             }
 
             RefreshVersions();
-        }, entry.FileName);
+        }, expectedSize: entry.FileSizeBytes);
     }
 
     private async Task DeleteServerPackageAsync(string fileName)
