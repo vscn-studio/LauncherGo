@@ -78,9 +78,10 @@ public partial class LauncherMainWindow
                     catch (Exception) { /* A stopped or unavailable bridge leaves this instance's TPS missing. */ }
                 }
                 double? Number(string key) => metrics?[key] is JsonValue v && v.TryGetValue<double>(out var n) && double.IsFinite(n) ? n : null;
+                var instanceMemory = status.MemoryBytes > 0 ? status.MemoryBytes / mib : Number("workingSetMb");
                 return new InstanceMetricReading(id, profile?.Name ?? id, status.OnlinePlayers, status.PeakOnlinePlayers,
                     Number("tps"), Number("msptP95"), status.ProcessId.HasValue ? status.CpuPercent : Number("cpuPercent"),
-                    status.MemoryBytes > 0 ? status.MemoryBytes / mib : Number("workingSetMb"));
+                    instanceMemory >= 0 ? instanceMemory : null, status.ProcessId);
             }));
             if (_networkClosed) return;
             var sample = new InstanceMetricSample(time, readings, working, privateMemory, managed);
@@ -89,7 +90,9 @@ public partial class LauncherMainWindow
                 spark.SetSamples(_metricHistory.Series, _metricHistory.Start, _metricHistory.End, _metricHistory.Count);
             OnlinePlayersValue.Text = sample.Players.ToString("N0", _localization.CurrentCulture);
             InstanceTickValue.Text = sample.Tps is { } tps ? $"{tps:0.#} TPS" : "—";
-            ProcessUsageValue.Text = $"{working:N0} MiB";
+            ProcessUsageValue.Text = sample.TotalWorkingSetMiB is { } total
+                ? total >= 1024 ? $"{total / 1024:N2} GiB" : $"{total:N0} MiB"
+                : "—";
             _metricDetails?.Update();
         }
         finally { _samplingOverview = false; }

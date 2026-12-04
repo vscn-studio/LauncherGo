@@ -2650,7 +2650,7 @@ Puntos disponibles: {0}</value>
     <value>Nombre de usuario</value>
   </data>
   <data name="InstanceOverviewApp" xml:space="preserve">
-    <value>Memoria de lanzamiento</value>
+    <value>Memoria</value>
   </data>
   <data name="InstanceOverviewCount" xml:space="preserve">
     <value>Casos de ejecución</value>
@@ -2662,7 +2662,7 @@ Puntos disponibles: {0}</value>
     <value>Jugadores en línea</value>
   </data>
   <data name="InstanceOverviewTicks" xml:space="preserve">
-    <value>Promedio servidor TPS</value>
+    <value>TPS promedio</value>
   </data>
   <data name="InstancePagesError" xml:space="preserve">
     <value>Error</value>
@@ -6195,4 +6195,8 @@ Puntos disponibles: {0}</value>
   <data name="MetricsWaiting" xml:space="preserve"><value>Esperando la primera muestra…</value></data>
   <data name="MetricsNoTps" xml:space="preserve"><value>Sin lectura de TPS. Se necesita un servidor en ejecución que comparta datos de rendimiento mediante Server Bridge.</value></data>
   <data name="MetricsNoServers" xml:space="preserve"><value>No hay instancias en ejecución.</value></data>
+  <data name="MetricsMemoryUsage" xml:space="preserve"><value>Uso actual de memoria</value></data>
+  <data name="MetricsTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="MetricsMemoryShare" xml:space="preserve"><value>Porcentaje</value></data>
+  <data name="MetricsMemoryPending" xml:space="preserve"><value>Esperando los datos de memoria de las instancias en ejecución.</value></data>
 </root>

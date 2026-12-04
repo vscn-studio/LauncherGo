@@ -75,7 +75,7 @@ Open the pencil action in an instance’s **Saves** table to inspect the SQLite 
 
 ### Server reports
 
-The **Players online**, **Average server TPS** and **Launcher memory** cards show the last two minutes of activity. Click the sparkline on the right of a card to open its live chart. The player and TPS panels also show current readings per instance. The TPS average includes only instances that reported a valid reading. The memory panel plots the launcher's working set, private memory and managed heap separately.
+The **Players online**, **Average TPS** and **Memory** cards show the last two minutes of activity. Click the sparkline on the right of a card to open its live chart. The player and TPS panels also show current readings per instance. The TPS average includes only instances that reported a valid reading. Memory is the sum of the working sets of the launcher and all running instances. The table below the chart shows each process's PID, working set and share of the total. The total displays “—” while any instance's memory reading is missing.
 
 1. Open **Server Bridge** in the instance settings and enable performance information. Start the instance and open **Server report** using the chart button in its row.
 2. Choose **Collect health report** to inspect TPS, tick times, CPU, memory, GC, chunks, entities and traffic. Use **Overview**, **Tick health**, **Timeline** and **Worst moments** to find when a slowdown occurred.

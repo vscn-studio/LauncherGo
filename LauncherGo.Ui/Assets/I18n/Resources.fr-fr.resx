@@ -2650,7 +2650,7 @@ Points disponibles: {0}</value>
     <value>Nom d'utilisateur</value>
   </data>
   <data name="InstanceOverviewApp" xml:space="preserve">
-    <value>Mémoire du lanceur</value>
+    <value>Mémoire</value>
   </data>
   <data name="InstanceOverviewCount" xml:space="preserve">
     <value>Instances en cours d'exécution</value>
@@ -2662,7 +2662,7 @@ Points disponibles: {0}</value>
     <value>Joueurs en ligne</value>
   </data>
   <data name="InstanceOverviewTicks" xml:space="preserve">
-    <value>TPS moyen du serveur</value>
+    <value>TPS moyen</value>
   </data>
   <data name="InstancePagesError" xml:space="preserve">
     <value>Erreur</value>
@@ -6195,4 +6195,8 @@ Points disponibles: {0}</value>
   <data name="MetricsWaiting" xml:space="preserve"><value>En attente de la première mesure…</value></data>
   <data name="MetricsNoTps" xml:space="preserve"><value>Aucune mesure de TPS. Un serveur en cours d’exécution doit partager ses données de performance via Server Bridge.</value></data>
   <data name="MetricsNoServers" xml:space="preserve"><value>Aucune instance en cours d’exécution.</value></data>
+  <data name="MetricsMemoryUsage" xml:space="preserve"><value>Utilisation actuelle de la mémoire</value></data>
+  <data name="MetricsTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="MetricsMemoryShare" xml:space="preserve"><value>Part</value></data>
+  <data name="MetricsMemoryPending" xml:space="preserve"><value>En attente des mesures de mémoire des instances en cours d’exécution.</value></data>
 </root>

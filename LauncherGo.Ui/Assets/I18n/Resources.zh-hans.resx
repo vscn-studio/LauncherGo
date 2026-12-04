@@ -2649,7 +2649,7 @@
     <value>用户名</value>
   </data>
   <data name="InstanceOverviewApp" xml:space="preserve">
-    <value>启动器内存</value>
+    <value>内存</value>
   </data>
   <data name="InstanceOverviewCount" xml:space="preserve">
     <value>运行实例</value>
@@ -2661,7 +2661,7 @@
     <value>在线玩家</value>
   </data>
   <data name="InstanceOverviewTicks" xml:space="preserve">
-    <value>平均服务器 TPS</value>
+    <value>平均TPS</value>
   </data>
   <data name="InstancePagesError" xml:space="preserve">
     <value>错误</value>
@@ -6194,4 +6194,8 @@
   <data name="MetricsWaiting" xml:space="preserve"><value>正在等候首个采样…</value></data>
   <data name="MetricsNoTps" xml:space="preserve"><value>当前没有 TPS 读数。实例需要运行，并通过 Server Bridge 开放性能数据。</value></data>
   <data name="MetricsNoServers" xml:space="preserve"><value>当前没有运行中的实例。</value></data>
+  <data name="MetricsMemoryUsage" xml:space="preserve"><value>当前内存占用</value></data>
+  <data name="MetricsTotal" xml:space="preserve"><value>合计</value></data>
+  <data name="MetricsMemoryShare" xml:space="preserve"><value>占比</value></data>
+  <data name="MetricsMemoryPending" xml:space="preserve"><value>正在等候实例的内存读数。</value></data>
 </root>

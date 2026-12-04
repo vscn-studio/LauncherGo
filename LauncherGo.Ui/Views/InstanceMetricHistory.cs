@@ -5,7 +5,9 @@ namespace LauncherGo.Ui.Views;
 internal enum OverviewMetric { Players, Tps, Memory }
 
 internal sealed record InstanceMetricReading(string Id, string Name, int Players, int PeakPlayers, double? Tps,
-    double? TickP95, double? Cpu, double? MemoryMiB);
+    double? TickP95, double? Cpu, double? MemoryMiB, int? ProcessId = null);
+
+internal sealed record MemoryUsageRow(string Name, int? ProcessId, double? WorkingSetMiB, double? Share);
 
 internal sealed class InstanceMetricSample(DateTimeOffset time, IReadOnlyList<InstanceMetricReading> instances,
     double workingSet, double privateMemory, double managed)
@@ -16,9 +18,21 @@ internal sealed class InstanceMetricSample(DateTimeOffset time, IReadOnlyList<In
     public int Players { get; } = instances.Sum(i => i.Players);
     public int Reporting { get; } = instances.Count(i => i.Tps.HasValue);
     public double? Tps { get; } = instances.Average(i => i.Tps);
-    public double WorkingSetMiB { get; } = workingSet;
+    public double LauncherWorkingSetMiB { get; } = workingSet;
+    public double? InstancesWorkingSetMiB { get; } = instances.All(i => i.MemoryMiB.HasValue) ? instances.Sum(i => i.MemoryMiB) : null;
+    public double? TotalWorkingSetMiB => LauncherWorkingSetMiB + InstancesWorkingSetMiB;
     public double PrivateMiB { get; } = privateMemory;
     public double ManagedMiB { get; } = managed;
+
+    internal IEnumerable<MemoryUsageRow> MemoryBreakdown(string totalLabel)
+    {
+        double? total = TotalWorkingSetMiB;
+        double? Share(double? amount) => total > 0 ? amount / total : null;
+        yield return new("LauncherGo", Environment.ProcessId, LauncherWorkingSetMiB, Share(LauncherWorkingSetMiB));
+        foreach (var instance in Instances)
+            yield return new(instance.Name, instance.ProcessId, instance.MemoryMiB, Share(instance.MemoryMiB));
+        yield return new(totalLabel, null, total, Share(total));
+    }
 }
 
 internal sealed class InstanceMetricHistory
@@ -39,8 +53,8 @@ internal sealed class InstanceMetricHistory
             [nameof(OverviewMetric.Players)] = new double?[MaxSamples],
             [nameof(OverviewMetric.Tps)] = new double?[MaxSamples],
             [nameof(OverviewMetric.Memory)] = new double?[MaxSamples],
-            [nameof(InstanceMetricSample.PrivateMiB)] = new double?[MaxSamples],
-            [nameof(InstanceMetricSample.ManagedMiB)] = new double?[MaxSamples]
+            [nameof(InstanceMetricSample.LauncherWorkingSetMiB)] = new double?[MaxSamples],
+            [nameof(InstanceMetricSample.InstancesWorkingSetMiB)] = new double?[MaxSamples]
         }
     };
 
@@ -62,9 +76,9 @@ internal sealed class InstanceMetricHistory
         times[Count] = sample.Timestamp;
         Series.Values[nameof(OverviewMetric.Players)][Count] = sample.Players;
         Series.Values[nameof(OverviewMetric.Tps)][Count] = sample.Tps;
-        Series.Values[nameof(OverviewMetric.Memory)][Count] = sample.WorkingSetMiB;
-        Series.Values[nameof(InstanceMetricSample.PrivateMiB)][Count] = sample.PrivateMiB;
-        Series.Values[nameof(InstanceMetricSample.ManagedMiB)][Count] = sample.ManagedMiB;
+        Series.Values[nameof(OverviewMetric.Memory)][Count] = sample.TotalWorkingSetMiB;
+        Series.Values[nameof(InstanceMetricSample.LauncherWorkingSetMiB)][Count] = sample.LauncherWorkingSetMiB;
+        Series.Values[nameof(InstanceMetricSample.InstancesWorkingSetMiB)][Count] = sample.InstancesWorkingSetMiB;
         Count++;
         Latest = sample;
     }

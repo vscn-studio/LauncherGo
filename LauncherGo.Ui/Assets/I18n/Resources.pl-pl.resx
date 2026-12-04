@@ -2650,7 +2650,7 @@ Dostępne punkty: {0}</value>
     <value>Nazwa użytkownika</value>
   </data>
   <data name="InstanceOverviewApp" xml:space="preserve">
-    <value>Pamięć o wyrzutni</value>
+    <value>Pamięć</value>
   </data>
   <data name="InstanceOverviewCount" xml:space="preserve">
     <value>Rozpoczynające się instancje</value>
@@ -2662,7 +2662,7 @@ Dostępne punkty: {0}</value>
     <value>Gracze online</value>
   </data>
   <data name="InstanceOverviewTicks" xml:space="preserve">
-    <value>Średnia TPS serwera</value>
+    <value>Średnie TPS</value>
   </data>
   <data name="InstancePagesError" xml:space="preserve">
     <value>Błąd</value>
@@ -6195,4 +6195,8 @@ Dostępne punkty: {0}</value>
   <data name="MetricsWaiting" xml:space="preserve"><value>Oczekiwanie na pierwszy pomiar…</value></data>
   <data name="MetricsNoTps" xml:space="preserve"><value>Brak bieżącego odczytu TPS. Uruchomiony serwer musi udostępniać dane wydajności przez Server Bridge.</value></data>
   <data name="MetricsNoServers" xml:space="preserve"><value>Brak uruchomionych instancji.</value></data>
+  <data name="MetricsMemoryUsage" xml:space="preserve"><value>Bieżące użycie pamięci</value></data>
+  <data name="MetricsTotal" xml:space="preserve"><value>Łącznie</value></data>
+  <data name="MetricsMemoryShare" xml:space="preserve"><value>Udział</value></data>
+  <data name="MetricsMemoryPending" xml:space="preserve"><value>Oczekiwanie na dane o pamięci uruchomionych instancji.</value></data>
 </root>

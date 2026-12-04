@@ -2649,7 +2649,7 @@ Available points: {0}</value>
     <value>Username</value>
   </data>
   <data name="InstanceOverviewApp" xml:space="preserve">
-    <value>Launcher memory</value>
+    <value>Memory</value>
   </data>
   <data name="InstanceOverviewCount" xml:space="preserve">
     <value>Running instances</value>
@@ -2661,7 +2661,7 @@ Available points: {0}</value>
     <value>Players online</value>
   </data>
   <data name="InstanceOverviewTicks" xml:space="preserve">
-    <value>Average server TPS</value>
+    <value>Average TPS</value>
   </data>
   <data name="InstancePagesError" xml:space="preserve">
     <value>Error</value>
@@ -6194,4 +6194,8 @@ Available points: {0}</value>
   <data name="MetricsWaiting" xml:space="preserve"><value>Waiting for the first sample…</value></data>
   <data name="MetricsNoTps" xml:space="preserve"><value>No current TPS reading. TPS requires a running server sharing performance data through Server Bridge.</value></data>
   <data name="MetricsNoServers" xml:space="preserve"><value>No running instances.</value></data>
+  <data name="MetricsMemoryUsage" xml:space="preserve"><value>Current memory usage</value></data>
+  <data name="MetricsTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="MetricsMemoryShare" xml:space="preserve"><value>Share</value></data>
+  <data name="MetricsMemoryPending" xml:space="preserve"><value>Waiting for memory readings from running instances.</value></data>
 </root>

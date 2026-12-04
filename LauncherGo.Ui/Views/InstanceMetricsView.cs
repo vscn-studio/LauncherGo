@@ -14,8 +14,9 @@ internal sealed class InstanceMetricsView : UserControl
     internal OverviewMetric Metric { get; }
     private readonly InstanceMetricHistory _history;
     private readonly ILocalizationService _language;
-    private readonly DataGrid? _instances;
-    private readonly TextBlock _instanceHeading = new();
+    private readonly DataGrid _usageTable = Table();
+    private readonly TextBlock _tableHeading = new();
+    private readonly TextBlock? _launcherDetails;
     private readonly TextBlock _notice = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _period = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly ContentControl _chartHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -25,16 +26,18 @@ internal sealed class InstanceMetricsView : UserControl
         ILocalizationService language, string title)
     {
         Metric = metric; _history = history; _language = language;
-        var layout = new Grid { RowDefinitions = new RowDefinitions(metric == OverviewMetric.Memory ? "Auto,*,Auto" : "Auto,2*,Auto,Auto,3*"), RowSpacing = 8 };
+        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,2*,Auto,Auto,3*"), RowSpacing = 8 };
         void Add(Control control, int row) { Grid.SetRow(control, row); layout.Children.Add(control); }
         Add(_period, 0); Add(_chartHost, 1); Add(_notice, 2);
         _chartHost.MinHeight = 90;
-        if (metric != OverviewMetric.Memory)
+        Styles.Add(new Semi.Avalonia.DataGrid.DataGridSemiTheme());
+        Add(_tableHeading, 3);
+        Add(_usageTable, 4);
+        if (metric == OverviewMetric.Memory)
         {
-            Styles.Add(new Semi.Avalonia.DataGrid.DataGridSemiTheme());
-            _instances = Table();
-            Add(_instanceHeading, 3);
-            Add(_instances, 4);
+            layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            _launcherDetails = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            Add(_launcherDetails, 5);
         }
         Content = layout;
         ApplyLanguage(title);
@@ -64,32 +67,35 @@ internal sealed class InstanceMetricsView : UserControl
         var lines = new List<ReportMetric>();
         Color Ink(string resource, Color fallback) => this.TryFindResource(resource, out var value) && value is ISolidColorBrush b ? b.Color : fallback;
         var primary = Ink("ActionForeground", Colors.SteelBlue);
-        if (_instances == null)
+        _tableHeading.Text = T(Metric == OverviewMetric.Memory ? "MetricsMemoryUsage" : "MetricsByInstance");
+        AutomationProperties.SetName(_usageTable, _tableHeading.Text);
+        _usageTable.Columns.Clear();
+        Column(_usageTable, T("SaveIdeColName"), nameof(InstanceMetricReading.Name));
+        if (Metric == OverviewMetric.Memory)
         {
-            lines.Add(new(Metric.ToString(), T("ReportaxamlWorkingSet"), "MiB", primary));
-            lines.Add(new(nameof(InstanceMetricSample.PrivateMiB), T("MetricsPrivateMemory"), "MiB", Ink("LogWarningBrush", Colors.DarkOrange)));
-            lines.Add(new(nameof(InstanceMetricSample.ManagedMiB), T("ReportaxamlManagedHeap"), "MiB", Ink("LogStringBrush", Colors.SeaGreen)));
+            lines.Add(new(Metric.ToString(), T("MetricsTotal"), "MiB", primary));
+            lines.Add(new(nameof(InstanceMetricSample.LauncherWorkingSetMiB), "LauncherGo", "MiB", Ink("LogWarningBrush", Colors.DarkOrange)));
+            lines.Add(new(nameof(InstanceMetricSample.InstancesWorkingSetMiB), T("ShellInstances"), "MiB", Ink("LogStringBrush", Colors.SeaGreen)));
+            Column(_usageTable, "PID", nameof(MemoryUsageRow.ProcessId));
+            Column(_usageTable, T("ReportaxamlWorkingSet") + " (MiB)", nameof(MemoryUsageRow.WorkingSetMiB), "{0:N1}");
+            Column(_usageTable, T("MetricsMemoryShare"), nameof(MemoryUsageRow.Share), "{0:P1}");
         }
         else
         {
-            _instanceHeading.Text = T("MetricsByInstance");
-            AutomationProperties.SetName(_instances, _instanceHeading.Text);
-            _instances.Columns.Clear();
-            Column(_instances, T("SaveIdeColName"), nameof(InstanceMetricReading.Name));
             bool players = Metric == OverviewMetric.Players;
             lines.Add(new(Metric.ToString(), title, players ? "" : "TPS", primary));
             if (players)
             {
-                Column(_instances, title, nameof(InstanceMetricReading.Players));
-                Column(_instances, T("MetricsPeakPlayers"), nameof(InstanceMetricReading.PeakPlayers));
+                Column(_usageTable, title, nameof(InstanceMetricReading.Players));
+                Column(_usageTable, T("MetricsPeakPlayers"), nameof(InstanceMetricReading.PeakPlayers));
             }
             else
             {
-                Column(_instances, "TPS", nameof(InstanceMetricReading.Tps), "{0:0.##}");
-                Column(_instances, "Tick p95 (ms)", nameof(InstanceMetricReading.TickP95), "{0:0.##}");
+                Column(_usageTable, "TPS", nameof(InstanceMetricReading.Tps), "{0:0.##}");
+                Column(_usageTable, "Tick p95 (ms)", nameof(InstanceMetricReading.TickP95), "{0:0.##}");
             }
-            Column(_instances, "CPU (%)", nameof(InstanceMetricReading.Cpu), "{0:0.##}");
-            Column(_instances, "RAM (MiB)", nameof(InstanceMetricReading.MemoryMiB), "{0:N1}");
+            Column(_usageTable, "CPU (%)", nameof(InstanceMetricReading.Cpu), "{0:0.##}");
+            Column(_usageTable, "RAM (MiB)", nameof(InstanceMetricReading.MemoryMiB), "{0:N1}");
         }
         _chart = new MetricTimelineChart(_history.Series, lines, _history.Start, _history.End,
             false, maxGap: 15_000, sampleCount: _history.Count) { Height = double.NaN, MinHeight = 90 };
@@ -107,12 +113,15 @@ internal sealed class InstanceMetricsView : UserControl
     private void ShowCurrent()
     {
         var sample = _history.Latest;
-        if (_instances != null)
+        _usageTable.IsVisible = _tableHeading.IsVisible = sample != null && (Metric == OverviewMetric.Memory || sample.Running > 0);
+        if (_launcherDetails != null)
         {
-            _instances.ItemsSource = sample?.Instances;
-            _instances.IsVisible = _instanceHeading.IsVisible = sample?.Running > 0;
+            _usageTable.ItemsSource = sample?.MemoryBreakdown(_language["MetricsTotal"]).ToArray();
+            _launcherDetails.Text = sample == null ? null : $"LauncherGo · {_language["MetricsPrivateMemory"]} {sample.PrivateMiB:N1} MiB · {_language["ReportaxamlManagedHeap"]} {sample.ManagedMiB:N1} MiB";
         }
+        else _usageTable.ItemsSource = sample?.Instances;
         _notice.Text = sample == null ? _language["MetricsWaiting"]
+            : Metric == OverviewMetric.Memory && sample.TotalWorkingSetMiB == null ? _language["MetricsMemoryPending"]
             : Metric == OverviewMetric.Tps && sample.Reporting == 0 ? _language["MetricsNoTps"]
             : Metric == OverviewMetric.Players && sample.Running == 0 ? _language["MetricsNoServers"] : null;
         _notice.IsVisible = _notice.Text != null;

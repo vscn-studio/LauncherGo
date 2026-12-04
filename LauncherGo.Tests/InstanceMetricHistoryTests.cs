@@ -13,7 +13,7 @@ public class InstanceMetricHistoryTests
         var instances = new InstanceMetricReading[]
         {
             new("a", "A", 2, 4, 30, null, 2, 130),
-            new("b", "B", 1, 2, null, null, null, null),
+            new("b", "B", 1, 2, null, null, null, 0),
             new("c", "C", 3, 5, 20, 21, 3, 200)
         };
         history.Append(new(now, instances, 120, 180, 35));
@@ -27,9 +27,35 @@ public class InstanceMetricHistoryTests
         Assert.Equal(25, series.Value("Tps", 0));
         Assert.Null(series.Value("Tps", 1));
         Assert.Equal(0, series.Value("Players", 1));
-        Assert.Equal(120, series.Value("Memory", 0));
-        Assert.Equal(180, series.Value("PrivateMiB", 0));
-        Assert.Equal(35, series.Value("ManagedMiB", 0));
+        Assert.Equal(450, series.Value("Memory", 0));
+        Assert.Equal(120, series.Value("LauncherWorkingSetMiB", 0));
+        Assert.Equal(330, series.Value("InstancesWorkingSetMiB", 0));
+        var rows = first.MemoryBreakdown("Total").ToArray();
+        Assert.Equal(new[] { "LauncherGo", "A", "B", "C", "Total" }, rows.Select(r => r.Name));
+        Assert.Equal(new double?[] { 120, 130, 0, 200, 450 }, rows.Select(r => r.WorkingSetMiB));
+        Assert.Equal(1d, rows.SkipLast(1).Sum(r => r.Share!.Value), 10);
+        Assert.Equal(100, series.Value("Memory", 1));
+        Assert.Equal(0, series.Value("InstancesWorkingSetMiB", 1));
+        Assert.Equal(new[] { "LauncherGo", "Total" }, history.Latest.MemoryBreakdown("Total").Select(r => r.Name));
+    }
+
+    [Fact]
+    public void MissingInstanceMemoryLeavesAGapUntilAllRunningInstancesReport()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var instance = new InstanceMetricReading("a", "A", 0, 0, null, null, 0, null, 123);
+        var history = new InstanceMetricHistory();
+        var partial = new InstanceMetricSample(now, [instance], 80, 120, 30);
+        history.Append(partial);
+        Assert.Null(history.Series.Value("Memory", 0));
+        Assert.Equal(80, history.Series.Value("LauncherWorkingSetMiB", 0));
+        var rows = partial.MemoryBreakdown("Total").ToArray();
+        Assert.Equal(123, rows[1].ProcessId);
+        Assert.Null(rows[1].WorkingSetMiB);
+        Assert.All(rows, row => Assert.Null(row.Share));
+        history.Append(new(now.AddSeconds(5), [instance with { MemoryMiB = 160 }], 80, 120, 30));
+        Assert.Equal(240, history.Series.Value("Memory", 1));
+        Assert.Equal(1d, history.Latest!.MemoryBreakdown("Total").Last().Share);
     }
 
     [Fact]

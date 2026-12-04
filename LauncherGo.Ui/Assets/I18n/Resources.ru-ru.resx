@@ -2650,7 +2650,7 @@
     <value>Имя пользователя</value>
   </data>
   <data name="InstanceOverviewApp" xml:space="preserve">
-    <value>Запуск памяти</value>
+    <value>Память</value>
   </data>
   <data name="InstanceOverviewCount" xml:space="preserve">
     <value>Бегущие экземпляры</value>
@@ -2662,7 +2662,7 @@
     <value>Игроки онлайн</value>
   </data>
   <data name="InstanceOverviewTicks" xml:space="preserve">
-    <value>Средний сервер TPS</value>
+    <value>Средний TPS</value>
   </data>
   <data name="InstancePagesError" xml:space="preserve">
     <value>Ошибка</value>
@@ -6195,4 +6195,8 @@
   <data name="MetricsWaiting" xml:space="preserve"><value>Ожидание первого замера…</value></data>
   <data name="MetricsNoTps" xml:space="preserve"><value>Нет текущих данных TPS. Работающий сервер должен передавать данные производительности через Server Bridge.</value></data>
   <data name="MetricsNoServers" xml:space="preserve"><value>Нет запущенных экземпляров.</value></data>
+  <data name="MetricsMemoryUsage" xml:space="preserve"><value>Текущее использование памяти</value></data>
+  <data name="MetricsTotal" xml:space="preserve"><value>Всего</value></data>
+  <data name="MetricsMemoryShare" xml:space="preserve"><value>Доля</value></data>
+  <data name="MetricsMemoryPending" xml:space="preserve"><value>Ожидание данных о памяти запущенных экземпляров.</value></data>
 </root>

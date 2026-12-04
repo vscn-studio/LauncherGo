@@ -65,14 +65,8 @@
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="2,0">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
-                            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" />
-                            <LucideIcon Grid.Column="1" Kind="ChevronRight" Size="12" VerticalAlignment="Center"
-                                        Foreground="{DynamicResource SemiColorText2}" />
-                        </Grid>
-                    </Border>
+                    <ContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}" CornerRadius="4"
+                                      Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" />
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover"><Setter Property="Background" Value="{DynamicResource PageTabHover}" /></Style>
