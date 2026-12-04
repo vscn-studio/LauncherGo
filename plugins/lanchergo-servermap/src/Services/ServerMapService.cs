@@ -378,6 +378,7 @@ internal sealed partial class ServerMapService
         try { root = File.Exists(path) ? JsonNode.Parse(await File.ReadAllTextAsync(path, cancellationToken)) as JsonObject ?? new() : new(); }
         catch { root = new(); }
         root["Enabled"] = settings.Enabled;
+        root["Enable3D"] ??= false;
         root["BindAddress"] = "127.0.0.1";
         root["Port"] = settings.BackendPort;
         root["Token"] = settings.BackendToken;

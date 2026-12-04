@@ -57,15 +57,20 @@ public sealed class ExtensionConfigurationTests : IDisposable
         Assert.Equal(14520, loaded.ListenPort);
     }
 
-    [Fact]
-    public async Task MapMigratesSelectedProfileOnceAndKeepsOtherModSettings()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MapMigratesSelectedProfileOnceAndKeepsOtherModSettings(bool? enable3D)
     {
         var api = Api("servermap");
         var profilePath = _root.CreateSubdirectory("instance").FullName;
         await File.WriteAllTextAsync(Path.Combine(profilePath, "serverconfig.json"), "{}");
         var profile = api.Instances.ImportProfile(profilePath);
         var modPath = Path.Combine(Directory.CreateDirectory(Path.Combine(profilePath, "ModConfig")).FullName, "servermap.json");
-        await File.WriteAllTextAsync(modPath, """{"MySetting":"keep"}""");
+        var existing = new JsonObject { ["MySetting"] = "keep" };
+        if (enable3D.HasValue) existing["Enable3D"] = enable3D.Value;
+        await File.WriteAllTextAsync(modPath, existing.ToJsonString());
         await File.WriteAllTextAsync(Path.Combine(api.DataDirectory, "settings.json"), JsonSerializer.Serialize(new
         {
             Profiles = new Dictionary<string, object> { [profile.Id] = new { Enabled = true, ListenPort = 15000, RefreshSeconds = 13 } }
@@ -79,6 +84,7 @@ public sealed class ExtensionConfigurationTests : IDisposable
         Assert.Equal(15000, (int)settings["ListenPort"]!);
         Assert.Equal(13, (int)settings["RefreshSeconds"]!);
         Assert.Equal("keep", (string?)mod["MySetting"]);
+        Assert.Equal(enable3D ?? false, (bool?)mod["Enable3D"]);
         Assert.False(string.IsNullOrWhiteSpace((string?)settings["BackendToken"]));
         Assert.Equal((string?)settings["BackendToken"], (string?)mod["Token"]);
         settings["ListenPort"] = 15001;
