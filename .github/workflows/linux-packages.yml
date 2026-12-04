@@ -45,7 +45,14 @@ jobs:
           grep -Fq 'Copyright (c) 2026 HansJack' "$copyright"
           grep -Fq 'GNU LESSER GENERAL PUBLIC LICENSE' "$copyright"
           test "$(dpkg-deb -f artifacts/linux/*.deb Architecture)" = amd64
-          dpkg-deb -f artifacts/linux/*.deb Depends | grep -F aspnetcore-runtime-11.0
+          depends=$(dpkg-deb -f artifacts/linux/*.deb Depends)
+          if grep -Eq '(dotnet|aspnetcore)-runtime' <<< "$depends"; then
+            echo 'The Debian package must allow .NET runtimes installed through Snap.' >&2
+            exit 1
+          fi
+          for runtime in dotnet-runtime-11.0 aspnetcore-runtime-11.0; do
+            dpkg-deb -f artifacts/linux/*.deb Suggests | grep -F "$runtime"
+          done
           for pkg in "$RUNNER_TEMP/archive" "$RUNNER_TEMP/deb/opt/launchergo"; do
             test -x "$pkg/LauncherGo.App" && test -x "$pkg/LauncherGo.App.bin" && test -x "$pkg/LauncherGo.ServerHost"
             test ! -e "$pkg/game-runtime"
@@ -58,8 +65,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo add-apt-repository -y ppa:dotnet/backports
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool ./artifacts/linux/*.deb
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap xvfb xauth xdotool ./artifacts/linux/*.deb
+          installed=$(dirname "$(readlink -f "$(command -v dotnet)")")
+          sudo bash scripts/test-linux-runtime.sh "$RUNNER_TEMP/archive" "$installed"
           for launcher in "$RUNNER_TEMP/archive/LauncherGo.App" /usr/bin/launchergo; do
             xvfb-run -a bash -s -- "$launcher" <<'SMOKE'
           set -euo pipefail
@@ -99,6 +108,8 @@ jobs:
           ln -s "$installed/host" "$DOTNET_ROOT_X64/host"
           ln -s "$installed/shared/Microsoft.NETCore.App" "$DOTNET_ROOT_X64/shared/Microsoft.NETCore.App"
           check_failure 150 'Microsoft.AspNetCore.App'
+          grep -F 'sudo snap install aspnetcore-runtime-110' "$RUNNER_TEMP/host-error"
+          grep -F 'paru -S aspnet-runtime-bin' "$RUNNER_TEMP/host-error"
           xvfb-run -a bash -s -- "$launcher" <<'DIALOG'
           set -eu
           "$1" &

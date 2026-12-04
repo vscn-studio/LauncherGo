@@ -25,6 +25,7 @@
 ### 优化
 
 - Windows 和 Linux 上的启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11。游戏进程使用系统 .NET 11，启动器提示安装缺少的运行时。扩展源码编译使用 .NET 11 SDK。桥接读取游戏自己的 Tick 耗时，支持健康监控和性能采样。
+- Linux 自动识别通过 Snap 或 Arch Linux（paru）安装的 .NET 11、ASP.NET Core 11 和 SDK。Debian 包的 .NET 依赖改为可选建议，安装提示提供 Snap 与 paru 命令。
 - 流式读取 JSON/GZip 报告，减少桥接状态轮询、Host 文件校验和服务端重启时的临时分配与句柄保留。移除已由抽屉替代的窗口及重复打包资源。地图与网关进程由对应扩展提供。
 
 ### 注意事项

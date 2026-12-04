@@ -39,6 +39,7 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 - **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 完整解压后运行 `LauncherGo.App.exe`。启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11，缺少运行时时会弹出安装提示。
 
 - **Linux 桌面版**提供 `launchergo_<版本>_amd64.deb` 和 `LauncherGo-portable-<版本>-linux-x64.tar.gz`，可分别下载。两个包共用系统 x64 .NET 11 和 ASP.NET Core 11。在 Debian/Ubuntu 中运行 `sudo apt install ./launchergo_3.0.0_amd64.deb`，从应用菜单或终端运行 `launchergo`。便携版解压后运行目录内的 `./LauncherGo.App`。[Linux 安装、更新与打包](./docs/linux-packaging.md)
+- **Linux 运行时**可通过 APT、Snap 或 paru 安装。Snap 用户执行 `sudo snap install aspnetcore-runtime-110` 后即可使用 `.deb` 或便携版。Arch Linux 用户执行 `paru -S aspnet-runtime-bin` 后使用便携版。[运行时与可选 SDK 安装步骤](./docs/linux-packaging.md#安装-net-11-运行时)
 
 > [!WARNING]
 > 从 2.x 升级前，请先停止服务并备份工作区、外部实例目录和启动器首选项。旧版小体积包用户请下载完整的 3.0.0 安装版或便携包。[2.x 升级与回退步骤](#upgrade-2x)

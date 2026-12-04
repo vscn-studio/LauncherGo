@@ -39,6 +39,7 @@ The dot beside each instance name shows its state. The chart button in its actio
 - **Portable package** `LauncherGo-portable-<version>-win-x64.zip` uses the system x64 .NET 11 and ASP.NET Core 11 runtimes for both the launcher and ServerHost. Extract the whole archive and run `LauncherGo.App.exe`. If a runtime is missing, a dialog links to its download.
 
 - **Linux desktop** ships as `launchergo_<version>_amd64.deb` and `LauncherGo-portable-<version>-linux-x64.tar.gz`. Download either format. Both use the system x64 .NET 11 and ASP.NET Core 11 runtimes. On Debian or Ubuntu, run `sudo apt install ./launchergo_3.0.0_amd64.deb`, then launch `launchergo` or open the application menu. For the portable build, extract the archive and run `./LauncherGo.App` inside it. [Linux packaging](./docs/linux-packaging.md#english)
+- **Linux runtimes** can be installed through APT, Snap or paru. Run `sudo snap install aspnetcore-runtime-110` to use the Snap runtime with either LauncherGo package. On Arch Linux, run `paru -S aspnet-runtime-bin` and use the portable build. [Runtime and optional SDK installation](./docs/linux-packaging.md#install-net-11)
 
 > [!WARNING]
 > Before upgrading from 2.x, stop your services and back up the workspace, external instance directories and launcher preferences. For a 2.x small-package installation, download the full 3.0.0 installer or portable archive. [Upgrade and rollback steps](#upgrade-2x)

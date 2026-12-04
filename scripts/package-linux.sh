@@ -27,7 +27,7 @@ dotnet publish "$repo/LauncherGo.App/LauncherGo.App.csproj" -c Release -r linux-
 for host in LauncherGo.App LauncherGo.ServerHost; do test -s "$payload/$host"; chmod 755 "$payload/$host"; done
 mv "$payload/LauncherGo.App" "$payload/LauncherGo.App.bin"
 install -m 755 "$repo/packaging/linux/launchergo.sh" "$payload/LauncherGo.App"
-dotnet_root=$(dirname "$(readlink -f "$(command -v dotnet)")")
+dotnet_root=$(dotnet msbuild "$repo/LauncherGo.App/LauncherGo.App.csproj" -getProperty:NetCoreRoot)
 install -m 644 "$dotnet_root/LICENSE.txt" "$dotnet_root/ThirdPartyNotices.txt" "$payload/"
 for sdk in LauncherGo.PluginSdk LauncherGo.Abstractions LauncherGo.Domains; do
     test -s "$payload/extensions/packages/$sdk.3.0.0.nupkg"
@@ -66,8 +66,9 @@ Maintainer: VSCN Studio <vscn-studio@users.noreply.github.com>
 Section: games
 Priority: optional
 Installed-Size: $(du -sk "$deb" | cut -f1)
-Depends: dotnet-runtime-11.0, aspnetcore-runtime-11.0, libc6 (>= 2.35), libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, libssl3 | libssl3t64, zlib1g, libfontconfig1, libfreetype6, libx11-6, libxext6, libxrender1, libice6, libsm6, xdg-utils, fonts-dejavu-core, zenity | kdialog | x11-utils
+Depends: libc6 (>= 2.35), libgcc-s1, libstdc++6, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, libssl3 | libssl3t64, zlib1g, libfontconfig1, libfreetype6, libx11-6, libxext6, libxrender1, libice6, libsm6, xdg-utils, fonts-dejavu-core, zenity | kdialog | x11-utils
 Recommends: git, fonts-droid-fallback
+Suggests: dotnet-runtime-11.0, aspnetcore-runtime-11.0
 Homepage: https://github.com/vscn-studio/LauncherGo
 Description: Vintage Story server manager
  Manage server instances, mods, schedules and performance reports from the desktop.
