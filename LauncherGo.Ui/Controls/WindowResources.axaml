@@ -73,16 +73,6 @@
             <Setter Property="Opacity" Value="0.35" /><Setter Property="Background" Value="Transparent" />
         </Style>
     </ControlTheme>
-    <ControlTheme x:Key="DialogCaptionButton" TargetType="Button" BasedOn="{StaticResource RoundStatusIconButton}">
-        <Setter Property="WindowDecorationProperties.ElementRole" Value="User" />
-        <Setter Property="Width" Value="36" />
-        <Setter Property="CornerRadius" Value="{DynamicResource ButtonCornerRadius}" />
-        <Setter Property="Foreground" Value="White" />
-        <Style Selector="^:pointerover"><Setter Property="Background" Value="{DynamicResource CaptionHover}" /></Style>
-        <Style Selector="^:pressed"><Setter Property="Background" Value="{DynamicResource CaptionPressed}" /></Style>
-        <Style Selector="^.close:pointerover"><Setter Property="Background" Value="#C42B1C" /></Style>
-        <Style Selector="^.close:pressed"><Setter Property="Background" Value="#A82317" /></Style>
-    </ControlTheme>
     <ControlTheme x:Key="PrimaryActionButton" TargetType="Button">
         <Setter Property="Height" Value="32" />
         <Setter Property="Padding" Value="12,0" />

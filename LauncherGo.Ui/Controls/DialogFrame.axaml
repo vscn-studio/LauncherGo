@@ -10,28 +10,26 @@
         </Style>
     </UserControl.Styles>
     <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceTransform}">
-        <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource ToastSurface}">
-            <Grid MinHeight="44" Background="{DynamicResource CaptionFill}" Grid.IsSharedSizeScope="True">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="CaptionCommands" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="CaptionCommands" />
-                </Grid.ColumnDefinitions>
-                <Border Grid.ColumnSpan="3" Background="Transparent" PointerPressed="OnTitlePressed" />
-                <TextBlock Grid.Column="1" Margin="4,8" VerticalAlignment="Center" TextAlignment="Center"
-                           FontFamily="{DynamicResource LauncherUiFont}" FontWeight="SemiBold" Foreground="White"
+        <Border Margin="10" Padding="18,14" CornerRadius="{DynamicResource ToastCornerRadius}"
+                Background="{DynamicResource ToastSurface}" BorderBrush="{DynamicResource ToastBorder}" BorderThickness="1"
+                BoxShadow="0 4 12 0 #28000000">
+        <Grid RowDefinitions="Auto,*" RowSpacing="10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Border Grid.ColumnSpan="2" Background="Transparent" PointerPressed="OnTitlePressed" />
+                <TextBlock VerticalAlignment="Center" FontSize="16"
+                           FontFamily="{DynamicResource LauncherUiFont}" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText0}"
                            Text="{Binding $parent[Window].Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                            MaxLines="2" IsHitTestVisible="False" />
-                <StackPanel Grid.Column="2" Margin="0,0,6,0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Theme="{DynamicResource DialogCaptionButton}" IsVisible="{Binding $parent[Window].CanMinimize}"
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Theme="{DynamicResource RoundStatusIconButton}" IsVisible="{Binding $parent[Window].CanMinimize}"
                             AutomationProperties.Name="{DynamicResource ShellMinimize}" Click="OnMinimize">
                         <LucideIcon Kind="Minus" Size="15" />
                     </Button>
-                    <Button Theme="{DynamicResource DialogCaptionButton}" IsVisible="{Binding $parent[Window].CanMaximize}"
+                    <Button Theme="{DynamicResource RoundStatusIconButton}" IsVisible="{Binding $parent[Window].CanMaximize}"
                             AutomationProperties.Name="{DynamicResource ShellMaximizeOrRestore}" Click="OnMaximize">
                         <LucideIcon Classes="maximizeGlyph" Size="14" />
                     </Button>
-                    <Button Theme="{DynamicResource DialogCaptionButton}" Classes="close"
+                    <Button Theme="{DynamicResource RoundStatusIconButton}" ToolTip.Tip="{DynamicResource ShellClose}"
                             AutomationProperties.Name="{DynamicResource ShellClose}" Click="OnClose">
                         <LucideIcon Kind="X" Size="16" />
                     </Button>
@@ -39,10 +37,7 @@
             </Grid>
             <ContentPresenter Grid.Row="1" Content="{Binding #Frame.Body}"
                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-            <Border Grid.Row="2" Padding="20,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SemiColorBorder}"
-                    Background="{DynamicResource SemiColorFill0}">
-                <ContentPresenter Content="{Binding #Frame.Footer}" HorizontalContentAlignment="Stretch" />
-            </Border>
         </Grid>
+        </Border>
     </LayoutTransformControl>
 </UserControl>

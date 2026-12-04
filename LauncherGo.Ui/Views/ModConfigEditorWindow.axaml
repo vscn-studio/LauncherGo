@@ -2,8 +2,8 @@
         xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:LauncherGo.Ui.Controls"
         Width="880" Height="600" MinWidth="420" MinHeight="280" CanResize="True"
-        WindowStartupLocation="CenterOwner" WindowDecorations="BorderOnly" CanMinimize="False" ShowInTaskbar="False"
-        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="0">
+        WindowStartupLocation="CenterOwner" WindowDecorations="None" CanMinimize="False" ShowInTaskbar="False"
+        TransparencyLevelHint="Transparent" Background="Transparent">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -20,24 +20,22 @@
     </Window.Styles>
     <controls:DialogFrame>
         <controls:DialogFrame.Body>
-            <Grid RowDefinitions="*,Auto" Margin="12">
-                <controls:SearchableTextEditor x:Name="Editor" ShowLineNumbers="True" Padding="4,6"
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock x:Name="FilePathText" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button x:Name="SaveButton" Grid.Column="1" Click="OnSaveClick" Theme="{StaticResource RoundStatusIconButton}"
+                            IsEnabled="False"><LucideIcon Kind="Save" Size="16" /></Button>
+                </Grid>
+                <controls:SearchableTextEditor x:Name="Editor" Grid.Row="1" ShowLineNumbers="True" Padding="4,6"
                     FontFamily="{StaticResource ConsoleFont}" FontSize="13" Foreground="{DynamicResource SemiColorText0}"
                     LineNumbersForeground="{DynamicResource LogTraceBrush}" HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto" TextChanged="OnEditorTextChanged" />
-                <DockPanel x:Name="ProblemPanel" Grid.Row="1" Margin="4,8,4,0" IsVisible="False">
+                <DockPanel x:Name="ProblemPanel" Grid.Row="2" IsVisible="False">
                     <LucideIcon Kind="CircleX" Foreground="{DynamicResource LogErrorBrush}" Size="16" Margin="0,0,6,0" VerticalAlignment="Top" />
                     <SelectableTextBlock x:Name="StatusTextBlock" Foreground="{DynamicResource LogErrorBrush}" TextWrapping="Wrap" />
                 </DockPanel>
             </Grid>
         </controls:DialogFrame.Body>
-        <controls:DialogFrame.Footer>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <TextBlock x:Name="FilePathText" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorText1}"
-                           TextTrimming="CharacterEllipsis" />
-                <Button x:Name="SaveButton" Grid.Column="1" Click="OnSaveClick" Theme="{StaticResource PrimaryActionButton}"
-                        MinWidth="64" IsEnabled="False" />
-            </Grid>
-        </controls:DialogFrame.Footer>
     </controls:DialogFrame>
 </Window>

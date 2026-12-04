@@ -18,6 +18,7 @@ public sealed class InstanceProfileService(
     };
 
     private readonly object _gate = new();
+    private readonly List<InstanceProfile> _creating = [];
 
     public IReadOnlyList<string> GetInstalledVersions()
     {
@@ -90,7 +91,7 @@ public sealed class InstanceProfileService(
 
     public Task<InstanceProfile> CreateProfileAsync(string profileName, string version, string directoryPath, ServerEngine engine,
         string build, CancellationToken token = default) =>
-        CreateProfileCoreAsync(profileName, version, directoryPath, engine, build, runtimePicker, token);
+        Task.Run(() => CreateProfileCoreAsync(profileName, version, directoryPath, engine, build, runtimePicker, token), token);
 
     private async Task<InstanceProfile> CreateProfileCoreAsync(string profileName, string version, string directoryPath,
         ServerEngine engine, string build, IGameRuntimePicker? picker, CancellationToken token)
@@ -111,100 +112,91 @@ public sealed class InstanceProfileService(
             ? null
             : Path.GetFullPath(directoryPath.Trim());
 
-        var installPath = await Task.Run(() =>
+        var profileId = Guid.NewGuid().ToString("N");
+        var profileDirectory = requestedDirectory ?? LauncherWorkspacePathHelper.ProfileDataPath(preferences, profileId);
+        var profile = new InstanceProfile
         {
-            lock (_gate)
-                return engine == ServerEngine.Stratum ? StratumInstallation.Resolve(preferences.ServerDirectory, selectedVersion, build)
-                    : EnsureVersionInstalled(selectedVersion);
-        }, token).ConfigureAwait(false);
-        var executable = engine == ServerEngine.Stratum ? Path.Combine(installPath, StratumInstallation.Executable)
-            : LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath);
-        var runtime = await GameRuntime.ResolveAsync(executable, picker, token).ConfigureAwait(false);
+            Id = profileId,
+            Name = profileName.Trim(),
+            Version = selectedVersion,
+            Engine = engine,
+            StratumBuild = engine == ServerEngine.Stratum ? build : "",
+            DirectoryPath = profileDirectory,
+            SaveDirectory = Path.Combine(profileDirectory, "Saves"),
+            ActiveSaveFile = Path.Combine(profileDirectory, "Saves", "default.vcdbs")
+        };
+        var staged = Clone(profile);
+        staged.DirectoryPath = Path.Combine(profileDirectory, ".launchergo-create-" + profileId);
+        staged.SaveDirectory = Path.Combine(staged.DirectoryPath, "Saves");
         lock (_gate)
         {
-            token.ThrowIfCancellationRequested();
-            var profileId = Guid.NewGuid().ToString("N");
-            var profileDirectory = requestedDirectory ?? LauncherWorkspacePathHelper.ProfileDataPath(preferences, profileId);
-            var existingProfiles = ReadIndex(preferences).Profiles;
-            if (existingProfiles.Any(existing => LauncherWorkspacePathHelper.NormalizePath(existing.DirectoryPath)
-                    .Equals(LauncherWorkspacePathHelper.NormalizePath(profileDirectory), StringComparison.OrdinalIgnoreCase)))
-            {
+            var existing = ReadIndex(preferences).Profiles;
+            if (existing.Concat(_creating).Any(p => LauncherWorkspacePathHelper.NormalizePath(p.DirectoryPath)
+                .Equals(LauncherWorkspacePathHelper.NormalizePath(profileDirectory), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileAnotherInstanceAlreadyUsesThisDirectory"));
-            }
-
-            if (Directory.Exists(profileDirectory) && Directory.EnumerateFileSystemEntries(profileDirectory).Any())
-            {
-                throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileChooseAnEmptyDirectoryOrOneThat"));
-            }
-
-            var profile = new InstanceProfile
-            {
-                Id = profileId,
-                Name = profileName.Trim(),
-                Version = selectedVersion,
-                Engine = engine,
-                StratumBuild = engine == ServerEngine.Stratum ? build : "",
-                DirectoryPath = profileDirectory,
-                SaveDirectory = Path.Combine(profileDirectory, "Saves"),
-                ActiveSaveFile = Path.Combine(profileDirectory, "Saves", "default.vcdbs"),
-                CreatedAtUtc = DateTimeOffset.UtcNow,
-                LastUpdatedUtc = DateTimeOffset.UtcNow
-            };
-
-            PrepareNewProfile(installPath, profile, runtime, () =>
-            {
-                var index = ReadIndex(preferences);
-                index.Profiles.Add(profile);
-                WriteIndex(preferences, index);
-            });
-
-            return Clone(profile);
+            _creating.Add(profile);
         }
-    }
 
-    private void PrepareNewProfile(string installPath, InstanceProfile profile, GameRuntime runtime, Action register)
-    {
-        var staged = Clone(profile);
-        staged.DirectoryPath = Path.Combine(Path.GetFullPath(profile.DirectoryPath), ".launchergo-create-" + Guid.NewGuid().ToString("N"));
-        staged.SaveDirectory = Path.Combine(staged.DirectoryPath, "Saves");
-        Directory.CreateDirectory(staged.SaveDirectory);
-        Directory.CreateDirectory(Path.Combine(staged.DirectoryPath, "Mods"));
-        Directory.CreateDirectory(Path.Combine(staged.DirectoryPath, "Logs"));
-        var published = new Stack<(string Source, string Destination, bool IsDirectory)>();
         try
         {
+            token.ThrowIfCancellationRequested();
+            if (Directory.Exists(profileDirectory) && Directory.EnumerateFileSystemEntries(profileDirectory).Any())
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileChooseAnEmptyDirectoryOrOneThat"));
+            var installPath = engine == ServerEngine.Stratum ? StratumInstallation.Resolve(preferences.ServerDirectory, selectedVersion, build)
+                : EnsureVersionInstalled(preferences, selectedVersion, token);
+            var executable = LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath, profile);
+            var runtime = await GameRuntime.ResolveAsync(executable, picker, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(staged.SaveDirectory);
+            Directory.CreateDirectory(Path.Combine(staged.DirectoryPath, "Logs"));
             ServerConfigBootstrapper.EnsureGenerated(installPath, staged, runtime: runtime);
-            (serverBridgeService ?? new ServerBridgeService(new InstanceServerConfigService()))
-                .EnsureServerBridgeModDeployedAsync(staged).GetAwaiter().GetResult();
+            var bridge = serverBridgeService ?? new ServerBridgeService(new InstanceServerConfigService());
+            await bridge.EnsureServerBridgeModDeployedAsync(staged, token).ConfigureAwait(false);
             ServerConfigFileIO.UpdateTextFile(LauncherWorkspacePathHelper.ProfileConfigPath(staged), json =>
             {
                 var config = JsonNode.Parse(json)!.AsObject();
-                var paths = config["ModPaths"] as JsonArray ?? [];
+                if (config["ModPaths"] is not JsonArray paths) return null;
                 var stagedMods = Path.Combine(staged.DirectoryPath, "Mods");
+                var changed = false;
                 for (var i = 0; i < paths.Count; i++)
-                    if (string.Equals(paths[i]?.GetValue<string>(), stagedMods, StringComparison.OrdinalIgnoreCase))
-                        paths[i] = Path.Combine(profile.DirectoryPath, "Mods");
-                return config.ToJsonString(JsonOptions);
+                {
+                    if (!string.Equals(paths[i]?.GetValue<string>(), stagedMods, StringComparison.OrdinalIgnoreCase)) continue;
+                    paths[i] = Path.Combine(profileDirectory, "Mods");
+                    changed = true;
+                }
+                return changed ? config.ToJsonString(JsonOptions) : null;
             });
-            foreach (var source in Directory.GetFileSystemEntries(staged.DirectoryPath))
+            var published = new Stack<(string Source, string Destination, bool Directory)>();
+            try
             {
-                var destination = Path.Combine(profile.DirectoryPath, Path.GetFileName(source));
-                var isDirectory = Directory.Exists(source);
-                if (isDirectory) Directory.Move(source, destination); else File.Move(source, destination);
-                published.Push((source, destination, isDirectory));
+                foreach (var source in Directory.GetFileSystemEntries(staged.DirectoryPath))
+                {
+                    token.ThrowIfCancellationRequested();
+                    var destination = Path.Combine(profileDirectory, Path.GetFileName(source));
+                    var isDirectory = Directory.Exists(source);
+                    if (isDirectory) Directory.Move(source, destination); else File.Move(source, destination);
+                    published.Push((source, destination, isDirectory));
+                }
+                lock (_gate)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var index = ReadIndex(preferences);
+                    index.Profiles.Add(profile);
+                    WriteIndex(preferences, index);
+                }
             }
-            register();
-        }
-        catch
-        {
-            while (published.TryPop(out var item))
-                if (item.IsDirectory) Directory.Move(item.Destination, item.Source); else File.Move(item.Destination, item.Source);
-            throw;
+            catch
+            {
+                while (published.TryPop(out var item))
+                    if (item.Directory) Directory.Move(item.Destination, item.Source); else File.Move(item.Destination, item.Source);
+                throw;
+            }
+            return Clone(profile);
         }
         finally
         {
-            if (LauncherWorkspacePathHelper.IsSameOrChildPath(staged.DirectoryPath, profile.DirectoryPath))
-                Directory.Delete(staged.DirectoryPath, true);
+            try { if (Directory.Exists(staged.DirectoryPath)) Directory.Delete(staged.DirectoryPath, true); }
+            finally { lock (_gate) _creating.Remove(profile); }
         }
     }
 
@@ -232,6 +224,9 @@ public sealed class InstanceProfileService(
         var preferences = LoadPreferences();
         lock (_gate)
         {
+            if (_creating.Any(p => LauncherWorkspacePathHelper.NormalizePath(p.DirectoryPath)
+                .Equals(LauncherWorkspacePathHelper.NormalizePath(fullPath), StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileAnotherInstanceAlreadyUsesThisDirectory"));
             var index = ReadIndex(preferences);
             var existing = index.Profiles.FirstOrDefault(profile =>
                 LauncherWorkspacePathHelper.NormalizePath(profile.DirectoryPath)
@@ -276,7 +271,7 @@ public sealed class InstanceProfileService(
         {
             var path = StratumInstallation.BuildPath(preferences.ServerDirectory, build);
             using var lease = CacheDirectoryLease.EnterRoot(Path.GetDirectoryName(path)!, wait: true, token);
-            var profile = ReadIndex(preferences).Profiles.FirstOrDefault(p =>
+            var profile = ReadIndex(preferences).Profiles.Concat(_creating).FirstOrDefault(p =>
                 p.Engine == ServerEngine.Stratum && p.StratumBuild == build ||
                 LauncherWorkspacePathHelper.IsSameOrChildPath(p.DirectoryPath, path) ||
                 LauncherWorkspacePathHelper.IsSameOrChildPath(p.SaveDirectory, path));
@@ -416,8 +411,11 @@ public sealed class InstanceProfileService(
             throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileServerVersionCannotBeEmpty"));
         }
 
-        var preferences = LoadPreferences();
-        var selectedVersion = version.Trim();
+        return EnsureVersionInstalled(LoadPreferences(), version.Trim(), default);
+    }
+
+    private static string EnsureVersionInstalled(LauncherPreferences preferences, string selectedVersion, CancellationToken token)
+    {
         var installPath = LauncherWorkspacePathHelper.ServerInstallPath(preferences, selectedVersion);
         var isInstalled = File.Exists(LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath));
         if (isInstalled)
@@ -425,6 +423,8 @@ public sealed class InstanceProfileService(
             return installPath;
         }
 
+        using var installationLock = CacheDirectoryLease.EnterRoot(installPath, wait: true, token);
+        if (File.Exists(LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath))) return installPath;
         var packagePath = FindPackagePath(preferences, selectedVersion);
         if (string.IsNullOrWhiteSpace(packagePath))
         {
@@ -445,7 +445,8 @@ public sealed class InstanceProfileService(
                 using var gzip = new GZipStream(archive, CompressionMode.Decompress);
                 TarFile.ExtractToDirectory(gzip, extractRoot, overwriteFiles: false);
             }
-            else ZipFile.ExtractToDirectory(packagePath, extractRoot);
+            else ExtractServerZip(packagePath, extractRoot, token);
+            token.ThrowIfCancellationRequested();
             var extractedExe = Directory
                 .EnumerateFiles(extractRoot, LauncherWorkspacePathHelper.ServerEntryFileName, SearchOption.AllDirectories)
                 .FirstOrDefault();
@@ -458,8 +459,6 @@ public sealed class InstanceProfileService(
                 ?? throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileCouldNotIdentifyTheServerDirectory"));
 
             Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
-            using var installationLock = CacheDirectoryLease.EnterRoot(installPath, wait: true);
-            if (File.Exists(LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath))) return installPath;
             if (Directory.Exists(installPath))
             {
                 SafeDeleteDirectory(installPath, LauncherWorkspacePathHelper.InstalledServerRoot(preferences));
@@ -475,6 +474,52 @@ public sealed class InstanceProfileService(
                 Directory.Delete(tempRoot, recursive: true);
             }
         }
+    }
+
+    private static void ExtractServerZip(string package, string destination, CancellationToken token)
+    {
+        using var archive = ZipFile.OpenRead(package);
+        if (archive.Entries.Count < 64 || Environment.ProcessorCount == 1)
+        {
+            archive.ExtractToDirectory(destination);
+            return;
+        }
+
+        var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var directories = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var files = new List<(int Index, string Target)>();
+        for (var index = 0; index < archive.Entries.Count; index++)
+        {
+            var entry = archive.Entries[index];
+            var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
+            if (!target.StartsWith(root, comparison) || Path.IsPathRooted(entry.FullName))
+                throw new InvalidDataException($"Invalid server package entry: {entry.FullName}");
+            if (Path.EndsInDirectorySeparator(target))
+            {
+                if (entry.Length != 0) throw new InvalidDataException($"Invalid directory entry: {entry.FullName}");
+                directories.Add(target);
+            }
+            else
+            {
+                directories.Add(Path.GetDirectoryName(target)!);
+                files.Add((index, target));
+            }
+        }
+        foreach (var directory in directories) Directory.CreateDirectory(directory);
+
+        // ZipArchive entries share a seekable stream. Give each worker its own reader.
+        var workers = Math.Min(4, Environment.ProcessorCount);
+        Parallel.For(0, workers, new ParallelOptions { CancellationToken = token }, worker =>
+        {
+            using var reader = ZipFile.OpenRead(package);
+            var end = (int)((long)files.Count * (worker + 1) / workers);
+            for (var i = (int)((long)files.Count * worker / workers); i < end; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                reader.Entries[files[i].Index].ExtractToFile(files[i].Target, overwrite: false);
+            }
+        });
     }
 
     private LauncherPreferences LoadPreferences()

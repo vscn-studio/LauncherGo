@@ -29,7 +29,7 @@ public partial class LauncherMainWindow
 
     private async Task ReloadScheduledProfilesAsync()
     {
-        try { await _automation.ReloadAsync(); }
+        try { await Task.Run(() => _automation.ReloadAsync()); }
         catch (Exception ex) { Report(L("加载计划任务失败", "Could not load schedules"), ex.Message, isError: true); }
     }
 

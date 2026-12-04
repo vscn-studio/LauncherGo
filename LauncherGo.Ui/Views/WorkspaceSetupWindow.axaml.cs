@@ -23,7 +23,7 @@ public partial class WorkspaceSetupWindow : Window
         var browseLabel = _localization["ShellChooseFolder"];
         AutomationProperties.SetName(Browse, browseLabel);
         ToolTip.SetTip(Browse, browseLabel);
-        CancelAction.Content = _localization["CommonCancelButtonText"];
+        KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape && !_saving) { e.Handled = true; Close(); } };
         ApplyAction.Content = _localization[reset ? "WorkspaceResetApply" : "WorkspaceSetupOpen"];
         ApplyAction.Click += async (_, _) => await ApplyAsync(apply);
         if (reset)
@@ -76,8 +76,6 @@ public partial class WorkspaceSetupWindow : Window
         if (applied) Close();
         else WorkspacePath.Focus();
     }
-
-    private void OnCancel(object? sender, RoutedEventArgs e) => Close();
 
     private void ShowError(string message)
     {

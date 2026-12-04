@@ -1,12 +1,11 @@
 using static LauncherGo.PluginSdk.ExtensionLayout;
-using System.IO.Compression;
+using LauncherGo.Shared;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 
 using LauncherGo.Gateway.Configuration;
-using LauncherGo.PluginSdk.Hosting;
 
 namespace LauncherGo.Gateway.Services;
 
@@ -55,19 +54,14 @@ public sealed class GatewayRedirectModService(LauncherGo.PluginSdk.ILauncherGoEx
             throw new InvalidOperationException(L("以下后端关联的本地实例不存在：", "Missing local instances for these backends: ") + string.Join("、", unboundProfiles));
         }
 
-        var sourceRoot = ResolveEmbeddedSourceRoot();
+        var package = new EmbeddedModPackage(ResolveEmbeddedSourceRoot(), ModId, ModVersion, ModDllName);
         var deployed = 0;
         foreach (var backend in backends)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var profile = profilesById[backend.ProfileId];
             var modsPath = Path.Combine(api.GetProfileDataDirectory(profile), "Mods");
-            Directory.CreateDirectory(modsPath);
-            var destination = Path.Combine(modsPath,
-                EmbeddedModIdentity.GetDeploymentFolderName(sourceRoot, ModId, ModVersion, ModDllName));
-            EmbeddedModIdentity.EnsureDestinationAvailable(destination, ModId, ModDllName);
-            RemoveOtherInstalledCopies(modsPath, destination);
-            SyncDirectory(sourceRoot, destination);
+            await package.DeployAsync(modsPath, cancellationToken).ConfigureAwait(false);
 
             var configPath = Path.Combine(
                 api.GetProfileDataDirectory(profile),
@@ -136,81 +130,6 @@ public sealed class GatewayRedirectModService(LauncherGo.PluginSdk.ILauncherGoEx
     private static string ResolveEmbeddedSourceRoot()
     {
         return Path.Combine(Path.GetDirectoryName(typeof(GatewayRedirectModService).Assembly.Location)!, "Resources", ModFolderName);
-    }
-
-    private static void RemoveOtherInstalledCopies(string modsPath, string destination)
-    {
-        var destinationFull = Path.GetFullPath(destination).TrimEnd(Path.DirectorySeparatorChar);
-        foreach (var path in Directory.EnumerateFileSystemEntries(modsPath, "*", SearchOption.TopDirectoryOnly))
-        {
-            if (string.Equals(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar), destinationFull, StringComparison.OrdinalIgnoreCase)) continue;
-            try
-            {
-                string? modId = null;
-                if (Directory.Exists(path))
-                {
-                    var info = Path.Combine(path, "modinfo.json");
-                    if (File.Exists(info)) modId = ReadModId(File.ReadAllText(info));
-                }
-                else if (Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
-                {
-                    using var archive = ZipFile.OpenRead(path);
-                    var entry = archive.Entries.FirstOrDefault(item => item.FullName.EndsWith("modinfo.json", StringComparison.OrdinalIgnoreCase));
-                    if (entry is not null) using (var reader = new StreamReader(entry.Open())) modId = ReadModId(reader.ReadToEnd());
-                }
-                if (!string.Equals(modId, ModId, StringComparison.OrdinalIgnoreCase)) continue;
-                if (Directory.Exists(path)) Directory.Delete(path, true); else File.Delete(path);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-    }
-
-    private static string? ReadModId(string json)
-    {
-        try
-        {
-            var node = JsonNode.Parse(json) as JsonObject;
-            return node?.FirstOrDefault(pair => pair.Key.Equals("modid", StringComparison.OrdinalIgnoreCase)).Value?.GetValue<string>();
-        }
-        catch { return null; }
-    }
-
-    private static void SyncDirectory(string sourcePath, string destinationPath)
-    {
-        Directory.CreateDirectory(destinationPath);
-        var sourceFiles = Directory.EnumerateFiles(sourcePath, "*", SearchOption.AllDirectories).ToList();
-        var relativePaths = sourceFiles
-            .Select(path => Path.GetRelativePath(sourcePath, path))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var source in sourceFiles)
-        {
-            var target = Path.Combine(destinationPath, Path.GetRelativePath(sourcePath, source));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            try
-            {
-                File.Copy(source, target, overwrite: true);
-            }
-            catch (Exception ex) when (
-                (ex is IOException or UnauthorizedAccessException) &&
-                Path.GetFileName(target).Equals(ModDllName, StringComparison.OrdinalIgnoreCase))
-            {
-                // A running server can lock the DLL. The active version remains until its next restart.
-            }
-        }
-
-        foreach (var target in Directory.EnumerateFiles(destinationPath, "*", SearchOption.AllDirectories))
-        {
-            if (relativePaths.Contains(Path.GetRelativePath(destinationPath, target))) continue;
-            try
-            {
-                File.Delete(target);
-            }
-            catch (IOException)
-            {
-                // Keep locked obsolete files; deployment of the remaining files still succeeds.
-            }
-        }
     }
 
     private sealed class GatewayRedirectModConfiguration

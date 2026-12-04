@@ -254,9 +254,8 @@ public sealed class InstanceModServiceTests
             Assert.Equal(2, imported.Count);
             Assert.Contains(imported, mod => mod.ModId == "foldermod");
             Assert.Contains(imported, mod => mod.ModId == "zipmod");
-            Assert.True(File.Exists(Path.Combine(directory.FullName, "Mods", "zipmod-2.0.0.zip")));
-            Assert.True(Directory.Exists(Path.Combine(directory.FullName, "Mods", "foldermod-1.0.0")));
-            Assert.True(File.Exists(Path.Combine(directory.FullName, "Mods", "foldermod-1.0.0", "assets", "content.json")));
+            Assert.True(File.Exists(Path.Combine(directory.FullName, "Mods", "zip-mod.zip")));
+            Assert.True(File.Exists(Path.Combine(directory.FullName, "Mods", "folder-mod", "assets", "content.json")));
         }
         finally
         {
@@ -274,8 +273,8 @@ public sealed class InstanceModServiceTests
             var profile = new InstanceProfile { DirectoryPath = directory.FullName };
             var service = new InstanceModService(new StubServerConfigService());
             var first = Path.Combine(incoming.FullName, "first.zip");
-            var replacement = Path.Combine(incoming.FullName, "replacement.zip");
-            var conflict = Path.Combine(incoming.FullName, "conflict.zip");
+            var replacement = Path.Combine(incoming.CreateSubdirectory("update").FullName, "first.zip");
+            var conflict = Path.Combine(incoming.CreateSubdirectory("conflict").FullName, "first.zip");
             CreateModZip(first, "same", "Shared Name", "1.0", "first");
             CreateModZip(replacement, "same", "Shared Name", "1.0", "replacement");
             CreateModZip(conflict, "other", "Shared Name", "1.0", "other");
@@ -283,7 +282,7 @@ public sealed class InstanceModServiceTests
             await service.ImportModsAsync(profile, [first]);
             await service.ImportModsAsync(profile, [replacement]);
 
-            var installedPath = Path.Combine(directory.FullName, "Mods", "Shared Name-1.0.zip");
+            var installedPath = Path.Combine(directory.FullName, "Mods", "first.zip");
             using (var archive = ZipFile.OpenRead(installedPath))
             using (var reader = new StreamReader(archive.GetEntry("marker.txt")!.Open()))
                 Assert.Equal("replacement", await reader.ReadToEndAsync());
@@ -308,7 +307,7 @@ public sealed class InstanceModServiceTests
     }
 
     [Fact]
-    public async Task NormalizeModNamesAsync_RenamesZipAndFolderFromMetadata()
+    public async Task ImportingAlreadyInstalledModsKeepsTheirNames()
     {
         var directory = Directory.CreateTempSubdirectory("launchergo-mod-rename-");
         try
@@ -326,11 +325,11 @@ public sealed class InstanceModServiceTests
             }
 
             var service = new InstanceModService(new StubServerConfigService());
-            var renamed = await service.NormalizeModNamesAsync(new InstanceProfile { DirectoryPath = directory.FullName });
+            var found = await service.ImportModsAsync(new InstanceProfile { DirectoryPath = directory.FullName }, [folder.FullName, zipPath]);
 
-            Assert.Equal(2, renamed);
-            Assert.True(Directory.Exists(Path.Combine(mods.FullName, "Folder Mod-1.2.0")));
-            Assert.True(File.Exists(Path.Combine(mods.FullName, "Zip Mod-2.3.0.zip")));
+            Assert.Equal(2, found.Count);
+            Assert.Contains(found, mod => mod.FilePath == folder.FullName);
+            Assert.Contains(found, mod => mod.FilePath == zipPath);
         }
         finally
         {

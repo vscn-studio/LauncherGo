@@ -38,9 +38,9 @@ public interface IInstanceModService
         IReadOnlyCollection<string> sourcePaths,
         CancellationToken cancellationToken = default);
 
-    Task<int> NormalizeModNamesAsync(
-        InstanceProfile profile,
-        CancellationToken cancellationToken = default);
+    [Obsolete("Mod filenames are preserved.")]
+    Task<int> NormalizeModNamesAsync(InstanceProfile profile, CancellationToken cancellationToken = default) =>
+        cancellationToken.IsCancellationRequested ? Task.FromCanceled<int>(cancellationToken) : Task.FromResult(0);
 
     Task SetModEnabledAsync(
         InstanceProfile profile,

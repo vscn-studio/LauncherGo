@@ -2,8 +2,8 @@
         xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:LauncherGo.Ui.Controls"
         Width="440" SizeToContent="Height" CanResize="False" CanMinimize="False" CanMaximize="False"
-        WindowStartupLocation="CenterOwner" WindowDecorations="BorderOnly" ShowInTaskbar="False"
-        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="0">
+        WindowStartupLocation="CenterOwner" WindowDecorations="None" ShowInTaskbar="False"
+        TransparencyLevelHint="Transparent" Background="Transparent">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -14,18 +14,16 @@
     <controls:DialogFrame>
         <controls:DialogFrame.Body>
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="20" Spacing="12">
-                    <TextBlock x:Name="Description" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText0}" />
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="Description" TextWrapping="Wrap" Foreground="{DynamicResource SemiColorText1}" />
                     <ComboBox x:Name="RuntimeVersions" IsVisible="False" HorizontalAlignment="Stretch"
                               AutomationProperties.Name=".NET runtime" />
+                    <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="4">
+                        <Button x:Name="CancelAction" Height="32" MinWidth="64" HorizontalContentAlignment="Center" Click="OnCancel" />
+                        <Button x:Name="AcceptAction" Theme="{StaticResource PrimaryActionButton}" MinWidth="64" Click="OnAccept" />
+                    </WrapPanel>
                 </StackPanel>
             </ScrollViewer>
         </controls:DialogFrame.Body>
-        <controls:DialogFrame.Footer>
-            <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="4">
-                <Button x:Name="CancelAction" Height="32" MinWidth="64" HorizontalContentAlignment="Center" Click="OnCancel" />
-                <Button x:Name="AcceptAction" Theme="{StaticResource PrimaryActionButton}" MinWidth="64" Click="OnAccept" />
-            </WrapPanel>
-        </controls:DialogFrame.Footer>
     </controls:DialogFrame>
 </Window>

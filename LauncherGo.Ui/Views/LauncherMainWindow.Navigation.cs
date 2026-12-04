@@ -540,10 +540,10 @@ public partial class LauncherMainWindow
 
     private readonly Dictionary<string, long> _profileSizes = new(StringComparer.OrdinalIgnoreCase);
 
-    private async Task RefreshProfilePorts()
+    private async Task RefreshProfilePorts(InstanceProfile? added = null)
     {
-        int request = ++_portReadNumber;
-        var profiles = _profiles.ToArray();
+        int request = added == null ? ++_portReadNumber : _portReadNumber;
+        InstanceProfile[] profiles = added == null ? _profiles.ToArray() : [added];
         var ports = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
         foreach (var profile in profiles)
         {
@@ -553,8 +553,7 @@ public partial class LauncherMainWindow
             { ports[profile.Id] = null; }
         }
         if (request != _portReadNumber) return;
-        _profilePorts.Clear();
-        foreach (var pair in ports) _profilePorts.Add(pair.Key, pair.Value);
+        foreach (var pair in ports) _profilePorts[pair.Key] = pair.Value;
         RenderProfileRows();
     }
 

@@ -1,4 +1,4 @@
-using System.IO.Compression;
+using LauncherGo.Shared;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LauncherGo.Abstractions.Services;
@@ -17,8 +17,6 @@ public sealed class ServerAuthService : IServerAuthService
     private const string AuthModVersion = "1.1.1";
     private const string AuthModFolderName = "launchergoauth";
     private const string LegacyAuthModFolderName = "serverauth";
-    private const string AuthModZipName = "launchergoauth.zip";
-    private const string LegacyAuthModZipName = "serverauth.zip";
     private const string AuthModDllName = "serverauth.dll";
     private const string SettingsRelativePath = "ModConfig/serverauth.json";
     private const string StoreRelativePath = "ServerAuth/players.json";
@@ -150,21 +148,8 @@ public sealed class ServerAuthService : IServerAuthService
         cancellationToken.ThrowIfCancellationRequested();
 
         var modsPath = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
-        Directory.CreateDirectory(modsPath);
-
-        var sourceRoot = ResolveEmbeddedAuthSourceRoot();
-        var folderName = EmbeddedModIdentity.GetDeploymentFolderName(sourceRoot, AuthModId, AuthModVersion, AuthModDllName);
-        var destination = Path.Combine(modsPath, folderName);
-        EmbeddedModIdentity.EnsureDestinationAvailable(destination, AuthModId, AuthModDllName);
-
-        var zipPath = Path.Combine(modsPath, AuthModZipName);
-        TryDeleteFile(zipPath);
-        TryDeleteFile(Path.Combine(modsPath, LegacyAuthModZipName));
-
-        MigrateLegacyAuthModDirectory(modsPath, destination);
-        RemoveOtherInstalledCopies(modsPath, destination, AuthModId, LegacyAuthModId);
-        SyncDirectory(sourceRoot, destination);
-        CleanupLegacyAuthModDirectory(modsPath, destination);
+        var package = new EmbeddedModPackage(ResolveEmbeddedAuthSourceRoot(), AuthModId, AuthModVersion, AuthModDllName, LegacyAuthModId);
+        await package.DeployAsync(modsPath, cancellationToken).ConfigureAwait(false);
         await SetAuthModEnabledAsync(profile, enableMod, cancellationToken);
     }
 
@@ -230,169 +215,6 @@ public sealed class ServerAuthService : IServerAuthService
         }
     }
 
-    private static void SyncDirectory(string sourcePath, string destinationPath)
-    {
-        Directory.CreateDirectory(destinationPath);
-
-        foreach (var directory in Directory.EnumerateDirectories(sourcePath, "*", SearchOption.AllDirectories))
-        {
-            var relative = Path.GetRelativePath(sourcePath, directory);
-            Directory.CreateDirectory(Path.Combine(destinationPath, relative));
-        }
-
-        var sourceFiles = Directory.EnumerateFiles(sourcePath, "*", SearchOption.AllDirectories).ToList();
-        var sourceRelativeSet = sourceFiles
-            .Select(file => NormalizeRelativePath(Path.GetRelativePath(sourcePath, file)))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var file in sourceFiles)
-        {
-            var relative = Path.GetRelativePath(sourcePath, file);
-            var target = Path.Combine(destinationPath, relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            TryCopyFile(file, target);
-        }
-
-        foreach (var targetFile in Directory.EnumerateFiles(destinationPath, "*", SearchOption.AllDirectories))
-        {
-            var relative = NormalizeRelativePath(Path.GetRelativePath(destinationPath, targetFile));
-            if (sourceRelativeSet.Contains(relative))
-                continue;
-
-            TryDeleteFile(targetFile);
-        }
-
-        var directories = Directory.EnumerateDirectories(destinationPath, "*", SearchOption.AllDirectories)
-            .OrderByDescending(static path => path.Length)
-            .ToList();
-        foreach (var directory in directories)
-        {
-            if (Directory.EnumerateFileSystemEntries(directory).Any())
-                continue;
-            TryDeleteDirectory(directory);
-        }
-    }
-
-    private static void RemoveOtherInstalledCopies(string modsPath, string destination, params string[] modIds)
-    {
-        var ids = modIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in Directory.EnumerateFileSystemEntries(modsPath, "*", SearchOption.TopDirectoryOnly))
-        {
-            if (string.Equals(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar),
-                    Path.GetFullPath(destination).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
-                continue;
-            try
-            {
-                var modId = Directory.Exists(path)
-                    ? ReadModIdFromDirectory(path)
-                    : Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase)
-                        ? ReadModIdFromZip(path)
-                        : null;
-                if (!string.IsNullOrWhiteSpace(modId) && ids.Contains(modId))
-                {
-                    if (Directory.Exists(path)) Directory.Delete(path, true); else File.Delete(path);
-                }
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-    }
-
-    private static string? ReadModIdFromDirectory(string path)
-    {
-        var info = Path.Combine(path, "modinfo.json");
-        return File.Exists(info) ? ReadModId(File.ReadAllText(info)) : null;
-    }
-
-    private static string? ReadModIdFromZip(string path)
-    {
-        using var archive = ZipFile.OpenRead(path);
-        var entry = archive.Entries.FirstOrDefault(item => item.FullName.EndsWith("modinfo.json", StringComparison.OrdinalIgnoreCase));
-        if (entry is null) return null;
-        using var reader = new StreamReader(entry.Open());
-        return ReadModId(reader.ReadToEnd());
-    }
-
-    private static string? ReadModId(string json)
-    {
-        try
-        {
-            var node = JsonNode.Parse(json) as JsonObject;
-            return node?.FirstOrDefault(pair => pair.Key.Equals("modid", StringComparison.OrdinalIgnoreCase)).Value?.GetValue<string>();
-        }
-        catch { return null; }
-    }
-
-    private static void TryCopyFile(string sourcePath, string targetPath)
-    {
-        try
-        {
-            File.Copy(sourcePath, targetPath, true);
-        }
-        catch (UnauthorizedAccessException) when (ShouldSkipLockedTarget(targetPath))
-        {
-            // 运行中的服务器会锁定 dll，此时保持现有文件并继续。
-        }
-        catch (IOException) when (ShouldSkipLockedTarget(targetPath))
-        {
-            // 运行中的服务器会锁定 dll，此时保持现有文件并继续。
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        if (!File.Exists(path))
-            return;
-
-        try
-        {
-            File.Delete(path);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // 文件被占用时不阻断流程。
-        }
-        catch (IOException)
-        {
-            // 文件被占用时不阻断流程。
-        }
-    }
-
-    private static void TryDeleteDirectory(string path)
-    {
-        if (!Directory.Exists(path))
-            return;
-
-        try
-        {
-            Directory.Delete(path, true);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // 目录中有被占用文件时不阻断流程。
-        }
-        catch (IOException)
-        {
-            // 目录中有被占用文件时不阻断流程。
-        }
-    }
-
-    private static bool ShouldSkipLockedTarget(string targetPath)
-    {
-        if (!File.Exists(targetPath))
-            return false;
-
-        var fileName = Path.GetFileName(targetPath);
-        return fileName.Equals(AuthModDllName, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string NormalizeRelativePath(string relativePath)
-    {
-        return relativePath
-            .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
-            .TrimStart(Path.DirectorySeparatorChar);
-    }
-
     private static string ResolveEmbeddedAuthSourceRoot()
     {
         var primary = Path.Combine(AppContext.BaseDirectory, "EmbeddedMods", AuthModFolderName);
@@ -437,54 +259,6 @@ public sealed class ServerAuthService : IServerAuthService
     {
         var modsPath = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
         return EmbeddedModIdentity.IsInstalled(modsPath, AuthModId, LegacyAuthModId);
-    }
-
-    private static void MigrateLegacyAuthModDirectory(string modsPath, string destinationPath)
-    {
-        var legacyPath = Path.Combine(modsPath, LegacyAuthModFolderName);
-        if (!Directory.Exists(legacyPath) ||
-            string.Equals(legacyPath, destinationPath, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        if (!Directory.Exists(destinationPath))
-        {
-            try
-            {
-                Directory.Move(legacyPath, destinationPath);
-                return;
-            }
-            catch
-            {
-                // 退化为复制迁移。
-            }
-        }
-
-        SyncDirectory(legacyPath, destinationPath);
-    }
-
-    private static void CleanupLegacyAuthModDirectory(string modsPath, string destinationPath)
-    {
-        var legacyPath = Path.Combine(modsPath, LegacyAuthModFolderName);
-        if (!Directory.Exists(legacyPath) ||
-            string.Equals(legacyPath, destinationPath, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        try
-        {
-            Directory.Delete(legacyPath, true);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // 旧目录中若有被占用文件，保留以免影响运行中的服务端。
-        }
-        catch (IOException)
-        {
-            // 旧目录中若有被占用文件，保留以免影响运行中的服务端。
-        }
     }
 
     private async Task<bool> IsAuthModDisabledAsync(

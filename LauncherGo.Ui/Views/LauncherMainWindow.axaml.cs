@@ -284,11 +284,27 @@ public partial class LauncherMainWindow : Window
             L("创建并部署", "Create and deploy"))) return;
         await RunAction(L("创建实例", "Create instance") + " · " + name, async () =>
         {
-            var profileDirectory = Path.GetDirectoryName(CreateSavesPathTextBox.Text) ?? _preferencesService.Load().ProfileDirectory;
-            var profile = await _profileService.CreateProfileAsync(name, version, profileDirectory, engine, build);
-            ProfileNameTextBox.Text = string.Empty;
-            RefreshProfiles(profile.Id);
-            InstanceCreateOverlay.IsVisible = false;
+            CreateInstanceButton.IsEnabled = false;
+            CreateInstanceSpinner.IsVisible = true;
+            try
+            {
+                var profileDirectory = Path.GetDirectoryName(CreateSavesPathTextBox.Text) ?? _preferencesService.Load().ProfileDirectory;
+                var profile = await _profileService.CreateProfileAsync(name, version, profileDirectory, engine, build);
+                InstanceCreateOverlay.IsVisible = false;
+                ProfileNameTextBox.Text = string.Empty;
+                var existing = _profiles.FirstOrDefault(item => item.Id == profile.Id);
+                if (existing == null) _profiles.Insert(0, profile);
+                ProfilesListBox.SelectedItem = existing ?? profile;
+                RenderProfileRows();
+                _ = RefreshProfilePorts(profile);
+                _ = UpdateProfileSizesAsync([profile]);
+                _ = ReloadScheduledProfilesAsync();
+            }
+            finally
+            {
+                CreateInstanceSpinner.IsVisible = false;
+                CreateInstanceButton.IsEnabled = true;
+            }
         });
     }
 

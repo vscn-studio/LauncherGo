@@ -51,7 +51,8 @@ public partial class ModConfigEditorWindow : Window
         ButtonToolTips.SetCustomTip(FilePathText, _filePath);
         Resources["ShellClose"] = T("关闭", "Close");
         Resources["ShellMoveLogSearch"] = T("移动搜索栏", "Move search bar");
-        SaveButton.Content = T("保存", "Save");
+        Avalonia.Automation.AutomationProperties.SetName(SaveButton, T("保存", "Save"));
+        ToolTip.SetTip(SaveButton, T("保存", "Save"));
         ConfigSyntaxColorizer.Install(Editor, _extension);
         if (initialContent == null) LoadFile();
         else

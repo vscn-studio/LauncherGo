@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
-using LauncherGo.PluginSdk.Hosting;
 
 namespace LauncherGo.Services;
 
@@ -224,14 +223,6 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
                 throw new InvalidDataException(ServiceMessages.Format("InstanceModTheDownloadedModVersionIsTheSelected", downloadedMod.Version, expectedVersion));
 
             var updateDirectory = Directory.Exists(existingPath);
-            var destinationPath = Path.Combine(modsPath,
-                BuildCanonicalModName(downloadedMod) + (updateDirectory ? string.Empty : ".zip"));
-            if (!PathsEqual(destinationPath, existingPath) &&
-                (File.Exists(destinationPath) || Directory.Exists(destinationPath)))
-            {
-                throw new InvalidOperationException(ServiceMessages.Get("InstanceModTheUpdateDestinationFileAlreadyExists"));
-            }
-
             string? extractedModRoot = null;
             if (updateDirectory)
             {
@@ -242,15 +233,15 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
             try
             {
                 if (updateDirectory)
-                    Directory.Move(extractedModRoot!, destinationPath);
+                    Directory.Move(extractedModRoot!, existingPath);
                 else
-                    File.Move(tempPath, destinationPath);
+                    File.Move(tempPath, existingPath);
                 await WriteEnabledStateAsync(profile, downloadedMod.ModId, downloadedMod.Version,
                     !installedMod.IsDisabled, installedMod.Version, cancellationToken);
             }
             catch
             {
-                TryDeletePath(destinationPath);
+                TryDeletePath(existingPath);
                 TryRestoreBackup(backupPath, existingPath);
                 throw;
             }
@@ -262,8 +253,8 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
                 ModId = downloadedMod.ModId,
                 Version = downloadedMod.Version,
                 Side = downloadedMod.Side,
-                FilePath = destinationPath,
-                IconAssetPath = updateDirectory ? ReadModFromDirectory(destinationPath, disabledSet, modConfigPath).IconAssetPath : downloadedMod.IconAssetPath,
+                FilePath = existingPath,
+                IconAssetPath = updateDirectory ? ReadModFromDirectory(existingPath, disabledSet, modConfigPath).IconAssetPath : downloadedMod.IconAssetPath,
                 ConfigPath = downloadedMod.ConfigPath,
                 Status = downloadedMod.Status,
                 IsDisabled = installedMod.IsDisabled,
@@ -309,7 +300,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
             if (sourceMod.Status == "InvalidMetadata")
                 continue;
 
-            var destination = Path.Combine(modsPath, BuildCanonicalModName(sourceMod) + (isDirectory ? string.Empty : ".zip"));
+            var destination = Path.Combine(modsPath, Path.GetFileName(Path.TrimEndingDirectorySeparator(sourcePath)));
             if (!PathsEqual(sourcePath, destination))
             {
                 var stagedPath = Path.Combine(Path.GetDirectoryName(modsPath)!,
@@ -361,54 +352,6 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         }
 
         return imported;
-    }
-
-    public Task<int> NormalizeModNamesAsync(InstanceProfile profile, CancellationToken cancellationToken = default)
-    {
-        var modsPath = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
-        Directory.CreateDirectory(modsPath);
-        var renamed = 0;
-        foreach (var sourcePath in Directory.EnumerateFileSystemEntries(modsPath, "*", SearchOption.TopDirectoryOnly))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var isDirectory = Directory.Exists(sourcePath);
-            if (!isDirectory && !Path.GetExtension(sourcePath).Equals(".zip", StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            var mod = isDirectory
-                ? ReadModFromDirectory(sourcePath, [], string.Empty)
-                : ReadModFromZip(sourcePath, [], string.Empty);
-            if (mod.Status == "InvalidMetadata")
-                continue;
-
-            var destination = Path.Combine(modsPath, BuildCanonicalModName(mod) + (isDirectory ? string.Empty : ".zip"));
-            if (PathsEqual(sourcePath, destination))
-                continue;
-            if (File.Exists(destination) || Directory.Exists(destination))
-            {
-                var existing = Directory.Exists(destination)
-                    ? ReadModFromDirectory(destination, [], string.Empty)
-                    : ReadModFromZip(destination, [], string.Empty);
-                if (!existing.ModId.Equals(mod.ModId, StringComparison.OrdinalIgnoreCase))
-                {
-                    var suffix = WorkspacePathHelper.SanitizeFileName(mod.ModId).TrimEnd(' ', '.');
-                    destination = Path.Combine(
-                        modsPath,
-                        $"{BuildCanonicalModName(mod)}-{suffix}" + (isDirectory ? string.Empty : ".zip"));
-                }
-
-                if (File.Exists(destination) || Directory.Exists(destination))
-                    throw new InvalidOperationException(ServiceMessages.Format("InstanceModTheTargetModNameAlreadyExists", Path.GetFileName(destination)));
-            }
-
-            if (isDirectory)
-                Directory.Move(sourcePath, destination);
-            else
-                File.Move(sourcePath, destination);
-            renamed++;
-        }
-
-        return Task.FromResult(renamed);
     }
 
     /// <inheritdoc />
@@ -743,15 +686,6 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         }
 
         return null;
-    }
-
-    private static string BuildCanonicalModName(ModEntry mod)
-    {
-        // Keep the familiar name-version layout for compatibility; identity and
-        // duplicate detection always come from modinfo.json.ModId.
-        var name = string.IsNullOrWhiteSpace(mod.Name) ? mod.ModId : mod.Name;
-        var version = string.IsNullOrWhiteSpace(mod.Version) ? "unknown" : mod.Version;
-        return EmbeddedModIdentity.BuildFolderName(name, version);
     }
 
     internal static string ExtractModDirectory(string zipPath, string destinationPath, string expectedModId)

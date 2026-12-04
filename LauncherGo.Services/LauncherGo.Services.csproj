@@ -13,6 +13,7 @@
     <ProjectReference Include="..\LauncherGo.PluginSdk\LauncherGo.PluginSdk.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../plugins/lanchergo-gataway/src/Services/EmbeddedModPackage.cs" Link="Shared/EmbeddedModPackage.cs" />
     <Compile Remove="EmbeddedMods\**\*.cs" />
     <Content Include="EmbeddedMods\launchergoauth\*;EmbeddedMods\serverbridge\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>

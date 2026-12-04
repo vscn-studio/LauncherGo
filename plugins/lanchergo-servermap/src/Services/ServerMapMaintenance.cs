@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk.Hosting;
@@ -20,6 +21,7 @@ internal sealed partial class ServerMapService
         target = Path.GetFullPath(target);
         RejectLinkedPath(target);
         var conflicts = new List<string>();
+        var installed = new List<string>();
         var mods = Path.GetDirectoryName(target)!;
         if (Directory.Exists(mods))
         {
@@ -32,14 +34,22 @@ internal sealed partial class ServerMapService
                     continue;
                 }
                 var (id, _) = ReadModMetadata(path);
-                var canonical = path.Equals(target, StringComparison.OrdinalIgnoreCase);
-                if ((id.Equals("servermap", StringComparison.OrdinalIgnoreCase) && !canonical) ||
-                    (canonical && (Directory.Exists(path) || (id.Length > 0 && !id.Equals("servermap", StringComparison.OrdinalIgnoreCase)))))
+                var canonical = path.Equals(target, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+                if (id.Equals("servermap", StringComparison.OrdinalIgnoreCase) ||
+                    (canonical && File.Exists(path) && id.Length == 0))
+                    installed.Add(path);
+                else if (canonical)
                     conflicts.Add(path);
             }
         }
-        return new(source, target, File.Exists(source) ? HashFile(source) : "", File.Exists(target) ? HashFile(target) : null,
-            ReadModMetadata(source).Version, ReadModMetadata(target).Version, conflicts);
+        if (installed.Count > 1) conflicts.AddRange(installed);
+        var previous = installed.Count == 1 ? installed[0] : null;
+        var legacyDirectory = Directory.Exists(previous) ? previous : null;
+        if (previous != null && legacyDirectory == null) target = previous;
+        var installedHash = legacyDirectory != null ? HashModDirectory(legacyDirectory, cancellationToken)
+            : File.Exists(target) ? HashFile(target) : null;
+        return new(source, target, File.Exists(source) ? HashFile(source) : "", installedHash,
+            ReadModMetadata(source).Version, ReadModMetadata(previous ?? target).Version, conflicts, legacyDirectory);
     }
 
     private static (string Id, string Version) ReadModMetadata(string path)
@@ -69,6 +79,20 @@ internal sealed partial class ServerMapService
         return Convert.ToHexString(SHA256.HashData(input));
     }
 
+    private static string HashModDirectory(string path, CancellationToken token)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in Directory.EnumerateFiles(path, "*", options).Order(StringComparer.Ordinal))
+        {
+            token.ThrowIfCancellationRequested();
+            hash.AppendData(Encoding.UTF8.GetBytes(Path.GetRelativePath(path, file) + "\0"));
+            using var input = File.OpenRead(file);
+            hash.AppendData(SHA256.HashData(input));
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
     public async Task<ServerMapMaintenanceResult> DeployMapModAsync(InstanceProfile profile, ServerMapModDeployment confirmed,
         CancellationToken cancellationToken = default)
     {
@@ -85,43 +109,55 @@ internal sealed partial class ServerMapService
         var current = InspectMapMod(source, target, cancellationToken);
         if (current.Conflicts.Count > 0)
             throw new InvalidOperationException(L("请先处理模组冲突。", "Resolve these mod conflicts first.") + "\n" + string.Join("\n", current.Conflicts));
-        if (current.SourcePath != confirmed.SourcePath || current.TargetPath != confirmed.TargetPath ||
-            current.SourceHash != confirmed.SourceHash || current.TargetHash != confirmed.TargetHash)
+        if (!SameMapFiles(current, confirmed))
             throw new IOException(L("模组文件已变化，请重新确认部署。", "The mod files changed. Confirm deployment again."));
         ValidateMapModPackage(source);
         if (!ReadModMetadata(source).Id.Equals("servermap", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(L("内置模组包的 modid 必须为 servermap。", "The bundled mod must use the servermap ID."));
         if (current.IsIdentical) return new(0);
-        RejectLinkedPath(target);
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        var temporary = target + $".{Guid.NewGuid():N}.tmp";
+        var destination = current.TargetPath;
+        RejectLinkedPath(destination);
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var temporary = destination + $".{Guid.NewGuid():N}.tmp";
         string? backup = null;
+        string? movedDirectory = null;
         try
         {
             File.Copy(source, temporary);
-            if (HashFile(temporary) != current.SourceHash || HashFile(source) != current.SourceHash)
+            if (HashFile(temporary) != current.SourceHash)
                 throw new IOException(L("模组包在复制期间变化，请重试。", "The mod package changed while copying. Try again."));
+            var latest = InspectMapMod(source, target, cancellationToken);
+            if (!SameMapFiles(current, latest) || latest.Conflicts.Count > 0)
+                throw new IOException(L("模组目录已变化，请重新确认。", "The mod folder changed. Confirm the operation again."));
+            cancellationToken.ThrowIfCancellationRequested();
             if (current.TargetHash is not null)
             {
-                backup = NewMaintenanceBackup(backupRoot, "mod", Path.GetDirectoryName(target)!);
-                var backupFile = Path.Combine(backup, "servermap.zip");
-                File.Copy(target, backupFile);
-                if (HashFile(backupFile) != current.TargetHash)
-                    throw new IOException(L("已安装模组在备份期间变化，请重试。", "The installed mod changed during backup. Try again."));
+                backup = NewMaintenanceBackup(backupRoot, "mod", Path.GetDirectoryName(destination)!);
+                if (current.LegacyDirectory is { } folder)
+                {
+                    movedDirectory = Path.Combine(backup, Path.GetFileName(folder));
+                    Directory.Move(folder, movedDirectory);
+                }
+                else
+                {
+                    File.Replace(temporary, destination, Path.Combine(backup, Path.GetFileName(destination)));
+                    return new(1, backup);
+                }
             }
-            cancellationToken.ThrowIfCancellationRequested();
-            var latest = InspectMapMod(source, target, cancellationToken);
-            if (latest.SourceHash != current.SourceHash || latest.TargetHash != current.TargetHash || latest.Conflicts.Count > 0)
-                throw new IOException(L("模组目录已变化，请重新确认。", "The mod folder changed. Confirm the operation again."));
-            File.Move(temporary, target, overwrite: current.TargetHash is not null);
+            File.Move(temporary, destination);
             return new(1, backup);
         }
         catch (Exception ex) when (backup is not null && ex is not OperationCanceledException)
         {
+            if (Directory.Exists(movedDirectory)) Directory.Move(movedDirectory, current.LegacyDirectory!);
             throw new IOException($"{ex.Message}\n{L("备份", "Backup")} · {backup}", ex);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
+
+    private static bool SameMapFiles(ServerMapModDeployment first, ServerMapModDeployment second) =>
+        first.SourcePath == second.SourcePath && first.TargetPath == second.TargetPath && first.LegacyDirectory == second.LegacyDirectory &&
+        first.SourceHash == second.SourceHash && first.TargetHash == second.TargetHash;
 
     public async Task<ServerMapWebReset> InspectWebResetAsync(InstanceProfile profile, CancellationToken cancellationToken = default)
     {

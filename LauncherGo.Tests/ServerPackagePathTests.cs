@@ -101,6 +101,86 @@ public sealed class ServerPackagePathTests
         }
     }
 
+    [Fact]
+    public async Task ConcurrentInstallOfLargeZipPublishesCompleteServerOnce()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-server-zip-");
+        try
+        {
+            var preferences = new LauncherPreferences
+            {
+                WorkspaceRoot = root.FullName, ServerDirectory = root.CreateSubdirectory("servers").FullName,
+                ProfileDirectory = Path.Combine(root.FullName, "profiles"), SaveDirectory = Path.Combine(root.FullName, "saves")
+            };
+            var service = new InstanceProfileService(new Preferences(preferences));
+            var platform = OperatingSystem.IsLinux() ? "linux-x64" : "win-x64";
+            var package = Path.Combine(preferences.ServerDirectory, $"vs_server_{platform}_1.22.7.zip");
+            using (var zip = ZipFile.Open(package, ZipArchiveMode.Create))
+            {
+                zip.CreateEntry("server/" + LauncherWorkspacePathHelper.ServerEntryFileName);
+                for (var i = 0; i < 80; i++)
+                {
+                    using var writer = new StreamWriter(zip.CreateEntry($"server/assets/{i}.txt").Open());
+                    writer.Write(i);
+                }
+            }
+            var paths = await Task.WhenAll(Task.Run(() => service.EnsureVersionInstalled("1.22.7")),
+                Task.Run(() => service.EnsureVersionInstalled("1.22.7")));
+            Assert.Equal(paths[0], paths[1]);
+            for (var i = 0; i < 80; i++) Assert.Equal(i.ToString(), File.ReadAllText(Path.Combine(paths[0], "assets", i + ".txt")));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public async Task PendingCreationAllowsListingAndReleasesDirectoryOnCancellation()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-create-profile-");
+        try
+        {
+            var preferences = new LauncherPreferences
+            {
+                WorkspaceRoot = root.FullName, ServerDirectory = root.CreateSubdirectory("servers").FullName,
+                ProfileDirectory = Path.Combine(root.FullName, "profiles"), SaveDirectory = Path.Combine(root.FullName, "saves")
+            };
+            var install = Directory.CreateDirectory(LauncherWorkspacePathHelper.ServerInstallPath(preferences, "1.22.7")).FullName;
+            var entry = LauncherWorkspacePathHelper.ResolveServerExecutablePath(install);
+            File.WriteAllText(entry, "");
+            File.WriteAllText(Path.ChangeExtension(entry, ".dll"), "");
+            var picker = new WaitingPicker();
+            var service = new InstanceProfileService(new Preferences(preferences), runtimePicker: picker);
+            var target = Path.Combine(preferences.ProfileDirectory, "new");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var creating = service.CreateProfileAsync("first", "1.22.7", target, ServerEngine.Vanilla, "", timeout.Token);
+            await picker.Entered.Task.WaitAsync(timeout.Token);
+            Assert.Empty(await Task.Run(service.GetProfiles).WaitAsync(timeout.Token));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.CreateProfileAsync("second", "1.22.7", target, ServerEngine.Vanilla, "", timeout.Token));
+            timeout.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => creating);
+            Assert.Empty(service.GetProfiles());
+            Assert.False(Directory.Exists(target));
+            picker.Release.TrySetResult(null);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                service.CreateProfileAsync("retry", "1.22.7", target, ServerEngine.Vanilla, ""));
+            Assert.Equal(2, picker.Calls);
+        }
+        finally { root.Delete(true); }
+    }
+
+    private sealed class WaitingPicker : IGameRuntimePicker
+    {
+        public readonly TaskCompletionSource Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource<string?> Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Calls;
+        public Task<string?> ChooseAsync(string executable, IReadOnlyList<string> versions, CancellationToken token)
+        {
+            Interlocked.Increment(ref Calls);
+            Entered.TrySetResult();
+            return Release.Task.WaitAsync(token);
+        }
+    }
+
     [Theory]
     [InlineData("10597029", "10.1 MB")]
     [InlineData("1024", "1.0 KB")]

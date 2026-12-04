@@ -9,11 +9,8 @@ public partial class DialogFrame : UserControl
 {
     public static readonly StyledProperty<Control?> BodyProperty =
         AvaloniaProperty.Register<DialogFrame, Control?>(nameof(Body));
-    public static readonly StyledProperty<Control?> FooterProperty =
-        AvaloniaProperty.Register<DialogFrame, Control?>(nameof(Footer));
 
     public Control? Body { get => GetValue(BodyProperty); set => SetValue(BodyProperty, value); }
-    public Control? Footer { get => GetValue(FooterProperty); set => SetValue(FooterProperty, value); }
 
     public DialogFrame()
     {

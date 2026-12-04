@@ -1,6 +1,6 @@
 using System.Net;
 using System.Collections.Concurrent;
-using System.IO.Compression;
+using LauncherGo.Shared;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -125,21 +125,7 @@ public sealed class ServerBridgeService : IServerBridgeService
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            Directory.CreateDirectory(modsPath);
-            var source = ResolveEmbeddedSourceRoot();
-            var folder = Path.Combine(modsPath,
-                EmbeddedModIdentity.GetDeploymentFolderName(source, ModId, ModVersion, ModDllName));
-            var backup = Path.Combine(Path.GetDirectoryName(modsPath)!, "Backups", ModId, Guid.NewGuid().ToString("N"));
-            var files = Directory.GetFiles(source, "*", SearchOption.AllDirectories);
-            var destination = FindMatchingPackage(source, folder, files);
-            if (destination == null)
-            {
-                EmbeddedModIdentity.EnsureDestinationAvailable(folder, ModId, ModDllName);
-                destination = folder + ".zip";
-                DeployArchive(source, files, destination, backup, cancellationToken);
-            }
-            MoveOtherInstalledCopies(modsPath, destination, folder, backup);
-
+            await BridgePackage().DeployAsync(modsPath, cancellationToken).ConfigureAwait(false);
             var settings = await LoadSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
             if (enableMod && !settings.Enabled)
                 await SaveSettingsAsync(profile, settings with { Enabled = true }, cancellationToken).ConfigureAwait(false);
@@ -155,13 +141,9 @@ public sealed class ServerBridgeService : IServerBridgeService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var mods = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
-        var source = ResolveEmbeddedSourceRoot();
-        var folder = Path.Combine(mods, EmbeddedModIdentity.GetDeploymentFolderName(source, ModId, ModVersion, ModDllName));
-        if (!Directory.Exists(folder) && !File.Exists(folder + ".zip"))
-            return EmbeddedModIdentity.IsInstalled(mods, BridgeIds) ? ServerBridgeDeployment.Repair : ServerBridgeDeployment.Install;
-        var destination = FindMatchingPackage(source, folder, Directory.GetFiles(source, "*", SearchOption.AllDirectories));
-        if (destination == null || OtherInstalledCopies(mods, destination, folder).Any())
-            return ServerBridgeDeployment.Repair;
+        var (installed, current) = BridgePackage().Inspect(mods);
+        if (!installed) return ServerBridgeDeployment.Install;
+        if (!current) return ServerBridgeDeployment.Repair;
         var path = GetSettingsPath(profile);
         if (!File.Exists(path)) return ServerBridgeDeployment.Repair;
         try
@@ -586,77 +568,8 @@ public sealed class ServerBridgeService : IServerBridgeService
         return normalized.StartsWith('/') ? normalized : "/" + normalized;
     }
 
-    private static string? FindMatchingPackage(string source, string folder, string[] files)
-    {
-        var zip = folder + ".zip";
-        if (File.Exists(zip) && ArchiveMatches(source, zip, files)) return zip;
-        return PackageMatches(source, folder, files) ? folder : null;
-    }
-
-    private static bool ArchiveMatches(string source, string path, string[] files)
-    {
-        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) return false;
-        try
-        {
-            using var archive = ZipFile.OpenRead(path);
-            if (archive.Entries.Count != files.Length) return false;
-            foreach (var file in files)
-            {
-                var name = Path.GetRelativePath(source, file).Replace(Path.DirectorySeparatorChar, '/');
-                var entry = archive.GetEntry(name);
-                using var original = File.OpenRead(file);
-                if (entry == null || entry.Length != original.Length) return false;
-                using var packed = entry.Open();
-                if (!SHA256.HashData(original).AsSpan().SequenceEqual(SHA256.HashData(packed))) return false;
-            }
-            return true;
-        }
-        catch (InvalidDataException) { return false; }
-    }
-
-    private static void DeployArchive(string source, string[] files, string destination, string backup, CancellationToken token)
-    {
-        // Publish a standard game mod ZIP on the same volume. Renaming a directory
-        // containing a freshly copied DLL can block for tens of seconds on Windows.
-        var staging = Path.Combine(Path.GetDirectoryName(destination)!, ".serverbridge-" + Guid.NewGuid().ToString("N") + ".tmp");
-        try
-        {
-            token.ThrowIfCancellationRequested();
-            ZipFile.CreateFromDirectory(source, staging, CompressionLevel.Fastest, includeBaseDirectory: false);
-            if (!ArchiveMatches(source, staging, files))
-                throw new IOException(ServiceMessages.Format("ServerBridgeServerBridgePackageVerificationFailed", Path.GetFileName(destination)));
-            token.ThrowIfCancellationRequested();
-            if (File.Exists(destination))
-            {
-                try
-                {
-                    if (!BridgeIds.Contains(ReadArchiveModId(destination, bundledName: true), StringComparer.OrdinalIgnoreCase))
-                        throw new IOException(ServiceMessages.Format("InstanceModTheTargetModNameAlreadyExists", Path.GetFileName(destination)));
-                }
-                catch (InvalidDataException) { /* Keep the unreadable archive in the backup. */ }
-                Directory.CreateDirectory(backup);
-                File.Replace(staging, destination, Path.Combine(backup, Path.GetFileName(destination)));
-            }
-            else File.Move(staging, destination);
-        }
-        finally
-        {
-            File.Delete(staging);
-        }
-    }
-
-    private static bool SameFile(string source, string target)
-    {
-        if (!File.Exists(target)) return false;
-        using var left = File.OpenRead(source);
-        using var right = File.OpenRead(target);
-        return left.Length == right.Length && SHA256.HashData(left).AsSpan().SequenceEqual(SHA256.HashData(right));
-    }
-
-    private static bool PackageMatches(string source, string destination, string[] files) =>
-        Directory.Exists(destination) && !File.GetAttributes(destination).HasFlag(FileAttributes.ReparsePoint) &&
-        Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories).Count() == files.Length &&
-        files.All(file => SameFile(file, Path.Combine(destination, Path.GetRelativePath(source, file))));
+    private static EmbeddedModPackage BridgePackage() =>
+        new(ResolveEmbeddedSourceRoot(), ModId, ModVersion, ModDllName, LegacyModId, CommandBridgeId);
 
     private static string ResolveEmbeddedSourceRoot()
     {
@@ -677,73 +590,6 @@ public sealed class ServerBridgeService : IServerBridgeService
             return fallback;
 
         throw new InvalidOperationException(ServiceMessages.Format("ServerBridgeBundledServerBridgeModNotFoundSearched", primary, fallback));
-    }
-
-    private static void MoveOtherInstalledCopies(string modsPath, string destination, string folder, string backup)
-    {
-        foreach (var path in OtherInstalledCopies(modsPath, destination, folder))
-        {
-            Directory.CreateDirectory(backup);
-            var target = Path.Combine(backup, Path.GetFileName(path));
-            if (Directory.Exists(path)) Directory.Move(path, target); else File.Move(path, target);
-        }
-    }
-
-    private static IEnumerable<string> OtherInstalledCopies(string modsPath, string destination, string folder)
-    {
-        var destinationFull = Path.GetFullPath(destination);
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        foreach (var path in Directory.EnumerateFileSystemEntries(modsPath, "*", SearchOption.TopDirectoryOnly))
-        {
-            var fullPath = Path.GetFullPath(path);
-            if (fullPath.Equals(destinationFull, comparison) ||
-                !string.Equals(Path.GetDirectoryName(fullPath), Path.GetFullPath(modsPath), comparison))
-                continue;
-
-            string? modId = null;
-            bool bundledArchive = fullPath.Equals(folder + ".zip", comparison);
-            try
-            {
-                if (Directory.Exists(path))
-                {
-                    var info = Path.Combine(path, "modinfo.json");
-                    if (File.Exists(info)) modId = ReadModId(File.ReadAllText(info));
-                    if (modId == null && fullPath.Equals(folder, comparison) && File.Exists(Path.Combine(path, ModDllName)))
-                        modId = ModId;
-                }
-                else if (Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
-                {
-                    modId = ReadArchiveModId(path, bundledArchive);
-                }
-            }
-            catch (InvalidDataException) { if (bundledArchive) modId = ModId; }
-            if (!BridgeIds.Contains(modId, StringComparer.OrdinalIgnoreCase)) continue;
-            yield return fullPath;
-        }
-    }
-
-    private static string? ReadArchiveModId(string path, bool bundledName)
-    {
-        using var archive = ZipFile.OpenRead(path);
-        var entry = archive.GetEntry("modinfo.json") ?? archive.Entries.FirstOrDefault(item =>
-            item.Name.Equals("modinfo.json", StringComparison.OrdinalIgnoreCase));
-        if (entry != null)
-        {
-            using var reader = new StreamReader(entry.Open());
-            if (ReadModId(reader.ReadToEnd()) is { } id) return id;
-        }
-        return bundledName && archive.GetEntry(ModDllName) != null ? ModId : null;
-    }
-
-    private static string? ReadModId(string json)
-    {
-        try
-        {
-            var node = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions
-                { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) as JsonObject;
-            return node?.FirstOrDefault(pair => pair.Key.Equals("modid", StringComparison.OrdinalIgnoreCase)).Value?.GetValue<string>();
-        }
-        catch { return null; }
     }
 
     private async Task<bool> IsModDisabledAsync(InstanceProfile profile, CancellationToken cancellationToken)

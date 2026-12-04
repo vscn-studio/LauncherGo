@@ -1,8 +1,10 @@
 using System.Text.Json;
+using System.IO.Compression;
 using System.Text.Json.Nodes;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using LauncherGo.Gateway.Services;
+using LauncherGo.Gateway.Configuration;
 using LauncherGo.ServerMap;
 using LauncherGo.ServerMap.Services;
 using LauncherGo.Services;
@@ -22,6 +24,7 @@ public sealed class ExtensionConfigurationTests : IDisposable
         _provider = new ServiceCollection()
             .AddSingleton<ILauncherPreferencesService>(new Preferences(_root.FullName))
             .AddSingleton<IInstanceProfileService, InstanceProfileService>()
+            .AddSingleton<IInstanceServerConfigService, InstanceServerConfigService>()
             .AddSingleton(System.Reflection.DispatchProxy.Create<IServerProcessService, ServerAdministrationTests.ServerProxy>())
             .AddSingleton<IInstanceHookService, InstanceHookService>()
             .AddLogging().BuildServiceProvider();
@@ -29,6 +32,29 @@ public sealed class ExtensionConfigurationTests : IDisposable
 
     private ExtensionManager.ExtensionApi Api(string id) =>
         new(_provider, id, _root.CreateSubdirectory(id).FullName, (_, _) => { });
+
+    [Fact]
+    public async Task GatewayDeploysAndRepairsRedirectZipWithoutRenamingAnInstalledArchive()
+    {
+        var profile = new InstanceProfile { DirectoryPath = _root.CreateSubdirectory("instance").FullName };
+        File.WriteAllText(Path.Combine(profile.DirectoryPath, "serverconfig.json"), "{}");
+        var gateway = new GatewayRedirectModService(Api("gateway"));
+        var settings = new TcpGatewaySettings { RedirectTicketSecret = "test", Backends = [new() { Id = "alpha", ProfileId = profile.Id }] };
+        await gateway.DeployAsync(settings, [profile]);
+        var mods = Path.Combine(profile.DirectoryPath, "Mods");
+        var zip = Path.Combine(mods, "custom-name.zip");
+        File.Move(Path.Combine(mods, "launchergoredirect.zip"), zip);
+        using (var damaged = ZipFile.Open(zip, ZipArchiveMode.Update))
+            damaged.GetEntry("launchergoredirect.dll")!.Delete();
+        await gateway.DeployAsync(settings, [profile]);
+        using var repaired = ZipFile.OpenRead(zip);
+        Assert.NotNull(repaired.GetEntry("launchergoredirect.dll"));
+        Assert.NotNull(repaired.GetEntry("modinfo.json"));
+        Assert.Single(Directory.EnumerateFileSystemEntries(mods));
+        var stamp = File.GetLastWriteTimeUtc(zip);
+        await gateway.DeployAsync(settings, [profile]);
+        Assert.Equal(stamp, File.GetLastWriteTimeUtc(zip));
+    }
 
     [Fact]
     public async Task GatewayMigratesStableIdsAndKeepsSigningKeyAcrossRestart()
@@ -110,6 +136,39 @@ public sealed class ExtensionConfigurationTests : IDisposable
         Assert.Equal("previous mod", File.ReadAllText(Path.Combine(result.BackupPath!, "servermap.zip")));
         Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(target));
         Assert.Equal(0, ServerMapService.DeployConfirmedMapMod(source, target, backups, ServerMapService.InspectMapMod(source, target)).FilesChanged);
+    }
+
+    [Fact]
+    public void MapRepairsCustomNamedZipInPlaceAndMigratesLegacyDirectory()
+    {
+        var source = Path.Combine(AppContext.BaseDirectory, "servermap.zip");
+        var mods = _root.CreateSubdirectory("Mods").FullName;
+        var target = Path.Combine(mods, "servermap.zip");
+        var custom = Path.Combine(mods, "custom-map.zip");
+        var backups = Path.Combine(_root.FullName, "Backups");
+        File.Copy(source, custom);
+        using (var damaged = ZipFile.Open(custom, ZipArchiveMode.Update))
+            damaged.GetEntry("ServerMap.dll")!.Delete();
+        var preview = ServerMapService.InspectMapMod(source, target);
+        Assert.Equal(custom, preview.TargetPath);
+        ServerMapService.DeployConfirmedMapMod(source, target, backups, preview);
+        Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(custom));
+        Assert.False(File.Exists(target));
+
+        var folder = Path.Combine(mods, "old-map");
+        ZipFile.ExtractToDirectory(custom, folder);
+        File.Delete(custom);
+        var asset = Path.Combine(folder, "extra.txt");
+        File.WriteAllText(asset, "before");
+        preview = ServerMapService.InspectMapMod(source, target);
+        File.WriteAllText(asset, "keep this edit");
+        Assert.Throws<IOException>(() => ServerMapService.DeployConfirmedMapMod(source, target, backups, preview));
+        Assert.True(File.Exists(asset));
+        var fresh = ServerMapService.InspectMapMod(source, target);
+        var result = ServerMapService.DeployConfirmedMapMod(source, target, backups, fresh);
+        Assert.Equal("keep this edit", File.ReadAllText(Path.Combine(result.BackupPath!, "old-map", "extra.txt")));
+        Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(target));
+        Assert.Equal(target, Assert.Single(Directory.GetFileSystemEntries(mods)));
     }
 
     public void Dispose()

@@ -1097,7 +1097,12 @@
                         </StackPanel>
                     </ScrollViewer>
                     <Border Grid.Row="2" Background="{DynamicResource PrimaryFill}" BorderBrush="{DynamicResource PrimaryFill}" BorderThickness="0" CornerRadius="{DynamicResource ButtonCornerRadius}" BoxShadow="0 2 6 0 #402955D1">
-                        <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick" />
+                        <Button x:Name="CreateInstanceButton" Theme="{StaticResource PrimaryActionButton}" HorizontalAlignment="Stretch" Click="OnCreateProfileClick">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <LucideIcon x:Name="CreateInstanceSpinner" Kind="LoaderCircle" Classes="spinning" IsVisible="False" Size="16" />
+                                <TextBlock Text="{DynamicResource ShellCreateInstance}" />
+                            </StackPanel>
+                        </Button>
                     </Border>
                 </Grid>
             </controls:RightDrawer>

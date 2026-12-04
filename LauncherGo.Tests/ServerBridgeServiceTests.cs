@@ -19,7 +19,7 @@ public sealed class ServerBridgeServiceTests
     {
         var root = Directory.CreateTempSubdirectory("launchergo-required-bridge-");
         var profile = new InstanceProfile { Id = "bridge-migration", DirectoryPath = root.FullName };
-        var archive = Path.Combine(root.FullName, "Mods", "Server Bridge-3.0.0.zip");
+        var archive = Path.Combine(root.FullName, "Mods", "serverbridge.zip");
         var config = Path.Combine(root.FullName, "serverconfig.json");
         var legacy = root.CreateSubdirectory(Path.Combine("Mods", "Old Bridge")).FullName;
         var legacyConfig = Path.Combine(root.CreateSubdirectory("ModConfig").FullName, legacyId + ".json");
@@ -70,8 +70,10 @@ public sealed class ServerBridgeServiceTests
         finally { root.Delete(true); }
     }
 
-    [Fact]
-    public async Task HealthyDirectoryIsReusedAndDamagedDirectoryIsBackedUpOnMigration()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExistingDirectoryIsBackedUpAndReplacedWithZip(bool damaged)
     {
         var root = Directory.CreateTempSubdirectory("launchergo-existing-bridge-");
         try
@@ -82,15 +84,12 @@ public sealed class ServerBridgeServiceTests
             foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "EmbeddedMods", "serverbridge")))
                 File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
             File.WriteAllText(Path.Combine(root.FullName, "serverconfig.json"), "{}");
-            await service.EnsureServerBridgeModDeployedAsync(profile);
-            Assert.Equal(ServerBridgeDeployment.Ready, await service.InspectDeploymentAsync(profile));
-            Assert.False(File.Exists(folder + ".zip"));
-
-            File.Delete(Path.Combine(folder, "modinfo.json"));
+            var zip = Path.Combine(root.FullName, "Mods", "serverbridge.zip");
+            if (damaged) File.Delete(Path.Combine(folder, "modinfo.json"));
             Assert.Equal(ServerBridgeDeployment.Repair, await service.InspectDeploymentAsync(profile));
             await service.EnsureServerBridgeModDeployedAsync(profile);
             Assert.False(Directory.Exists(folder));
-            Assert.True(File.Exists(folder + ".zip"));
+            Assert.True(File.Exists(zip));
             Assert.Single(Directory.EnumerateFiles(Path.Combine(root.FullName, "Backups"), "serverbridge.dll", SearchOption.AllDirectories));
             Assert.Equal(ServerBridgeDeployment.Ready, await service.InspectDeploymentAsync(profile));
         }
@@ -105,12 +104,12 @@ public sealed class ServerBridgeServiceTests
         {
             var service = new ServerBridgeService(new InstanceServerConfigService());
             var profile = new InstanceProfile { Id = "collision", DirectoryPath = root.FullName };
-            var path = Path.Combine(root.CreateSubdirectory("Mods").FullName, "Server Bridge-3.0.0.zip");
+            var path = Path.Combine(root.CreateSubdirectory("Mods").FullName, "serverbridge.zip");
             using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
             using (var writer = new StreamWriter(zip.CreateEntry("modinfo.json").Open()))
                 writer.Write("""{"modid":"othermod"}""");
             var original = File.ReadAllBytes(path);
-            await Assert.ThrowsAsync<IOException>(() => service.EnsureServerBridgeModDeployedAsync(profile));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.EnsureServerBridgeModDeployedAsync(profile));
             Assert.Equal(original, File.ReadAllBytes(path));
             Assert.Single(Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(path)!));
         }
