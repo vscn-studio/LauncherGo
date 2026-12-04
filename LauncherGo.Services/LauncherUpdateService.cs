@@ -48,13 +48,13 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
                 .ConfigureAwait(false)
                 ?? [];
             release = SelectNewestRelease(releases)
-                ?? throw new InvalidOperationException("GitHub 未返回可用的发布版本。");
+                ?? throw new InvalidOperationException(ServiceMessages.Get("UpdateGitHubDidNotReturnAnAvailableRelease"));
         }
         else
         {
             release = await JsonSerializer.DeserializeAsync<GitHubReleaseDto>(stream, cancellationToken: cancellationToken)
                 .ConfigureAwait(false)
-                ?? throw new InvalidOperationException("GitHub 返回了空的版本信息。");
+                ?? throw new InvalidOperationException(ServiceMessages.Get("UpdateGitHubReturnedEmptyReleaseInformation"));
         }
 
         var releaseModel = new LauncherUpdateRelease
@@ -116,10 +116,10 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
         IProgress<DownloadProgress>? transfer)
     {
         if (!update.IsUpdateAvailable)
-            throw new InvalidOperationException("当前已经是最新版本。");
+            throw new InvalidOperationException(ServiceMessages.Get("UpdateTheLatestVersionIsAlreadyInstalled"));
 
         var asset = update.SelectedAsset ?? throw new InvalidOperationException(
-            $"未找到适用于当前安装方式（{update.PackageKind}）的更新文件。");
+            ServiceMessages.Format("UpdateNoUpdatePackageWasFoundForThis", update.PackageKind));
         var cacheRoot = Path.Combine(LauncherPathHelper.AppRoot, "updates");
         var updateRoot = Path.Combine(cacheRoot, WorkspacePathHelper.SanitizeFileName(update.LatestVersion) + "-" + Guid.NewGuid().ToString("N"));
         using var updateLease = await Task.Run(() =>
@@ -131,7 +131,7 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
         CacheMaintenance.Request(cacheRoot, CacheKind.Update);
         var fileName = Path.GetFileName(asset.Name);
         if (string.IsNullOrWhiteSpace(fileName))
-            throw new InvalidDataException("更新文件名无效。");
+            throw new InvalidDataException(ServiceMessages.Get("UpdateInvalidUpdateFileName"));
         var assetPath = Path.Combine(updateRoot, fileName);
 
         var preferences = _preferencesService.Load();
@@ -157,7 +157,7 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
 
         var scriptPath = Path.Combine(updateRoot, "apply-update.ps1");
         await File.WriteAllTextAsync(scriptPath, BuildUpdateScript(), cancellationToken).ConfigureAwait(false);
-        var processPath = Environment.ProcessPath ?? throw new InvalidOperationException("无法确定当前程序路径。");
+        var processPath = Environment.ProcessPath ?? throw new InvalidOperationException(ServiceMessages.Get("UpdateCouldNotDetermineTheApplicationPath"));
         var startInfo = new ProcessStartInfo
         {
             FileName = "powershell.exe",
@@ -166,7 +166,7 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
             WindowStyle = ProcessWindowStyle.Hidden,
             Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\" -ParentProcessId {Environment.ProcessId} -Asset \"{assetPath}\" -Kind \"{update.PackageKind}\" -InstallDir \"{AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)}\" -Executable \"{processPath}\""
         };
-        using var updater = Process.Start(startInfo) ?? throw new InvalidOperationException("无法启动更新程序。");
+        using var updater = Process.Start(startInfo) ?? throw new InvalidOperationException(ServiceMessages.Get("UpdateCouldNotStartTheUpdater"));
         // Keep our lease until the updater has acquired its own, before the UI exits.
         try
         {
@@ -174,7 +174,7 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
             while (!File.Exists(Path.Combine(updateRoot, ".updater-ready")))
             {
                 if (updater.HasExited || DateTimeOffset.UtcNow >= deadline)
-                    throw new InvalidOperationException("更新程序未能接管更新包，请重试。");
+                    throw new InvalidOperationException(ServiceMessages.Get("UpdateTheUpdaterCouldNotOpenTheUpdate"));
                 await Task.Delay(100, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -273,7 +273,7 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
         await using var stream = File.OpenRead(path);
         var actual = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken)).ToLowerInvariant();
         if (!actual.Equals(parts[1], StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("更新文件的 SHA-256 校验失败。");
+            throw new InvalidDataException(ServiceMessages.Get("UpdateTheUpdatePackageFailedSHAVerification"));
     }
 
     private static HttpClient CreateHttpClient()

@@ -27,7 +27,7 @@ internal sealed partial class LauncherMcpTools
         foreach (var (name, value) in changes)
         {
             if (!data.ContainsKey(name) || excluded.Contains(name, StringComparer.OrdinalIgnoreCase))
-                throw new McpException($"Unsupported setting: {name}.");
+                throw new McpException(ServiceMessages.Format("McpToolsUnsupportedSetting", name));
             data[name] = value?.DeepClone();
         }
         return data.Deserialize<T>(SettingsJson)!;
@@ -62,7 +62,7 @@ internal sealed partial class LauncherMcpTools
         Dictionary<string, string>? rules = null)
     {
         var p = Instance(instanceId);
-        if (server == null && world == null && rules == null) throw new McpException("Provide at least one settings change.");
+        if (server == null && world == null && rules == null) throw new McpException(ServiceMessages.Get("McpToolsProvideAtLeastOneSettingsChange"));
         var common = Merge(await Config.LoadServerSettingsAsync(p, token), server);
         var originalWorld = await Config.LoadWorldSettingsAsync(p, token);
         bool generated = !string.IsNullOrWhiteSpace(originalWorld.SaveFileLocation) &&
@@ -70,23 +70,23 @@ internal sealed partial class LauncherMcpTools
         var updated = Merge(originalWorld, world, "saveFileLocation", "appliedPreset");
         if (generated && (updated.PlayStyle != originalWorld.PlayStyle || updated.Seed != originalWorld.Seed ||
             updated.WorldType != originalWorld.WorldType || updated.WorldHeight != originalWorld.WorldHeight))
-            throw new McpException("Seed, play style, world type and height can only change before world creation.");
+            throw new McpException(ServiceMessages.Get("McpToolsSeedPlayStyleWorldTypeAndHeight"));
         var options = await Config.LoadWorldOptionsAsync(p, token);
         if (updated.PlayStyle != originalWorld.PlayStyle)
         {
-            updated.AppliedPreset = options.PlayStyles.FirstOrDefault(s => s.Code == updated.PlayStyle) ?? throw new McpException("Unknown play style.");
+            updated.AppliedPreset = options.PlayStyles.FirstOrDefault(s => s.Code == updated.PlayStyle) ?? throw new McpException(ServiceMessages.Get("McpToolsUnknownPlayStyle"));
             if (world?.ContainsKey("worldType") != true) updated.WorldType = updated.AppliedPreset.WorldType;
         }
         var changed = new List<WorldRuleValue>();
         foreach (var (key, value) in rules ?? [])
         {
-            var rule = options.Rules.FirstOrDefault(r => r.Definition.Key == key) ?? throw new McpException($"Unknown world rule: {key}.");
+            var rule = options.Rules.FirstOrDefault(r => r.Definition.Key == key) ?? throw new McpException(ServiceMessages.Format("McpToolsUnknownWorldRule", key));
             var d = rule.Definition;
-            if (d.Type == WorldRuleType.Choice && !d.Choices.Contains(value)) throw new McpException($"Invalid choice for {key}.");
+            if (d.Type == WorldRuleType.Choice && !d.Choices.Contains(value)) throw new McpException(ServiceMessages.Format("McpToolsInvalidChoiceFor", key));
             if (d.Type is WorldRuleType.Number or WorldRuleType.Decimal &&
                 (!decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) || n < d.Minimum || n > d.Maximum))
-                throw new McpException($"Invalid numeric value for {key}.");
-            if (d.OnlyDuringWorldCreate && generated) throw new McpException($"{key} is only editable before world creation.");
+                throw new McpException(ServiceMessages.Format("McpToolsInvalidNumericValueFor", key));
+            if (d.OnlyDuringWorldCreate && generated) throw new McpException(ServiceMessages.Format("McpToolsIsOnlyEditableBeforeWorldCreation", key));
             changed.Add(new() { Definition = d, Value = value });
         }
         await Config.SaveSettingsAsync(p, common, updated, changed, token);

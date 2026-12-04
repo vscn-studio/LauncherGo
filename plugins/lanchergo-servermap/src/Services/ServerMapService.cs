@@ -94,7 +94,7 @@ internal sealed partial class ServerMapService
         using var archive = ZipFile.OpenRead(path);
         foreach (var name in new[] { "LICENSE.txt", "THIRD_PARTY_NOTICES.txt", "VS-LiveMap-Revival-LICENSE.txt" })
             if (archive.GetEntry(name) is not { Length: > 0 })
-                throw new InvalidDataException(L($"内置 ServerMap 模组包缺少版权文件 {name}，请重新构建或更新 LauncherGo。", $"The bundled ServerMap mod is missing {name}. Rebuild or update LauncherGo."));
+                throw new InvalidDataException(string.Format(L("内置 ServerMap 模组包缺少版权文件 {0}，请重新构建或更新 LauncherGo。", "The bundled ServerMap mod is missing {0}. Rebuild or update LauncherGo."), name));
     }
     private string? ResolveRunningDefaultWebRoot(InstanceProfile profile)
     {
@@ -248,7 +248,7 @@ internal sealed partial class ServerMapService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (process.HasExited)
-                    throw new InvalidOperationException(L($"地图服务启动失败，退出码 {process.ExitCode}。", $"The map server exited with code {process.ExitCode}. ") +
+                    throw new InvalidOperationException(string.Format(L("地图服务启动失败，退出码 {0}。", "The map server exited with code {0}. "), process.ExitCode) +
                         BackgroundHostFiles.Read<BackgroundHostState>(statePath)?.Error);
                 var status = GetStatus(profile);
                 if (status.IsRunning && status.ProcessId == process.Id && string.IsNullOrEmpty(status.Error))

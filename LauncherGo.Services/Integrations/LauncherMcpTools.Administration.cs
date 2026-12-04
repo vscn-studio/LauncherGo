@@ -12,7 +12,7 @@ internal sealed partial class LauncherMcpTools
     private IAutomationSettingsService Schedules => Service<IAutomationSettingsService>();
     private IAutomationHistory History => Service<IAutomationHistory>();
 
-    private static int Limit(int limit) => limit is > 0 and <= 500 ? limit : throw new McpException("limit must be between 1 and 500.");
+    private static int Limit(int limit) => limit is > 0 and <= 500 ? limit : throw new McpException(ServiceMessages.Get("McpToolsLimitMustBeBetweenAnd"));
 
     private static bool Matches(string? text, string? search) => string.IsNullOrEmpty(search) ||
         text?.Contains(search, StringComparison.OrdinalIgnoreCase) == true;
@@ -20,7 +20,7 @@ internal sealed partial class LauncherMcpTools
     private static object LogRows(IEnumerable<LogEntry> rows, string? search, string? level, int limit)
     {
         var severity = level == null ? (LogSeverity?)null : Enum.TryParse<LogSeverity>(level, true, out var parsed) && Enum.IsDefined(parsed)
-            ? parsed : throw new McpException("Unknown level. Use Trace, Debug, Information, Warning, Error, Fatal or Unknown.");
+            ? parsed : throw new McpException(ServiceMessages.Get("McpToolsUnknownLevelUseTraceDebugInformationWarning"));
         return rows.Where(r => (severity == null || r.Level == severity) && Matches(r.RawMessage, search))
             .OrderByDescending(r => r.Timestamp).ThenByDescending(r => r.Offset).Take(Limit(limit))
             .Select(r => new { r.Timestamp, level = r.Level.ToString(), r.InstanceId, r.Source, r.Category, r.Object, r.EventId, r.Message, r.Exception,
@@ -49,7 +49,7 @@ internal sealed partial class LauncherMcpTools
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(uid);
         return Players.Read(Profiles.GetProfiles(), token).FirstOrDefault(p => string.Equals(p.Uid, uid, StringComparison.Ordinal)) ??
-            throw new McpException("Unknown verified player UID.");
+            throw new McpException(ServiceMessages.Get("McpToolsUnknownVerifiedPlayerUID"));
     }
 
     [LauncherTool("read_player_logs", "按玩家 UID 查看带上下文的日志"), Description("Read a verified player's audit history, including associated context, across registered instances.")]

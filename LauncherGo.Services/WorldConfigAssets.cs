@@ -13,6 +13,7 @@ internal sealed partial class WorldConfigAssets
     public List<(string Mod, string Name, JsonObject Config, ModIconSource? Icon)> Definitions { get; } = [];
     public Dictionary<string, string> English { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> Chinese { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, Dictionary<string, string>> OtherLanguages { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<string> Errors { get; } = [];
     public HashSet<string> Disabled { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -135,7 +136,7 @@ internal sealed partial class WorldConfigAssets
         return JsonNode.Parse(obj.ToString(Formatting.None), IgnoreCase)!.AsObject();
     }
 
-    [GeneratedRegex(@"^assets/[^/]+/lang/(?:[^/]+-)?(?<lang>zh-cn|en)\.json$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^assets/[^/]+/lang/(?:[^/]+-)?(?<lang>zh-cn|en|de|fr|es-es|pl|pt-br|ru)\.json$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LanguagePath();
 
     private static IEnumerable<string> DirectoryLanguages(string root)
@@ -157,7 +158,11 @@ internal sealed partial class WorldConfigAssets
     private void AddLanguage(string path, Stream stream)
     {
         var language = LanguagePath().Match(path).Groups["lang"].Value;
-        var labels = language.Equals("en", StringComparison.OrdinalIgnoreCase) ? English : Chinese;
+        Dictionary<string, string> labels;
+        if (language.Equals("en", StringComparison.OrdinalIgnoreCase)) labels = English;
+        else if (language.Equals("zh-cn", StringComparison.OrdinalIgnoreCase)) labels = Chinese;
+        else if (!OtherLanguages.TryGetValue(language, out labels!))
+            OtherLanguages[language] = labels = new(StringComparer.OrdinalIgnoreCase);
         using var text = new StreamReader(stream);
         using var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None };
         foreach (var property in JObject.Load(reader).Properties())

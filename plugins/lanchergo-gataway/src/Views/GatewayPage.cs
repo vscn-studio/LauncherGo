@@ -32,7 +32,7 @@ internal static class GatewayPage
             if (await ui.ConfirmAsync(L("部署重定向模组", "Deploy redirect mod"), string.Join("、", targets), L("部署", "Deploy")))
             {
                 var count = await service.Redirect.DeployAsync(draft, api.Instances.GetProfiles());
-                api.Log(L($"已向 {count} 个实例部署重定向模组。", $"Redirect mod deployed to {count} instances."));
+                api.Log(string.Format(L("已向 {0} 个实例部署重定向模组。", "Redirect mod deployed to {0} instances."), count));
             }
         });
         ui.AddPageAction("RefreshCw", L("刷新", "Refresh"), () => redraw());
@@ -48,8 +48,7 @@ internal static class GatewayPage
             start.IsEnabled = !live.IsRunning;
             stop.IsEnabled = live.IsRunning;
             summary.Text = live.IsRunning
-                ? L($"{live.ListenAddress}  ·  当前连接 {live.ActiveConnections}  ·  已接受 {live.AcceptedConnections}  ·  已拒绝 {live.RejectedConnections}",
-                    $"{live.ListenAddress}  ·  Active {live.ActiveConnections}  ·  Accepted {live.AcceptedConnections}  ·  Rejected {live.RejectedConnections}")
+                ? string.Format(L("{0}  ·  当前连接 {1}  ·  已接受 {2}  ·  已拒绝 {3}", "{0}  ·  Active {1}  ·  Accepted {2}  ·  Rejected {3}"), live.ListenAddress, live.ActiveConnections, live.AcceptedConnections, live.RejectedConnections)
                 : L("已停止", "Stopped") + $"  ·  {service.ListenAddress}  {live.LastError}";
             if (live.RequiresRestart) summary.Text += L("  ·  重启网关后应用新的监听地址和端口", "  ·  Restart the gateway to apply the new listen address and port");
             if (displayedRevision != service.Revision)

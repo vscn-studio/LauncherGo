@@ -120,19 +120,19 @@ public sealed class InstanceSaveService(
     {
         if (string.IsNullOrWhiteSpace(sourceFilePath))
         {
-            throw new InvalidOperationException("存档路径不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveSavePathCannotBeEmpty"));
         }
 
         var source = Path.GetFullPath(sourceFilePath.Trim());
         if (!File.Exists(source))
         {
-            throw new InvalidOperationException($"存档文件不存在：{source}");
+            throw new InvalidOperationException(ServiceMessages.Format("InstanceSaveSaveFileNotFound", source));
         }
 
         var isCompressed = IsCompressedSavePath(source);
         if (!isCompressed && !source.EndsWith(".vcdbs", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("仅支持导入 .vcdbs 或 .vcdbs.zst 存档文件。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveSelectAVcdbsOrVcdbsZstSave"));
         }
 
         Directory.CreateDirectory(profile.SaveDirectory);
@@ -176,7 +176,7 @@ public sealed class InstanceSaveService(
 
             if (new FileInfo(tempTarget).Length == 0)
             {
-                throw new InvalidDataException("解压后的存档文件为空。");
+                throw new InvalidDataException(ServiceMessages.Get("InstanceSaveTheExtractedSaveFileIsEmpty"));
             }
 
             File.Move(tempTarget, target, overwrite: true);
@@ -201,7 +201,7 @@ public sealed class InstanceSaveService(
     {
         if (string.IsNullOrWhiteSpace(saveName))
         {
-            throw new InvalidOperationException("存档名称不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveEnterASaveName"));
         }
 
         var saveDirectory = ResolveSaveDirectory(profile);
@@ -222,7 +222,7 @@ public sealed class InstanceSaveService(
         var activeSave = ResolveActiveSavePath(profile);
         if (!File.Exists(activeSave))
         {
-            throw new InvalidOperationException("当前存档文件不存在，无法备份。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveTheActiveSaveFileIsMissingBackup"));
         }
 
         var backupRoot = Path.Combine(profile.DirectoryPath, "Backups");
@@ -247,7 +247,7 @@ public sealed class InstanceSaveService(
         var activeSave = ResolveActiveSavePath(profile);
         if (!File.Exists(activeSave))
         {
-            throw new InvalidOperationException("当前存档文件不存在，无法备份。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveTheActiveSaveFileIsMissingBackup"));
         }
 
         var backupRoot = Path.GetFullPath(Path.Combine(profile.DirectoryPath, "Backups"));
@@ -274,12 +274,12 @@ public sealed class InstanceSaveService(
                 !Path.GetFileName(sourcePath).StartsWith(ManagedBackupPrefix, StringComparison.OrdinalIgnoreCase) ||
                 !sourcePath.EndsWith(".vcdbs", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException("受管备份文件路径无效。");
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveInvalidManagedBackupPath"));
             }
 
             if (!File.Exists(sourcePath))
             {
-                throw new FileNotFoundException("备份文件不存在。", sourcePath);
+                throw new FileNotFoundException(ServiceMessages.Get("InstanceSaveBackupFileNotFound"), sourcePath);
             }
 
             var createdAtUtc = DateTimeOffset.UtcNow;
@@ -362,25 +362,25 @@ public sealed class InstanceSaveService(
 
         if (string.IsNullOrWhiteSpace(backupFilePath))
         {
-            throw new InvalidOperationException("备份文件路径不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveBackupPathCannotBeEmpty"));
         }
 
         var sourcePath = Path.GetFullPath(backupFilePath.Trim());
         if (!sourcePath.EndsWith(".vcdbs", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("仅支持压缩 .vcdbs 存档文件。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveOnlyVcdbsSavesCanBeCompressed"));
         }
 
         var backupRoot = LauncherWorkspacePathHelper.NormalizePath(
             Path.Combine(profile.DirectoryPath, "Backups"));
         if (!LauncherWorkspacePathHelper.IsSameOrChildPath(sourcePath, backupRoot))
         {
-            throw new InvalidOperationException("存档压缩仅允许处理当前档案 Backups 目录中的文件。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveCompressionIsLimitedToFilesInThis"));
         }
 
         if (!File.Exists(sourcePath))
         {
-            throw new FileNotFoundException("备份文件不存在。", sourcePath);
+            throw new FileNotFoundException(ServiceMessages.Get("InstanceSaveBackupFileNotFound"), sourcePath);
         }
 
         var configuredCompressionPath = settings.CompressionPath?.Trim();
@@ -435,7 +435,7 @@ public sealed class InstanceSaveService(
 
             if (new FileInfo(temporaryPath).Length == 0)
             {
-                throw new InvalidDataException("ZSTD 压缩结果为空。");
+                throw new InvalidDataException(ServiceMessages.Get("InstanceSaveZSTDCompressionProducedAnEmptyFile"));
             }
 
             ReplaceFile(temporaryPath, compressedPath);
@@ -491,7 +491,7 @@ public sealed class InstanceSaveService(
             !fileName.StartsWith(ManagedBackupPrefix, StringComparison.OrdinalIgnoreCase) ||
             !fileName.EndsWith(".vcdbs", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("受管备份文件名无效。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveInvalidManagedBackupFileName"));
         }
 
         return fileName;
@@ -689,7 +689,7 @@ public sealed class InstanceSaveService(
         var settings = preferencesService.Load().SaveCompression;
         if (settings is null || !settings.Enabled)
         {
-            throw new InvalidOperationException("请先启用存档压缩。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveEnableSaveCompressionFirst"));
         }
 
         var processed = 0;
@@ -745,7 +745,7 @@ public sealed class InstanceSaveService(
 
         if (string.IsNullOrWhiteSpace(saveFilePath))
         {
-            throw new InvalidOperationException("存档路径不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveSavePathCannotBeEmpty"));
         }
 
         var fullPath = Path.GetFullPath(saveFilePath.Trim());
@@ -765,7 +765,7 @@ public sealed class InstanceSaveService(
         var saveDirectory = Path.GetDirectoryName(fullPath);
         if (string.IsNullOrWhiteSpace(saveDirectory))
         {
-            throw new InvalidOperationException("无效存档路径。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceSaveInvalidSavePath"));
         }
 
         Directory.CreateDirectory(saveDirectory);

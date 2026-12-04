@@ -86,6 +86,7 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
                 ? CultureInfo.CurrentUICulture.Name
                 : source.Language.Trim(),
             ThemeMode = Enum.IsDefined(source.ThemeMode) ? source.ThemeMode : ThemeMode.System,
+            Appearance = (source.Appearance ?? new AppearanceSettings()).Normalize(),
             WorkspaceRoot = workspaceRoot,
             ServerDirectory = serverDirectory,
             ProfileDirectory = profileDirectory,

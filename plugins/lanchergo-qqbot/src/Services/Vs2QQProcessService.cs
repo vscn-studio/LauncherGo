@@ -139,7 +139,7 @@ internal sealed partial class Vs2QQProcessService
             };
             StatusChanged?.Invoke(this, CurrentStatus);
             EmitOutput(L("[system] QQ 机器人已启动。", "[system] QQ bot started."));
-            EmitOutput(L($"[system] QQ 机器人数据库：{normalized.DatabasePath}", $"[system] QQ bot database: {normalized.DatabasePath}"));
+            EmitOutput(string.Format(L("[system] QQ 机器人数据库：{0}", "[system] QQ bot database: {0}"), normalized.DatabasePath));
 
             return OperationResult.Success(L("QQ 机器人已启动。", "QQ bot started."));
         }
@@ -217,7 +217,7 @@ internal sealed partial class Vs2QQProcessService
         }
         catch (Exception ex)
         {
-            EmitOutput(L($"[system] QQ 机器人运行异常。{ex.Message}", $"[system] QQ bot error. {ex.Message}"));
+            EmitOutput(string.Format(L("[system] QQ 机器人运行异常。{0}", "[system] QQ bot error. {0}"), ex.Message));
         }
         finally
         {
@@ -304,14 +304,14 @@ internal sealed partial class Vs2QQProcessService
             }
             catch (Exception ex)
             {
-                EmitOutput(L($"[warn] 命令处理失败。{ex.Message}", $"[warn] Command failed. {ex.Message}"));
+                EmitOutput(string.Format(L("[warn] 命令处理失败。{0}", "[warn] Command failed. {0}"), ex.Message));
                 try
                 {
-                    await ReplyAsync(runtime, eventPayload, L($"命令执行失败。{ex.Message}", $"Command failed. {ex.Message}"), cancellationToken);
+                    await ReplyAsync(runtime, eventPayload, string.Format(L("命令执行失败。{0}", "Command failed. {0}"), ex.Message), cancellationToken);
                 }
                 catch (Exception replyEx)
                 {
-                    EmitOutput(L($"[warn] 命令失败后无法发送回复。{replyEx.Message}", $"[warn] Could not send a reply after the command failed. {replyEx.Message}"));
+                    EmitOutput(string.Format(L("[warn] 命令失败后无法发送回复。{0}", "[warn] Could not send a reply after the command failed. {0}"), replyEx.Message));
                 }
             }
             return;

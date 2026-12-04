@@ -55,7 +55,8 @@ public partial class LauncherMainWindow
         ExtensionContributionTabs.Children.Clear();
 
         var pages = _extensions.GetPages();
-        if (_selectedExtensionPage != null && !pages.Contains(_selectedExtensionPage)) _selectedExtensionPage = null;
+        if (_selectedExtensionPage is { } previous)
+            _selectedExtensionPage = pages.FirstOrDefault(link => link.ExtensionId == previous.ExtensionId && link.Page.Id == previous.Page.Id);
         void AddTab(StackPanel host, string title, LucideIconKind icon, bool selected, Action select)
         {
             var button = CategoryButton(title, icon);

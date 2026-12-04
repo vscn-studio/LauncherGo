@@ -20,7 +20,7 @@ internal sealed class GatewaySettings
         if (Backends.Count == 0) throw new InvalidOperationException(L("至少配置一个网关后端。", "Configure at least one backend."));
         if (MaxConnections < 1 || MaxConnectionsPerIp < 1) throw new InvalidOperationException(L("连接限制必须大于 0。", "Connection limits must be greater than zero."));
         foreach (var backend in Backends)
-            if (string.IsNullOrWhiteSpace(backend.Host) || backend.Port is < 1 or > 65535) throw new InvalidOperationException(L($"后端 {backend.Name} 的地址或端口无效。", $"The address or port for {backend.Name} is invalid."));
+            if (string.IsNullOrWhiteSpace(backend.Host) || backend.Port is < 1 or > 65535) throw new InvalidOperationException(string.Format(L("后端 {0} 的地址或端口无效。", "The address or port for {0} is invalid."), backend.Name));
     }
 
     public static GatewaySettings Default() => new() { Backends = [new BackendSetting { Name = L("默认服务器", "Default server"), Host = "127.0.0.1", Port = 42420 }] };

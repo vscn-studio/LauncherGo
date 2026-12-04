@@ -25,12 +25,12 @@ public sealed class HttpRangeFileDownloader
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
-            throw new ArgumentException("Download URL must be absolute.", nameof(url));
+            throw new ArgumentException(ServiceMessages.Get("HttpRangeFileDownloaderDownloadURLMustBeAbsolute"), nameof(url));
         }
 
         if (string.IsNullOrWhiteSpace(targetPath))
         {
-            throw new ArgumentException("Target file path cannot be empty.", nameof(targetPath));
+            throw new ArgumentException(ServiceMessages.Get("HttpRangeFileDownloaderTargetFilePathCannotBeEmpty"), nameof(targetPath));
         }
 
         var fullPath = Path.GetFullPath(targetPath);
@@ -202,7 +202,7 @@ public sealed class HttpRangeFileDownloader
             actualEnd != end ||
             actualLength != contentLength)
         {
-            throw new InvalidOperationException("The download source does not support reliable range requests.");
+            throw new InvalidOperationException(ServiceMessages.Get("HttpRangeFileDownloaderTheDownloadSourceDoesNotSupportReliable"));
         }
 
         var expectedLength = end - start + 1;
@@ -214,7 +214,7 @@ public sealed class HttpRangeFileDownloader
         {
             if (written + read > expectedLength)
             {
-                throw new InvalidDataException("A download range returned too much data.");
+                throw new InvalidDataException(ServiceMessages.Get("HttpRangeFileDownloaderADownloadRangeReturnedTooMuchData"));
             }
 
             await RandomAccess.WriteAsync(fileHandle, buffer.AsMemory(0, read), start + written, cancellationToken)
@@ -225,7 +225,7 @@ public sealed class HttpRangeFileDownloader
 
         if (written != expectedLength)
         {
-            throw new InvalidDataException("A download range ended before all bytes were received.");
+            throw new InvalidDataException(ServiceMessages.Get("HttpRangeFileDownloaderADownloadRangeEndedBeforeAllBytes"));
         }
     }
 

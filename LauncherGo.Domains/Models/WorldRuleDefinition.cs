@@ -16,6 +16,7 @@ public sealed record WorldRuleDefinition
     public IReadOnlyList<string> Choices { get; init; } = [];
 
     public IReadOnlyList<string> ChoiceNames { get; init; } = [];
+    public IReadOnlyList<string> ChoiceLanguageKeys { get; init; } = [];
     public IReadOnlyList<string> ChoiceNamesZh { get; init; } = [];
     public string Category { get; init; } = "world";
     public string CategoryZh { get; init; } = "世界规则";

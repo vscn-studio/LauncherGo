@@ -186,8 +186,7 @@ internal static class RobotServerCommandTargetResolver
         if (candidates.Count > 1)
         {
             return Failed(
-                L($"请用名称或 ID 明确选择要管理的实例：{FormatProfiles(candidates)}",
-                    $"Specify the instance by name or ID: {FormatProfiles(candidates)}"));
+                string.Format(L("请用名称或 ID 明确选择要管理的实例：{0}", "Specify the instance by name or ID: {0}"), FormatProfiles(candidates)));
         }
 
         if (contextProfileIds.Count > 0)
@@ -215,9 +214,8 @@ internal static class RobotServerCommandTargetResolver
         return nameMatches.Count switch
         {
             1 => Succeeded(nameMatches[0]),
-            > 1 => Failed(L($"存在多个同名实例，请使用 ID 明确选择：{FormatProfiles(nameMatches)}",
-                $"Multiple instances have this name. Specify the instance by ID: {FormatProfiles(nameMatches)}")),
-            _ => Failed(L($"未找到实例：{selector}", $"Instance not found: {selector}"))
+            > 1 => Failed(string.Format(L("存在多个同名实例，请使用 ID 明确选择：{0}", "Multiple instances have this name. Specify the instance by ID: {0}"), FormatProfiles(nameMatches))),
+            _ => Failed(string.Format(L("未找到实例：{0}", "Instance not found: {0}"), selector))
         };
     }
 
@@ -229,7 +227,7 @@ internal static class RobotServerCommandTargetResolver
     {
         return IsAuthorized(commandScope, userId, groupId, profile.Id)
             ? Succeeded(profile)
-            : Failed(L($"无权控制实例：{profile.Name}", $"You lack permission to manage {profile.Name}."));
+            : Failed(string.Format(L("无权控制实例：{0}", "You lack permission to manage {0}."), profile.Name));
     }
 
     private static bool IsAuthorized(

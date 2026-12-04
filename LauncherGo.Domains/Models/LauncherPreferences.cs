@@ -12,6 +12,7 @@ public class LauncherPreferences
     public string Language { get; set; } = CultureInfo.CurrentUICulture.Name;
 
     public ThemeMode ThemeMode { get; set; } = ThemeMode.System;
+    public AppearanceSettings Appearance { get; set; } = new();
 
     public string WorkspaceRoot { get; set; } = string.Empty;
 

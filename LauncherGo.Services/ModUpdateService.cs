@@ -22,11 +22,11 @@ public sealed class ModUpdateService : IModUpdateService
     {
         ArgumentNullException.ThrowIfNull(mod);
         if (string.IsNullOrWhiteSpace(mod.ModId))
-            throw new InvalidOperationException("模组 ID 为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("ModUpdateModIDIsEmpty"));
         if (string.IsNullOrWhiteSpace(mod.Version) ||
             mod.Version.Equals("unknown", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("当前模组版本无效。");
+            throw new InvalidOperationException(ServiceMessages.Get("ModUpdateInvalidInstalledModVersion"));
         }
 
         var url = $"https://mods.vintagestory.at/api/mod/{Uri.EscapeDataString(mod.ModId.Trim())}";
@@ -39,18 +39,18 @@ public sealed class ModUpdateService : IModUpdateService
         if (!IsSuccessfulResponse(root) || !root.TryGetProperty("mod", out var modElement) ||
             modElement.ValueKind != JsonValueKind.Object)
         {
-            throw new InvalidOperationException("模组库未返回有效数据。");
+            throw new InvalidOperationException(ServiceMessages.Get("ModUpdateTheModDatabaseDidNotReturnValid"));
         }
 
         if (!modElement.TryGetProperty("releases", out var releasesElement) ||
             releasesElement.ValueKind != JsonValueKind.Array)
         {
-            throw new InvalidOperationException("模组库未返回版本信息。");
+            throw new InvalidOperationException(ServiceMessages.Get("ModUpdateTheModDatabaseDidNotReturnVersion"));
         }
 
         var latestRelease = SelectLatestRelease(releasesElement.EnumerateArray());
         if (latestRelease.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
-            throw new InvalidOperationException("模组库未返回可用版本。");
+            throw new InvalidOperationException(ServiceMessages.Get("ModUpdateTheModDatabaseDidNotReturnAny"));
 
         var latestVersion = GetString(latestRelease, "modversion");
         var homepage = BuildHomepage(modElement);

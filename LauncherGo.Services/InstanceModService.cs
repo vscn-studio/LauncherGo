@@ -155,13 +155,13 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath))
-            throw new InvalidOperationException("Mod ZIP 文件不存在。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceModModZIPFileNotFound"));
         if (!Path.GetExtension(zipPath).Equals(".zip", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("仅支持导入 ZIP 格式 Mod。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceModSelectAModInZIPFormat"));
         var imported = await ImportModsAsync(profile, [zipPath], cancellationToken);
         return imported.Count == 1
             ? imported[0]
-            : throw new InvalidOperationException("ZIP 文件不包含有效的 modinfo.json。");
+            : throw new InvalidOperationException(ServiceMessages.Get("InstanceModTheZIPFileDoesNotContainA"));
     }
 
     /// <inheritdoc />
@@ -182,7 +182,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         if (!Uri.TryCreate(downloadUrl?.Trim(), UriKind.Absolute, out var downloadUri) ||
             downloadUri.Scheme is not ("http" or "https"))
         {
-            throw new InvalidOperationException("模组下载地址无效。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceModInvalidModDownloadURL"));
         }
 
         var modsPath = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
@@ -192,7 +192,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         if (!IsWithinDirectory(existingPath, modsRoot) ||
             (!File.Exists(existingPath) && !Directory.Exists(existingPath)))
         {
-            throw new InvalidOperationException("旧模组文件不存在或路径无效。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceModThePreviousModFileIsMissingOr"));
         }
 
         var modConfigPath = Path.Combine(WorkspacePathHelper.ResolveProfileDataPath(profile.DirectoryPath), "ModConfig");
@@ -217,11 +217,11 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
                 string.IsNullOrWhiteSpace(downloadedMod.Version) ||
                 downloadedMod.Version.Equals("unknown", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException("下载的模组包与当前模组不匹配。");
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceModTheDownloadedPackageDoesNotMatchThe"));
             }
             if (expectedVersion != null && !downloadedMod.Version.TrimStart('v', 'V')
                 .Equals(expectedVersion.Trim().TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"下载的模组版本为 {downloadedMod.Version}，所选版本为 {expectedVersion}。");
+                throw new InvalidDataException(ServiceMessages.Format("InstanceModTheDownloadedModVersionIsTheSelected", downloadedMod.Version, expectedVersion));
 
             var updateDirectory = Directory.Exists(existingPath);
             var destinationPath = Path.Combine(modsPath,
@@ -229,7 +229,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
             if (!PathsEqual(destinationPath, existingPath) &&
                 (File.Exists(destinationPath) || Directory.Exists(destinationPath)))
             {
-                throw new InvalidOperationException("更新目标文件已存在。");
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceModTheUpdateDestinationFileAlreadyExists"));
             }
 
             string? extractedModRoot = null;
@@ -328,7 +328,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
                             ? ReadModFromDirectory(destination, disabledSet, modConfigPath)
                             : ReadModFromZip(destination, disabledSet, modConfigPath);
                         if (!existingMod.ModId.Equals(sourceMod.ModId, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidOperationException($"模组目标名称已被其他模组占用：{Path.GetFileName(destination)}");
+                            throw new InvalidOperationException(ServiceMessages.Format("InstanceModAnotherModIsUsingTheTargetName", Path.GetFileName(destination)));
                     }
 
                     var backupPath = destination + $".launchergobak-{Guid.NewGuid():N}";
@@ -398,7 +398,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
                 }
 
                 if (File.Exists(destination) || Directory.Exists(destination))
-                    throw new InvalidOperationException($"模组目标名称已存在：{Path.GetFileName(destination)}");
+                    throw new InvalidOperationException(ServiceMessages.Format("InstanceModTheTargetModNameAlreadyExists", Path.GetFileName(destination)));
             }
 
             if (isDirectory)
@@ -424,10 +424,10 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         bool enabled, string? replacedVersion, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(modId))
-            throw new InvalidOperationException("模组缺少有效的 modid。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceModTheModIsMissingAValidModid"));
         var rawJson = await serverConfigService.LoadRawJsonAsync(profile, cancellationToken);
         var root = JsonNode.Parse(rawJson) as JsonObject
-                   ?? throw new InvalidOperationException("配置格式错误。");
+                   ?? throw new InvalidOperationException(ServiceMessages.Get("InstanceModInvalidConfigurationFormat"));
 
         var disabledArray = GetOrCreateDisabledModsArray(root);
         var modVersionKey = $"{modId}@{version}";
@@ -763,7 +763,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
             .FirstOrDefault(path => path is not null &&
                 ReadModFromDirectory(path, [], string.Empty).ModId.Equals(
                     expectedModId, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("下载的模组包没有可导入的模组文件夹。");
+            ?? throw new InvalidOperationException(ServiceMessages.Get("InstanceModTheDownloadedPackageHasNoModDirectory"));
     }
 
     private static void CopyDirectory(string sourcePath, string destinationPath, CancellationToken cancellationToken)
@@ -952,7 +952,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         {
             var rawJson = await serverConfigService.LoadRawJsonAsync(profile, cancellationToken);
             var root = JsonNode.Parse(rawJson) as JsonObject
-                       ?? throw new InvalidOperationException("配置格式错误。");
+                       ?? throw new InvalidOperationException(ServiceMessages.Get("InstanceModInvalidConfigurationFormat"));
 
             var disabledArray = GetOrCreateDisabledModsArray(root);
             var originalValues = disabledArray

@@ -152,7 +152,7 @@ public sealed class AutomationLifecycleService : IAutomationLifecycleService
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!process.Start())
-                throw new InvalidOperationException($"启动自动化脚本失败：{path}");
+                throw new InvalidOperationException(ServiceMessages.Format("AutomationLifecycleCouldNotStartAutomationScript", path));
             _logger.LogInformation("Automation script process started. ProfileId={ProfileId}, ProcessId={ProcessId}, Trigger={Trigger}.",
                 profile.Id, process.Id, script.Trigger);
             cancellationToken.ThrowIfCancellationRequested();

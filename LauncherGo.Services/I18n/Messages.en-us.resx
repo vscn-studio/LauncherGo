@@ -1,0 +1,855 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AutomationLifecycleCouldNotStartAutomationScript" xml:space="preserve">
+    <value>Could not start automation script: {0}</value>
+  </data>
+  <data name="EasyTierCouldNotStartEasyTierCLI" xml:space="preserve">
+    <value>Could not start EasyTier CLI.</value>
+  </data>
+  <data name="EasyTierCouldNotStartEasyTierCore" xml:space="preserve">
+    <value>Could not start EasyTier Core.</value>
+  </data>
+  <data name="EasyTierEasyTierCLIDidNotReturnNodeData" xml:space="preserve">
+    <value>EasyTier CLI did not return node data in JSON format.</value>
+  </data>
+  <data name="EasyTierEasyTierCLIWasNotFoundImportFirst" xml:space="preserve">
+    <value>EasyTier CLI was not found. Import {0} first.</value>
+  </data>
+  <data name="EasyTierEasyTierCoreExitedImmediatelyCheckTheNode" xml:space="preserve">
+    <value>EasyTier Core exited immediately. Check the node and network settings.</value>
+  </data>
+  <data name="EasyTierEasyTierCoreWasNotFoundImportFirst" xml:space="preserve">
+    <value>EasyTier Core was not found. Import {0} first.</value>
+  </data>
+  <data name="EasyTierEnterBothTheCustomNetworkNameAnd" xml:space="preserve">
+    <value>Enter both the custom network name and its key.</value>
+  </data>
+  <data name="EasyTierExecutableNotFound" xml:space="preserve">
+    <value>Executable not found: {0}</value>
+  </data>
+  <data name="EasyTierPeerNodeResolverInvalidBaseNodeAddress" xml:space="preserve">
+    <value>Invalid Base62 node address.</value>
+  </data>
+  <data name="EasyTierPeerNodeResolverTheBaseNodeAddressIsIncomplete" xml:space="preserve">
+    <value>The Base62 node address is incomplete.</value>
+  </data>
+  <data name="EasyTierPeerNodeResolverUnsupportedNodeEncoding" xml:space="preserve">
+    <value>Unsupported node encoding: {0}</value>
+  </data>
+  <data name="EasyTierRoomCodeEncodedRoomValueIsTooLarge" xml:space="preserve">
+    <value>Encoded room value is too large.</value>
+  </data>
+  <data name="EasyTierRoomCodeInvalidBaseCharacter" xml:space="preserve">
+    <value>Invalid base36 character.</value>
+  </data>
+  <data name="EasyTierRoomCodeRoomPrefixMustNotBeEmptyOr" xml:space="preserve">
+    <value>Room prefix must not be empty or contain '-'.</value>
+  </data>
+  <data name="EasyTierRoomCodeSecretMustBeBytes" xml:space="preserve">
+    <value>Secret must be {0} bytes.</value>
+  </data>
+  <data name="EasyTierRoomCodeUniqueIDMustBeBytes" xml:space="preserve">
+    <value>Unique ID must be {0} bytes.</value>
+  </data>
+  <data name="EasyTierStopEasyTierBeforeImportingAnExecutable" xml:space="preserve">
+    <value>Stop EasyTier before importing an executable.</value>
+  </data>
+  <data name="ExtensionManagerBundledExtensionCatalogFileNotFound" xml:space="preserve">
+    <value>Bundled extension catalog file not found: {0}</value>
+  </data>
+  <data name="ExtensionManagerCouldNotReadTheOnlineExtensionManifest" xml:space="preserve">
+    <value>Could not read the online extension manifest.</value>
+  </data>
+  <data name="ExtensionManagerCouldNotRemoveTheExtensionDirectory" xml:space="preserve">
+    <value>Could not remove the extension directory: {0}</value>
+  </data>
+  <data name="ExtensionManagerCouldNotStart" xml:space="preserve">
+    <value>Could not start {0}.</value>
+  </data>
+  <data name="ExtensionManagerEnableTheExtensionFirst" xml:space="preserve">
+    <value>Enable the extension first.</value>
+  </data>
+  <data name="ExtensionManagerEnterAGitRepositoryURL" xml:space="preserve">
+    <value>Enter a Git repository URL.</value>
+  </data>
+  <data name="ExtensionManagerExtensionAlreadyInstalled" xml:space="preserve">
+    <value>Extension already installed: {0}</value>
+  </data>
+  <data name="ExtensionManagerExtensionEntryAssemblyNotFound" xml:space="preserve">
+    <value>Extension entry assembly not found.</value>
+  </data>
+  <data name="ExtensionManagerExtensionFilePathsMustBeRelativeTo" xml:space="preserve">
+    <value>Extension file paths must be relative to the extension directory.</value>
+  </data>
+  <data name="ExtensionManagerExtensionFilePathsMustStayInsideThe" xml:space="preserve">
+    <value>Extension file paths must stay inside the extension directory.</value>
+  </data>
+  <data name="ExtensionManagerExtensionHasAnInvalidManifest" xml:space="preserve">
+    <value>Extension {0} has an invalid manifest.</value>
+  </data>
+  <data name="ExtensionManagerExtensionHasAnInvalidRepositorySubdirectory" xml:space="preserve">
+    <value>Extension {0} has an invalid repository subdirectory.</value>
+  </data>
+  <data name="ExtensionManagerExtensionIsMissingAValidGitHubRepository" xml:space="preserve">
+    <value>Extension {0} is missing a valid GitHub repository or branch.</value>
+  </data>
+  <data name="ExtensionManagerExtensionIsNotInstalled" xml:space="preserve">
+    <value>Extension is not installed: {0}</value>
+  </data>
+  <data name="ExtensionManagerExtensionIsNotRunning" xml:space="preserve">
+    <value>Extension is not running: {0}</value>
+  </data>
+  <data name="ExtensionManagerExtensionPageNotFound" xml:space="preserve">
+    <value>Extension page not found: {0}/{1}</value>
+  </data>
+  <data name="ExtensionManagerExtensionProjectFileNotFound" xml:space="preserve">
+    <value>Extension project file not found.</value>
+  </data>
+  <data name="ExtensionManagerExtensionStateIsEmpty" xml:space="preserve">
+    <value>Extension state is empty: {0}</value>
+  </data>
+  <data name="ExtensionManagerFailedWithExitCode" xml:space="preserve">
+    <value>{0} failed with exit code {1}: {2}</value>
+  </data>
+  <data name="ExtensionManagerInvalidExtensionCatalogFormat" xml:space="preserve">
+    <value>Invalid extension catalog format.</value>
+  </data>
+  <data name="ExtensionManagerInvalidExtensionID" xml:space="preserve">
+    <value>Invalid extension ID.</value>
+  </data>
+  <data name="ExtensionManagerInvalidExtensionRepositorySubdirectory" xml:space="preserve">
+    <value>Invalid extension repository subdirectory.</value>
+  </data>
+  <data name="ExtensionManagerMissingExtensionManifest" xml:space="preserve">
+    <value>Missing {0} extension manifest.</value>
+  </data>
+  <data name="ExtensionManagerTheCatalogContainsAnInvalidOrDuplicate" xml:space="preserve">
+    <value>The catalog contains an invalid or duplicate extension ID.</value>
+  </data>
+  <data name="ExtensionManagerTheCatalogExtensionIDDiffersFromThe" xml:space="preserve">
+    <value>The catalog extension ID {0} differs from the manifest ID {1}.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionDirectoryContainsADirectoryLink" xml:space="preserve">
+    <value>The extension directory contains a directory link: {0}</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionDirectoryNameDoesNotMatch" xml:space="preserve">
+    <value>The extension directory name does not match its manifest ID.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionEntryTypeMustImplementILauncherGoExtension" xml:space="preserve">
+    <value>The extension entry type must implement ILauncherGoExtension.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionEntryTypeNeedsAPublic" xml:space="preserve">
+    <value>The extension entry type needs a public parameterless constructor.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionInstallationDirectoryCannotBeInside" xml:space="preserve">
+    <value>The extension installation directory cannot be inside the directory being imported.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionManifestExceedsKiB" xml:space="preserve">
+    <value>The extension manifest exceeds 64 KiB.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionManifestIsEmpty" xml:space="preserve">
+    <value>The extension manifest is empty.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionManifestNeedsValidIdName" xml:space="preserve">
+    <value>The extension manifest needs valid id, name, version and entryAssembly fields.</value>
+  </data>
+  <data name="ExtensionManagerTheHostHasNotRegisteredService" xml:space="preserve">
+    <value>The host has not registered service {0}.</value>
+  </data>
+  <data name="ExtensionManagerTheInstallationDirectoryIsAlreadyInUse" xml:space="preserve">
+    <value>The installation directory is already in use: {0}</value>
+  </data>
+  <data name="ExtensionManagerUnsupportedExtensionAPIVersion" xml:space="preserve">
+    <value>Unsupported extension API version: {0}</value>
+  </data>
+  <data name="ExtensionManagerUseUniqueExtensionPageIDsAndEnter" xml:space="preserve">
+    <value>Use unique extension page IDs and enter a title for every page.</value>
+  </data>
+  <data name="FrpAnotherProgramChangedTheFileReopenThe" xml:space="preserve">
+    <value>Another program changed the file. Reopen the configuration.</value>
+  </data>
+  <data name="FrpCouldNotStartFRP" xml:space="preserve">
+    <value>Could not start FRP.</value>
+  </data>
+  <data name="FrpFRPConfigurationFileNotFound" xml:space="preserve">
+    <value>FRP configuration file not found.</value>
+  </data>
+  <data name="FrpFRPExitedWithCodeCheckTheExecutable" xml:space="preserve">
+    <value>FRP exited with code {0}. Check the executable, arguments and configuration file.</value>
+  </data>
+  <data name="FrpProfileStoreAnotherWindowChangedThisStartupConfigurationReopen" xml:space="preserve">
+    <value>Another window changed this startup configuration. Reopen the FRP page.</value>
+  </data>
+  <data name="FrpProfileStoreConfigurationFileNotFound" xml:space="preserve">
+    <value>Configuration file not found.</value>
+  </data>
+  <data name="FrpProfileStoreCouldNotReadTheFRPConfigurationList" xml:space="preserve">
+    <value>Could not read the FRP configuration list.</value>
+  </data>
+  <data name="FrpProfileStoreEnterAConfigurationName" xml:space="preserve">
+    <value>Enter a configuration name.</value>
+  </data>
+  <data name="FrpProfileStoreEnterTheConfigurationNameAndExecutable" xml:space="preserve">
+    <value>Enter the configuration name and executable.</value>
+  </data>
+  <data name="FrpProfileStoreTheLegacyFRPStartupCommandIsMissing" xml:space="preserve">
+    <value>The legacy FRP startup command is missing its executable.</value>
+  </data>
+  <data name="FrpSelectAnFRPExecutable" xml:space="preserve">
+    <value>Select an FRP executable.</value>
+  </data>
+  <data name="FrpThisStartupConfigurationHasBeenRemoved" xml:space="preserve">
+    <value>This startup configuration has been removed.</value>
+  </data>
+  <data name="GameRuntimeInstallTheXNETRuntimeOrExtract" xml:space="preserve">
+    <value>Install the x64 .NET 11 runtime or extract the complete portable package.</value>
+  </data>
+  <data name="GameRuntimeVintageStoryServerAssemblyIsMissing" xml:space="preserve">
+    <value>Vintage Story server assembly is missing.</value>
+  </data>
+  <data name="HttpDownloadStreamIncompleteDownload" xml:space="preserve">
+    <value>Incomplete download.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderADownloadRangeEndedBeforeAllBytes" xml:space="preserve">
+    <value>A download range ended before all bytes were received.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderADownloadRangeReturnedTooMuchData" xml:space="preserve">
+    <value>A download range returned too much data.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderDownloadURLMustBeAbsolute" xml:space="preserve">
+    <value>Download URL must be absolute.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderTargetFilePathCannotBeEmpty" xml:space="preserve">
+    <value>Target file path cannot be empty.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderTheDownloadSourceDoesNotSupportReliable" xml:space="preserve">
+    <value>The download source does not support reliable range requests.</value>
+  </data>
+  <data name="InstanceHookEnterANameForTheHookRule" xml:space="preserve">
+    <value>Enter a name for the hook rule.</value>
+  </data>
+  <data name="InstanceHookEnterAValidHTTPOrHTTPSURL" xml:space="preserve">
+    <value>Enter a valid HTTP or HTTPS URL.</value>
+  </data>
+  <data name="InstanceHookEnterAnSMTPHostAndAValid" xml:space="preserve">
+    <value>Enter an SMTP host and a valid port.</value>
+  </data>
+  <data name="InstanceHookInvalidBearerToken" xml:space="preserve">
+    <value>Invalid Bearer token.</value>
+  </data>
+  <data name="InstanceHookInvalidHookConfiguration" xml:space="preserve">
+    <value>Invalid hook configuration.</value>
+  </data>
+  <data name="InstanceHookInvalidOrReservedEventID" xml:space="preserve">
+    <value>Invalid or reserved event ID.</value>
+  </data>
+  <data name="InstanceHookOpenAWorkspaceFirst" xml:space="preserve">
+    <value>Open a workspace first.</value>
+  </data>
+  <data name="InstanceHookSelectAtLeastOneInstanceEvent" xml:space="preserve">
+    <value>Select at least one instance event.</value>
+  </data>
+  <data name="InstanceHookSelectPOSTPUTOrPATCH" xml:space="preserve">
+    <value>Select POST, PUT or PATCH.</value>
+  </data>
+  <data name="InstanceHookUnknownDeliveryMethod" xml:space="preserve">
+    <value>Unknown delivery method.</value>
+  </data>
+  <data name="InstanceModAnotherModIsUsingTheTargetName" xml:space="preserve">
+    <value>Another mod is using the target name: {0}</value>
+  </data>
+  <data name="InstanceModInvalidConfigurationFormat" xml:space="preserve">
+    <value>Invalid configuration format.</value>
+  </data>
+  <data name="InstanceModInvalidModDownloadURL" xml:space="preserve">
+    <value>Invalid mod download URL.</value>
+  </data>
+  <data name="InstanceModModZIPFileNotFound" xml:space="preserve">
+    <value>Mod ZIP file not found.</value>
+  </data>
+  <data name="InstanceModSelectAModInZIPFormat" xml:space="preserve">
+    <value>Select a mod in ZIP format.</value>
+  </data>
+  <data name="InstanceModTheConfigurationPathHasChanged" xml:space="preserve">
+    <value>The configuration path has changed: {0}</value>
+  </data>
+  <data name="InstanceModTheConfigurationPathIsOutsideTheSpecified" xml:space="preserve">
+    <value>The configuration path is outside the specified directory.</value>
+  </data>
+  <data name="InstanceModTheDownloadedModVersionIsTheSelected" xml:space="preserve">
+    <value>The downloaded mod version is {0}. The selected version is {1}.</value>
+  </data>
+  <data name="InstanceModTheDownloadedPackageDoesNotMatchThe" xml:space="preserve">
+    <value>The downloaded package does not match the installed mod.</value>
+  </data>
+  <data name="InstanceModTheDownloadedPackageHasNoModDirectory" xml:space="preserve">
+    <value>The downloaded package has no mod directory to import.</value>
+  </data>
+  <data name="InstanceModTheModIsMissingAValidModid" xml:space="preserve">
+    <value>The mod is missing a valid modid.</value>
+  </data>
+  <data name="InstanceModThePreviousModFileIsMissingOr" xml:space="preserve">
+    <value>The previous mod file is missing or its path is invalid.</value>
+  </data>
+  <data name="InstanceModTheTargetModNameAlreadyExists" xml:space="preserve">
+    <value>The target mod name already exists: {0}</value>
+  </data>
+  <data name="InstanceModTheUpdateDestinationFileAlreadyExists" xml:space="preserve">
+    <value>The update destination file already exists.</value>
+  </data>
+  <data name="InstanceModTheZIPFileDoesNotContainA" xml:space="preserve">
+    <value>The ZIP file does not contain a valid modinfo.json.</value>
+  </data>
+  <data name="InstanceProfileAnotherInstanceAlreadyUsesThisDirectory" xml:space="preserve">
+    <value>Another instance already uses this directory.</value>
+  </data>
+  <data name="InstanceProfileBuildInUse" xml:space="preserve">
+    <value>Build in use: {0}</value>
+  </data>
+  <data name="InstanceProfileCannotDeleteADirectoryOutsideTheWorkspace" xml:space="preserve">
+    <value>Cannot delete a directory outside the workspace: {0}</value>
+  </data>
+  <data name="InstanceProfileChangeTheStratumBuildAndBaseVersion" xml:space="preserve">
+    <value>Change the Stratum build and base version together.</value>
+  </data>
+  <data name="InstanceProfileChooseAnEmptyDirectoryOrOneThat" xml:space="preserve">
+    <value>Choose an empty directory or one that does not exist yet.</value>
+  </data>
+  <data name="InstanceProfileCouldNotIdentifyTheServerDirectory" xml:space="preserve">
+    <value>Could not identify the server directory.</value>
+  </data>
+  <data name="InstanceProfileDownloadOrImportTheOfficialServerPackage" xml:space="preserve">
+    <value>Download or import the official server package for version {0} first.</value>
+  </data>
+  <data name="InstanceProfileEnterAnInstanceName" xml:space="preserve">
+    <value>Enter an instance name.</value>
+  </data>
+  <data name="InstanceProfileInstanceDirectoryNotFound" xml:space="preserve">
+    <value>Instance directory not found: {0}</value>
+  </data>
+  <data name="InstanceProfileInstanceIDCannotBeEmpty" xml:space="preserve">
+    <value>Instance ID cannot be empty.</value>
+  </data>
+  <data name="InstanceProfileSelectAServerVersionFirst" xml:space="preserve">
+    <value>Select a server version first.</value>
+  </data>
+  <data name="InstanceProfileSelectAnInstanceDirectory" xml:space="preserve">
+    <value>Select an instance directory.</value>
+  </data>
+  <data name="InstanceProfileServerVersionCannotBeEmpty" xml:space="preserve">
+    <value>Server version cannot be empty.</value>
+  </data>
+  <data name="InstanceProfileStopThisInstanceBeforeChangingTheServer" xml:space="preserve">
+    <value>Stop this instance before changing the server engine.</value>
+  </data>
+  <data name="InstanceProfileSwitchEnginesOnTheSameBaseGame" xml:space="preserve">
+    <value>Switch engines on the same base game version.</value>
+  </data>
+  <data name="InstanceProfileTheArchiveDoesNotContain" xml:space="preserve">
+    <value>The archive does not contain {0}.</value>
+  </data>
+  <data name="InstanceProfileTheInstanceToUpdateWasNotFound" xml:space="preserve">
+    <value>The instance to update was not found.</value>
+  </data>
+  <data name="InstanceProfileTheSelectedInstanceDirectoryIsMissingServerconfig" xml:space="preserve">
+    <value>The selected instance directory is missing serverconfig.json.</value>
+  </data>
+  <data name="InstanceSaveBackupFileNotFound" xml:space="preserve">
+    <value>Backup file not found.</value>
+  </data>
+  <data name="InstanceSaveBackupPathCannotBeEmpty" xml:space="preserve">
+    <value>Backup path cannot be empty.</value>
+  </data>
+  <data name="InstanceSaveCompressionIsLimitedToFilesInThis" xml:space="preserve">
+    <value>Compression is limited to files in this instance’s Backups directory.</value>
+  </data>
+  <data name="InstanceSaveEnableSaveCompressionFirst" xml:space="preserve">
+    <value>Enable save compression first.</value>
+  </data>
+  <data name="InstanceSaveEnterASaveName" xml:space="preserve">
+    <value>Enter a save name.</value>
+  </data>
+  <data name="InstanceSaveInvalidManagedBackupFileName" xml:space="preserve">
+    <value>Invalid managed backup file name.</value>
+  </data>
+  <data name="InstanceSaveInvalidManagedBackupPath" xml:space="preserve">
+    <value>Invalid managed backup path.</value>
+  </data>
+  <data name="InstanceSaveInvalidSavePath" xml:space="preserve">
+    <value>Invalid save path.</value>
+  </data>
+  <data name="InstanceSaveOnlyVcdbsSavesCanBeCompressed" xml:space="preserve">
+    <value>Only .vcdbs saves can be compressed.</value>
+  </data>
+  <data name="InstanceSaveSaveFileNotFound" xml:space="preserve">
+    <value>Save file not found: {0}</value>
+  </data>
+  <data name="InstanceSaveSavePathCannotBeEmpty" xml:space="preserve">
+    <value>Save path cannot be empty.</value>
+  </data>
+  <data name="InstanceSaveSelectAVcdbsOrVcdbsZstSave" xml:space="preserve">
+    <value>Select a .vcdbs or .vcdbs.zst save file.</value>
+  </data>
+  <data name="InstanceSaveTheActiveSaveFileIsMissingBackup" xml:space="preserve">
+    <value>The active save file is missing. Backup could not start.</value>
+  </data>
+  <data name="InstanceSaveTheExtractedSaveFileIsEmpty" xml:space="preserve">
+    <value>The extracted save file is empty.</value>
+  </data>
+  <data name="InstanceSaveZSTDCompressionProducedAnEmptyFile" xml:space="preserve">
+    <value>ZSTD compression produced an empty file.</value>
+  </data>
+  <data name="InstanceServerConfigConfigurationFileNotFound" xml:space="preserve">
+    <value>Configuration file not found: {0}</value>
+  </data>
+  <data name="InstanceServerConfigConfigurationFileToImportNotFound" xml:space="preserve">
+    <value>Configuration file to import not found: {0}</value>
+  </data>
+  <data name="InstanceServerConfigCouldNotParseTheConfigurationTheOriginal" xml:space="preserve">
+    <value>Could not parse the configuration. The original file was preserved: {0}</value>
+  </data>
+  <data name="InstanceServerConfigCouldNotReadConfigurationFile" xml:space="preserve">
+    <value>Could not read configuration file {0}. {1}</value>
+  </data>
+  <data name="InstanceServerConfigExpectedAJSONObjectAtTheRoot" xml:space="preserve">
+    <value>Expected a JSON object at the root.</value>
+  </data>
+  <data name="InstanceServerConfigExpectedAJSONObjectAtTheRoot2" xml:space="preserve">
+    <value>Expected a JSON object at the root: {0}</value>
+  </data>
+  <data name="InstanceServerConfigInvalidValueFor" xml:space="preserve">
+    <value>Invalid value for {0}: {1}</value>
+  </data>
+  <data name="InstanceServerConfigJSONSyntaxError" xml:space="preserve">
+    <value>JSON syntax error: {0}</value>
+  </data>
+  <data name="InstanceServerConfigSelectAConfigurationFileToImport" xml:space="preserve">
+    <value>Select a configuration file to import.</value>
+  </data>
+  <data name="InstanceServerConfigSelectAJSONConfigurationFile" xml:space="preserve">
+    <value>Select a JSON configuration file.</value>
+  </data>
+  <data name="InstanceServerConfigTheJSONDocumentIsEmpty" xml:space="preserve">
+    <value>The JSON document is empty.</value>
+  </data>
+  <data name="McpToolsASaveWithThisNameAlreadyExists" xml:space="preserve">
+    <value>A save with this name already exists.</value>
+  </data>
+  <data name="McpToolsInvalidChoiceFor" xml:space="preserve">
+    <value>Invalid choice for {0}.</value>
+  </data>
+  <data name="McpToolsInvalidNumericValueFor" xml:space="preserve">
+    <value>Invalid numeric value for {0}.</value>
+  </data>
+  <data name="McpToolsInvalidPackageFileName" xml:space="preserve">
+    <value>Invalid package file name.</value>
+  </data>
+  <data name="McpToolsIsOnlyEditableBeforeWorldCreation" xml:space="preserve">
+    <value>{0} is only editable before world creation.</value>
+  </data>
+  <data name="McpToolsLimitMustBeBetweenAnd" xml:space="preserve">
+    <value>limit must be between 1 and 500.</value>
+  </data>
+  <data name="McpToolsPackageMDMismatch" xml:space="preserve">
+    <value>Package MD5 mismatch.</value>
+  </data>
+  <data name="McpToolsProvideASingleConsoleCommand" xml:space="preserve">
+    <value>Provide a single console command.</value>
+  </data>
+  <data name="McpToolsProvideAtLeastOneSettingsChange" xml:space="preserve">
+    <value>Provide at least one settings change.</value>
+  </data>
+  <data name="McpToolsSeedPlayStyleWorldTypeAndHeight" xml:space="preserve">
+    <value>Seed, play style, world type and height can only change before world creation.</value>
+  </data>
+  <data name="McpToolsSelectAnotherSaveBeforeDeletingTheActive" xml:space="preserve">
+    <value>Select another save before deleting the active one.</value>
+  </data>
+  <data name="McpToolsSelectOneInstalledModByModIdVersion" xml:space="preserve">
+    <value>Select one installed mod by modId, version and, for duplicates, fileName.</value>
+  </data>
+  <data name="McpToolsStopThisInstanceFirst" xml:space="preserve">
+    <value>Stop this instance first.</value>
+  </data>
+  <data name="McpToolsUnknownInstanceID" xml:space="preserve">
+    <value>Unknown instance ID.</value>
+  </data>
+  <data name="McpToolsUnknownLevelUseTraceDebugInformationWarning" xml:space="preserve">
+    <value>Unknown level. Use Trace, Debug, Information, Warning, Error, Fatal or Unknown.</value>
+  </data>
+  <data name="McpToolsUnknownLocalVersionDownloadAServerPackage" xml:space="preserve">
+    <value>Unknown local version. Download a server package first.</value>
+  </data>
+  <data name="McpToolsUnknownPackageInTheConfiguredCatalog" xml:space="preserve">
+    <value>Unknown package in the configured catalog.</value>
+  </data>
+  <data name="McpToolsUnknownPlayStyle" xml:space="preserve">
+    <value>Unknown play style.</value>
+  </data>
+  <data name="McpToolsUnknownRelease" xml:space="preserve">
+    <value>Unknown release.</value>
+  </data>
+  <data name="McpToolsUnknownSaveFileForThisInstance" xml:space="preserve">
+    <value>Unknown save file for this instance.</value>
+  </data>
+  <data name="McpToolsUnknownVerifiedPlayerUID" xml:space="preserve">
+    <value>Unknown verified player UID.</value>
+  </data>
+  <data name="McpToolsUnknownWorldRule" xml:space="preserve">
+    <value>Unknown world rule: {0}.</value>
+  </data>
+  <data name="McpToolsUnsupportedSetting" xml:space="preserve">
+    <value>Unsupported setting: {0}.</value>
+  </data>
+  <data name="ModListExportSelectAtLeastOneModExportColumn" xml:space="preserve">
+    <value>Select at least one mod export column.</value>
+  </data>
+  <data name="ModListExportThePDFDocumentHasNoNormalText" xml:space="preserve">
+    <value>The PDF document has no normal text style.</value>
+  </data>
+  <data name="ModUpdateInvalidInstalledModVersion" xml:space="preserve">
+    <value>Invalid installed mod version.</value>
+  </data>
+  <data name="ModUpdateModIDIsEmpty" xml:space="preserve">
+    <value>Mod ID is empty.</value>
+  </data>
+  <data name="ModUpdateTheModDatabaseDidNotReturnAny" xml:space="preserve">
+    <value>The mod database did not return any available releases.</value>
+  </data>
+  <data name="ModUpdateTheModDatabaseDidNotReturnValid" xml:space="preserve">
+    <value>The mod database did not return valid data.</value>
+  </data>
+  <data name="ModUpdateTheModDatabaseDidNotReturnVersion" xml:space="preserve">
+    <value>The mod database did not return version information.</value>
+  </data>
+  <data name="NativePlayerFilesInvalidPlayerProfileFormat" xml:space="preserve">
+    <value>Invalid player profile format: {0}</value>
+  </data>
+  <data name="PlayerReviewAVerifiablePlayerUIDIsRequired" xml:space="preserve">
+    <value>A verifiable player UID is required.</value>
+  </data>
+  <data name="PlayerReviewStopInstanceBeforeModifyingItsPlayerData" xml:space="preserve">
+    <value>Stop instance “{0}” before modifying its player data.</value>
+  </data>
+  <data name="ServerAuthRebuildTheLauncherToRestoreTheBundled" xml:space="preserve">
+    <value>Rebuild the launcher to restore the bundled authentication mod. Searched {0}, {1}, {2} and {3}.</value>
+  </data>
+  <data name="ServerBridgeBundledServerBridgeModNotFoundSearched" xml:space="preserve">
+    <value>Bundled Server Bridge mod not found. Searched {0} and {1}.</value>
+  </data>
+  <data name="ServerBridgeCouldNotSaveTheNewLocalToken" xml:space="preserve">
+    <value>Could not save the new local token. An attempt was made to restore the server token. Test the connection before continuing.</value>
+  </data>
+  <data name="ServerBridgeDeployTheUpdatedServerBridgeAndRestart" xml:space="preserve">
+    <value>Deploy the updated Server Bridge and restart the server once to enable token rotation without a restart.</value>
+  </data>
+  <data name="ServerBridgeEnableServerBridgeBeforeRotatingItsAccess" xml:space="preserve">
+    <value>Enable Server Bridge before rotating its access token.</value>
+  </data>
+  <data name="ServerBridgeEnterACommand" xml:space="preserve">
+    <value>Enter a command.</value>
+  </data>
+  <data name="ServerBridgeEnterAQueryMethod" xml:space="preserve">
+    <value>Enter a query method.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeDidNotAcceptTheCommand" xml:space="preserve">
+    <value>Server Bridge did not accept the command.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeDidNotRespond" xml:space="preserve">
+    <value>Server Bridge did not respond.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeDidNotReturnAValid" xml:space="preserve">
+    <value>Server Bridge did not return a valid event sequence number. Live forwarding is paused to avoid sending old messages again.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeIsDisabled" xml:space="preserve">
+    <value>Server Bridge is disabled.</value>
+  </data>
+  <data name="ServerBridgeServerBridgePackageVerificationFailed" xml:space="preserve">
+    <value>Server Bridge package verification failed: {0}</value>
+  </data>
+  <data name="ServerBridgeServerBridgeRejectedTheSubscription" xml:space="preserve">
+    <value>Server Bridge rejected the subscription.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeRejectedTokenRotationTheLocal" xml:space="preserve">
+    <value>Server Bridge rejected token rotation. The local token was preserved.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeReturnedAnInvalidResponse" xml:space="preserve">
+    <value>Server Bridge returned an invalid response.</value>
+  </data>
+  <data name="ServerBridgeTheCommandMustContainAtMostCharacters" xml:space="preserve">
+    <value>The command must contain at most {0} characters.</value>
+  </data>
+  <data name="ServerBridgeTheServerBridgeSubscriptionWasDisconnected" xml:space="preserve">
+    <value>The Server Bridge subscription was disconnected.</value>
+  </data>
+  <data name="ServerBridgeYouCanSubscribeToAtMostEvents" xml:space="preserve">
+    <value>You can subscribe to at most 64 events.</value>
+  </data>
+  <data name="ServerConfigBootstrapperCouldNotGenerateServerconfigJsonExitCode" xml:space="preserve">
+    <value>Could not generate serverconfig.json. Exit code {0}. {1}</value>
+  </data>
+  <data name="ServerConfigBootstrapperServerExecutableNotFound" xml:space="preserve">
+    <value>Server executable not found: {0}</value>
+  </data>
+  <data name="ServerConfigBootstrapperTheServerDidNotGenerateServerconfigJson" xml:space="preserve">
+    <value>The server did not generate serverconfig.json.</value>
+  </data>
+  <data name="ServerConfigBootstrapperTimedOutGeneratingServerconfigJson" xml:space="preserve">
+    <value>Timed out generating serverconfig.json.</value>
+  </data>
+  <data name="ServerConfigFileIOConfigurationPathCannotBeEmpty" xml:space="preserve">
+    <value>Configuration path cannot be empty.</value>
+  </data>
+  <data name="ServerConfigFileIOInvalidConfigurationPath" xml:space="preserve">
+    <value>Invalid configuration path: {0}</value>
+  </data>
+  <data name="ServerHostRuntimeStagerHostRuntimeStagingDidNotProduceA" xml:space="preserve">
+    <value>Host runtime staging did not produce a complete copy: {0}</value>
+  </data>
+  <data name="ServerHostRuntimeStagerHostSourceChangedDuringPreparationRetryAfter" xml:space="preserve">
+    <value>Host source changed during preparation; retry after the update finishes.</value>
+  </data>
+  <data name="ServerHostRuntimeStagerServerHostDependencyManifestIsInvalid" xml:space="preserve">
+    <value>ServerHost dependency manifest is invalid.</value>
+  </data>
+  <data name="ServerPackageCouldNotLoadTheServerVersions" xml:space="preserve">
+    <value>Could not load the server versions: {0}</value>
+  </data>
+  <data name="ServerPackageFileToImportNotFound" xml:space="preserve">
+    <value>File to import not found: {0}</value>
+  </data>
+  <data name="ServerPackageInvalidServerPackageFileName" xml:space="preserve">
+    <value>Invalid server package file name.</value>
+  </data>
+  <data name="ServerPackageSelectAFileToImport" xml:space="preserve">
+    <value>Select a file to import.</value>
+  </data>
+  <data name="ServerPackageSelectAVintageStoryServerPackageNamed" xml:space="preserve">
+    <value>Select a Vintage Story server package named vs_server_&lt;platform&gt;_&lt;version&gt;.zip or .tar.gz.</value>
+  </data>
+  <data name="ServerPackageServerDirectoryCannotBeEmpty" xml:space="preserve">
+    <value>Server directory cannot be empty.</value>
+  </data>
+  <data name="ServerProcessAnExternalOrLegacyServerIsRunning" xml:space="preserve">
+    <value>An external or legacy server is running for this instance (PID {0}). Stop it and restart it from LauncherGo to restore console input.</value>
+  </data>
+  <data name="ServerProcessCouldNotStartTheBackgroundControlChannel" xml:space="preserve">
+    <value>Could not start the background control channel.</value>
+  </data>
+  <data name="ServerProcessCouldNotStopTheRelayWaitingTo" xml:space="preserve">
+    <value>Could not stop the Relay waiting to restart: {0}</value>
+  </data>
+  <data name="ServerProcessCouldNotTerminateTheServerProcess" xml:space="preserve">
+    <value>Could not terminate the server process: {0}</value>
+  </data>
+  <data name="ServerProcessEnableServerBridgeAndTryAgainRelay" xml:space="preserve">
+    <value>Enable Server Bridge and try again. Relay fallback is disabled.</value>
+  </data>
+  <data name="ServerProcessFoundProcessesStillRunningForThisInstance" xml:space="preserve">
+    <value>Found {0} processes still running for this instance after shutdown. Try again later.</value>
+  </data>
+  <data name="ServerProcessRelayAServerHostIsAlreadyRunningForProfile" xml:space="preserve">
+    <value>A ServerHost is already running for profile '{0}'.</value>
+  </data>
+  <data name="ServerProcessRelayCannotAcquireTheServerHostLockForProfile" xml:space="preserve">
+    <value>Cannot acquire the ServerHost lock for profile '{0}'.</value>
+  </data>
+  <data name="ServerProcessRelayFailedToStartVintageStoryServerProcess" xml:space="preserve">
+    <value>Failed to start Vintage Story server process.</value>
+  </data>
+  <data name="ServerProcessRelayIsConnectedButItsCommandInput" xml:space="preserve">
+    <value>Relay is connected but its command input is blocked. Enable LauncherGo Server Bridge or wait for the write to finish.</value>
+  </data>
+  <data name="ServerProcessRelayMissingRequiredRelayArgument" xml:space="preserve">
+    <value>Missing required relay argument '{0}'.</value>
+  </data>
+  <data name="ServerProcessRelayMissingValueForRelayArgument" xml:space="preserve">
+    <value>Missing value for relay argument '{0}'.</value>
+  </data>
+  <data name="ServerProcessRelayRelayCommandChannelIsUnavailableAfterA" xml:space="preserve">
+    <value>Relay command channel is unavailable after a console write failure.</value>
+  </data>
+  <data name="ServerProcessRelayRelayCommandForwardingTimedOut" xml:space="preserve">
+    <value>Relay command forwarding timed out.</value>
+  </data>
+  <data name="ServerProcessRelayRelayRequestExceedsBytes" xml:space="preserve">
+    <value>Relay request exceeds {0} bytes.</value>
+  </data>
+  <data name="ServerProcessRelayVintageStoryServerExecutableWasNotFound" xml:space="preserve">
+    <value>Vintage Story server executable was not found.</value>
+  </data>
+  <data name="ServerProcessSelectARunningServerFirst" xml:space="preserve">
+    <value>Select a running server first.</value>
+  </data>
+  <data name="ServerProcessServerBridgeIsUnavailableAndRelayFallback" xml:space="preserve">
+    <value>Server Bridge is unavailable and Relay fallback is disabled: {0}</value>
+  </data>
+  <data name="ServerProcessServerControllerIsMissingReinstallOrRepublish" xml:space="preserve">
+    <value>Server controller {0} is missing. Reinstall or republish LauncherGo.</value>
+  </data>
+  <data name="ServerProcessServerHostIsAlreadyRunningForThisInstance" xml:space="preserve">
+    <value>ServerHost is already running for this instance. Wait for the control channel to reconnect.</value>
+  </data>
+  <data name="ServerProcessServerHostIsRunningWaitForTheControl" xml:space="preserve">
+    <value>ServerHost is running. Wait for the control channel to reconnect and try again.</value>
+  </data>
+  <data name="ServerProcessTheBackgroundControlChannelExitedWithCode" xml:space="preserve">
+    <value>The background control channel exited with code {0}.</value>
+  </data>
+  <data name="ServerProcessTheBackgroundControlChannelIsUnavailable" xml:space="preserve">
+    <value>The background control channel is unavailable.</value>
+  </data>
+  <data name="ServerProcessTheBackgroundControlChannelStartedButCould" xml:space="preserve">
+    <value>The background control channel started but could not open the server process.</value>
+  </data>
+  <data name="ServerProcessTheControlChannelReturnedADifferentServer" xml:space="preserve">
+    <value>The control channel returned a different server process than expected.</value>
+  </data>
+  <data name="ServerProcessTheSelectedServerIsStopped" xml:space="preserve">
+    <value>The selected server is stopped.</value>
+  </data>
+  <data name="ServerProcessTheServerHostControlChannelIsUnavailableTry" xml:space="preserve">
+    <value>The ServerHost control channel is unavailable. Try again later.</value>
+  </data>
+  <data name="ServerProcessTheServerIsAlreadyRunning" xml:space="preserve">
+    <value>The server is already running.</value>
+  </data>
+  <data name="ServerProcessTheServerIsStillRestartingRelayWill" xml:space="preserve">
+    <value>The server is still restarting. Relay will retry automatically. Check the status again later.</value>
+  </data>
+  <data name="ServerProcessTheServerIsStopped" xml:space="preserve">
+    <value>The server is stopped.</value>
+  </data>
+  <data name="ServerProcessTheTrackedProcessDoesNotBelongTo" xml:space="preserve">
+    <value>The tracked process does not belong to instance {0}. The stop request was rejected.</value>
+  </data>
+  <data name="ServerProcessThisExternalOrLegacyProcessCannotReceive" xml:space="preserve">
+    <value>This external or legacy process cannot receive commands through ServerHost. Stop it and restart it from LauncherGo.</value>
+  </data>
+  <data name="ServerReportInvalidProfilerCallTree" xml:space="preserve">
+    <value>Invalid profiler call tree.</value>
+  </data>
+  <data name="ServerReportInvalidProfilerData" xml:space="preserve">
+    <value>Invalid profiler data.</value>
+  </data>
+  <data name="ServerReportInvalidReportMetadata" xml:space="preserve">
+    <value>Invalid report metadata.</value>
+  </data>
+  <data name="ServerReportInvalidReportTimeline" xml:space="preserve">
+    <value>Invalid report timeline.</value>
+  </data>
+  <data name="ServerReportInvalidReportTimestamps" xml:space="preserve">
+    <value>Invalid report timestamps.</value>
+  </data>
+  <data name="ServerReportNoCompletedReportWasReceivedCheckThe" xml:space="preserve">
+    <value>No completed report was received. Check the server log for the /probe command result.</value>
+  </data>
+  <data name="ServerReportPerformanceCollectionIsDisabledInServerBridge" xml:space="preserve">
+    <value>Performance collection is disabled in Server Bridge settings.</value>
+  </data>
+  <data name="ServerReportStartTheServerAndConnectServerBridge" xml:space="preserve">
+    <value>Start the server and connect Server Bridge before collecting a report.</value>
+  </data>
+  <data name="ServerReportUnsupportedOrIncompleteLithosProbeReport" xml:space="preserve">
+    <value>Unsupported or incomplete LithosProbe report.</value>
+  </data>
+  <data name="ServerStartStagesPreviousStartupStageIsStillSettling" xml:space="preserve">
+    <value>Previous startup stage is still settling.</value>
+  </data>
+  <data name="ServerStartStagesServerStartupStageTimedOutStageElapsed" xml:space="preserve">
+    <value>Server startup stage timed out: {0}; stage: {1}; elapsed: {2:F1} s; limit: {3:0} s. Pending work must settle before retrying.</value>
+  </data>
+  <data name="StratumConfigurationEditRolesInServerrolesJson" xml:space="preserve">
+    <value>Edit roles in serverroles.json.</value>
+  </data>
+  <data name="StratumConfigurationFileChangedOnDiskReloadBeforeApplying" xml:space="preserve">
+    <value>File {0} changed on disk. Reload before applying.</value>
+  </data>
+  <data name="StratumConfigurationInvalidStratumConfigurationFile" xml:space="preserve">
+    <value>Invalid Stratum configuration file.</value>
+  </data>
+  <data name="StratumConfigurationUseUniqueRoleCodesAndADefined" xml:space="preserve">
+    <value>Use unique role codes and a defined default role.</value>
+  </data>
+  <data name="StratumInstallationCouldNotStartStratum" xml:space="preserve">
+    <value>Could not start Stratum.</value>
+  </data>
+  <data name="StratumInstallationDoesNotSupportSeparateBootstrapPreparation" xml:space="preserve">
+    <value>{0} does not support separate bootstrap preparation.</value>
+  </data>
+  <data name="StratumInstallationInstallStratumFirst" xml:space="preserve">
+    <value>Install Stratum first: {0}</value>
+  </data>
+  <data name="StratumInstallationInvalidStratumVersion" xml:space="preserve">
+    <value>Invalid Stratum version: {0}</value>
+  </data>
+  <data name="StratumInstallationNoVerifiedStratumReleaseAsset" xml:space="preserve">
+    <value>No verified {0} Stratum release asset.</value>
+  </data>
+  <data name="StratumInstallationSelectAStratumCheckoutOrReleaseFolder" xml:space="preserve">
+    <value>Select a Stratum checkout or release folder.</value>
+  </data>
+  <data name="StratumInstallationSelectAStratumZIP" xml:space="preserve">
+    <value>Select a {0} Stratum ZIP.</value>
+  </data>
+  <data name="StratumInstallationStratumBaseVersionMismatch" xml:space="preserve">
+    <value>Stratum base version mismatch.</value>
+  </data>
+  <data name="StratumInstallationStratumDidNotPrepareThePatchedServer" xml:space="preserve">
+    <value>Stratum did not prepare the patched server.</value>
+  </data>
+  <data name="StratumInstallationStratumDidNotReportABuildVersion" xml:space="preserve">
+    <value>Stratum did not report a build version.</value>
+  </data>
+  <data name="StratumInstallationStratumReleaseVersionAndBaseGameDo" xml:space="preserve">
+    <value>Stratum release version and base game do not match.</value>
+  </data>
+  <data name="StratumInstallationStratumSHAMismatch" xml:space="preserve">
+    <value>Stratum SHA-256 mismatch.</value>
+  </data>
+  <data name="StratumInstallationStratumServerWasNotFoundInTheRelease" xml:space="preserve">
+    <value>StratumServer was not found in the release.</value>
+  </data>
+  <data name="StratumStratumMetricsPIDMismatch" xml:space="preserve">
+    <value>Stratum metrics PID mismatch.</value>
+  </data>
+  <data name="UpdateCouldNotDetermineTheApplicationPath" xml:space="preserve">
+    <value>Could not determine the application path.</value>
+  </data>
+  <data name="UpdateCouldNotStartTheUpdater" xml:space="preserve">
+    <value>Could not start the updater.</value>
+  </data>
+  <data name="UpdateGitHubDidNotReturnAnAvailableRelease" xml:space="preserve">
+    <value>GitHub did not return an available release.</value>
+  </data>
+  <data name="UpdateGitHubReturnedEmptyReleaseInformation" xml:space="preserve">
+    <value>GitHub returned empty release information.</value>
+  </data>
+  <data name="UpdateInvalidUpdateFileName" xml:space="preserve">
+    <value>Invalid update file name.</value>
+  </data>
+  <data name="UpdateNoUpdatePackageWasFoundForThis" xml:space="preserve">
+    <value>No update package was found for this installation type ({0}).</value>
+  </data>
+  <data name="UpdateTheLatestVersionIsAlreadyInstalled" xml:space="preserve">
+    <value>The latest version is already installed.</value>
+  </data>
+  <data name="UpdateTheUpdatePackageFailedSHAVerification" xml:space="preserve">
+    <value>The update package failed SHA-256 verification.</value>
+  </data>
+  <data name="UpdateTheUpdaterCouldNotOpenTheUpdate" xml:space="preserve">
+    <value>The updater could not open the update package. Try again.</value>
+  </data>
+</root>

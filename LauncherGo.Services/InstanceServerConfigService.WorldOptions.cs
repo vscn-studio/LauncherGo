@@ -87,7 +87,7 @@ public sealed partial class InstanceServerConfigService
                     Category = category, CategoryEn = names.En, CategoryZh = names.Zh,
                     SourceModId = mod, SourceModName = modName, SourceModIcon = icon,
                     DescriptionZh = Plain(Zh(labelKey + "-desc", desc)), DescriptionEn = Plain(desc),
-                    Choices = values, ChoiceNames = optionNames.Select(n => En($"worldconfig-{key}-{n}", n)).ToArray(),
+                    Choices = values, ChoiceLanguageKeys = optionNames, ChoiceNames = optionNames.Select(n => En($"worldconfig-{key}-{n}", n)).ToArray(),
                     ChoiceNamesZh = optionNames.Select(n => Zh($"worldconfig-{key}-{n}", En($"worldconfig-{key}-{n}", n))).ToArray(),
                     DefaultValue = ReadFlexibleString(item["default"]), OnlyDuringWorldCreate = ReadBool(item["onlyDuringWorldCreate"], false),
                     Minimum = Numeric(item["min"]), Maximum = Numeric(item["max"]), Step = Numeric(item["step"]),
@@ -103,7 +103,7 @@ public sealed partial class InstanceServerConfigService
                 var en = En("playstyle-" + key, fallback?.LabelEn ?? code);
                 var description = En("playstyle-desc-" + key, "");
                 styles.TryAdd(code, new(code, Zh("playstyle-" + key, fallback?.LabelZh ?? en), en, item["worldType"]?.ToString() ?? "standard",
-                    Numeric(item["listOrder"]) ?? 0, item["worldConfig"] as JsonObject, Plain(Zh("playstyle-desc-" + key, description)), Plain(description)));
+                    Numeric(item["listOrder"]) ?? 0, item["worldConfig"] as JsonObject, Plain(Zh("playstyle-desc-" + key, description)), Plain(description)) { LanguageKey = key });
             }
         }
         foreach (var fallback in WorldConfigurationOptions.VanillaPlayStyles)
@@ -133,7 +133,11 @@ public sealed partial class InstanceServerConfigService
         var defaultsForStyle = styles.GetValueOrDefault(active)?.Defaults;
         var valuesForForm = rules.Values.Select(d => new WorldRuleValue { Definition = d, Value = ReadFlexibleString(stored[d.Key]) ??
             ReadRuleFallbackValue(d.Key, root, world) ?? ReadFlexibleString(defaultsForStyle?[d.Key]) ?? d.DefaultValue }).ToArray();
-        return new(valuesForForm, styles.Values.OrderBy(p => p.ListOrder).ToArray()) { ReadErrors = assets.Errors };
+        foreach (var labels in assets.OtherLanguages.Values)
+            foreach (var key in labels.Keys.Where(k => k.EndsWith("-desc") || k.StartsWith("playstyle-desc-")).ToArray())
+                labels[key] = Plain(labels[key]);
+        return new(valuesForForm, styles.Values.OrderBy(p => p.ListOrder).ToArray())
+            { ReadErrors = assets.Errors, GameTranslations = assets.OtherLanguages };
     }
 
     private static string[] Strings(JsonNode? node) =>

@@ -37,6 +37,7 @@ internal sealed class MetricTimelineChart : Control
         MinHeight = 180;
         Height = 215;
         ClipToBounds = true;
+        Focusable = true;
         Cursor = new Cursor(StandardCursorType.Hand);
         AutomationProperties.SetName(this, string.Join(", ", metrics.Select(metric => metric.Label)));
         this.Bind(ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SemiColorText2"));
@@ -67,6 +68,29 @@ internal sealed class MetricTimelineChart : Control
         if (!Plot.Contains(position)) { Hovered?.Invoke(null); return; }
         var index = NearestIndex(_start + (long)(Math.Clamp((position.X - Plot.X) / Plot.Width, 0, 1) * (_end - _start)));
         Hovered?.Invoke(index >= 0 ? _tier.Times[index] : null);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || _indices.Length == 0) return;
+        if (e.Key is Key.Enter or Key.Space)
+            ZoomRequested?.Invoke();
+        else
+        {
+            int current = _cursor is { } cursor ? NearestIndex(cursor) : _indices[0] - 1;
+            var next = e.Key switch
+            {
+                Key.Left => Math.Max(_indices[0], current - 1),
+                Key.Right => Math.Min(_indices[^1], current + 1),
+                Key.Home => _indices[0],
+                Key.End => _indices[^1],
+                _ => -1
+            };
+            if (next < 0) return;
+            Hovered?.Invoke(_tier.Times[next]);
+        }
+        e.Handled = true;
     }
 
     protected override void OnPointerExited(PointerEventArgs e)

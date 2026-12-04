@@ -49,7 +49,7 @@ internal sealed class StratumService(ILauncherPreferencesService preferences, In
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("pid", out var pid) ||
                 pid.ValueKind != JsonValueKind.Number || !pid.TryGetInt32(out var value) || value != gamePid)
-                throw new InvalidDataException("Stratum metrics PID mismatch.");
+                throw new InvalidDataException(ServiceMessages.Get("StratumStratumMetricsPIDMismatch"));
             yield return root.Clone();
         }
     }

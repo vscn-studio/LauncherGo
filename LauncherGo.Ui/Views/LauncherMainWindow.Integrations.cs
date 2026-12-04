@@ -202,7 +202,7 @@ public partial class LauncherMainWindow
     {
         bool management = McpConnection().AllowManagement;
         var available = _mcp.Tools.Count(t => t.ReadOnly || management);
-        page.Children.Add(ListHeading(L($"可用工具 {available} / {_mcp.Tools.Count}", $"Available tools {available} / {_mcp.Tools.Count}")));
+        page.Children.Add(ListHeading(string.Format(L("可用工具 {0} / {1}", "Available tools {0} / {1}"), available, _mcp.Tools.Count)));
         var table = CreateDetailTable((L("名称", "Name"), 225), (L("功能", "Description"), 235), (L("权限", "Access"), 120));
         foreach (var tool in _mcp.Tools)
         {

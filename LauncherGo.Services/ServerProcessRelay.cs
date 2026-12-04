@@ -32,7 +32,7 @@ public static class ServerProcessRelay
             Directory.CreateDirectory(Path.GetDirectoryName(options.StatePath)!);
             FileStream lease;
             try { lease = new FileStream(options.StatePath + ".host-lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException ex) { throw new IOException($"Cannot acquire the ServerHost lock for profile '{options.ProfileId}'.", ex); }
+            catch (IOException ex) { throw new IOException(ServiceMessages.Format("ServerProcessRelayCannotAcquireTheServerHostLockForProfile", options.ProfileId), ex); }
             using (lease) return await RunOwnedAsync(options, cancellationToken);
         }
         using var instanceSemaphore = new Semaphore(1, 1, $"Local\\{options.PipeName}");
@@ -41,7 +41,7 @@ public static class ServerProcessRelay
         {
             ownsInstanceSemaphore = instanceSemaphore.WaitOne(0);
             if (!ownsInstanceSemaphore)
-                throw new InvalidOperationException($"A ServerHost is already running for profile '{options.ProfileId}'.");
+                throw new InvalidOperationException(ServiceMessages.Format("ServerProcessRelayAServerHostIsAlreadyRunningForProfile", options.ProfileId));
 
             return await RunOwnedAsync(options, cancellationToken);
         }
@@ -308,7 +308,7 @@ public static class ServerProcessRelay
             arguments.AddRange(["--dataPath", options.DataPath]);
             options.Runtime.Configure(process.StartInfo, options.ServerExecutablePath, arguments.ToArray());
             if (!process.Start())
-                throw new InvalidOperationException("Failed to start Vintage Story server process.");
+                throw new InvalidOperationException(ServiceMessages.Get("ServerProcessRelayFailedToStartVintageStoryServerProcess"));
 
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
@@ -688,7 +688,7 @@ public static class ServerProcessRelay
             var newlineIndex = Array.IndexOf(chunk, (byte)'\n', 0, bytesRead);
             var bytesToAppend = newlineIndex >= 0 ? newlineIndex : bytesRead;
             if (buffer.Length + bytesToAppend > maxRequestBytes)
-                throw new InvalidDataException($"Relay request exceeds {maxRequestBytes} bytes.");
+                throw new InvalidDataException(ServiceMessages.Format("ServerProcessRelayRelayRequestExceedsBytes", maxRequestBytes));
 
             buffer.Write(chunk, 0, bytesToAppend);
             if (newlineIndex >= 0)
@@ -881,7 +881,7 @@ public static class ServerProcessRelay
                 if (arg.Equals(ServerRelayProtocol.LauncherArgument, StringComparison.OrdinalIgnoreCase))
                     continue;
                 if (i + 1 >= args.Length)
-                    throw new ArgumentException($"Missing value for relay argument '{arg}'.");
+                    throw new ArgumentException(ServiceMessages.Format("ServerProcessRelayMissingValueForRelayArgument", arg));
                 values[arg] = args[++i];
             }
 
@@ -904,7 +904,7 @@ public static class ServerProcessRelay
             };
 
             if (!File.Exists(options.ServerExecutablePath))
-                throw new FileNotFoundException("Vintage Story server executable was not found.", options.ServerExecutablePath);
+                throw new FileNotFoundException(ServiceMessages.Get("ServerProcessRelayVintageStoryServerExecutableWasNotFound"), options.ServerExecutablePath);
 
             return options;
         }
@@ -914,7 +914,7 @@ public static class ServerProcessRelay
             if (values.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value))
                 return value;
 
-            throw new ArgumentException($"Missing required relay argument '{key}'.");
+            throw new ArgumentException(ServiceMessages.Format("ServerProcessRelayMissingRequiredRelayArgument", key));
         }
 
         private static bool ParseBoolean(string? value)

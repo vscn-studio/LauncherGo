@@ -167,7 +167,7 @@ public sealed class ServerBridgeServiceTests
             }, cts.Token);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.SubscribeAsync(profile,
                 new ServerBridgeSubscriptionOptions { StartFromLatest = true }, _ => throw new Exception("History must not be relayed"), cts.Token));
-            Assert.Contains("事件序号", error.Message);
+            Assert.Equal(ServiceMessages.Get("ServerBridgeServerBridgeDidNotReturnAValid"), error.Message);
             await server;
         }
         finally { directory.Delete(true); }

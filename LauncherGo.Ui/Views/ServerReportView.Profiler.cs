@@ -173,8 +173,7 @@ public partial class ServerReportView
         table.SelectionChanged += (_, _) =>
         {
             if (table.SelectedItem is not CallTreeRow row) return;
-            pathInfo.Text = L($"调用路径 · 深度 {row.Depth} · {row.Depth + 1} 帧（含线程根节点）",
-                $"Call path · depth {row.Depth} · {row.Depth + 1} frames including the thread root");
+            pathInfo.Text = string.Format(L("调用路径 · 深度 {0} · {1} 帧（含线程根节点）", "Call path · depth {0} · {1} frames including the thread root"), row.Depth, row.Depth + 1);
             selectedPath.Text = row.Path;
         };
         var expandAll = ActionButton(L("全部展开", "Expand all"), () =>
@@ -208,8 +207,7 @@ public partial class ServerReportView
         return new StackPanel { Spacing = 8, Children =
         {
             new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { expandAll, collapseAll, hotPath } },
-            Caption(L($"{all.Count - roots.Count:N0} 个函数节点 · 最大深度 {all.Max(row => (int?)row.Depth) ?? 0} · 数据范围为报告已记录的调用帧",
-                $"{all.Count - roots.Count:N0} function nodes · maximum depth {all.Max(row => (int?)row.Depth) ?? 0} · recorded call frames")),
+            Caption(string.Format(L("{0:N0} 个函数节点 · 最大深度 {1} · 数据范围为报告已记录的调用帧", "{0:N0} function nodes · maximum depth {1} · recorded call frames"), all.Count - roots.Count, all.Max(row => (int?)row.Depth) ?? 0)),
             table, pathInfo, new ScrollViewer { Content = selectedPath, MaxHeight = 140 }
         } };
     }

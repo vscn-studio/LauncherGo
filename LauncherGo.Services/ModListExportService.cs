@@ -55,7 +55,7 @@ public sealed class ModListExportService : IModListExportService
         options ??= new ModListExportOptions();
         var columns = ExportColumns.Where(column => options.Columns.HasFlag(column.Column)).ToList();
         if (columns.Count == 0)
-            throw new InvalidOperationException("Select at least one mod export column.");
+            throw new InvalidOperationException(ServiceMessages.Get("ModListExportSelectAtLeastOneModExportColumn"));
 
         var websiteUrls = options.ResolveWebsiteUrls && columns.Any(column => column.Column == ModListExportColumn.Website)
             ? await ResolveWebsiteUrlsAsync(mods, cancellationToken)
@@ -393,7 +393,7 @@ public sealed class ModListExportService : IModListExportService
         var document = new Document();
         document.Info.Title = "Vintage Story Mod List";
         var normalStyle = document.Styles[StyleNames.Normal]
-            ?? throw new InvalidOperationException("The PDF document has no normal text style.");
+            ?? throw new InvalidOperationException(ServiceMessages.Get("ModListExportThePDFDocumentHasNoNormalText"));
         normalStyle.Font.Name = WindowsPdfFontResolver.FamilyName;
         normalStyle.Font.Size = Unit.FromPoint(8);
 

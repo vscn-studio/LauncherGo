@@ -1,0 +1,855 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AutomationLifecycleCouldNotStartAutomationScript" xml:space="preserve">
+    <value>Не удалось запустить скрипт автоматики: {0}</value>
+  </data>
+  <data name="EasyTierCouldNotStartEasyTierCLI" xml:space="preserve">
+    <value>Не удалось запустить EasyTier CLI.</value>
+  </data>
+  <data name="EasyTierCouldNotStartEasyTierCore" xml:space="preserve">
+    <value>Не удалось запустить EasyTier Core.</value>
+  </data>
+  <data name="EasyTierEasyTierCLIDidNotReturnNodeData" xml:space="preserve">
+    <value>EasyTier CLI не возвращал данные узлов в формате JSON.</value>
+  </data>
+  <data name="EasyTierEasyTierCLIWasNotFoundImportFirst" xml:space="preserve">
+    <value>EasyTier CLI не был найден. Импорт {0} в первую очередь.</value>
+  </data>
+  <data name="EasyTierEasyTierCoreExitedImmediatelyCheckTheNode" xml:space="preserve">
+    <value>EasyTier Core вышел немедленно проверьте узлы и настройки сети.</value>
+  </data>
+  <data name="EasyTierEasyTierCoreWasNotFoundImportFirst" xml:space="preserve">
+    <value>EasyTier Core не был найден. Импорт {0} в первую очередь.</value>
+  </data>
+  <data name="EasyTierEnterBothTheCustomNetworkNameAnd" xml:space="preserve">
+    <value>Введите как имя пользовательской сети, так и ее ключ.</value>
+  </data>
+  <data name="EasyTierExecutableNotFound" xml:space="preserve">
+    <value>Исполняемый не найден: {0}</value>
+  </data>
+  <data name="EasyTierPeerNodeResolverInvalidBaseNodeAddress" xml:space="preserve">
+    <value>Недействительный адрес узла Base62.</value>
+  </data>
+  <data name="EasyTierPeerNodeResolverTheBaseNodeAddressIsIncomplete" xml:space="preserve">
+    <value>Адрес узла Base62 является неполным.</value>
+  </data>
+  <data name="EasyTierPeerNodeResolverUnsupportedNodeEncoding" xml:space="preserve">
+    <value>Неподдерживаемое кодирование узлов: {0}</value>
+  </data>
+  <data name="EasyTierRoomCodeEncodedRoomValueIsTooLarge" xml:space="preserve">
+    <value>Закодированная стоимость комнаты слишком велика.</value>
+  </data>
+  <data name="EasyTierRoomCodeInvalidBaseCharacter" xml:space="preserve">
+    <value>Недействительный персонаж базы 36.</value>
+  </data>
+  <data name="EasyTierRoomCodeRoomPrefixMustNotBeEmptyOr" xml:space="preserve">
+    <value>Префикс номера не должен быть пустым или содержать «-».</value>
+  </data>
+  <data name="EasyTierRoomCodeSecretMustBeBytes" xml:space="preserve">
+    <value>Секрет должен быть {0} байт.</value>
+  </data>
+  <data name="EasyTierRoomCodeUniqueIDMustBeBytes" xml:space="preserve">
+    <value>Уникальный идентификатор должен быть {0} байт.</value>
+  </data>
+  <data name="EasyTierStopEasyTierBeforeImportingAnExecutable" xml:space="preserve">
+    <value>Остановить EasyTier перед импортом исполняемого файла.</value>
+  </data>
+  <data name="ExtensionManagerBundledExtensionCatalogFileNotFound" xml:space="preserve">
+    <value>Связанный файл каталога расширений не найден: {0}</value>
+  </data>
+  <data name="ExtensionManagerCouldNotReadTheOnlineExtensionManifest" xml:space="preserve">
+    <value>Не смог прочесть онлайн-пропускной лист.</value>
+  </data>
+  <data name="ExtensionManagerCouldNotRemoveTheExtensionDirectory" xml:space="preserve">
+    <value>Не удалось удалить каталог расширений: {0}</value>
+  </data>
+  <data name="ExtensionManagerCouldNotStart" xml:space="preserve">
+    <value>Не мог начаться {0}</value>
+  </data>
+  <data name="ExtensionManagerEnableTheExtensionFirst" xml:space="preserve">
+    <value>Сначала включите расширение.</value>
+  </data>
+  <data name="ExtensionManagerEnterAGitRepositoryURL" xml:space="preserve">
+    <value>Введите URL репозитория Git.</value>
+  </data>
+  <data name="ExtensionManagerExtensionAlreadyInstalled" xml:space="preserve">
+    <value>Расширение уже установлено: {0}</value>
+  </data>
+  <data name="ExtensionManagerExtensionEntryAssemblyNotFound" xml:space="preserve">
+    <value>Вступительный сбор расширения не найден.</value>
+  </data>
+  <data name="ExtensionManagerExtensionFilePathsMustBeRelativeTo" xml:space="preserve">
+    <value>Пути расширения файлов должны быть связаны с каталогом расширений.</value>
+  </data>
+  <data name="ExtensionManagerExtensionFilePathsMustStayInsideThe" xml:space="preserve">
+    <value>Пути расширения файлов должны оставаться внутри каталога расширений.</value>
+  </data>
+  <data name="ExtensionManagerExtensionHasAnInvalidManifest" xml:space="preserve">
+    <value>Расширение {0} имеет недействительный манифест.</value>
+  </data>
+  <data name="ExtensionManagerExtensionHasAnInvalidRepositorySubdirectory" xml:space="preserve">
+    <value>Расширение {0} имеет недействительный подкаталог репозитория.</value>
+  </data>
+  <data name="ExtensionManagerExtensionIsMissingAValidGitHubRepository" xml:space="preserve">
+    <value>Расширение {0} не имеет действующего репозитория или ветви GitHub.</value>
+  </data>
+  <data name="ExtensionManagerExtensionIsNotInstalled" xml:space="preserve">
+    <value>Расширение не установлено: {0}</value>
+  </data>
+  <data name="ExtensionManagerExtensionIsNotRunning" xml:space="preserve">
+    <value>Расширение не выполняется: {0}</value>
+  </data>
+  <data name="ExtensionManagerExtensionPageNotFound" xml:space="preserve">
+    <value>Страница расширения не найдена: {0}/{1}</value>
+  </data>
+  <data name="ExtensionManagerExtensionProjectFileNotFound" xml:space="preserve">
+    <value>Файл проекта расширения не найден.</value>
+  </data>
+  <data name="ExtensionManagerExtensionStateIsEmpty" xml:space="preserve">
+    <value>Состояние расширения пусто: {0}</value>
+  </data>
+  <data name="ExtensionManagerFailedWithExitCode" xml:space="preserve">
+    <value>{0} не удалось с выходным кодом {1}: {2}</value>
+  </data>
+  <data name="ExtensionManagerInvalidExtensionCatalogFormat" xml:space="preserve">
+    <value>Недействительный формат каталога расширений.</value>
+  </data>
+  <data name="ExtensionManagerInvalidExtensionID" xml:space="preserve">
+    <value>Недействительный идентификатор расширения.</value>
+  </data>
+  <data name="ExtensionManagerInvalidExtensionRepositorySubdirectory" xml:space="preserve">
+    <value>Недействительный подкаталог хранилища расширений.</value>
+  </data>
+  <data name="ExtensionManagerMissingExtensionManifest" xml:space="preserve">
+    <value>Пропавший {0} Проявление расширения.</value>
+  </data>
+  <data name="ExtensionManagerTheCatalogContainsAnInvalidOrDuplicate" xml:space="preserve">
+    <value>Каталог содержит недействительный или дублированный идентификатор расширения.</value>
+  </data>
+  <data name="ExtensionManagerTheCatalogExtensionIDDiffersFromThe" xml:space="preserve">
+    <value>Идентификатор расширения каталога {0} отличается от идентификатора манифеста {1}.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionDirectoryContainsADirectoryLink" xml:space="preserve">
+    <value>Каталог расширений содержит ссылку на каталог: {0}</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionDirectoryNameDoesNotMatch" xml:space="preserve">
+    <value>Имя каталога расширений не совпадает с его идентификатором манифеста.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionEntryTypeMustImplementILauncherGoExtension" xml:space="preserve">
+    <value>Тип ввода расширения должен реализовывать ILauncherGoExtension.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionEntryTypeNeedsAPublic" xml:space="preserve">
+    <value>Тип ввода расширения нуждается в публичном конструкторе без параметров.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionInstallationDirectoryCannotBeInside" xml:space="preserve">
+    <value>Каталог установки расширения не может находиться внутри импортируемого каталога.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionManifestExceedsKiB" xml:space="preserve">
+    <value>Манифест расширения превышает 64 КБ.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionManifestIsEmpty" xml:space="preserve">
+    <value>Манифест расширения пуст.</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionManifestNeedsValidIdName" xml:space="preserve">
+    <value>Проявление расширения нуждается в действительных полях id, name, version и entryAssembly.</value>
+  </data>
+  <data name="ExtensionManagerTheHostHasNotRegisteredService" xml:space="preserve">
+    <value>Хозяин не зарегистрировал услугу {0}.</value>
+  </data>
+  <data name="ExtensionManagerTheInstallationDirectoryIsAlreadyInUse" xml:space="preserve">
+    <value>Каталог установки уже используется: {0}</value>
+  </data>
+  <data name="ExtensionManagerUnsupportedExtensionAPIVersion" xml:space="preserve">
+    <value>Неподдерживаемое расширение API: {0}</value>
+  </data>
+  <data name="ExtensionManagerUseUniqueExtensionPageIDsAndEnter" xml:space="preserve">
+    <value>Используйте уникальные идентификаторы страниц расширения и введите заголовок для каждой страницы.</value>
+  </data>
+  <data name="FrpAnotherProgramChangedTheFileReopenThe" xml:space="preserve">
+    <value>Другая программа изменила файл. Откройте конфигурацию.</value>
+  </data>
+  <data name="FrpCouldNotStartFRP" xml:space="preserve">
+    <value>Не удалось запустить ФРП.</value>
+  </data>
+  <data name="FrpFRPConfigurationFileNotFound" xml:space="preserve">
+    <value>Файл конфигурации FRP не найден.</value>
+  </data>
+  <data name="FrpFRPExitedWithCodeCheckTheExecutable" xml:space="preserve">
+    <value>FRP вышел с кодом {0}. Проверьте исполняемый файл, аргументы и конфигурационный файл.</value>
+  </data>
+  <data name="FrpProfileStoreAnotherWindowChangedThisStartupConfigurationReopen" xml:space="preserve">
+    <value>Другое окно изменило конфигурацию запуска. Откройте страницу FRP.</value>
+  </data>
+  <data name="FrpProfileStoreConfigurationFileNotFound" xml:space="preserve">
+    <value>Файл конфигурации не найден.</value>
+  </data>
+  <data name="FrpProfileStoreCouldNotReadTheFRPConfigurationList" xml:space="preserve">
+    <value>Не удалось прочесть список конфигурации FRP.</value>
+  </data>
+  <data name="FrpProfileStoreEnterAConfigurationName" xml:space="preserve">
+    <value>Введите имя конфигурации.</value>
+  </data>
+  <data name="FrpProfileStoreEnterTheConfigurationNameAndExecutable" xml:space="preserve">
+    <value>Введите имя конфигурации и исполняемый файл.</value>
+  </data>
+  <data name="FrpProfileStoreTheLegacyFRPStartupCommandIsMissing" xml:space="preserve">
+    <value>Унаследованная команда FRP-стартапа не имеет своего исполняемого файла.</value>
+  </data>
+  <data name="FrpSelectAnFRPExecutable" xml:space="preserve">
+    <value>Выберите исполняемый файл FRP.</value>
+  </data>
+  <data name="FrpThisStartupConfigurationHasBeenRemoved" xml:space="preserve">
+    <value>Эта конфигурация стартапа была удалена.</value>
+  </data>
+  <data name="GameRuntimeInstallTheXNETRuntimeOrExtract" xml:space="preserve">
+    <value>Установите время выполнения x64 .NET 11 или извлеките полный портативный пакет.</value>
+  </data>
+  <data name="GameRuntimeVintageStoryServerAssemblyIsMissing" xml:space="preserve">
+    <value>Сервер Vintage Story отсутствует.</value>
+  </data>
+  <data name="HttpDownloadStreamIncompleteDownload" xml:space="preserve">
+    <value>Неполная загрузка.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderADownloadRangeEndedBeforeAllBytes" xml:space="preserve">
+    <value>Диапазон загрузки закончился до того, как были получены все байты.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderADownloadRangeReturnedTooMuchData" xml:space="preserve">
+    <value>Диапазон загрузок вернул слишком много данных.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderDownloadURLMustBeAbsolute" xml:space="preserve">
+    <value>Загрузка URL должна быть абсолютной.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderTargetFilePathCannotBeEmpty" xml:space="preserve">
+    <value>Путь к файлу не может быть пустым.</value>
+  </data>
+  <data name="HttpRangeFileDownloaderTheDownloadSourceDoesNotSupportReliable" xml:space="preserve">
+    <value>Источник загрузки не поддерживает надежные запросы диапазона.</value>
+  </data>
+  <data name="InstanceHookEnterANameForTheHookRule" xml:space="preserve">
+    <value>Введите имя для правила крючка.</value>
+  </data>
+  <data name="InstanceHookEnterAValidHTTPOrHTTPSURL" xml:space="preserve">
+    <value>Введите действительный HTTP или HTTPS URL.</value>
+  </data>
+  <data name="InstanceHookEnterAnSMTPHostAndAValid" xml:space="preserve">
+    <value>Введите хост SMTP и действительный порт.</value>
+  </data>
+  <data name="InstanceHookInvalidBearerToken" xml:space="preserve">
+    <value>Недействительный токен.</value>
+  </data>
+  <data name="InstanceHookInvalidHookConfiguration" xml:space="preserve">
+    <value>Недействительная конфигурация крючка.</value>
+  </data>
+  <data name="InstanceHookInvalidOrReservedEventID" xml:space="preserve">
+    <value>Недействительный или зарезервированный идентификатор события.</value>
+  </data>
+  <data name="InstanceHookOpenAWorkspaceFirst" xml:space="preserve">
+    <value>Сначала откройте рабочее пространство.</value>
+  </data>
+  <data name="InstanceHookSelectAtLeastOneInstanceEvent" xml:space="preserve">
+    <value>Выберите хотя бы одно событие.</value>
+  </data>
+  <data name="InstanceHookSelectPOSTPUTOrPATCH" xml:space="preserve">
+    <value>Выберите POST, PUT или PATCH.</value>
+  </data>
+  <data name="InstanceHookUnknownDeliveryMethod" xml:space="preserve">
+    <value>Неизвестный способ доставки.</value>
+  </data>
+  <data name="InstanceModAnotherModIsUsingTheTargetName" xml:space="preserve">
+    <value>Другой мод использует целевое имя: {0}</value>
+  </data>
+  <data name="InstanceModInvalidConfigurationFormat" xml:space="preserve">
+    <value>Недействительный формат конфигурации.</value>
+  </data>
+  <data name="InstanceModInvalidModDownloadURL" xml:space="preserve">
+    <value>Invalid Mod скачать URL</value>
+  </data>
+  <data name="InstanceModModZIPFileNotFound" xml:space="preserve">
+    <value>Файл Mod ZIP не найден.</value>
+  </data>
+  <data name="InstanceModSelectAModInZIPFormat" xml:space="preserve">
+    <value>Выберите мод в формате ZIP.</value>
+  </data>
+  <data name="InstanceModTheConfigurationPathHasChanged" xml:space="preserve">
+    <value>Изменилась конфигурация: {0}</value>
+  </data>
+  <data name="InstanceModTheConfigurationPathIsOutsideTheSpecified" xml:space="preserve">
+    <value>Путь конфигурации находится за пределами указанного каталога.</value>
+  </data>
+  <data name="InstanceModTheDownloadedModVersionIsTheSelected" xml:space="preserve">
+    <value>Загруженная версия мода {0}.Выбранная версия - {1}.</value>
+  </data>
+  <data name="InstanceModTheDownloadedPackageDoesNotMatchThe" xml:space="preserve">
+    <value>Загруженный пакет не соответствует установленному моду.</value>
+  </data>
+  <data name="InstanceModTheDownloadedPackageHasNoModDirectory" xml:space="preserve">
+    <value>Загруженный пакет не имеет каталога модов для импорта.</value>
+  </data>
+  <data name="InstanceModTheModIsMissingAValidModid" xml:space="preserve">
+    <value>Мод отсутствует действительный модид.</value>
+  </data>
+  <data name="InstanceModThePreviousModFileIsMissingOr" xml:space="preserve">
+    <value>Предыдущий файл мода отсутствует или его путь недействителен.</value>
+  </data>
+  <data name="InstanceModTheTargetModNameAlreadyExists" xml:space="preserve">
+    <value>Имя целевого мода уже существует: {0}</value>
+  </data>
+  <data name="InstanceModTheUpdateDestinationFileAlreadyExists" xml:space="preserve">
+    <value>Файл назначения обновления уже существует.</value>
+  </data>
+  <data name="InstanceModTheZIPFileDoesNotContainA" xml:space="preserve">
+    <value>Файл ZIP не содержит действительного modinfo.json.</value>
+  </data>
+  <data name="InstanceProfileAnotherInstanceAlreadyUsesThisDirectory" xml:space="preserve">
+    <value>Другой пример уже использует этот каталог.</value>
+  </data>
+  <data name="InstanceProfileBuildInUse" xml:space="preserve">
+    <value>Постройка в использовании: {0}</value>
+  </data>
+  <data name="InstanceProfileCannotDeleteADirectoryOutsideTheWorkspace" xml:space="preserve">
+    <value>Невозможно удалить каталог за пределами рабочего пространства: {0}</value>
+  </data>
+  <data name="InstanceProfileChangeTheStratumBuildAndBaseVersion" xml:space="preserve">
+    <value>Измените сборку и базовую версию Stratum вместе.</value>
+  </data>
+  <data name="InstanceProfileChooseAnEmptyDirectoryOrOneThat" xml:space="preserve">
+    <value>Выберите пустой каталог или тот, который еще не существует.</value>
+  </data>
+  <data name="InstanceProfileCouldNotIdentifyTheServerDirectory" xml:space="preserve">
+    <value>Не удалось идентифицировать каталог сервера.</value>
+  </data>
+  <data name="InstanceProfileDownloadOrImportTheOfficialServerPackage" xml:space="preserve">
+    <value>Загрузить или импортировать официальный пакет сервера для версии {0}.</value>
+  </data>
+  <data name="InstanceProfileEnterAnInstanceName" xml:space="preserve">
+    <value>Введите имя экземпляра.</value>
+  </data>
+  <data name="InstanceProfileInstanceDirectoryNotFound" xml:space="preserve">
+    <value>Каталог инстанций не найден: {0}</value>
+  </data>
+  <data name="InstanceProfileInstanceIDCannotBeEmpty" xml:space="preserve">
+    <value>Идентификатор не может быть пустым.</value>
+  </data>
+  <data name="InstanceProfileSelectAServerVersionFirst" xml:space="preserve">
+    <value>Сначала выберите серверную версию.</value>
+  </data>
+  <data name="InstanceProfileSelectAnInstanceDirectory" xml:space="preserve">
+    <value>Выберите каталог экземпляров.</value>
+  </data>
+  <data name="InstanceProfileServerVersionCannotBeEmpty" xml:space="preserve">
+    <value>Версия сервера не может быть пустой.</value>
+  </data>
+  <data name="InstanceProfileStopThisInstanceBeforeChangingTheServer" xml:space="preserve">
+    <value>Остановите этот экземпляр, прежде чем менять серверный движок.</value>
+  </data>
+  <data name="InstanceProfileSwitchEnginesOnTheSameBaseGame" xml:space="preserve">
+    <value>Переключайте движки на ту же базовую версию игры.</value>
+  </data>
+  <data name="InstanceProfileTheArchiveDoesNotContain" xml:space="preserve">
+    <value>Архив не содержит {0}.</value>
+  </data>
+  <data name="InstanceProfileTheInstanceToUpdateWasNotFound" xml:space="preserve">
+    <value>Пример для обновления не найден.</value>
+  </data>
+  <data name="InstanceProfileTheSelectedInstanceDirectoryIsMissingServerconfig" xml:space="preserve">
+    <value>В выбранном каталоге экземпляров отсутствует serverconfig.json.</value>
+  </data>
+  <data name="InstanceSaveBackupFileNotFound" xml:space="preserve">
+    <value>Файл резервного копирования не найден.</value>
+  </data>
+  <data name="InstanceSaveBackupPathCannotBeEmpty" xml:space="preserve">
+    <value>Путь резервного копирования не может быть пустым.</value>
+  </data>
+  <data name="InstanceSaveCompressionIsLimitedToFilesInThis" xml:space="preserve">
+    <value>Сжатие ограничено файлами в каталоге резервных копий этого экземпляра.</value>
+  </data>
+  <data name="InstanceSaveEnableSaveCompressionFirst" xml:space="preserve">
+    <value>Сначала сэкономьте компрессию.</value>
+  </data>
+  <data name="InstanceSaveEnterASaveName" xml:space="preserve">
+    <value>Введите имя сохранения.</value>
+  </data>
+  <data name="InstanceSaveInvalidManagedBackupFileName" xml:space="preserve">
+    <value>Недействительное имя файла резервного копирования.</value>
+  </data>
+  <data name="InstanceSaveInvalidManagedBackupPath" xml:space="preserve">
+    <value>Недействительный управляемый запасной путь.</value>
+  </data>
+  <data name="InstanceSaveInvalidSavePath" xml:space="preserve">
+    <value>Неверный путь спасения.</value>
+  </data>
+  <data name="InstanceSaveOnlyVcdbsSavesCanBeCompressed" xml:space="preserve">
+    <value>Только .vcdbs можно сжать.</value>
+  </data>
+  <data name="InstanceSaveSaveFileNotFound" xml:space="preserve">
+    <value>Сохранить файл не найден: {0}</value>
+  </data>
+  <data name="InstanceSaveSavePathCannotBeEmpty" xml:space="preserve">
+    <value>Путь спасения не может быть пустым.</value>
+  </data>
+  <data name="InstanceSaveSelectAVcdbsOrVcdbsZstSave" xml:space="preserve">
+    <value>Выберите файл сохранения .vcdbs или .vcdbs.zst.</value>
+  </data>
+  <data name="InstanceSaveTheActiveSaveFileIsMissingBackup" xml:space="preserve">
+    <value>Активный файл сохранения отсутствует, резервное копирование не может начаться.</value>
+  </data>
+  <data name="InstanceSaveTheExtractedSaveFileIsEmpty" xml:space="preserve">
+    <value>Извлеченный файл сохранения пуст.</value>
+  </data>
+  <data name="InstanceSaveZSTDCompressionProducedAnEmptyFile" xml:space="preserve">
+    <value>Сжатие ZSTD производило пустой файл.</value>
+  </data>
+  <data name="InstanceServerConfigConfigurationFileNotFound" xml:space="preserve">
+    <value>Файл конфигурации не найден: {0}</value>
+  </data>
+  <data name="InstanceServerConfigConfigurationFileToImportNotFound" xml:space="preserve">
+    <value>Конфигурационный файл для импорта не найден: {0}</value>
+  </data>
+  <data name="InstanceServerConfigCouldNotParseTheConfigurationTheOriginal" xml:space="preserve">
+    <value>Не удалось разобрать конфигурацию. Оригинальный файл сохранился: {0}</value>
+  </data>
+  <data name="InstanceServerConfigCouldNotReadConfigurationFile" xml:space="preserve">
+    <value>Не читать конфигурационный файл {0}. {1}</value>
+  </data>
+  <data name="InstanceServerConfigExpectedAJSONObjectAtTheRoot" xml:space="preserve">
+    <value>Я ожидал, что у корня будет объект JSON.</value>
+  </data>
+  <data name="InstanceServerConfigExpectedAJSONObjectAtTheRoot2" xml:space="preserve">
+    <value>Предполагаемый объект JSON в корне: {0}</value>
+  </data>
+  <data name="InstanceServerConfigInvalidValueFor" xml:space="preserve">
+    <value>Недействительное значение {0}: {1}</value>
+  </data>
+  <data name="InstanceServerConfigJSONSyntaxError" xml:space="preserve">
+    <value>Синтаксическая ошибка JSON: {0}</value>
+  </data>
+  <data name="InstanceServerConfigSelectAConfigurationFileToImport" xml:space="preserve">
+    <value>Выберите файл конфигурации для импорта.</value>
+  </data>
+  <data name="InstanceServerConfigSelectAJSONConfigurationFile" xml:space="preserve">
+    <value>Выберите файл конфигурации JSON.</value>
+  </data>
+  <data name="InstanceServerConfigTheJSONDocumentIsEmpty" xml:space="preserve">
+    <value>Документ JSON пуст.</value>
+  </data>
+  <data name="McpToolsASaveWithThisNameAlreadyExists" xml:space="preserve">
+    <value>Сохранение с таким названием уже существует.</value>
+  </data>
+  <data name="McpToolsInvalidChoiceFor" xml:space="preserve">
+    <value>Неверный выбор для {0}.</value>
+  </data>
+  <data name="McpToolsInvalidNumericValueFor" xml:space="preserve">
+    <value>Недействительное число для {0}.</value>
+  </data>
+  <data name="McpToolsInvalidPackageFileName" xml:space="preserve">
+    <value>Недействительное имя файла.</value>
+  </data>
+  <data name="McpToolsIsOnlyEditableBeforeWorldCreation" xml:space="preserve">
+    <value>{0} редактируется только до создания мира.</value>
+  </data>
+  <data name="McpToolsLimitMustBeBetweenAnd" xml:space="preserve">
+    <value>Предел должен быть от 1 до 500.</value>
+  </data>
+  <data name="McpToolsPackageMDMismatch" xml:space="preserve">
+    <value>Упаковка MD5 несоответствие.</value>
+  </data>
+  <data name="McpToolsProvideASingleConsoleCommand" xml:space="preserve">
+    <value>Предоставьте одну команду консоли.</value>
+  </data>
+  <data name="McpToolsProvideAtLeastOneSettingsChange" xml:space="preserve">
+    <value>Предоставьте хотя бы одно изменение настроек.</value>
+  </data>
+  <data name="McpToolsSeedPlayStyleWorldTypeAndHeight" xml:space="preserve">
+    <value>Семя, стиль игры, тип мира и высота могут измениться только до создания мира.</value>
+  </data>
+  <data name="McpToolsSelectAnotherSaveBeforeDeletingTheActive" xml:space="preserve">
+    <value>Выберите другой сейв, прежде чем удалять активный.</value>
+  </data>
+  <data name="McpToolsSelectOneInstalledModByModIdVersion" xml:space="preserve">
+    <value>Выберите один установленный мод modId, версию и для дубликатов fileName.</value>
+  </data>
+  <data name="McpToolsStopThisInstanceFirst" xml:space="preserve">
+    <value>Сначала остановите этот случай.</value>
+  </data>
+  <data name="McpToolsUnknownInstanceID" xml:space="preserve">
+    <value>Неизвестный экземпляр ID.</value>
+  </data>
+  <data name="McpToolsUnknownLevelUseTraceDebugInformationWarning" xml:space="preserve">
+    <value>Неизвестный уровень. Используйте Trace, Debug, Information, Warning, Error, Fatal or Unknown.</value>
+  </data>
+  <data name="McpToolsUnknownLocalVersionDownloadAServerPackage" xml:space="preserve">
+    <value>Неизвестная локальная версия. Сначала загрузите пакет сервера.</value>
+  </data>
+  <data name="McpToolsUnknownPackageInTheConfiguredCatalog" xml:space="preserve">
+    <value>Неизвестный пакет в настроенном каталоге.</value>
+  </data>
+  <data name="McpToolsUnknownPlayStyle" xml:space="preserve">
+    <value>Неизвестный стиль игры.</value>
+  </data>
+  <data name="McpToolsUnknownRelease" xml:space="preserve">
+    <value>Неизвестное освобождение.</value>
+  </data>
+  <data name="McpToolsUnknownSaveFileForThisInstance" xml:space="preserve">
+    <value>Неизвестный файл сохранения для этого случая.</value>
+  </data>
+  <data name="McpToolsUnknownVerifiedPlayerUID" xml:space="preserve">
+    <value>Неизвестный проверенный игрок UID.</value>
+  </data>
+  <data name="McpToolsUnknownWorldRule" xml:space="preserve">
+    <value>Неизвестное мировое правило: {0}.</value>
+  </data>
+  <data name="McpToolsUnsupportedSetting" xml:space="preserve">
+    <value>Неподдерживаемая настройка: {0}.</value>
+  </data>
+  <data name="ModListExportSelectAtLeastOneModExportColumn" xml:space="preserve">
+    <value>Выберите хотя бы одну колонку экспорта модов.</value>
+  </data>
+  <data name="ModListExportThePDFDocumentHasNoNormalText" xml:space="preserve">
+    <value>PDF-документ не имеет нормального стиля текста.</value>
+  </data>
+  <data name="ModUpdateInvalidInstalledModVersion" xml:space="preserve">
+    <value>Недействительно установленная версия мода.</value>
+  </data>
+  <data name="ModUpdateModIDIsEmpty" xml:space="preserve">
+    <value>Идентификатор Мод пуст.</value>
+  </data>
+  <data name="ModUpdateTheModDatabaseDidNotReturnAny" xml:space="preserve">
+    <value>База данных модов не возвращала никаких доступных релизов.</value>
+  </data>
+  <data name="ModUpdateTheModDatabaseDidNotReturnValid" xml:space="preserve">
+    <value>База данных модов не возвращала действительные данные.</value>
+  </data>
+  <data name="ModUpdateTheModDatabaseDidNotReturnVersion" xml:space="preserve">
+    <value>База данных модов не возвращала информацию о версии.</value>
+  </data>
+  <data name="NativePlayerFilesInvalidPlayerProfileFormat" xml:space="preserve">
+    <value>Недействительный формат профиля игрока: {0}</value>
+  </data>
+  <data name="PlayerReviewAVerifiablePlayerUIDIsRequired" xml:space="preserve">
+    <value>Требуется проверяемый UID игрока.</value>
+  </data>
+  <data name="PlayerReviewStopInstanceBeforeModifyingItsPlayerData" xml:space="preserve">
+    <value>Остановите экземпляр «{0}» перед изменением данных игрока.</value>
+  </data>
+  <data name="ServerAuthRebuildTheLauncherToRestoreTheBundled" xml:space="preserve">
+    <value>Восстановите пусковую установку, чтобы восстановить модуль аутентификации в комплекте. Искали {0}, {1}, {2} и {3}.</value>
+  </data>
+  <data name="ServerBridgeBundledServerBridgeModNotFoundSearched" xml:space="preserve">
+    <value>Мод Bundled Server Bridge не найден. Поиск {0} и {1}.</value>
+  </data>
+  <data name="ServerBridgeCouldNotSaveTheNewLocalToken" xml:space="preserve">
+    <value>Не удалось сохранить новый локальный токен. Была предпринята попытка восстановить серверный токен. Проверить соединение перед продолжением.</value>
+  </data>
+  <data name="ServerBridgeDeployTheUpdatedServerBridgeAndRestart" xml:space="preserve">
+    <value>Разверните обновленный Server Bridge и перезагрузите сервер один раз, чтобы включить вращение токенов без перезапуска.</value>
+  </data>
+  <data name="ServerBridgeEnableServerBridgeBeforeRotatingItsAccess" xml:space="preserve">
+    <value>Включите Server Bridge перед вращением своего токена доступа.</value>
+  </data>
+  <data name="ServerBridgeEnterACommand" xml:space="preserve">
+    <value>Введите команду.</value>
+  </data>
+  <data name="ServerBridgeEnterAQueryMethod" xml:space="preserve">
+    <value>Введите метод запроса.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeDidNotAcceptTheCommand" xml:space="preserve">
+    <value>Сервер Бридж не принял команду.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeDidNotRespond" xml:space="preserve">
+    <value>Сервер Бридж не ответил.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeDidNotReturnAValid" xml:space="preserve">
+    <value>Серверный мост не вернул действительный номер последовательности событий. Пересылка в реальном времени приостановлена, чтобы избежать повторной отправки старых сообщений.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeIsDisabled" xml:space="preserve">
+    <value>Серверный мост отключен.</value>
+  </data>
+  <data name="ServerBridgeServerBridgePackageVerificationFailed" xml:space="preserve">
+    <value>Проверка пакета Server Bridge не удалась {0}</value>
+  </data>
+  <data name="ServerBridgeServerBridgeRejectedTheSubscription" xml:space="preserve">
+    <value>Сервер Bridge отказался от подписки.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeRejectedTokenRotationTheLocal" xml:space="preserve">
+    <value>Серверный мост отклонил вращение токенов. Местный токен сохранился.</value>
+  </data>
+  <data name="ServerBridgeServerBridgeReturnedAnInvalidResponse" xml:space="preserve">
+    <value>Серверный мост вернул недействительный ответ</value>
+  </data>
+  <data name="ServerBridgeTheCommandMustContainAtMostCharacters" xml:space="preserve">
+    <value>Командование должно содержать максимум {0} персонажи.</value>
+  </data>
+  <data name="ServerBridgeTheServerBridgeSubscriptionWasDisconnected" xml:space="preserve">
+    <value>Подписка на Server Bridge была отключена.</value>
+  </data>
+  <data name="ServerBridgeYouCanSubscribeToAtMostEvents" xml:space="preserve">
+    <value>Вы можете подписаться на 64 мероприятия.</value>
+  </data>
+  <data name="ServerConfigBootstrapperCouldNotGenerateServerconfigJsonExitCode" xml:space="preserve">
+    <value>Не удалось сгенерировать serverconfig.json. Выходной код {0}.{1}</value>
+  </data>
+  <data name="ServerConfigBootstrapperServerExecutableNotFound" xml:space="preserve">
+    <value>Исполняемый сервер не найден: {0}</value>
+  </data>
+  <data name="ServerConfigBootstrapperTheServerDidNotGenerateServerconfigJson" xml:space="preserve">
+    <value>Сервер не генерирует serverconfig.json.</value>
+  </data>
+  <data name="ServerConfigBootstrapperTimedOutGeneratingServerconfigJson" xml:space="preserve">
+    <value>Время генерации serverconfig.json.</value>
+  </data>
+  <data name="ServerConfigFileIOConfigurationPathCannotBeEmpty" xml:space="preserve">
+    <value>Путь конфигурации не может быть пустым.</value>
+  </data>
+  <data name="ServerConfigFileIOInvalidConfigurationPath" xml:space="preserve">
+    <value>Недействительный путь конфигурации: {0}</value>
+  </data>
+  <data name="ServerHostRuntimeStagerHostRuntimeStagingDidNotProduceA" xml:space="preserve">
+    <value>Сценарий хоста не произвел полную копию: {0}</value>
+  </data>
+  <data name="ServerHostRuntimeStagerHostSourceChangedDuringPreparationRetryAfter" xml:space="preserve">
+    <value>Источник хоста изменился во время подготовки; повторите после завершения обновления.</value>
+  </data>
+  <data name="ServerHostRuntimeStagerServerHostDependencyManifestIsInvalid" xml:space="preserve">
+    <value>ServerHost Проявление зависимости недействительно.</value>
+  </data>
+  <data name="ServerPackageCouldNotLoadTheServerVersions" xml:space="preserve">
+    <value>Не удалось загрузить серверные версии: {0}</value>
+  </data>
+  <data name="ServerPackageFileToImportNotFound" xml:space="preserve">
+    <value>Файл для импорта не найден: {0}</value>
+  </data>
+  <data name="ServerPackageInvalidServerPackageFileName" xml:space="preserve">
+    <value>Недействительное имя файла пакета сервера.</value>
+  </data>
+  <data name="ServerPackageSelectAFileToImport" xml:space="preserve">
+    <value>Выберите файл для импорта.</value>
+  </data>
+  <data name="ServerPackageSelectAVintageStoryServerPackageNamed" xml:space="preserve">
+    <value>Выберите пакет сервера Vintage Story vs_server_&lt;platform&gt;_&lt;version&gt;.zip или .tar.gz.</value>
+  </data>
+  <data name="ServerPackageServerDirectoryCannotBeEmpty" xml:space="preserve">
+    <value>Каталог серверов не может быть пустым.</value>
+  </data>
+  <data name="ServerProcessAnExternalOrLegacyServerIsRunning" xml:space="preserve">
+    <value>Внешний или устаревший сервер работает для этого примера (PID {0}). Остановите его и перезагрузите из LauncherGo, чтобы восстановить вход консоли.</value>
+  </data>
+  <data name="ServerProcessCouldNotStartTheBackgroundControlChannel" xml:space="preserve">
+    <value>Не удалось запустить фоновый канал управления.</value>
+  </data>
+  <data name="ServerProcessCouldNotStopTheRelayWaitingTo" xml:space="preserve">
+    <value>Не удалось остановить эстафету, ожидающую перезапуска: {0}</value>
+  </data>
+  <data name="ServerProcessCouldNotTerminateTheServerProcess" xml:space="preserve">
+    <value>Не удалось завершить серверный процесс: {0}</value>
+  </data>
+  <data name="ServerProcessEnableServerBridgeAndTryAgainRelay" xml:space="preserve">
+    <value>Включите Server Bridge и попробуйте еще раз. Ретрансляционный резервный копирование отключен.</value>
+  </data>
+  <data name="ServerProcessFoundProcessesStillRunningForThisInstance" xml:space="preserve">
+    <value>Найден {0} Процессы, которые все еще работают для этого случая после отключения.</value>
+  </data>
+  <data name="ServerProcessRelayAServerHostIsAlreadyRunningForProfile" xml:space="preserve">
+    <value>ServerHost уже работает для профиля '{0}'.</value>
+  </data>
+  <data name="ServerProcessRelayCannotAcquireTheServerHostLockForProfile" xml:space="preserve">
+    <value>Невозможно приобрести блокировку ServerHost для профиля '{0}'.</value>
+  </data>
+  <data name="ServerProcessRelayFailedToStartVintageStoryServerProcess" xml:space="preserve">
+    <value>Не удалось запустить серверный процесс Vintage Story.</value>
+  </data>
+  <data name="ServerProcessRelayIsConnectedButItsCommandInput" xml:space="preserve">
+    <value>Реле подключено, но его ввод команд заблокирован. Включите LauncherGo Server Bridge или ждите окончания записи.</value>
+  </data>
+  <data name="ServerProcessRelayMissingRequiredRelayArgument" xml:space="preserve">
+    <value>Недостающий аргумент ретрансляции '{0}'.</value>
+  </data>
+  <data name="ServerProcessRelayMissingValueForRelayArgument" xml:space="preserve">
+    <value>Недостающее значение для аргумента реле '{0}'.</value>
+  </data>
+  <data name="ServerProcessRelayRelayCommandChannelIsUnavailableAfterA" xml:space="preserve">
+    <value>Командный канал ретрансляции недоступен после сбоя записи консоли.</value>
+  </data>
+  <data name="ServerProcessRelayRelayCommandForwardingTimedOut" xml:space="preserve">
+    <value>Передача командной пересылки отсрочена.</value>
+  </data>
+  <data name="ServerProcessRelayRelayRequestExceedsBytes" xml:space="preserve">
+    <value>Запрос на ретрансляцию превышает {0} байт.</value>
+  </data>
+  <data name="ServerProcessRelayVintageStoryServerExecutableWasNotFound" xml:space="preserve">
+    <value>Исполняемый сервер Vintage Story не найден.</value>
+  </data>
+  <data name="ServerProcessSelectARunningServerFirst" xml:space="preserve">
+    <value>Сначала выберите работающий сервер.</value>
+  </data>
+  <data name="ServerProcessServerBridgeIsUnavailableAndRelayFallback" xml:space="preserve">
+    <value>Серверный мост недоступен, а ретрансляционный резерв отключен: {0}</value>
+  </data>
+  <data name="ServerProcessServerControllerIsMissingReinstallOrRepublish" xml:space="preserve">
+    <value>Серверный контроллер {0} Установить или переиздать LauncherGo.</value>
+  </data>
+  <data name="ServerProcessServerHostIsAlreadyRunningForThisInstance" xml:space="preserve">
+    <value>ServerHost уже работает для этого примера. Подождите, пока канал управления восстановится.</value>
+  </data>
+  <data name="ServerProcessServerHostIsRunningWaitForTheControl" xml:space="preserve">
+    <value>ServerHost работает. Подождите, пока канал управления восстановится и попробуйте снова.</value>
+  </data>
+  <data name="ServerProcessTheBackgroundControlChannelExitedWithCode" xml:space="preserve">
+    <value>Канал управления фоном вышел с кодом {0}.</value>
+  </data>
+  <data name="ServerProcessTheBackgroundControlChannelIsUnavailable" xml:space="preserve">
+    <value>Канал управления фоном недоступен.</value>
+  </data>
+  <data name="ServerProcessTheBackgroundControlChannelStartedButCould" xml:space="preserve">
+    <value>Канал управления фоном запускается, но не может открыть серверный процесс.</value>
+  </data>
+  <data name="ServerProcessTheControlChannelReturnedADifferentServer" xml:space="preserve">
+    <value>Канал управления возвращал серверный процесс, отличающийся от ожидаемого.</value>
+  </data>
+  <data name="ServerProcessTheSelectedServerIsStopped" xml:space="preserve">
+    <value>Выбранный сервер останавливается.</value>
+  </data>
+  <data name="ServerProcessTheServerHostControlChannelIsUnavailableTry" xml:space="preserve">
+    <value>Канал управления ServerHost недоступен. Попробуй позже.</value>
+  </data>
+  <data name="ServerProcessTheServerIsAlreadyRunning" xml:space="preserve">
+    <value>Сервер уже работает.</value>
+  </data>
+  <data name="ServerProcessTheServerIsStillRestartingRelayWill" xml:space="preserve">
+    <value>Сервер все еще перезагружается. Реле будет автоматически повторно проверять статус позже.</value>
+  </data>
+  <data name="ServerProcessTheServerIsStopped" xml:space="preserve">
+    <value>Сервер был остановлен.</value>
+  </data>
+  <data name="ServerProcessTheTrackedProcessDoesNotBelongTo" xml:space="preserve">
+    <value>Отслеживаемый процесс не относится к экземпляру {0}.Запрос на остановку был отклонен.</value>
+  </data>
+  <data name="ServerProcessThisExternalOrLegacyProcessCannotReceive" xml:space="preserve">
+    <value>Этот внешний или унаследованный процесс не может принимать команды через ServerHost. Остановите его и перезапустите его с LauncherGo.</value>
+  </data>
+  <data name="ServerReportInvalidProfilerCallTree" xml:space="preserve">
+    <value>Недействительный профильер вызывает дерево.</value>
+  </data>
+  <data name="ServerReportInvalidProfilerData" xml:space="preserve">
+    <value>Недействительные данные профиля.</value>
+  </data>
+  <data name="ServerReportInvalidReportMetadata" xml:space="preserve">
+    <value>Недействительные метаданные отчета.</value>
+  </data>
+  <data name="ServerReportInvalidReportTimeline" xml:space="preserve">
+    <value>Недействительный график отчета.</value>
+  </data>
+  <data name="ServerReportInvalidReportTimestamps" xml:space="preserve">
+    <value>Недействительные метки времени.</value>
+  </data>
+  <data name="ServerReportNoCompletedReportWasReceivedCheckThe" xml:space="preserve">
+    <value>Завершенного отчета получено не было. Проверьте журнал сервера на результат команды /probe.</value>
+  </data>
+  <data name="ServerReportPerformanceCollectionIsDisabledInServerBridge" xml:space="preserve">
+    <value>Сбор производительности отключен в настройках Server Bridge.</value>
+  </data>
+  <data name="ServerReportStartTheServerAndConnectServerBridge" xml:space="preserve">
+    <value>Запустите сервер и подключите Server Bridge перед сбором отчета.</value>
+  </data>
+  <data name="ServerReportUnsupportedOrIncompleteLithosProbeReport" xml:space="preserve">
+    <value>Неподдерживаемый или неполный отчет LithosProbe.</value>
+  </data>
+  <data name="ServerStartStagesPreviousStartupStageIsStillSettling" xml:space="preserve">
+    <value>Предыдущий этап запуска все еще продолжается.</value>
+  </data>
+  <data name="ServerStartStagesServerStartupStageTimedOutStageElapsed" xml:space="preserve">
+    <value>Стадия запуска сервера отсчитана: {0}; стадия: {1}; истекла: {2:F1}s; предел: {3:0}s. До окончания работы необходимо урегулировать перед повторным использованием.</value>
+  </data>
+  <data name="StratumConfigurationEditRolesInServerrolesJson" xml:space="preserve">
+    <value>Редактировать роли в serverroles.json.</value>
+  </data>
+  <data name="StratumConfigurationFileChangedOnDiskReloadBeforeApplying" xml:space="preserve">
+    <value>Файл {0} изменился на диске. Перезагрузка перед подачей заявки.</value>
+  </data>
+  <data name="StratumConfigurationInvalidStratumConfigurationFile" xml:space="preserve">
+    <value>Недействительный файл конфигурации Stratum.</value>
+  </data>
+  <data name="StratumConfigurationUseUniqueRoleCodesAndADefined" xml:space="preserve">
+    <value>Используйте уникальные ролевые коды и определенную роль по умолчанию.</value>
+  </data>
+  <data name="StratumInstallationCouldNotStartStratum" xml:space="preserve">
+    <value>Не удалось запустить Stratum.</value>
+  </data>
+  <data name="StratumInstallationDoesNotSupportSeparateBootstrapPreparation" xml:space="preserve">
+    <value>{0} не поддерживает раздельную подготовку бутстрапа.</value>
+  </data>
+  <data name="StratumInstallationInstallStratumFirst" xml:space="preserve">
+    <value>Установите Stratum первым: {0}</value>
+  </data>
+  <data name="StratumInstallationInvalidStratumVersion" xml:space="preserve">
+    <value>Invalid Stratum версия: {0}</value>
+  </data>
+  <data name="StratumInstallationNoVerifiedStratumReleaseAsset" xml:space="preserve">
+    <value>Нет проверенного актива {0} Stratum.</value>
+  </data>
+  <data name="StratumInstallationSelectAStratumCheckoutOrReleaseFolder" xml:space="preserve">
+    <value>Выберите Stratum checkout или выпустите папку.</value>
+  </data>
+  <data name="StratumInstallationSelectAStratumZIP" xml:space="preserve">
+    <value>Выберите {0} Stratum ZIP.</value>
+  </data>
+  <data name="StratumInstallationStratumBaseVersionMismatch" xml:space="preserve">
+    <value>Несоответствие базовой версии Stratum.</value>
+  </data>
+  <data name="StratumInstallationStratumDidNotPrepareThePatchedServer" xml:space="preserve">
+    <value>Stratum не готовил исправленный сервер.</value>
+  </data>
+  <data name="StratumInstallationStratumDidNotReportABuildVersion" xml:space="preserve">
+    <value>Stratum не сообщил о версии сборки.</value>
+  </data>
+  <data name="StratumInstallationStratumReleaseVersionAndBaseGameDo" xml:space="preserve">
+    <value>Версия Stratum и базовая игра не совпадают.</value>
+  </data>
+  <data name="StratumInstallationStratumSHAMismatch" xml:space="preserve">
+    <value>Stratum SHA-256 несоответствие.</value>
+  </data>
+  <data name="StratumInstallationStratumServerWasNotFoundInTheRelease" xml:space="preserve">
+    <value>StratumServer в релизе не нашли.</value>
+  </data>
+  <data name="StratumStratumMetricsPIDMismatch" xml:space="preserve">
+    <value>Stratum метрики PID несоответствия.</value>
+  </data>
+  <data name="UpdateCouldNotDetermineTheApplicationPath" xml:space="preserve">
+    <value>Не удалось определить путь применения.</value>
+  </data>
+  <data name="UpdateCouldNotStartTheUpdater" xml:space="preserve">
+    <value>Не удалось запустить обновление.</value>
+  </data>
+  <data name="UpdateGitHubDidNotReturnAnAvailableRelease" xml:space="preserve">
+    <value>GitHub не вернул доступный релиз.</value>
+  </data>
+  <data name="UpdateGitHubReturnedEmptyReleaseInformation" xml:space="preserve">
+    <value>GitHub вернул пустую информацию о выпуске.</value>
+  </data>
+  <data name="UpdateInvalidUpdateFileName" xml:space="preserve">
+    <value>Недействительное имя файла обновления.</value>
+  </data>
+  <data name="UpdateNoUpdatePackageWasFoundForThis" xml:space="preserve">
+    <value>Пакет обновлений для этого типа установки не был найден ({0}).</value>
+  </data>
+  <data name="UpdateTheLatestVersionIsAlreadyInstalled" xml:space="preserve">
+    <value>Последняя версия уже установлена.</value>
+  </data>
+  <data name="UpdateTheUpdatePackageFailedSHAVerification" xml:space="preserve">
+    <value>Пакет обновлений не прошел проверку SHA-256.</value>
+  </data>
+  <data name="UpdateTheUpdaterCouldNotOpenTheUpdate" xml:space="preserve">
+    <value>Обновитель не смог открыть пакет обновлений.</value>
+  </data>
+</root>

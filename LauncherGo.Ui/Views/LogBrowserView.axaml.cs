@@ -96,7 +96,7 @@ public partial class LogBrowserView : UserControl
 
     internal void ApplyLanguage()
     {
-        Resources["LogSearch"] = L("搜索日志（支持 /正则表达式/）", "Search logs (supports /regex/)");
+        Resources["LogSearch"] = L("搜索日志（可用 /regex/ 格式输入正则表达式）", "Search logs (supports /regex/)");
         Resources["LogFilters"] = L("筛选日志", "Filter logs");
         Resources["LogCopySelected"] = L("复制勾选的原始日志", "Copy checked raw entries");
         Resources["LogCopyRaw"] = L("复制原始日志", "Copy raw entry");

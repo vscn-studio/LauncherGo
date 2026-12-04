@@ -187,7 +187,7 @@ public sealed class ServerBridgeService : IServerBridgeService
         cancellationToken.ThrowIfCancellationRequested();
         var rawJson = await _serverConfigService.LoadRawJsonAsync(profile, cancellationToken).ConfigureAwait(false);
         var root = JsonNode.Parse(rawJson) as JsonObject
-                   ?? throw new InvalidOperationException("配置格式错误。");
+                   ?? throw new InvalidOperationException(ServiceMessages.Get("InstanceModInvalidConfigurationFormat"));
         const string disabledEntry = ModId + "@" + ModVersion;
         var disabledMods = root["WorldConfig"]?["DisabledMods"] as JsonArray;
         var bridgeEntries = disabledMods?.OfType<JsonValue>()
@@ -274,7 +274,7 @@ public sealed class ServerBridgeService : IServerBridgeService
     {
         var settings = await LoadSettingsAsync(profile, cancellationToken);
         if (!settings.Enabled)
-            throw new InvalidOperationException("服务器桥接未启用。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerBridgeServerBridgeIsDisabled"));
 
         var normalized = NormalizeCommand(command, settings.MaxCommandLength);
         var response = await SendRequestAsync(settings, new ServerBridgeRequest
@@ -286,7 +286,7 @@ public sealed class ServerBridgeService : IServerBridgeService
             Command = normalized
         }, cancellationToken);
         if (!response.Success)
-            throw new InvalidOperationException(response.Error ?? "服务器桥接未接受命令。");
+            throw new InvalidOperationException(response.Error ?? ServiceMessages.Get("ServerBridgeServerBridgeDidNotAcceptTheCommand"));
     }
 
     public async Task ExecuteCommandAsync(InstanceProfile profile, string command, CancellationToken cancellationToken = default)
@@ -299,7 +299,7 @@ public sealed class ServerBridgeService : IServerBridgeService
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(method))
-            throw new ArgumentException("查询方法不能为空。", nameof(method));
+            throw new ArgumentException(ServiceMessages.Get("ServerBridgeEnterAQueryMethod"), nameof(method));
         var settings = await LoadSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
         if (!settings.Enabled)
             return new ServerBridgeQueryResult { Success = false, ErrorCode = "bridge-disabled", Error = "服务器桥接未启用。" };
@@ -333,11 +333,11 @@ public sealed class ServerBridgeService : IServerBridgeService
     {
         ArgumentNullException.ThrowIfNull(handler);
         if (options is null) throw new ArgumentNullException(nameof(options));
-        if ((options.Events?.Count ?? 0) > 64) throw new ArgumentException("订阅事件数量不能超过 64。", nameof(options));
+        if ((options.Events?.Count ?? 0) > 64) throw new ArgumentException(ServiceMessages.Get("ServerBridgeYouCanSubscribeToAtMostEvents"), nameof(options));
         if (options.MaxQueueSize is < 1 or > 4096) throw new ArgumentOutOfRangeException(nameof(options.MaxQueueSize));
         var settings = await LoadSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
         if (!settings.Enabled)
-            throw new InvalidOperationException("服务器桥接未启用。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerBridgeServerBridgeIsDisabled"));
         var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lastSequence = options.Since;
@@ -349,7 +349,7 @@ public sealed class ServerBridgeService : IServerBridgeService
                 try
                 {
                     settings = await LoadSettingsAsync(profile, linked.Token).ConfigureAwait(false);
-                    if (!settings.Enabled) throw new InvalidOperationException("服务器桥接未启用。");
+                    if (!settings.Enabled) throw new InvalidOperationException(ServiceMessages.Get("ServerBridgeServerBridgeIsDisabled"));
                     using var client = new TcpClient(AddressFamily.InterNetwork);
                     using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(linked.Token);
                     connectCts.CancelAfter(TimeSpan.FromMilliseconds(settings.QueryTimeoutMilliseconds));
@@ -363,11 +363,11 @@ public sealed class ServerBridgeService : IServerBridgeService
                         Events = options.Events?.ToArray() ?? [], Since = initializeCursor ? long.MaxValue : lastSequence, MaxQueueSize = options.MaxQueueSize
                     }, WireJsonOptions).AsMemory(), linked.Token).ConfigureAwait(false);
                     var ack = JsonSerializer.Deserialize<ServerBridgeResponse>(await reader.ReadLineAsync(linked.Token) ?? string.Empty, WireJsonOptions);
-                    if (ack is null || !ack.Success) throw new InvalidOperationException(ack?.Error ?? "服务器桥接拒绝订阅。");
+                    if (ack is null || !ack.Success) throw new InvalidOperationException(ack?.Error ?? ServiceMessages.Get("ServerBridgeServerBridgeRejectedTheSubscription"));
                     var currentSequence = ack.Data?["currentSequence"]?.GetValue<long?>();
                     var oldestSequence = ack.Data?["oldestSequence"]?.GetValue<long?>();
                     if (options.StartFromLatest && (currentSequence is null || currentSequence < 0))
-                        throw new InvalidOperationException("服务器桥接未返回有效事件序号，已暂停实时转发以避免重复发送历史消息。");
+                        throw new InvalidOperationException(ServiceMessages.Get("ServerBridgeServerBridgeDidNotReturnAValid"));
                     if (initializeCursor)
                     {
                         lastSequence = currentSequence!.Value;
@@ -388,7 +388,7 @@ public sealed class ServerBridgeService : IServerBridgeService
                     while (!linked.IsCancellationRequested)
                     {
                         var line = await reader.ReadLineAsync(linked.Token).ConfigureAwait(false);
-                        if (string.IsNullOrWhiteSpace(line)) throw new IOException("服务器桥接订阅已断开。");
+                        if (string.IsNullOrWhiteSpace(line)) throw new IOException(ServiceMessages.Get("ServerBridgeTheServerBridgeSubscriptionWasDisconnected"));
                         var evt = JsonSerializer.Deserialize<WireServerBridgeEvent>(line, WireJsonOptions);
                         if (evt is null || !string.Equals(evt.Type, "event", StringComparison.OrdinalIgnoreCase)) continue;
                         if (lastSequence > 0 && evt.Sequence > lastSequence + 1)
@@ -440,7 +440,7 @@ public sealed class ServerBridgeService : IServerBridgeService
     {
         var settings = await LoadSettingsAsync(profile, cancellationToken);
         if (!settings.Enabled)
-            throw new InvalidOperationException("服务器桥接未启用，无法热轮换访问令牌。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerBridgeEnableServerBridgeBeforeRotatingItsAccess"));
 
         var replacementToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         var replacementSettings = new ServerBridgeSettings
@@ -470,11 +470,11 @@ public sealed class ServerBridgeService : IServerBridgeService
             if (response.Error?.Contains("Unsupported server bridge request", StringComparison.OrdinalIgnoreCase) == true)
             {
                 throw new InvalidOperationException(
-                    "当前运行中的服务器桥接不支持令牌热轮换。请部署新版服务器桥接并重启服务端一次；之后轮换无需重启。");
+                    ServiceMessages.Get("ServerBridgeDeployTheUpdatedServerBridgeAndRestart"));
             }
 
             throw new InvalidOperationException(
-                response.Error ?? "运行中的服务器桥接未接受访问令牌热轮换。未修改本地令牌。");
+                response.Error ?? ServiceMessages.Get("ServerBridgeServerBridgeRejectedTokenRotationTheLocal"));
         }
 
         try
@@ -499,7 +499,7 @@ public sealed class ServerBridgeService : IServerBridgeService
             }
 
             throw new InvalidOperationException(
-                "访问令牌热轮换后无法保存本地配置；已尝试恢复服务端令牌。请测试连接后再继续操作。",
+                ServiceMessages.Get("ServerBridgeCouldNotSaveTheNewLocalToken"),
                 saveException);
         }
     }
@@ -522,9 +522,9 @@ public sealed class ServerBridgeService : IServerBridgeService
         await writer.WriteLineAsync(JsonSerializer.Serialize(request, WireJsonOptions).AsMemory(), timeoutCts.Token);
         var responseJson = await reader.ReadLineAsync(timeoutCts.Token);
         if (string.IsNullOrWhiteSpace(responseJson))
-            throw new IOException("服务器桥接未返回响应。");
+            throw new IOException(ServiceMessages.Get("ServerBridgeServerBridgeDidNotRespond"));
         return JsonSerializer.Deserialize<ServerBridgeResponse>(responseJson, WireJsonOptions)
-               ?? throw new IOException("服务器桥接返回了无效响应。");
+               ?? throw new IOException(ServiceMessages.Get("ServerBridgeServerBridgeReturnedAnInvalidResponse"));
     }
 
     private static ServerBridgeSettings NormalizeSettings(InstanceProfile profile, ServerBridgeSettings settings)
@@ -574,9 +574,9 @@ public sealed class ServerBridgeService : IServerBridgeService
     {
         var normalized = command?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(normalized))
-            throw new InvalidOperationException("命令不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerBridgeEnterACommand"));
         if (normalized.Length > maxLength)
-            throw new InvalidOperationException($"命令长度不能超过 {maxLength} 个字符。");
+            throw new InvalidOperationException(ServiceMessages.Format("ServerBridgeTheCommandMustContainAtMostCharacters", maxLength));
         return normalized.StartsWith('/') ? normalized : "/" + normalized;
     }
 
@@ -598,7 +598,7 @@ public sealed class ServerBridgeService : IServerBridgeService
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Copy(file, target);
                 if (!SameFile(file, target))
-                    throw new IOException($"Server Bridge package verification failed: {Path.GetFileName(file)}");
+                    throw new IOException(ServiceMessages.Format("ServerBridgeServerBridgePackageVerificationFailed", Path.GetFileName(file)));
             }
             if (Directory.Exists(destination))
             {
@@ -651,7 +651,7 @@ public sealed class ServerBridgeService : IServerBridgeService
         if (Directory.Exists(fallback))
             return fallback;
 
-        throw new InvalidOperationException($"未找到内置服务器桥接模组文件：{primary}；{fallback}");
+        throw new InvalidOperationException(ServiceMessages.Format("ServerBridgeBundledServerBridgeModNotFoundSearched", primary, fallback));
     }
 
     private static void MoveOtherInstalledCopies(string modsPath, string destination, string backup)

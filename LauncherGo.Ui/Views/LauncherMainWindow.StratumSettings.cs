@@ -16,7 +16,7 @@ public partial class LauncherMainWindow
     private static readonly string[] StratumFileNames = ["stratum.json", "stratum-performance.json", "stratum-commands.json", "serverroles.json"];
     private static readonly JsonSerializerOptions StratumIndented = new() { WriteIndented = true };
 
-    private sealed class StratumFileDraft(StratumConfigFile source)
+    private sealed class StratumFileDraft(StratumConfigFile source, Func<string, string, string> localize)
     {
         public StratumConfigFile Source { get; private set; } = source;
         private JsonObject? replacement;
@@ -57,7 +57,11 @@ public partial class LauncherMainWindow
                             throw new JsonException();
                         parent[path[^1]] = node;
                     }
-                    catch (JsonException ex) { throw new InvalidDataException($"{Source.FileName} · {string.Join(".", path)} · Invalid {kind}", ex); }
+                    catch (JsonException ex)
+                    {
+                        var message = localize("值的 JSON 类型应为 {0}。", "Expected a JSON value of type {0}.");
+                        throw new InvalidDataException($"{Source.FileName} · {string.Join(".", path)} · {string.Format(message, kind)}", ex);
+                    }
                 }
             }
             return Source with { Settings = root };
@@ -73,7 +77,7 @@ public partial class LauncherMainWindow
         public void ReplaceJson(string json)
         {
             var root = JsonNode.Parse(json, Source.Settings.Options) as JsonObject
-                ?? throw new InvalidDataException("配置根节点必须是对象。 / Expected a JSON object.");
+                ?? throw new InvalidDataException(localize("配置根节点必须是 JSON 对象。", "Expected a JSON object at the root."));
             replacement = Source.Error == null && JsonNode.DeepEquals(root, Source.Settings) ? null : root;
             edits.Clear();
         }
@@ -190,7 +194,7 @@ public partial class LauncherMainWindow
             try
             {
                 if (!draft.Files.TryGetValue(fileName, out active))
-                    draft.Files[fileName] = active = new(Stratum.ReadConfig(page.Profile, fileName));
+                    draft.Files[fileName] = active = new(Stratum.ReadConfig(page.Profile, fileName), L);
                 var groups = active.Settings.Where(p => p.Value is JsonObject).Select(p => new ConfigChoice(p.Key, StratumSettingLabel(p.Key))).ToList();
                 if (active.Settings.Any(p => p.Value is not JsonObject)) groups.Insert(0, new("", L("通用", "General")));
                 group.ItemsSource = groups;
@@ -218,20 +222,36 @@ public partial class LauncherMainWindow
         return new StackPanel { Spacing = 10, Children = { controls, location, body } };
     }
 
-    private string StratumSettingLabel(string key)
+    private string StratumSettingLabel(string key) => key.ToLowerInvariant() switch
     {
-        string? zh = key.ToLowerInvariant() switch
-        {
-            "enabled" => "启用", "backup" => "自动备份", "announcements" => "公告", "mobspawning" => "生物生成",
-            "updatechecker" => "更新检查", "serverstats" => "匿名运行统计", "pregen" => "区块预生成",
-            "chunksending" => "区块发送", "chunkgeneration" => "区块生成", "entityticking" => "实体更新",
-            "homes" => "家", "teleportrequests" => "传送申请", "roles" => "角色定义", "defaultrolecode" => "默认角色",
-            "hardening" => "防护", "packetlimits" => "数据包限制", "anticheat" => "反作弊", "pathfinding" => "寻路",
-            "loginprotection" => "登录保护", "playerprivacy" => "玩家隐私", "friendlyfire" => "友军伤害", "groups" => "群组",
-            "maxradiuschunks" => "最大半径（区块）", "maxcolumnspersecond" => "每秒最大区块列数", "intervalminutes" => "间隔（分钟）",
-            "intervalseconds" => "间隔（秒）", "retaincount" => "保留数量", "defaultmaxhomes" => "默认家的数量上限",
-            _ => null
-        };
-        return zh == null ? key : L(zh, key);
-    }
+        "enabled" => L("启用", "Enabled"),
+        "backup" => L("自动备份", "Automatic backups"),
+        "announcements" => L("公告", "Announcements"),
+        "mobspawning" => L("生物生成", "Mob spawning"),
+        "updatechecker" => L("更新检查", "Update checker"),
+        "serverstats" => L("匿名运行统计", "Anonymous server statistics"),
+        "pregen" => L("区块预生成", "Chunk pregeneration"),
+        "chunksending" => L("区块发送", "Chunk sending"),
+        "chunkgeneration" => L("区块生成", "Chunk generation"),
+        "entityticking" => L("实体更新", "Entity ticking"),
+        "homes" => L("家", "Homes"),
+        "teleportrequests" => L("传送申请", "Teleport requests"),
+        "roles" => L("角色定义", "Role definitions"),
+        "defaultrolecode" => L("默认角色", "Default role"),
+        "hardening" => L("防护", "Hardening"),
+        "packetlimits" => L("数据包限制", "Packet limits"),
+        "anticheat" => L("反作弊", "Anti-cheat"),
+        "pathfinding" => L("寻路", "Pathfinding"),
+        "loginprotection" => L("登录保护", "Login protection"),
+        "playerprivacy" => L("玩家隐私", "Player privacy"),
+        "friendlyfire" => L("友军伤害", "Friendly fire"),
+        "groups" => L("群组", "Groups"),
+        "maxradiuschunks" => L("最大半径（区块）", "Maximum radius (chunks)"),
+        "maxcolumnspersecond" => L("每秒最大区块列数", "Maximum columns per second"),
+        "intervalminutes" => L("间隔（分钟）", "Interval (minutes)"),
+        "intervalseconds" => L("间隔（秒）", "Interval (seconds)"),
+        "retaincount" => L("保留数量", "Retention count"),
+        "defaultmaxhomes" => L("默认家的数量上限", "Default home limit"),
+        _ => key
+    };
 }

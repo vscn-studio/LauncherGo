@@ -95,7 +95,7 @@ public partial class ServerReportView
                 end = Math.Min(end, focus + 60000);
             }
             else if (_rangeSeconds > 0) start = Math.Max(start, end - _rangeSeconds * 1000L);
-            caption.Text = $"{LocalTime(start)} — {LocalTime(end)}  ·  " + L($"每点 {_spanSeconds} 秒，粗粒度为窗口平均值", $"{_spanSeconds} seconds per point. Coarser tiers contain window averages.");
+            caption.Text = $"{LocalTime(start)} — {LocalTime(end)}  ·  " + string.Format(L("每点 {0} 秒，粗粒度为窗口平均值", "{0} seconds per point. Coarser tiers contain window averages."), _spanSeconds);
             hovered.Text = L("悬停查看同步指标，点击图表放大。", "Hover to inspect synchronized metrics. Click a chart to enlarge.");
             if (_tableView)
             {
@@ -138,7 +138,14 @@ public partial class ServerReportView
                     if (expanded.HasValue) chart.Height = 380;
                     chart.SetCursor(_focusTime);
                     chart.Hovered += Hover;
-                    void Zoom() { expanded = expanded.HasValue ? null : group; Charts(); }
+                    void Zoom()
+                    {
+                        expanded = expanded.HasValue ? null : group;
+                        Charts();
+                        _charts.FirstOrDefault(c => AutomationProperties.GetName(c) == AutomationProperties.GetName(chart))
+                            ?.Focus(Avalonia.Input.NavigationMethod.Tab);
+                    }
+                    AutomationProperties.SetHelpText(chart, L("用左右方向键浏览采样点，按 Enter 放大或还原。", "Use the arrow keys to explore samples. Press Enter to enlarge or restore the chart."));
                     chart.ZoomRequested += Zoom;
                     _charts.Add(chart);
                     var title = new DockPanel();

@@ -22,8 +22,8 @@ internal sealed class FrpProfileStore(string root, Func<LauncherPreferences> loa
 
     public FrpProfile Add(string name, string? configPath)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new InvalidDataException("请填写配置名称。");
-        if (configPath != null && !File.Exists(configPath)) throw new FileNotFoundException("找不到配置文件。", configPath);
+        if (string.IsNullOrWhiteSpace(name)) throw new InvalidDataException(ServiceMessages.Get("FrpProfileStoreEnterAConfigurationName"));
+        if (configPath != null && !File.Exists(configPath)) throw new FileNotFoundException(ServiceMessages.Get("FrpProfileStoreConfigurationFileNotFound"), configPath);
         var id = Guid.NewGuid();
         var program = string.Equals(Path.GetFileNameWithoutExtension(configPath), "frps", StringComparison.OrdinalIgnoreCase) ? "frps" : "frpc";
         if (OperatingSystem.IsWindows()) program += ".exe";
@@ -45,12 +45,12 @@ internal sealed class FrpProfileStore(string root, Func<LauncherPreferences> loa
     public void Update(FrpProfile original, FrpProfile updated)
     {
         if (original.Id != updated.Id || string.IsNullOrWhiteSpace(updated.Name) || string.IsNullOrWhiteSpace(updated.ExecutablePath))
-            throw new InvalidDataException("请填写配置名称和可执行文件。");
+            throw new InvalidDataException(ServiceMessages.Get("FrpProfileStoreEnterTheConfigurationNameAndExecutable"));
         Change(profiles =>
         {
             int index = profiles.FindIndex(p => p.Id == original.Id);
             if (index < 0 || profiles[index] != original)
-                throw new IOException("此启动配置已在其他窗口中更改，请重新打开 FRP 页面。");
+                throw new IOException(ServiceMessages.Get("FrpProfileStoreAnotherWindowChangedThisStartupConfigurationReopen"));
             profiles[index] = updated;
             Write(profiles);
         });
@@ -72,7 +72,7 @@ internal sealed class FrpProfileStore(string root, Func<LauncherPreferences> loa
     private List<FrpProfile> ReadIndex()
     {
         using var stream = new FileStream(IndexPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-        return JsonSerializer.Deserialize<List<FrpProfile>>(stream, Json) ?? throw new InvalidDataException("无法读取 FRP 配置列表。");
+        return JsonSerializer.Deserialize<List<FrpProfile>>(stream, Json) ?? throw new InvalidDataException(ServiceMessages.Get("FrpProfileStoreCouldNotReadTheFRPConfigurationList"));
     }
 
     private void Write(List<FrpProfile> profiles) =>
@@ -89,7 +89,7 @@ internal sealed class FrpProfileStore(string root, Func<LauncherPreferences> loa
             string defaultPath = directory == "." ? filename : Path.Combine(directory, filename);
             string relative = defaultPath;
             var executable = Regex.Match(command, """^(?:"(?<exe>[^"]+)"|(?<exe>\S+))\s*(?<args>.*)$""");
-            if (!executable.Success) throw new InvalidDataException("旧 FRP 启动命令缺少可执行文件。");
+            if (!executable.Success) throw new InvalidDataException(ServiceMessages.Get("FrpProfileStoreTheLegacyFRPStartupCommandIsMissing"));
             string exe = executable.Groups["exe"].Value;
             if (directory != "." && !Path.IsPathRooted(exe)) exe = Path.Combine(directory, exe);
             if (command == fallback && !File.Exists(Resolve(exe)))

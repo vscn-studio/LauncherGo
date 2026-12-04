@@ -243,7 +243,7 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
     public async Task SetBannedAsync(ReviewedPlayer player, bool banned)
     {
         if (player.Uid is not { } uid || !Regex.IsMatch(uid, @"\A[A-Za-z0-9_-]+\z"))
-            throw new InvalidOperationException("缺少可验证的玩家 UID。");
+            throw new InvalidOperationException(ServiceMessages.Get("PlayerReviewAVerifiablePlayerUIDIsRequired"));
         lock (_stateGate)
         {
             var state = CopyState();
@@ -366,7 +366,7 @@ internal sealed class PlayerReviewService : IPlayerReviewService, IDisposable
                         var worlds = NativePlayerFiles.Saves(p).Where(f => NativePlayerFiles.ReadSaveUids(f).Contains(uid, StringComparer.Ordinal)).ToArray();
                         if ((records.Length != 0 || worlds.Length != 0 || player.Instances.Any(i => i.Id == p.Id)) &&
                             statuses.Any(s => s.ProfileId == p.Id && s.IsRunning))
-                            throw new InvalidOperationException($"请先停止使用此玩家数据的实例「{p.Name}」。");
+                            throw new InvalidOperationException(ServiceMessages.Format("PlayerReviewStopInstanceBeforeModifyingItsPlayerData", p.Name));
                         json.UnionWith(records);
                         saves.UnionWith(worlds);
                     }

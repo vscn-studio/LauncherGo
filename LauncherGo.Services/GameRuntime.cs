@@ -15,7 +15,7 @@ internal sealed record GameRuntime(string DotNet, Version Version)
             var version = DotNetRuntimeRequirement.FindCompatibleFramework(root, "Microsoft.NETCore.App", new Version(11, 0, 0));
             if (version != null && File.Exists(executable)) return new(executable, version);
         }
-        throw new InvalidOperationException("启动游戏需要 x64 .NET 11 运行时，请运行 LauncherGo 安装程序或使用完整便携包。 / Install the x64 .NET 11 runtime or extract the complete portable package.");
+        throw new InvalidOperationException(ServiceMessages.Get("GameRuntimeInstallTheXNETRuntimeOrExtract"));
     }
 
     private static IEnumerable<string?> LinuxRoots(string bundled)
@@ -45,7 +45,7 @@ internal sealed record GameRuntime(string DotNet, Version Version)
             return;
         }
         var server = Path.ChangeExtension(serverExecutable, ".dll");
-        if (!File.Exists(server)) throw new FileNotFoundException("Vintage Story server assembly is missing.", server);
+        if (!File.Exists(server)) throw new FileNotFoundException(ServiceMessages.Get("GameRuntimeVintageStoryServerAssemblyIsMissing"), server);
         start.FileName = DotNet;
         start.ArgumentList.Add("exec");
         start.ArgumentList.Add("--fx-version");

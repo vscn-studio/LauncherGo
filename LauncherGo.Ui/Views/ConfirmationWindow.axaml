@@ -10,6 +10,7 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
+    <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceTransform}">
     <Border Margin="12" Padding="18,16" CornerRadius="{DynamicResource ToastCornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource ToastBorder}"
             Background="{DynamicResource ToastSurface}" BoxShadow="0 4 16 0 #28000000">
         <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
@@ -21,5 +22,5 @@
                 <Button x:Name="AcceptAction" Theme="{StaticResource PrimaryActionButton}" MinWidth="64" Click="OnAccept" />
             </StackPanel>
         </Grid>
-    </Border>
+    </Border></LayoutTransformControl>
 </Window>

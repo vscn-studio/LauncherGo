@@ -1,0 +1,855 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AutomationLifecycleCouldNotStartAutomationScript" xml:space="preserve">
+    <value>启动自动化脚本失败：{0}</value>
+  </data>
+  <data name="EasyTierCouldNotStartEasyTierCLI" xml:space="preserve">
+    <value>未能启动 EasyTier CLI。</value>
+  </data>
+  <data name="EasyTierCouldNotStartEasyTierCore" xml:space="preserve">
+    <value>未能启动 EasyTier Core 进程。</value>
+  </data>
+  <data name="EasyTierEasyTierCLIDidNotReturnNodeData" xml:space="preserve">
+    <value>EasyTier CLI 未返回节点 JSON。</value>
+  </data>
+  <data name="EasyTierEasyTierCLIWasNotFoundImportFirst" xml:space="preserve">
+    <value>未找到 EasyTier CLI，请先导入 {0}。</value>
+  </data>
+  <data name="EasyTierEasyTierCoreExitedImmediatelyCheckTheNode" xml:space="preserve">
+    <value>EasyTier Core 启动后立即退出，请检查节点和网络配置。</value>
+  </data>
+  <data name="EasyTierEasyTierCoreWasNotFoundImportFirst" xml:space="preserve">
+    <value>未找到 EasyTier Core，请先导入 {0}。</value>
+  </data>
+  <data name="EasyTierEnterBothTheCustomNetworkNameAnd" xml:space="preserve">
+    <value>自定义网络名称和网络密钥必须同时填写。</value>
+  </data>
+  <data name="EasyTierExecutableNotFound" xml:space="preserve">
+    <value>未找到 {0} 可执行文件。</value>
+  </data>
+  <data name="EasyTierPeerNodeResolverInvalidBaseNodeAddress" xml:space="preserve">
+    <value>发现非法 Base62 节点地址。</value>
+  </data>
+  <data name="EasyTierPeerNodeResolverTheBaseNodeAddressIsIncomplete" xml:space="preserve">
+    <value>Base62 节点地址数据不完整。</value>
+  </data>
+  <data name="EasyTierPeerNodeResolverUnsupportedNodeEncoding" xml:space="preserve">
+    <value>不支持的节点编码：{0}</value>
+  </data>
+  <data name="EasyTierRoomCodeEncodedRoomValueIsTooLarge" xml:space="preserve">
+    <value>编码后的房间值过大。</value>
+  </data>
+  <data name="EasyTierRoomCodeInvalidBaseCharacter" xml:space="preserve">
+    <value>存在无效的 Base36 字符。</value>
+  </data>
+  <data name="EasyTierRoomCodeRoomPrefixMustNotBeEmptyOr" xml:space="preserve">
+    <value>房间前缀不能为空，也不能包含连字符。</value>
+  </data>
+  <data name="EasyTierRoomCodeSecretMustBeBytes" xml:space="preserve">
+    <value>密钥长度必须为 {0} 字节。</value>
+  </data>
+  <data name="EasyTierRoomCodeUniqueIDMustBeBytes" xml:space="preserve">
+    <value>唯一 ID 长度必须为 {0} 字节。</value>
+  </data>
+  <data name="EasyTierStopEasyTierBeforeImportingAnExecutable" xml:space="preserve">
+    <value>请先停止 EasyTier 后再导入可执行文件。</value>
+  </data>
+  <data name="ExtensionManagerBundledExtensionCatalogFileNotFound" xml:space="preserve">
+    <value>找不到内置扩展列表文件 {0}。</value>
+  </data>
+  <data name="ExtensionManagerCouldNotReadTheOnlineExtensionManifest" xml:space="preserve">
+    <value>未能读取在线扩展清单。</value>
+  </data>
+  <data name="ExtensionManagerCouldNotRemoveTheExtensionDirectory" xml:space="preserve">
+    <value>无法删除扩展目录：{0}</value>
+  </data>
+  <data name="ExtensionManagerCouldNotStart" xml:space="preserve">
+    <value>无法启动 {0}。</value>
+  </data>
+  <data name="ExtensionManagerEnableTheExtensionFirst" xml:space="preserve">
+    <value>请先启用扩展。</value>
+  </data>
+  <data name="ExtensionManagerEnterAGitRepositoryURL" xml:space="preserve">
+    <value>Git 仓库地址不能为空。</value>
+  </data>
+  <data name="ExtensionManagerExtensionAlreadyInstalled" xml:space="preserve">
+    <value>扩展已安装：{0}</value>
+  </data>
+  <data name="ExtensionManagerExtensionEntryAssemblyNotFound" xml:space="preserve">
+    <value>扩展入口程序集不存在。</value>
+  </data>
+  <data name="ExtensionManagerExtensionFilePathsMustBeRelativeTo" xml:space="preserve">
+    <value>扩展文件路径必须相对于扩展目录。</value>
+  </data>
+  <data name="ExtensionManagerExtensionFilePathsMustStayInsideThe" xml:space="preserve">
+    <value>扩展文件路径不能离开扩展目录。</value>
+  </data>
+  <data name="ExtensionManagerExtensionHasAnInvalidManifest" xml:space="preserve">
+    <value>扩展 {0} 的清单无效。</value>
+  </data>
+  <data name="ExtensionManagerExtensionHasAnInvalidRepositorySubdirectory" xml:space="preserve">
+    <value>扩展 {0} 的仓库子目录无效。</value>
+  </data>
+  <data name="ExtensionManagerExtensionIsMissingAValidGitHubRepository" xml:space="preserve">
+    <value>扩展 {0} 缺少有效的 GitHub 仓库或分支。</value>
+  </data>
+  <data name="ExtensionManagerExtensionIsNotInstalled" xml:space="preserve">
+    <value>扩展未安装：{0}</value>
+  </data>
+  <data name="ExtensionManagerExtensionIsNotRunning" xml:space="preserve">
+    <value>扩展未运行：{0}</value>
+  </data>
+  <data name="ExtensionManagerExtensionPageNotFound" xml:space="preserve">
+    <value>扩展页面不存在：{0}/{1}</value>
+  </data>
+  <data name="ExtensionManagerExtensionProjectFileNotFound" xml:space="preserve">
+    <value>扩展项目文件不存在。</value>
+  </data>
+  <data name="ExtensionManagerExtensionStateIsEmpty" xml:space="preserve">
+    <value>扩展状态为空：{0}</value>
+  </data>
+  <data name="ExtensionManagerFailedWithExitCode" xml:space="preserve">
+    <value>{0} 执行失败（{1}）：{2}</value>
+  </data>
+  <data name="ExtensionManagerInvalidExtensionCatalogFormat" xml:space="preserve">
+    <value>扩展列表格式无效。</value>
+  </data>
+  <data name="ExtensionManagerInvalidExtensionID" xml:space="preserve">
+    <value>扩展 ID 格式无效。</value>
+  </data>
+  <data name="ExtensionManagerInvalidExtensionRepositorySubdirectory" xml:space="preserve">
+    <value>扩展仓库子目录无效。</value>
+  </data>
+  <data name="ExtensionManagerMissingExtensionManifest" xml:space="preserve">
+    <value>缺少 {0} 扩展清单。</value>
+  </data>
+  <data name="ExtensionManagerTheCatalogContainsAnInvalidOrDuplicate" xml:space="preserve">
+    <value>扩展列表中的 ID 无效或重复。</value>
+  </data>
+  <data name="ExtensionManagerTheCatalogExtensionIDDiffersFromThe" xml:space="preserve">
+    <value>列表中的扩展 ID {0} 与清单中的 {1} 不符。</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionDirectoryContainsADirectoryLink" xml:space="preserve">
+    <value>扩展目录包含目录链接：{0}</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionDirectoryNameDoesNotMatch" xml:space="preserve">
+    <value>扩展目录名称与清单 ID 不一致。</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionEntryTypeMustImplementILauncherGoExtension" xml:space="preserve">
+    <value>扩展入口类型必须实现 ILauncherGoExtension。</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionEntryTypeNeedsAPublic" xml:space="preserve">
+    <value>扩展入口类型需要公开的无参数构造函数。</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionInstallationDirectoryCannotBeInside" xml:space="preserve">
+    <value>扩展安装位置不能位于导入目录内。</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionManifestExceedsKiB" xml:space="preserve">
+    <value>扩展清单超过 64 KiB。</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionManifestIsEmpty" xml:space="preserve">
+    <value>扩展清单为空。</value>
+  </data>
+  <data name="ExtensionManagerTheExtensionManifestNeedsValidIdName" xml:space="preserve">
+    <value>扩展清单需要有效的 id、name、version 和 entryAssembly。</value>
+  </data>
+  <data name="ExtensionManagerTheHostHasNotRegisteredService" xml:space="preserve">
+    <value>宿主未注册服务：{0}</value>
+  </data>
+  <data name="ExtensionManagerTheInstallationDirectoryIsAlreadyInUse" xml:space="preserve">
+    <value>安装目录已被占用：{0}</value>
+  </data>
+  <data name="ExtensionManagerUnsupportedExtensionAPIVersion" xml:space="preserve">
+    <value>不支持扩展 API 版本：{0}</value>
+  </data>
+  <data name="ExtensionManagerUseUniqueExtensionPageIDsAndEnter" xml:space="preserve">
+    <value>扩展页面 ID 必须唯一，且页面标题不能为空。</value>
+  </data>
+  <data name="FrpAnotherProgramChangedTheFileReopenThe" xml:space="preserve">
+    <value>文件已被其他程序修改，请重新打开配置。</value>
+  </data>
+  <data name="FrpCouldNotStartFRP" xml:space="preserve">
+    <value>FRP 进程启动失败。</value>
+  </data>
+  <data name="FrpFRPConfigurationFileNotFound" xml:space="preserve">
+    <value>找不到 FRP 配置文件。</value>
+  </data>
+  <data name="FrpFRPExitedWithCodeCheckTheExecutable" xml:space="preserve">
+    <value>FRP 启动后退出（{0}），请检查此配置的程序、参数和配置文件。</value>
+  </data>
+  <data name="FrpProfileStoreAnotherWindowChangedThisStartupConfigurationReopen" xml:space="preserve">
+    <value>此启动配置已在其他窗口中更改，请重新打开 FRP 页面。</value>
+  </data>
+  <data name="FrpProfileStoreConfigurationFileNotFound" xml:space="preserve">
+    <value>找不到配置文件。</value>
+  </data>
+  <data name="FrpProfileStoreCouldNotReadTheFRPConfigurationList" xml:space="preserve">
+    <value>无法读取 FRP 配置列表。</value>
+  </data>
+  <data name="FrpProfileStoreEnterAConfigurationName" xml:space="preserve">
+    <value>请填写配置名称。</value>
+  </data>
+  <data name="FrpProfileStoreEnterTheConfigurationNameAndExecutable" xml:space="preserve">
+    <value>请填写配置名称和可执行文件。</value>
+  </data>
+  <data name="FrpProfileStoreTheLegacyFRPStartupCommandIsMissing" xml:space="preserve">
+    <value>旧 FRP 启动命令缺少可执行文件。</value>
+  </data>
+  <data name="FrpSelectAnFRPExecutable" xml:space="preserve">
+    <value>请选择 FRP 可执行文件。</value>
+  </data>
+  <data name="FrpThisStartupConfigurationHasBeenRemoved" xml:space="preserve">
+    <value>启动配置已移除。</value>
+  </data>
+  <data name="GameRuntimeInstallTheXNETRuntimeOrExtract" xml:space="preserve">
+    <value>启动游戏需要 x64 .NET 11 运行时，请运行 LauncherGo 安装程序或使用完整便携包。</value>
+  </data>
+  <data name="GameRuntimeVintageStoryServerAssemblyIsMissing" xml:space="preserve">
+    <value>找不到 Vintage Story 服务端程序集。</value>
+  </data>
+  <data name="HttpDownloadStreamIncompleteDownload" xml:space="preserve">
+    <value>下载不完整。</value>
+  </data>
+  <data name="HttpRangeFileDownloaderADownloadRangeEndedBeforeAllBytes" xml:space="preserve">
+    <value>下载分段提前结束，尚未接收全部字节。</value>
+  </data>
+  <data name="HttpRangeFileDownloaderADownloadRangeReturnedTooMuchData" xml:space="preserve">
+    <value>下载分段返回的数据超过了预期长度。</value>
+  </data>
+  <data name="HttpRangeFileDownloaderDownloadURLMustBeAbsolute" xml:space="preserve">
+    <value>下载地址必须是绝对 URL。</value>
+  </data>
+  <data name="HttpRangeFileDownloaderTargetFilePathCannotBeEmpty" xml:space="preserve">
+    <value>目标文件路径不能为空。</value>
+  </data>
+  <data name="HttpRangeFileDownloaderTheDownloadSourceDoesNotSupportReliable" xml:space="preserve">
+    <value>下载源不支持可靠的分段请求。</value>
+  </data>
+  <data name="InstanceHookEnterANameForTheHookRule" xml:space="preserve">
+    <value>请输入推送规则名称。</value>
+  </data>
+  <data name="InstanceHookEnterAValidHTTPOrHTTPSURL" xml:space="preserve">
+    <value>请输入有效的 HTTP 或 HTTPS URL。</value>
+  </data>
+  <data name="InstanceHookEnterAnSMTPHostAndAValid" xml:space="preserve">
+    <value>请输入 SMTP 主机和有效的端口。</value>
+  </data>
+  <data name="InstanceHookInvalidBearerToken" xml:space="preserve">
+    <value>Bearer 令牌无效。</value>
+  </data>
+  <data name="InstanceHookInvalidHookConfiguration" xml:space="preserve">
+    <value>网络钩子配置无效。</value>
+  </data>
+  <data name="InstanceHookInvalidOrReservedEventID" xml:space="preserve">
+    <value>事件 ID 无效或属于保留名称。</value>
+  </data>
+  <data name="InstanceHookOpenAWorkspaceFirst" xml:space="preserve">
+    <value>请先打开工作区。</value>
+  </data>
+  <data name="InstanceHookSelectAtLeastOneInstanceEvent" xml:space="preserve">
+    <value>请至少选择一个实例事件。</value>
+  </data>
+  <data name="InstanceHookSelectPOSTPUTOrPATCH" xml:space="preserve">
+    <value>请选择 POST、PUT 或 PATCH。</value>
+  </data>
+  <data name="InstanceHookUnknownDeliveryMethod" xml:space="preserve">
+    <value>未知推送方式。</value>
+  </data>
+  <data name="InstanceModAnotherModIsUsingTheTargetName" xml:space="preserve">
+    <value>模组目标名称已被其他模组占用：{0}</value>
+  </data>
+  <data name="InstanceModInvalidConfigurationFormat" xml:space="preserve">
+    <value>配置格式错误。</value>
+  </data>
+  <data name="InstanceModInvalidModDownloadURL" xml:space="preserve">
+    <value>模组下载地址无效。</value>
+  </data>
+  <data name="InstanceModModZIPFileNotFound" xml:space="preserve">
+    <value>Mod ZIP 文件不存在。</value>
+  </data>
+  <data name="InstanceModSelectAModInZIPFormat" xml:space="preserve">
+    <value>仅支持导入 ZIP 格式 Mod。</value>
+  </data>
+  <data name="InstanceModTheConfigurationPathHasChanged" xml:space="preserve">
+    <value>配置文件路径已变更 · {0}</value>
+  </data>
+  <data name="InstanceModTheConfigurationPathIsOutsideTheSpecified" xml:space="preserve">
+    <value>配置文件路径超出指定目录。</value>
+  </data>
+  <data name="InstanceModTheDownloadedModVersionIsTheSelected" xml:space="preserve">
+    <value>下载的模组版本为 {0}，所选版本为 {1}。</value>
+  </data>
+  <data name="InstanceModTheDownloadedPackageDoesNotMatchThe" xml:space="preserve">
+    <value>下载的模组包与当前模组不匹配。</value>
+  </data>
+  <data name="InstanceModTheDownloadedPackageHasNoModDirectory" xml:space="preserve">
+    <value>下载的模组包没有可导入的模组文件夹。</value>
+  </data>
+  <data name="InstanceModTheModIsMissingAValidModid" xml:space="preserve">
+    <value>模组缺少有效的 modid。</value>
+  </data>
+  <data name="InstanceModThePreviousModFileIsMissingOr" xml:space="preserve">
+    <value>旧模组文件不存在或路径无效。</value>
+  </data>
+  <data name="InstanceModTheTargetModNameAlreadyExists" xml:space="preserve">
+    <value>模组目标名称已存在：{0}</value>
+  </data>
+  <data name="InstanceModTheUpdateDestinationFileAlreadyExists" xml:space="preserve">
+    <value>更新目标文件已存在。</value>
+  </data>
+  <data name="InstanceModTheZIPFileDoesNotContainA" xml:space="preserve">
+    <value>ZIP 文件不包含有效的 modinfo.json。</value>
+  </data>
+  <data name="InstanceProfileAnotherInstanceAlreadyUsesThisDirectory" xml:space="preserve">
+    <value>该实例目录已被其他实例使用。</value>
+  </data>
+  <data name="InstanceProfileBuildInUse" xml:space="preserve">
+    <value>实例正在使用此构建：{0}</value>
+  </data>
+  <data name="InstanceProfileCannotDeleteADirectoryOutsideTheWorkspace" xml:space="preserve">
+    <value>拒绝删除工作区外目录：{0}</value>
+  </data>
+  <data name="InstanceProfileChangeTheStratumBuildAndBaseVersion" xml:space="preserve">
+    <value>Stratum 构建与基础版本必须一起切换。</value>
+  </data>
+  <data name="InstanceProfileChooseAnEmptyDirectoryOrOneThat" xml:space="preserve">
+    <value>实例目录必须为空，或尚未创建。</value>
+  </data>
+  <data name="InstanceProfileCouldNotIdentifyTheServerDirectory" xml:space="preserve">
+    <value>无法识别服务端目录。</value>
+  </data>
+  <data name="InstanceProfileDownloadOrImportTheOfficialServerPackage" xml:space="preserve">
+    <value>未找到版本 {0} 的官方服务端压缩包，请先下载或导入。</value>
+  </data>
+  <data name="InstanceProfileEnterAnInstanceName" xml:space="preserve">
+    <value>档案名称不能为空。</value>
+  </data>
+  <data name="InstanceProfileInstanceDirectoryNotFound" xml:space="preserve">
+    <value>档案目录不存在：{0}</value>
+  </data>
+  <data name="InstanceProfileInstanceIDCannotBeEmpty" xml:space="preserve">
+    <value>档案 ID 不能为空。</value>
+  </data>
+  <data name="InstanceProfileSelectAServerVersionFirst" xml:space="preserve">
+    <value>请先选择服务端版本。</value>
+  </data>
+  <data name="InstanceProfileSelectAnInstanceDirectory" xml:space="preserve">
+    <value>请选择档案目录。</value>
+  </data>
+  <data name="InstanceProfileServerVersionCannotBeEmpty" xml:space="preserve">
+    <value>服务端版本不能为空。</value>
+  </data>
+  <data name="InstanceProfileStopThisInstanceBeforeChangingTheServer" xml:space="preserve">
+    <value>请先停止实例再更改服务端。</value>
+  </data>
+  <data name="InstanceProfileSwitchEnginesOnTheSameBaseGame" xml:space="preserve">
+    <value>切换服务端类型时请选择相同的游戏基础版本。</value>
+  </data>
+  <data name="InstanceProfileTheArchiveDoesNotContain" xml:space="preserve">
+    <value>压缩包内未找到 {0}。</value>
+  </data>
+  <data name="InstanceProfileTheInstanceToUpdateWasNotFound" xml:space="preserve">
+    <value>未找到要更新的档案。</value>
+  </data>
+  <data name="InstanceProfileTheSelectedInstanceDirectoryIsMissingServerconfig" xml:space="preserve">
+    <value>所选目录不是有效服务端档案目录，缺少 serverconfig.json。</value>
+  </data>
+  <data name="InstanceSaveBackupFileNotFound" xml:space="preserve">
+    <value>备份文件不存在。</value>
+  </data>
+  <data name="InstanceSaveBackupPathCannotBeEmpty" xml:space="preserve">
+    <value>备份文件路径不能为空。</value>
+  </data>
+  <data name="InstanceSaveCompressionIsLimitedToFilesInThis" xml:space="preserve">
+    <value>存档压缩仅允许处理当前档案 Backups 目录中的文件。</value>
+  </data>
+  <data name="InstanceSaveEnableSaveCompressionFirst" xml:space="preserve">
+    <value>请先启用存档压缩。</value>
+  </data>
+  <data name="InstanceSaveEnterASaveName" xml:space="preserve">
+    <value>存档名称不能为空。</value>
+  </data>
+  <data name="InstanceSaveInvalidManagedBackupFileName" xml:space="preserve">
+    <value>受管备份文件名无效。</value>
+  </data>
+  <data name="InstanceSaveInvalidManagedBackupPath" xml:space="preserve">
+    <value>受管备份文件路径无效。</value>
+  </data>
+  <data name="InstanceSaveInvalidSavePath" xml:space="preserve">
+    <value>无效存档路径。</value>
+  </data>
+  <data name="InstanceSaveOnlyVcdbsSavesCanBeCompressed" xml:space="preserve">
+    <value>仅支持压缩 .vcdbs 存档文件。</value>
+  </data>
+  <data name="InstanceSaveSaveFileNotFound" xml:space="preserve">
+    <value>存档文件不存在：{0}</value>
+  </data>
+  <data name="InstanceSaveSavePathCannotBeEmpty" xml:space="preserve">
+    <value>存档路径不能为空。</value>
+  </data>
+  <data name="InstanceSaveSelectAVcdbsOrVcdbsZstSave" xml:space="preserve">
+    <value>仅支持导入 .vcdbs 或 .vcdbs.zst 存档文件。</value>
+  </data>
+  <data name="InstanceSaveTheActiveSaveFileIsMissingBackup" xml:space="preserve">
+    <value>当前存档文件不存在，无法备份。</value>
+  </data>
+  <data name="InstanceSaveTheExtractedSaveFileIsEmpty" xml:space="preserve">
+    <value>解压后的存档文件为空。</value>
+  </data>
+  <data name="InstanceSaveZSTDCompressionProducedAnEmptyFile" xml:space="preserve">
+    <value>ZSTD 压缩结果为空。</value>
+  </data>
+  <data name="InstanceServerConfigConfigurationFileNotFound" xml:space="preserve">
+    <value>配置文件不存在：{0}</value>
+  </data>
+  <data name="InstanceServerConfigConfigurationFileToImportNotFound" xml:space="preserve">
+    <value>导入配置文件不存在：{0}</value>
+  </data>
+  <data name="InstanceServerConfigCouldNotParseTheConfigurationTheOriginal" xml:space="preserve">
+    <value>配置文件无法解析，已保留原文件未覆盖：{0}</value>
+  </data>
+  <data name="InstanceServerConfigCouldNotReadConfigurationFile" xml:space="preserve">
+    <value>配置文件读取失败：{0}。{1}</value>
+  </data>
+  <data name="InstanceServerConfigExpectedAJSONObjectAtTheRoot" xml:space="preserve">
+    <value>配置根节点必须是 JSON 对象。</value>
+  </data>
+  <data name="InstanceServerConfigExpectedAJSONObjectAtTheRoot2" xml:space="preserve">
+    <value>配置根节点必须是 JSON 对象：{0}</value>
+  </data>
+  <data name="InstanceServerConfigInvalidValueFor" xml:space="preserve">
+    <value>配置项 {0} 的值无效：{1}</value>
+  </data>
+  <data name="InstanceServerConfigJSONSyntaxError" xml:space="preserve">
+    <value>JSON 语法错误：{0}</value>
+  </data>
+  <data name="InstanceServerConfigSelectAConfigurationFileToImport" xml:space="preserve">
+    <value>导入配置文件路径不能为空。</value>
+  </data>
+  <data name="InstanceServerConfigSelectAJSONConfigurationFile" xml:space="preserve">
+    <value>仅支持导入 JSON 配置文件。</value>
+  </data>
+  <data name="InstanceServerConfigTheJSONDocumentIsEmpty" xml:space="preserve">
+    <value>JSON 内容为空。</value>
+  </data>
+  <data name="McpToolsASaveWithThisNameAlreadyExists" xml:space="preserve">
+    <value>已有同名存档。</value>
+  </data>
+  <data name="McpToolsInvalidChoiceFor" xml:space="preserve">
+    <value>{0} 的选项无效。</value>
+  </data>
+  <data name="McpToolsInvalidNumericValueFor" xml:space="preserve">
+    <value>{0} 的数值无效。</value>
+  </data>
+  <data name="McpToolsInvalidPackageFileName" xml:space="preserve">
+    <value>安装包文件名无效。</value>
+  </data>
+  <data name="McpToolsIsOnlyEditableBeforeWorldCreation" xml:space="preserve">
+    <value>只能在创建世界前修改 {0}。</value>
+  </data>
+  <data name="McpToolsLimitMustBeBetweenAnd" xml:space="preserve">
+    <value>limit 必须介于 1 和 500 之间。</value>
+  </data>
+  <data name="McpToolsPackageMDMismatch" xml:space="preserve">
+    <value>安装包 MD5 校验失败。</value>
+  </data>
+  <data name="McpToolsProvideASingleConsoleCommand" xml:space="preserve">
+    <value>请提供一条控制台命令。</value>
+  </data>
+  <data name="McpToolsProvideAtLeastOneSettingsChange" xml:space="preserve">
+    <value>请至少提供一个设置更改。</value>
+  </data>
+  <data name="McpToolsSeedPlayStyleWorldTypeAndHeight" xml:space="preserve">
+    <value>只能在创建世界前修改种子、游戏风格、世界类型和世界高度。</value>
+  </data>
+  <data name="McpToolsSelectAnotherSaveBeforeDeletingTheActive" xml:space="preserve">
+    <value>请先切换到其他存档，再删除当前启用的存档。</value>
+  </data>
+  <data name="McpToolsSelectOneInstalledModByModIdVersion" xml:space="preserve">
+    <value>请使用 modId 和版本选择一个已安装模组。如有重复，再提供 fileName。</value>
+  </data>
+  <data name="McpToolsStopThisInstanceFirst" xml:space="preserve">
+    <value>请先停止此实例。</value>
+  </data>
+  <data name="McpToolsUnknownInstanceID" xml:space="preserve">
+    <value>未知实例 ID。</value>
+  </data>
+  <data name="McpToolsUnknownLevelUseTraceDebugInformationWarning" xml:space="preserve">
+    <value>未知日志级别。可用值为 Trace、Debug、Information、Warning、Error、Fatal 或 Unknown。</value>
+  </data>
+  <data name="McpToolsUnknownLocalVersionDownloadAServerPackage" xml:space="preserve">
+    <value>找不到本地版本。请先下载服务端安装包。</value>
+  </data>
+  <data name="McpToolsUnknownPackageInTheConfiguredCatalog" xml:space="preserve">
+    <value>当前目录中找不到此安装包。</value>
+  </data>
+  <data name="McpToolsUnknownPlayStyle" xml:space="preserve">
+    <value>未知游戏风格。</value>
+  </data>
+  <data name="McpToolsUnknownRelease" xml:space="preserve">
+    <value>未知发行版本。</value>
+  </data>
+  <data name="McpToolsUnknownSaveFileForThisInstance" xml:space="preserve">
+    <value>找不到此实例的存档文件。</value>
+  </data>
+  <data name="McpToolsUnknownVerifiedPlayerUID" xml:space="preserve">
+    <value>找不到已验证的玩家 UID。</value>
+  </data>
+  <data name="McpToolsUnknownWorldRule" xml:space="preserve">
+    <value>未知世界规则：{0}。</value>
+  </data>
+  <data name="McpToolsUnsupportedSetting" xml:space="preserve">
+    <value>不支持的设置：{0}。</value>
+  </data>
+  <data name="ModListExportSelectAtLeastOneModExportColumn" xml:space="preserve">
+    <value>至少选择一列要导出的模组信息。</value>
+  </data>
+  <data name="ModListExportThePDFDocumentHasNoNormalText" xml:space="preserve">
+    <value>PDF 文档缺少正文样式。</value>
+  </data>
+  <data name="ModUpdateInvalidInstalledModVersion" xml:space="preserve">
+    <value>当前模组版本无效。</value>
+  </data>
+  <data name="ModUpdateModIDIsEmpty" xml:space="preserve">
+    <value>模组 ID 为空。</value>
+  </data>
+  <data name="ModUpdateTheModDatabaseDidNotReturnAny" xml:space="preserve">
+    <value>模组库未返回可用版本。</value>
+  </data>
+  <data name="ModUpdateTheModDatabaseDidNotReturnValid" xml:space="preserve">
+    <value>模组库未返回有效数据。</value>
+  </data>
+  <data name="ModUpdateTheModDatabaseDidNotReturnVersion" xml:space="preserve">
+    <value>模组库未返回版本信息。</value>
+  </data>
+  <data name="NativePlayerFilesInvalidPlayerProfileFormat" xml:space="preserve">
+    <value>玩家档案格式无效 · {0}</value>
+  </data>
+  <data name="PlayerReviewAVerifiablePlayerUIDIsRequired" xml:space="preserve">
+    <value>缺少可验证的玩家 UID。</value>
+  </data>
+  <data name="PlayerReviewStopInstanceBeforeModifyingItsPlayerData" xml:space="preserve">
+    <value>请先停止使用此玩家数据的实例「{0}」。</value>
+  </data>
+  <data name="ServerAuthRebuildTheLauncherToRestoreTheBundled" xml:space="preserve">
+    <value>未找到内置认证模组文件，请先重新构建启动器。查找路径：{0}；{1}；{2}；{3}</value>
+  </data>
+  <data name="ServerBridgeBundledServerBridgeModNotFoundSearched" xml:space="preserve">
+    <value>未找到内置服务器桥接模组文件：{0}；{1}</value>
+  </data>
+  <data name="ServerBridgeCouldNotSaveTheNewLocalToken" xml:space="preserve">
+    <value>访问令牌热轮换后无法保存本地配置；已尝试恢复服务端令牌。请测试连接后再继续操作。</value>
+  </data>
+  <data name="ServerBridgeDeployTheUpdatedServerBridgeAndRestart" xml:space="preserve">
+    <value>当前运行中的服务器桥接不支持令牌热轮换。请部署新版服务器桥接并重启服务端一次；之后轮换无需重启。</value>
+  </data>
+  <data name="ServerBridgeEnableServerBridgeBeforeRotatingItsAccess" xml:space="preserve">
+    <value>服务器桥接未启用，无法热轮换访问令牌。</value>
+  </data>
+  <data name="ServerBridgeEnterACommand" xml:space="preserve">
+    <value>命令不能为空。</value>
+  </data>
+  <data name="ServerBridgeEnterAQueryMethod" xml:space="preserve">
+    <value>查询方法不能为空。</value>
+  </data>
+  <data name="ServerBridgeServerBridgeDidNotAcceptTheCommand" xml:space="preserve">
+    <value>服务器桥接未接受命令。</value>
+  </data>
+  <data name="ServerBridgeServerBridgeDidNotRespond" xml:space="preserve">
+    <value>服务器桥接未返回响应。</value>
+  </data>
+  <data name="ServerBridgeServerBridgeDidNotReturnAValid" xml:space="preserve">
+    <value>服务器桥接未返回有效事件序号，已暂停实时转发以避免重复发送历史消息。</value>
+  </data>
+  <data name="ServerBridgeServerBridgeIsDisabled" xml:space="preserve">
+    <value>服务器桥接未启用。</value>
+  </data>
+  <data name="ServerBridgeServerBridgePackageVerificationFailed" xml:space="preserve">
+    <value>Server Bridge 安装包校验失败：{0}</value>
+  </data>
+  <data name="ServerBridgeServerBridgeRejectedTheSubscription" xml:space="preserve">
+    <value>服务器桥接拒绝订阅。</value>
+  </data>
+  <data name="ServerBridgeServerBridgeRejectedTokenRotationTheLocal" xml:space="preserve">
+    <value>运行中的服务器桥接未接受访问令牌热轮换。未修改本地令牌。</value>
+  </data>
+  <data name="ServerBridgeServerBridgeReturnedAnInvalidResponse" xml:space="preserve">
+    <value>服务器桥接返回了无效响应。</value>
+  </data>
+  <data name="ServerBridgeTheCommandMustContainAtMostCharacters" xml:space="preserve">
+    <value>命令长度不能超过 {0} 个字符。</value>
+  </data>
+  <data name="ServerBridgeTheServerBridgeSubscriptionWasDisconnected" xml:space="preserve">
+    <value>服务器桥接订阅已断开。</value>
+  </data>
+  <data name="ServerBridgeYouCanSubscribeToAtMostEvents" xml:space="preserve">
+    <value>订阅事件数量不能超过 64。</value>
+  </data>
+  <data name="ServerConfigBootstrapperCouldNotGenerateServerconfigJsonExitCode" xml:space="preserve">
+    <value>生成 serverconfig 失败，退出码 {0}。{1}</value>
+  </data>
+  <data name="ServerConfigBootstrapperServerExecutableNotFound" xml:space="preserve">
+    <value>未找到服务端程序：{0}</value>
+  </data>
+  <data name="ServerConfigBootstrapperTheServerDidNotGenerateServerconfigJson" xml:space="preserve">
+    <value>服务端未生成 serverconfig.json。</value>
+  </data>
+  <data name="ServerConfigBootstrapperTimedOutGeneratingServerconfigJson" xml:space="preserve">
+    <value>生成 serverconfig 超时。</value>
+  </data>
+  <data name="ServerConfigFileIOConfigurationPathCannotBeEmpty" xml:space="preserve">
+    <value>配置路径不能为空。</value>
+  </data>
+  <data name="ServerConfigFileIOInvalidConfigurationPath" xml:space="preserve">
+    <value>无效配置路径：{0}</value>
+  </data>
+  <data name="ServerHostRuntimeStagerHostRuntimeStagingDidNotProduceA" xml:space="preserve">
+    <value>Host 运行时文件复制不完整：{0}</value>
+  </data>
+  <data name="ServerHostRuntimeStagerHostSourceChangedDuringPreparationRetryAfter" xml:space="preserve">
+    <value>准备期间 Host 源文件已更改。请等待更新完成后重试。</value>
+  </data>
+  <data name="ServerHostRuntimeStagerServerHostDependencyManifestIsInvalid" xml:space="preserve">
+    <value>ServerHost 的依赖清单无效。</value>
+  </data>
+  <data name="ServerPackageCouldNotLoadTheServerVersions" xml:space="preserve">
+    <value>服务端版本列表加载失败：{0}</value>
+  </data>
+  <data name="ServerPackageFileToImportNotFound" xml:space="preserve">
+    <value>导入文件不存在：{0}</value>
+  </data>
+  <data name="ServerPackageInvalidServerPackageFileName" xml:space="preserve">
+    <value>无效的服务端压缩包文件名。</value>
+  </data>
+  <data name="ServerPackageSelectAFileToImport" xml:space="preserve">
+    <value>导入文件路径不能为空。</value>
+  </data>
+  <data name="ServerPackageSelectAVintageStoryServerPackageNamed" xml:space="preserve">
+    <value>仅支持导入 Vintage Story 服务端压缩包（vs_server_&lt;platform&gt;_&lt;version&gt;.zip 或 .tar.gz）。</value>
+  </data>
+  <data name="ServerPackageServerDirectoryCannotBeEmpty" xml:space="preserve">
+    <value>服务端目录不能为空。</value>
+  </data>
+  <data name="ServerProcessAnExternalOrLegacyServerIsRunning" xml:space="preserve">
+    <value>检测到该档案存在外部或旧版服务端进程（PID={0}），无法恢复命令输入。请先停止该进程，再由 LauncherGo 重新启动。</value>
+  </data>
+  <data name="ServerProcessCouldNotStartTheBackgroundControlChannel" xml:space="preserve">
+    <value>启动后台控制通道失败。</value>
+  </data>
+  <data name="ServerProcessCouldNotStopTheRelayWaitingTo" xml:space="preserve">
+    <value>停止等待重启的后台 Relay 失败：{0}</value>
+  </data>
+  <data name="ServerProcessCouldNotTerminateTheServerProcess" xml:space="preserve">
+    <value>强制终止服务器进程失败：{0}</value>
+  </data>
+  <data name="ServerProcessEnableServerBridgeAndTryAgainRelay" xml:space="preserve">
+    <value>服务器桥接未启用，且已关闭 Relay 回退。请启用服务器桥接后重试。</value>
+  </data>
+  <data name="ServerProcessFoundProcessesStillRunningForThisInstance" xml:space="preserve">
+    <value>停服后仍检测到 {0} 个同档案服务端进程残留，请稍后重试。</value>
+  </data>
+  <data name="ServerProcessRelayAServerHostIsAlreadyRunningForProfile" xml:space="preserve">
+    <value>实例「{0}」的 ServerHost 已经在运行。</value>
+  </data>
+  <data name="ServerProcessRelayCannotAcquireTheServerHostLockForProfile" xml:space="preserve">
+    <value>无法获取实例「{0}」的 ServerHost 锁。</value>
+  </data>
+  <data name="ServerProcessRelayFailedToStartVintageStoryServerProcess" xml:space="preserve">
+    <value>无法启动 Vintage Story 服务端进程。</value>
+  </data>
+  <data name="ServerProcessRelayIsConnectedButItsCommandInput" xml:space="preserve">
+    <value>Relay 仍可连接，但其 stdin 命令写入正在阻塞。请启用 LauncherGo Server Bridge，或等待当前写入恢复后重试。</value>
+  </data>
+  <data name="ServerProcessRelayMissingRequiredRelayArgument" xml:space="preserve">
+    <value>缺少必需的 Relay 参数「{0}」。</value>
+  </data>
+  <data name="ServerProcessRelayMissingValueForRelayArgument" xml:space="preserve">
+    <value>Relay 参数「{0}」缺少值。</value>
+  </data>
+  <data name="ServerProcessRelayRelayCommandChannelIsUnavailableAfterA" xml:space="preserve">
+    <value>写入控制台失败，Relay 命令通道暂不可用。</value>
+  </data>
+  <data name="ServerProcessRelayRelayCommandForwardingTimedOut" xml:space="preserve">
+    <value>Relay 转发命令超时。</value>
+  </data>
+  <data name="ServerProcessRelayRelayRequestExceedsBytes" xml:space="preserve">
+    <value>Relay 请求超过 {0} 字节。</value>
+  </data>
+  <data name="ServerProcessRelayVintageStoryServerExecutableWasNotFound" xml:space="preserve">
+    <value>找不到 Vintage Story 服务端可执行文件。</value>
+  </data>
+  <data name="ServerProcessSelectARunningServerFirst" xml:space="preserve">
+    <value>请先选择运行中的服务器。</value>
+  </data>
+  <data name="ServerProcessServerBridgeIsUnavailableAndRelayFallback" xml:space="preserve">
+    <value>服务器桥接不可用，且已关闭 Relay 回退：{0}</value>
+  </data>
+  <data name="ServerProcessServerControllerIsMissingReinstallOrRepublish" xml:space="preserve">
+    <value>未找到独立服务端控制程序 {0}，请重新安装或重新发布 LauncherGo。</value>
+  </data>
+  <data name="ServerProcessServerHostIsAlreadyRunningForThisInstance" xml:space="preserve">
+    <value>检测到该档案的 ServerHost 已在运行，控制通道正在恢复，请稍后重试。</value>
+  </data>
+  <data name="ServerProcessServerHostIsRunningWaitForTheControl" xml:space="preserve">
+    <value>ServerHost 正在运行，但控制通道尚未恢复，请稍后重试。</value>
+  </data>
+  <data name="ServerProcessTheBackgroundControlChannelExitedWithCode" xml:space="preserve">
+    <value>后台控制通道启动后已退出，退出码：{0}。</value>
+  </data>
+  <data name="ServerProcessTheBackgroundControlChannelIsUnavailable" xml:space="preserve">
+    <value>后台控制通道不可用。</value>
+  </data>
+  <data name="ServerProcessTheBackgroundControlChannelStartedButCould" xml:space="preserve">
+    <value>后台控制通道已启动，但未能打开服务端进程。</value>
+  </data>
+  <data name="ServerProcessTheControlChannelReturnedADifferentServer" xml:space="preserve">
+    <value>后台控制通道返回的服务端进程身份不匹配。</value>
+  </data>
+  <data name="ServerProcessTheSelectedServerIsStopped" xml:space="preserve">
+    <value>所选服务器未运行。</value>
+  </data>
+  <data name="ServerProcessTheServerHostControlChannelIsUnavailableTry" xml:space="preserve">
+    <value>ServerHost 控制通道暂时不可达，请稍后重试。</value>
+  </data>
+  <data name="ServerProcessTheServerIsAlreadyRunning" xml:space="preserve">
+    <value>服务器已在运行中。</value>
+  </data>
+  <data name="ServerProcessTheServerIsStillRestartingRelayWill" xml:space="preserve">
+    <value>服务端正在自动重启，尚未在限定时间内恢复。Relay 会继续按重试策略处理，请稍后再查看状态。</value>
+  </data>
+  <data name="ServerProcessTheServerIsStopped" xml:space="preserve">
+    <value>服务器未运行。</value>
+  </data>
+  <data name="ServerProcessTheTrackedProcessDoesNotBelongTo" xml:space="preserve">
+    <value>当前控制器跟踪的进程不属于目标档案 {0}，已拒绝停止以避免误停其他服务器。</value>
+  </data>
+  <data name="ServerProcessThisExternalOrLegacyProcessCannotReceive" xml:space="preserve">
+    <value>当前服务端进程不是由可恢复的 ServerHost 管理，无法安全发送命令。请停止该外部或旧版进程后重新启动。</value>
+  </data>
+  <data name="ServerReportInvalidProfilerCallTree" xml:space="preserve">
+    <value>性能采样调用树无效。</value>
+  </data>
+  <data name="ServerReportInvalidProfilerData" xml:space="preserve">
+    <value>性能采样数据无效。</value>
+  </data>
+  <data name="ServerReportInvalidReportMetadata" xml:space="preserve">
+    <value>报告元数据无效。</value>
+  </data>
+  <data name="ServerReportInvalidReportTimeline" xml:space="preserve">
+    <value>报告时间线无效。</value>
+  </data>
+  <data name="ServerReportInvalidReportTimestamps" xml:space="preserve">
+    <value>报告时间戳无效。</value>
+  </data>
+  <data name="ServerReportNoCompletedReportWasReceivedCheckThe" xml:space="preserve">
+    <value>未收到完整报告。请在服务器日志中查看 /probe 命令的结果。</value>
+  </data>
+  <data name="ServerReportPerformanceCollectionIsDisabledInServerBridge" xml:space="preserve">
+    <value>Server Bridge 设置中已关闭性能采集。</value>
+  </data>
+  <data name="ServerReportStartTheServerAndConnectServerBridge" xml:space="preserve">
+    <value>请先启动服务端并连接 Server Bridge，然后再采集报告。</value>
+  </data>
+  <data name="ServerReportUnsupportedOrIncompleteLithosProbeReport" xml:space="preserve">
+    <value>LithosProbe 报告不完整或格式不受支持。</value>
+  </data>
+  <data name="ServerStartStagesPreviousStartupStageIsStillSettling" xml:space="preserve">
+    <value>上一个启动阶段仍在取消清理中。</value>
+  </data>
+  <data name="ServerStartStagesServerStartupStageTimedOutStageElapsed" xml:space="preserve">
+    <value>启动服务器阶段超时：{0}；阶段：{1}；已耗时 {2:F1} 秒，限时 {3:0} 秒。后台操作若尚未返回，将等待其安全结束后才能重试。</value>
+  </data>
+  <data name="StratumConfigurationEditRolesInServerrolesJson" xml:space="preserve">
+    <value>请在 Stratum 角色页编辑权限与默认角色。</value>
+  </data>
+  <data name="StratumConfigurationFileChangedOnDiskReloadBeforeApplying" xml:space="preserve">
+    <value>{0} 已在外部修改，请重新载入。</value>
+  </data>
+  <data name="StratumConfigurationInvalidStratumConfigurationFile" xml:space="preserve">
+    <value>无效的 Stratum 配置文件。</value>
+  </data>
+  <data name="StratumConfigurationUseUniqueRoleCodesAndADefined" xml:space="preserve">
+    <value>角色代码须唯一，且默认角色必须存在。</value>
+  </data>
+  <data name="StratumInstallationCouldNotStartStratum" xml:space="preserve">
+    <value>无法启动 Stratum。</value>
+  </data>
+  <data name="StratumInstallationDoesNotSupportSeparateBootstrapPreparation" xml:space="preserve">
+    <value>构建 {0} 缺少独立安装接口。</value>
+  </data>
+  <data name="StratumInstallationInstallStratumFirst" xml:space="preserve">
+    <value>请先安装 Stratum：{0}</value>
+  </data>
+  <data name="StratumInstallationInvalidStratumVersion" xml:space="preserve">
+    <value>无效的 Stratum 版本：{0}</value>
+  </data>
+  <data name="StratumInstallationNoVerifiedStratumReleaseAsset" xml:space="preserve">
+    <value>找不到经过验证的 {0} Stratum 发行文件。</value>
+  </data>
+  <data name="StratumInstallationSelectAStratumCheckoutOrReleaseFolder" xml:space="preserve">
+    <value>请选择官方源码或包含 StratumServer 的发行目录。</value>
+  </data>
+  <data name="StratumInstallationSelectAStratumZIP" xml:space="preserve">
+    <value>请选择 {0} Stratum 发行包。</value>
+  </data>
+  <data name="StratumInstallationStratumBaseVersionMismatch" xml:space="preserve">
+    <value>Stratum 与游戏基础版本不匹配。</value>
+  </data>
+  <data name="StratumInstallationStratumDidNotPrepareThePatchedServer" xml:space="preserve">
+    <value>Stratum 未能准备修补后的服务端。</value>
+  </data>
+  <data name="StratumInstallationStratumDidNotReportABuildVersion" xml:space="preserve">
+    <value>Stratum 未报告构建版本。</value>
+  </data>
+  <data name="StratumInstallationStratumReleaseVersionAndBaseGameDo" xml:space="preserve">
+    <value>Stratum 的发行版本与游戏基础版本不匹配。</value>
+  </data>
+  <data name="StratumInstallationStratumSHAMismatch" xml:space="preserve">
+    <value>Stratum 的 SHA-256 校验失败。</value>
+  </data>
+  <data name="StratumInstallationStratumServerWasNotFoundInTheRelease" xml:space="preserve">
+    <value>发行包中缺少 StratumServer。</value>
+  </data>
+  <data name="StratumStratumMetricsPIDMismatch" xml:space="preserve">
+    <value>Stratum 性能指标中的进程 ID 不匹配。</value>
+  </data>
+  <data name="UpdateCouldNotDetermineTheApplicationPath" xml:space="preserve">
+    <value>无法确定当前程序路径。</value>
+  </data>
+  <data name="UpdateCouldNotStartTheUpdater" xml:space="preserve">
+    <value>无法启动更新程序。</value>
+  </data>
+  <data name="UpdateGitHubDidNotReturnAnAvailableRelease" xml:space="preserve">
+    <value>GitHub 未返回可用的发布版本。</value>
+  </data>
+  <data name="UpdateGitHubReturnedEmptyReleaseInformation" xml:space="preserve">
+    <value>GitHub 返回了空的版本信息。</value>
+  </data>
+  <data name="UpdateInvalidUpdateFileName" xml:space="preserve">
+    <value>更新文件名无效。</value>
+  </data>
+  <data name="UpdateNoUpdatePackageWasFoundForThis" xml:space="preserve">
+    <value>未找到适用于当前安装方式（{0}）的更新文件。</value>
+  </data>
+  <data name="UpdateTheLatestVersionIsAlreadyInstalled" xml:space="preserve">
+    <value>当前已经是最新版本。</value>
+  </data>
+  <data name="UpdateTheUpdatePackageFailedSHAVerification" xml:space="preserve">
+    <value>更新文件的 SHA-256 校验失败。</value>
+  </data>
+  <data name="UpdateTheUpdaterCouldNotOpenTheUpdate" xml:space="preserve">
+    <value>更新程序未能接管更新包，请重试。</value>
+  </data>
+</root>

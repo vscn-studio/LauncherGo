@@ -65,7 +65,7 @@ public partial class LauncherMainWindow
 
     private void OnSidebarPointerExited(object? sender, PointerEventArgs e)
     {
-        if (!_keepSidebarToggleVisible)
+        if (!_keepSidebarToggleVisible && !SidebarRegion.IsKeyboardFocusWithin)
             SidebarToggleSurface.IsVisible = false;
     }
 
@@ -73,7 +73,7 @@ public partial class LauncherMainWindow
     {
         if (!_keepSidebarToggleVisible) return;
         _keepSidebarToggleVisible = false;
-        SidebarToggleSurface.IsVisible = SidebarRegion.IsPointerOver;
+        SidebarToggleSurface.IsVisible = SidebarRegion.IsPointerOver || SidebarRegion.IsKeyboardFocusWithin;
     }
 
     private void OnToggleSidebar(object? sender, RoutedEventArgs e)
@@ -319,11 +319,11 @@ public partial class LauncherMainWindow
     {
         if (_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
         {
-            Report("实例", $"运行中的实例“{profile.Name}”不能移除。");
+            Report(L("实例", "Instance"), string.Format(L("请先停止实例「{0}」再移除。", "Stop {0} before removing it."), profile.Name));
             return;
         }
         if (!await ConfirmationWindow.Ask(this, L("移除实例", "Remove instance"),
-            L($"从实例列表移除「{profile.Name}」？磁盘中的文件会保留。", $"Remove {profile.Name} from the list? Its files will be kept."),
+            string.Format(L("从实例列表移除「{0}」？磁盘中的文件会保留。", "Remove {0} from the list? Its files will be kept."), profile.Name),
             L("移除", "Remove"), destructive: true)) return;
         await RunAction(L("移除实例", "Remove instance"), () =>
         {
@@ -594,9 +594,9 @@ public partial class LauncherMainWindow
         CreateConfigPathTextBox.Text = Path.Combine(root, "serverconfig.json");
     }
 
-    private static string SanitizeProfileDirectoryName(string? name)
+    private string SanitizeProfileDirectoryName(string? name)
     {
-        var value = string.IsNullOrWhiteSpace(name) ? "<实例名称>" : name.Trim();
+        var value = string.IsNullOrWhiteSpace(name) ? L("实例名称", "Instance name") : name.Trim();
         foreach (var invalid in Path.GetInvalidFileNameChars())
             value = value.Replace(invalid, '_');
         return value;
@@ -640,7 +640,9 @@ public partial class LauncherMainWindow
         foreach (var category in categories)
         {
             var terms = (category.Tag as string)?.Split('|') ?? [];
-            category.IsVisible = query.Length == 0 || terms.Any(term => term.Contains(query, StringComparison.OrdinalIgnoreCase));
+            var content = SettingsContentGrid.Children.OfType<ScrollViewer>().FirstOrDefault(p => Equals(p.Tag, terms[0]));
+            category.IsVisible = query.Length == 0 || terms.Any(term => term.Contains(query, StringComparison.OrdinalIgnoreCase))
+                || content?.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true) == true;
         }
 
         var selected = categories.FirstOrDefault(category => category.IsVisible && category.Classes.Contains("active"))
@@ -754,7 +756,7 @@ public partial class LauncherMainWindow
         _unreadNotifications = count;
         UnreadBadge.IsVisible = count > 0;
         UnreadCountText.Text = count.ToString(_localization.CurrentCulture);
-        AutomationProperties.SetHelpText(NotificationsButton, count > 0 ? L($"{count} 条未读通知", $"{count} unread notifications") : null);
+        AutomationProperties.SetHelpText(NotificationsButton, count > 0 ? string.Format(L("{0} 条未读通知", "{0} unread notifications"), count) : null);
     }
 
     public void Report(string category, string message, bool isError = false, bool showToast = true)
@@ -823,7 +825,7 @@ public partial class LauncherMainWindow
         }
         catch (Exception ex)
         {
-            Report("错误", $"{name}：{ex.Message}", isError: true);
+            Report(L("错误", "Error"), $"{name} · {ex.Message}", isError: true);
             if (TroubleshootPage.IsEffectivelyVisible) SetMaintenanceResult(ex.Message);
         }
         finally { _activeTasks.Remove(key); }
@@ -850,14 +852,14 @@ public partial class LauncherMainWindow
     private async void OnImportPackage(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
-            Title = "导入服务端版本包", FileTypeFilter = [new("服务端压缩包") { Patterns = ["*.zip", "*.tar.gz"] }] });
+            Title = L("导入服务端版本包", "Import server package"), FileTypeFilter = [new(L("服务端压缩包", "Server archives")) { Patterns = ["*.zip", "*.tar.gz"] }] });
         if (files.FirstOrDefault()?.TryGetLocalPath() is not { } file) return;
         if (Path.GetFileName(file).StartsWith("stratum-", StringComparison.OrdinalIgnoreCase))
         {
             await InstallStratum(file);
             return;
         }
-        await RunAction("导入服务端包", async () => {
+        await RunAction(L("导入服务端包", "Import server package"), async () => {
             await _packages.ImportServerPackageAsync(file, _preferencesService.Load().ServerDirectory);
             RefreshVersions();
         });
@@ -882,7 +884,7 @@ public partial class LauncherMainWindow
     {
         if (!CommandInput.IsEnabled || _selectedProfile is not { } profile || string.IsNullOrWhiteSpace(CommandInput.Text)) return;
         var command = CommandInput.Text.Trim();
-        await RunAction("发送服务器命令", async () => {
+        await RunAction(L("发送服务器命令", "Send server command"), async () => {
             await _serverProcessService.SendCommandAsync(profile.Id, command);
             if (profile.Id == _selectedProfile?.Id && CommandInput.Text?.Trim() == command) CommandInput.Clear();
         }, (profile.Id, command));
@@ -895,6 +897,7 @@ public partial class LauncherMainWindow
         LanguageChoice.SelectedItem = LanguageChoice.Items.OfType<ComboBoxItem>().FirstOrDefault(item =>
             Equals(item.Tag, _localization.CurrentCulture.Name));
         ThemeComboBox.SelectedIndex = (int)prefs.ThemeMode;
+        LoadAppearance(prefs.Appearance);
         WindowsStartup.IsVisible = OperatingSystem.IsWindows();
         CloseToTrayCheckBox.IsChecked = prefs.CloseToTrayOnExit;
         WindowsStartup.IsChecked = prefs.StartWithWindows;
@@ -1013,41 +1016,39 @@ public partial class LauncherMainWindow
         IBrush color;
         if (restarting > 0)
         {
-            message = "服务器重启中";
+            message = L("服务器重启中", "Server restarting");
             color = Brushes.DarkOrange;
         }
         else if (starting > 0)
         {
-            message = "服务器启动中";
+            message = L("服务器启动中", "Server starting");
             color = Brushes.DodgerBlue;
         }
         else if (stopping > 0)
         {
-            message = "服务器停止中";
+            message = L("服务器停止中", "Server stopping");
             color = Brushes.DarkOrange;
         }
         else if (running > 0)
         {
-            message = "服务器运行中";
+            message = L("服务器运行中", "Server running");
             color = Brushes.ForestGreen;
         }
         else
         {
-            message = "服务器已停止";
+            message = L("服务器已停止", "Server stopped");
             color = Brushes.Gray;
         }
 
         GlobalServerStatus.Text = message;
-        GlobalServerStatus.Foreground = color;
+        GlobalServerStatus.Foreground = LauncherAppearance.Current.HighContrast ? (IBrush?)this.FindResource("NavText") : color;
         GlobalServerToggle.IsEnabled = !_globalServerBusy && !_serverBusy && _profiles.Count > 0;
         GlobalServerToggle.Classes.Set("stop", running > 0 || starting > 0 || restarting > 0);
         GlobalServerIcon.Kind = running > 0 || starting > 0 || restarting > 0
             ? Lucide.Avalonia.LucideIconKind.Square
             : Lucide.Avalonia.LucideIconKind.Play;
         AutomationProperties.SetName(GlobalServerToggle,
-            _localization.Resolve(
-                running > 0 || starting > 0 || restarting > 0 ? "停止所有服务器" : "启动所有服务器",
-                running > 0 || starting > 0 || restarting > 0 ? "Stop all servers" : "Start all servers"));
+            running > 0 || starting > 0 || restarting > 0 ? L("停止所有服务器", "Stop all servers") : L("启动所有服务器", "Start all servers"));
 
         UpdateProcessResourceStatus(runningServers);
         if (_activeWorkspace != null) UpdateDiskStatus(_activeWorkspace);
@@ -1062,18 +1063,18 @@ public partial class LauncherMainWindow
         RamStatus.Text = $"RAM {FormatBytes(memory)}";
         CpuStatus.Text = $"CPU {cpu:F2}%";
 
-        var instances = L($"运行中的实例：{runningServers.Count}", $"Running instances: {runningServers.Count}");
+        var instances = string.Format(L("运行中的实例：{0}", "Running instances: {0}"), runningServers.Count);
         var memoryDetails = new List<string>
         {
             L("服务器内存（工作集）", "Server RAM (working set)"),
-            L($"合计：{FileSizeLabel(memory)}（{memory:N0} 字节）", $"Total: {FileSizeLabel(memory)} ({memory:N0} bytes)"),
+            string.Format(L("合计：{0}（{1:N0} 字节）", "Total: {0} ({1:N0} bytes)"), FileSizeLabel(memory), memory),
             instances
         };
         var cpuDetails = new List<string>
         {
-            L($"服务器 CPU 总使用率：{cpu:F2}%", $"Total server CPU usage: {cpu:F2}%"),
-            L($"可用逻辑处理器：{processors}", $"Available logical processors: {processors}"),
-            L($"折合占用：{cpu * processors / 100:F2} 个逻辑处理器", $"Equivalent processors in use: {cpu * processors / 100:F2}"),
+            string.Format(L("服务器 CPU 总使用率：{0:F2}%", "Total server CPU usage: {0:F2}%"), cpu),
+            string.Format(L("可用逻辑处理器：{0}", "Available logical processors: {0}"), processors),
+            string.Format(L("折合占用：{0:F2} 个逻辑处理器", "Equivalent processors in use: {0:F2}"), cpu * processors / 100),
             instances
         };
         foreach (var status in runningServers)
@@ -1083,7 +1084,7 @@ public partial class LauncherMainWindow
                 ?? status.ProfileId ?? L("未知实例", "Unknown instance");
             var process = status.ProcessId is { } pid ? $"{profileName} (PID {pid})" : profileName;
             memoryDetails.Add($"{process} · {FileSizeLabel(status.MemoryBytes)}");
-            var players = L($"在线玩家 {status.OnlinePlayers}", $"Players online: {status.OnlinePlayers}");
+            var players = string.Format(L("在线玩家 {0}", "Players online: {0}"), status.OnlinePlayers);
             cpuDetails.Add($"{process} · {status.CpuPercent:F2}% · {players}");
         }
         ButtonToolTips.SetCustomTip(RamStatus, string.Join(Environment.NewLine, memoryDetails));
@@ -1094,7 +1095,7 @@ public partial class LauncherMainWindow
 
     private void UpdateDiskStatus(string workspace)
     {
-        var location = L($"工作区：{workspace}", $"Workspace: {workspace}");
+        var location = string.Format(L("工作区：{0}", "Workspace: {0}"), workspace);
         try
         {
             var drive = WorkspaceDrive(workspace);
@@ -1106,19 +1107,19 @@ public partial class LauncherMainWindow
             var details = new List<string>
             {
                 location,
-                L($"所在卷：{drive.Name} ({drive.DriveFormat})", $"Volume: {drive.Name} ({drive.DriveFormat})"),
-                L($"总容量：{FormatBytes(capacity)}", $"Capacity: {FormatBytes(capacity)}"),
-                L($"已用：{FormatBytes(used)}{usedPercent}", $"Used: {FormatBytes(used)}{usedPercent}"),
-                L($"当前用户可用：{FormatBytes(available)}", $"Available to this user: {FormatBytes(available)}")
+                string.Format(L("所在卷：{0} ({1})", "Volume: {0} ({1})"), drive.Name, drive.DriveFormat),
+                string.Format(L("总容量：{0}", "Capacity: {0}"), FormatBytes(capacity)),
+                string.Format(L("已用：{0}{1}", "Used: {0}{1}"), FormatBytes(used), usedPercent),
+                string.Format(L("当前用户可用：{0}", "Available to this user: {0}"), FormatBytes(available))
             };
             if (available != free)
-                details.Add(L($"卷上剩余：{FormatBytes(free)}", $"Free on volume: {FormatBytes(free)}"));
-            DiskStatus.Text = $"Disk: {FormatBytes(used)} used (limit {FormatBytes(capacity)})";
+                details.Add(string.Format(L("卷上剩余：{0}", "Free on volume: {0}"), FormatBytes(free)));
+            DiskStatus.Text = string.Format(L("磁盘：已用 {0}，共 {1}", "Disk: {0} used of {1}"), FormatBytes(used), FormatBytes(capacity));
             ButtonToolTips.SetCustomTip(DiskStatus, string.Join(Environment.NewLine, details));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            DiskStatus.Text = "Disk --";
+            DiskStatus.Text = (string?)Resources["ShellDiskPending"];
             ButtonToolTips.SetCustomTip(DiskStatus, location + Environment.NewLine +
                 L("无法读取磁盘信息", "Disk information is unavailable"));
         }
@@ -1139,13 +1140,10 @@ public partial class LauncherMainWindow
         var current = _updates.CurrentVersion;
         var latest = _availableUpdate?.LatestVersion;
         var tip = latest is { Length: > 0 } && _availableUpdate is { IsUpdateAvailable: true }
-            ? _localization.Resolve($"当前版本：{current}\n可更新至：{latest}",
-                $"Current version: {current}\nAvailable update: {latest}")
+            ? string.Format(_localization.Resolve("当前版本：{0}\n可更新至：{1}", "Current version: {0}\nAvailable update: {1}"), current, latest)
             : latest is { Length: > 0 }
-                ? _localization.Resolve($"当前版本：{current}\n最新版本：{latest}",
-                    $"Current version: {current}\nLatest version: {latest}")
-                : _localization.Resolve($"当前版本：{current}\n点击检查更新",
-                    $"Current version: {current}\nClick to check for updates");
+                ? string.Format(_localization.Resolve("当前版本：{0}\n最新版本：{1}", "Current version: {0}\nLatest version: {1}"), current, latest)
+                : string.Format(_localization.Resolve("当前版本：{0}\n点击检查更新", "Current version: {0}\nClick to check for updates"), current);
         ButtonToolTips.SetCustomTip(UpdateVersionButton, tip);
     }
 
@@ -1170,7 +1168,7 @@ public partial class LauncherMainWindow
                 {
                     _serverOperations[profile.Id] = "stopping";
                     OnStatusTimer(this, EventArgs.Empty);
-                    await RunAction($"停止 {profile.Name}", () =>
+                    await RunAction(L("停止", "Stop") + " · " + profile.Name, () =>
                         _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(20)));
                     _serverOperations.Remove(profile.Id);
                 }
@@ -1182,7 +1180,7 @@ public partial class LauncherMainWindow
                 {
                     _serverOperations[profile.Id] = "starting";
                     OnStatusTimer(this, EventArgs.Empty);
-                    await RunAction($"启动 {profile.Name}", () => _serverProcessService.StartAsync(profile));
+                    await RunAction(L("启动", "Start") + " · " + profile.Name, () => _serverProcessService.StartAsync(profile));
                     _serverOperations.Remove(profile.Id);
                 }
             }
@@ -1209,7 +1207,7 @@ public partial class LauncherMainWindow
             }
             catch (Exception ex)
             {
-                Report("检查更新失败", ex.Message);
+                Report(L("检查更新失败", "Update check failed"), ex.Message);
                 update = new LauncherUpdateCheckResult
                 {
                     CurrentVersion = _updates.CurrentVersion,
@@ -1218,8 +1216,8 @@ public partial class LauncherMainWindow
                     IsUpdateAvailable = false,
                     Release = new LauncherUpdateRelease
                     {
-                        Name = "更新信息暂不可用",
-                        Body = $"无法获取最新版本信息。\n{ex.Message}"
+                        Name = L("更新信息暂不可用", "Update information unavailable"),
+                        Body = L("无法获取最新版本信息。", "Could not retrieve the latest release.") + Environment.NewLine + ex.Message
                     }
                 };
             }
@@ -1241,13 +1239,13 @@ public partial class LauncherMainWindow
         UtilityPage.IsVisible = false;
         Workspace.IsVisible = true;
         UpdateTitle.Text = update.Release.Name;
-        UpdateVersionText.Text = $"当前版本 {update.CurrentVersion}  →  最新版本 {update.LatestVersion}" +
+        UpdateVersionText.Text = string.Format(L("当前版本 {0}  →  最新版本 {1}", "Current version {0}  →  Latest version {1}"), update.CurrentVersion, update.LatestVersion) +
             (update.Release.PublishedAtUtc is { } date ? $"  ·  {date.LocalDateTime:yyyy-MM-dd}" : "");
         UpdatePackageText.Text = update.SelectedAsset is { } asset
             ? $"{update.PackageKind}  ·  {asset.Name}  ·  {FormatBytes(asset.Size)}"
-            : "没有找到与当前安装方式匹配的更新包。";
+            : L("没有找到与当前安装方式匹配的更新包。", "No update package matches this installation.");
         RenderUpdateNotes(string.IsNullOrWhiteSpace(update.Release.Body)
-            ? "此版本没有提供更新日志。"
+            ? L("此版本没有提供更新日志。", "No release notes are available.")
             : update.Release.Body);
         if (!_downloads.Any(t => t.Key == LauncherDownloadKey))
         {
@@ -1435,10 +1433,10 @@ public partial class LauncherMainWindow
     }
 
     private async void OnCompressBackups(object? sender, RoutedEventArgs e) =>
-        await RunAction("压缩已有备份", async () => UpdateMessage.Text = $"已压缩 {await Task.Run(() => _saves.CompressExistingBackupsAsync())} 个备份");
+        await RunAction(L("压缩已有备份", "Compress existing backups"), async () => UpdateMessage.Text = string.Format(L("已压缩 {0} 个备份", "Compressed {0} backups"), await Task.Run(() => _saves.CompressExistingBackupsAsync())));
 
     private async void OnCheckUpdates(object? sender, RoutedEventArgs e) => await CheckUpdatesAsync(true);
-    private Task CheckUpdatesAsync(bool prerelease) => RunAction("检查软件更新", async () => {
+    private Task CheckUpdatesAsync(bool prerelease) => RunAction(L("检查软件更新", "Check for updates"), async () => {
         SoftwareCheckButton.IsEnabled = false;
         SoftwareCheckIcon.IsVisible = true;
         SoftwareCheckIcon.Classes.Add("spinning");
@@ -1446,9 +1444,9 @@ public partial class LauncherMainWindow
         {
             var result = await _updates.CheckLatestAsync(_preferencesService.Load().GitHubProxy, prerelease);
             _availableUpdate = result;
-            UpdateMessage.Text = result.IsUpdateAvailable ? $"可更新至 {result.LatestVersion}" : "当前已是最新版本";
+            UpdateMessage.Text = result.IsUpdateAvailable ? string.Format(L("可更新至 {0}", "Update available: {0}"), result.LatestVersion) : L("当前已是最新版本", "You have the latest version");
             UpdateVersionTooltip();
-            if (result.IsUpdateAvailable) Report("软件更新", UpdateMessage.Text);
+            if (result.IsUpdateAvailable) Report(L("软件更新", "Software updates"), UpdateMessage.Text);
         }
         catch (Exception ex)
         {
@@ -1476,10 +1474,10 @@ public partial class LauncherMainWindow
         {
             _serverOperations[profile.Id] = "restarting";
             OnStatusTimer(this, EventArgs.Empty);
-            await RunAction($"重启 {profile.Name}", async () => {
+            await RunAction(L("重启", "Restart") + " · " + profile.Name, async () => {
                 await _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(20));
                 await _serverProcessService.StartAsync(profile);
-                if (TroubleTarget.SelectedItem == profile) SetMaintenanceResult(L($"{profile.Name} 已重启", $"{profile.Name} restarted"));
+                if (TroubleTarget.SelectedItem == profile) SetMaintenanceResult(string.Format(L("{0} 已重启", "{0} restarted"), profile.Name));
             });
         }
         finally { _serverOperations.Remove(profile.Id); _serverBusy = false; UpdateStatus(); OnStatusTimer(this, EventArgs.Empty); }
@@ -1489,8 +1487,8 @@ public partial class LauncherMainWindow
     {
         if (!await ConfirmationWindow.Ask(this, L("重启启动器", "Restart launcher"),
                 L("关闭并重新打开 LauncherGo？", "Close and reopen LauncherGo?"), L("重启", "Restart"))) return;
-        await RunAction("重启启动器", () => {
-            var executable = Environment.ProcessPath ?? throw new InvalidOperationException("找不到启动器。");
+        await RunAction(L("重启启动器", "Restart launcher"), () => {
+            var executable = Environment.ProcessPath ?? throw new InvalidOperationException(L("找不到启动器。", "Launcher path not found."));
             var start = new ProcessStartInfo(executable) { WorkingDirectory = Environment.CurrentDirectory };
             var args = Environment.GetCommandLineArgs();
             foreach (var arg in args.Skip(Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase) ? 0 : 1))
@@ -1505,9 +1503,9 @@ public partial class LauncherMainWindow
     {
         var root = _preferencesService.Load().ServerDirectory;
         if (!await ConfirmationWindow.Ask(this, L("清理服务端下载缓存", "Clear server download cache"), root, L("清理", "Clear"), true)) return;
-        await RunAction("清理服务端下载缓存", async () => {
+        await RunAction(L("清理服务端下载缓存", "Clear server download cache"), async () => {
             var count = await Task.Run(() => _packages.ClearDownloadCacheAsync(root));
-            SetMaintenanceResult(L($"已清理 {count} 个服务端安装包", $"Removed {count} server archives"));
+            SetMaintenanceResult(string.Format(L("已清理 {0} 个服务端安装包", "Removed {0} server archives"), count));
             RefreshVersions();
         });
     }

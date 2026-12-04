@@ -29,32 +29,32 @@ public sealed class ServerReportService(IServerBridgeService bridge) : IServerRe
         if (gzip == null && file.Length > MaximumDocumentBytes) throw ReportTooLarge();
         var report = await JsonSerializer.DeserializeAsync<ServerPerformanceReport>((Stream?)gzip ?? file, JsonOptions, cancellationToken).ConfigureAwait(false);
         if (report is not { Schema: 1 or 2, Kind: "lithos-probe", Server: not null, Mods: not null, Windows: not null, Series.Tiers: not null, Census: not null })
-            throw new InvalidDataException("Unsupported or incomplete LithosProbe report.");
+            throw new InvalidDataException(ServiceMessages.Get("ServerReportUnsupportedOrIncompleteLithosProbeReport"));
         foreach (var tier in report.Series.Tiers)
         {
             if (tier is not { SpanSeconds: > 0, Times: not null, Values: not null } || tier.Values.Values.Any(values => values == null))
-                throw new InvalidDataException("Invalid report timeline.");
+                throw new InvalidDataException(ServiceMessages.Get("ServerReportInvalidReportTimeline"));
             long previous = long.MinValue;
             foreach (long time in tier.Times)
             {
                 if (time < previous || time is < -62135596800000 or > 253402300799999)
-                    throw new InvalidDataException("Invalid report timestamps.");
+                    throw new InvalidDataException(ServiceMessages.Get("ServerReportInvalidReportTimestamps"));
                 previous = time;
             }
         }
         if (report.Mods.Any(mod => mod?.Id == null) || report.Windows.Any(window => window == null))
-            throw new InvalidDataException("Invalid report metadata.");
+            throw new InvalidDataException(ServiceMessages.Get("ServerReportInvalidReportMetadata"));
         if (report.Profile is { } profile)
         {
             if (profile.Threads == null || profile.Mods == null || profile.Modules == null ||
                 profile.Threads.Any(thread => thread?.Children == null) || profile.Mods.Any(mod => mod?.Id == null) ||
-                profile.Modules.Any(module => module == null)) throw new InvalidDataException("Invalid profiler data.");
+                profile.Modules.Any(module => module == null)) throw new InvalidDataException(ServiceMessages.Get("ServerReportInvalidProfilerData"));
             // Walk iteratively so malformed imports cannot overflow the reader's stack.
             var nodes = new Stack<PerformanceCallNode>(profile.Threads.SelectMany(thread => thread.Children));
             while (nodes.TryPop(out var node))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (node?.Children == null) throw new InvalidDataException("Invalid profiler call tree.");
+                if (node?.Children == null) throw new InvalidDataException(ServiceMessages.Get("ServerReportInvalidProfilerCallTree"));
                 foreach (var child in node.Children) nodes.Push(child);
             }
         }
@@ -84,9 +84,9 @@ public sealed class ServerReportService(IServerBridgeService bridge) : IServerRe
         try
         {
             var settings = await bridge.LoadSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
-            if (!settings.IncludePerformanceInfo) throw new InvalidOperationException("Performance collection is disabled in Server Bridge settings.");
+            if (!settings.IncludePerformanceInfo) throw new InvalidOperationException(ServiceMessages.Get("ServerReportPerformanceCollectionIsDisabledInServerBridge"));
             var runtime = await bridge.GetRuntimeStatusAsync(profile, cancellationToken).ConfigureAwait(false);
-            if (!runtime.IsReady) throw new InvalidOperationException("Start the server and connect Server Bridge before collecting a report.");
+            if (!runtime.IsReady) throw new InvalidOperationException(ServiceMessages.Get("ServerReportStartTheServerAndConnectServerBridge"));
             var before = ListReports(profile).ToDictionary(file => file.Path, file => (file.UpdatedAt, file.Size), StringComparer.OrdinalIgnoreCase);
             await bridge.ExecuteCommandAsync(profile, profilerSeconds is { } seconds ? $"/probe profiler {seconds}" : "/probe export", cancellationToken).ConfigureAwait(false);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -110,7 +110,7 @@ public sealed class ServerReportService(IServerBridgeService bridge) : IServerRe
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                throw new TimeoutException("No completed report was received. Check the server log for the /probe command result.");
+                throw new TimeoutException(ServiceMessages.Get("ServerReportNoCompletedReportWasReceivedCheckThe"));
             }
         }
         finally { gate.Release(); }

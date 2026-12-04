@@ -91,12 +91,12 @@ public sealed class EasyTierService : IEasyTierService
 
             if (!File.Exists(CoreExecutablePath))
             {
-                throw new FileNotFoundException($"未找到 EasyTier Core，请先导入 {Path.GetFileName(CoreExecutablePath)}。", CoreExecutablePath);
+                throw new FileNotFoundException(ServiceMessages.Format("EasyTierEasyTierCoreWasNotFoundImportFirst", Path.GetFileName(CoreExecutablePath)), CoreExecutablePath);
             }
 
             if (!File.Exists(CliExecutablePath))
             {
-                throw new FileNotFoundException($"未找到 EasyTier CLI，请先导入 {Path.GetFileName(CliExecutablePath)}。", CliExecutablePath);
+                throw new FileNotFoundException(ServiceMessages.Format("EasyTierEasyTierCLIWasNotFoundImportFirst", Path.GetFileName(CliExecutablePath)), CliExecutablePath);
             }
 
             var settings = GetCurrentSettings();
@@ -109,7 +109,7 @@ public sealed class EasyTierService : IEasyTierService
             var hasCustomNetworkSecret = !string.IsNullOrWhiteSpace(settings.NetworkSecret);
             if (hasCustomNetworkName != hasCustomNetworkSecret)
             {
-                throw new InvalidOperationException("自定义网络名称和网络密钥必须同时填写。");
+                throw new InvalidOperationException(ServiceMessages.Get("EasyTierEnterBothTheCustomNetworkNameAnd"));
             }
 
             var useMvlRoom = !hasCustomNetworkName;
@@ -141,7 +141,7 @@ public sealed class EasyTierService : IEasyTierService
             if (!process.Start())
             {
                 process.Dispose();
-                throw new InvalidOperationException("未能启动 EasyTier Core 进程。");
+                throw new InvalidOperationException(ServiceMessages.Get("EasyTierCouldNotStartEasyTierCore"));
             }
 
             process.BeginOutputReadLine();
@@ -258,13 +258,13 @@ public sealed class EasyTierService : IEasyTierService
             ClearTerminatedProcess();
             if (_process is not null && !IsTerminated(_process))
             {
-                throw new InvalidOperationException("请先停止 EasyTier 后再导入可执行文件。");
+                throw new InvalidOperationException(ServiceMessages.Get("EasyTierStopEasyTierBeforeImportingAnExecutable"));
             }
 
             var fullSourcePath = NormalizePath(sourcePath);
             if (string.IsNullOrWhiteSpace(fullSourcePath) || !File.Exists(fullSourcePath))
             {
-                throw new FileNotFoundException($"未找到 {executableName} 可执行文件。", sourcePath);
+                throw new FileNotFoundException(ServiceMessages.Format("EasyTierExecutableNotFound", executableName), sourcePath);
             }
 
             WorkspacePathHelper.EnsureWorkspace();
@@ -379,7 +379,7 @@ public sealed class EasyTierService : IEasyTierService
             cancellationToken.ThrowIfCancellationRequested();
             if (IsTerminated(process))
             {
-                throw new InvalidOperationException("EasyTier Core 启动后立即退出，请检查节点和网络配置。");
+                throw new InvalidOperationException(ServiceMessages.Get("EasyTierEasyTierCoreExitedImmediatelyCheckTheNode"));
             }
 
             try
@@ -433,7 +433,7 @@ public sealed class EasyTierService : IEasyTierService
         process.StartInfo.ArgumentList.Add("peer");
         if (!process.Start())
         {
-            throw new InvalidOperationException("未能启动 EasyTier CLI。");
+            throw new InvalidOperationException(ServiceMessages.Get("EasyTierCouldNotStartEasyTierCLI"));
         }
 
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
@@ -669,7 +669,7 @@ public sealed class EasyTierService : IEasyTierService
         var end = value.LastIndexOf(']');
         if (start < 0 || end < start)
         {
-            throw new InvalidOperationException("EasyTier CLI 未返回节点 JSON。");
+            throw new InvalidOperationException(ServiceMessages.Get("EasyTierEasyTierCLIDidNotReturnNodeData"));
         }
 
         return value[start..(end + 1)];

@@ -16,8 +16,9 @@ public sealed record ExtensionTabHeader(string Title, string Icon)
 
 public static class ExtensionLayout
 {
+    public static Func<string, string, string>? Localize { private get; set; }
     public static string L(string chinese, string english) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? chinese : english;
+        Localize?.Invoke(chinese, english) ?? (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? chinese : english);
 
     public static TabControl Tabs(params (string Title, Control Content)[] pages) => new()
     {

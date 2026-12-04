@@ -207,7 +207,7 @@ internal sealed partial class ServerMapService
     {
         for (var current = Path.GetFullPath(path); !string.IsNullOrEmpty(current); current = Path.GetDirectoryName(current))
             if ((File.Exists(current) || Directory.Exists(current)) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException(L($"请选择非链接目录。当前路径为 {current}。", $"Choose a folder without filesystem links. The current path is {current}."));
+                throw new IOException(string.Format(L("请选择非链接目录。当前路径为 {0}。", "Choose a folder without filesystem links. The current path is {0}."), current));
     }
 
     private static void ValidateWebDirectories(string source, string target)

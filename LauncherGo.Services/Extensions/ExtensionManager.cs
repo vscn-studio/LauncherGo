@@ -118,8 +118,8 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
 
     public IReadOnlyList<ExtensionPageLink> GetPages() => _running.Values
         .SelectMany(runtime => runtime.Pages.Select(page => new ExtensionPageLink(runtime.Id, runtime.Name,
-            page.ChineseTitle is { Length: > 0 } chinese && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
-                ? page with { Title = chinese } : page)))
+            page.ChineseTitle is { Length: > 0 } chinese
+                ? page with { Title = ExtensionLayout.L(chinese, page.Title) } : page)))
         .OrderBy(page => page.ExtensionName, StringComparer.CurrentCultureIgnoreCase)
         .ThenBy(page => page.Page.Title, StringComparer.CurrentCultureIgnoreCase)
         .ToArray();
@@ -127,9 +127,9 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
     public Avalonia.Controls.Control CreatePage(string extensionId, string pageId, ILauncherGoExtensionUi ui)
     {
         if (!_running.TryGetValue(extensionId, out var runtime))
-            throw new InvalidOperationException($"扩展未运行：{extensionId}");
+            throw new InvalidOperationException(ServiceMessages.Format("ExtensionManagerExtensionIsNotRunning", extensionId));
         if (!runtime.Pages.Any(page => page.Id == pageId))
-            throw new InvalidOperationException($"扩展页面不存在：{extensionId}/{pageId}");
+            throw new InvalidOperationException(ServiceMessages.Format("ExtensionManagerExtensionPageNotFound", extensionId, pageId));
         return runtime.Extension.CreatePage(pageId, runtime.Api, ui);
     }
 
@@ -146,8 +146,8 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
 
     private async Task InstallGitPackageAsync(string repository, string? branch, string directory, string? expectedId, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(repository)) throw new ArgumentException("Git 仓库地址不能为空。", nameof(repository));
-        if (directory.Length > 0 && !IsPackageRelativePath(directory)) throw new InvalidDataException("扩展仓库子目录无效。");
+        if (string.IsNullOrWhiteSpace(repository)) throw new ArgumentException(ServiceMessages.Get("ExtensionManagerEnterAGitRepositoryURL"), nameof(repository));
+        if (directory.Length > 0 && !IsPackageRelativePath(directory)) throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerInvalidExtensionRepositorySubdirectory"));
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         string? staging = null;
         string? checkout = null;
@@ -246,7 +246,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         try
         {
             string id = NormalizeInstalledId(extensionId);
-            if (!_enabled.GetValueOrDefault(id)) throw new InvalidOperationException("请先启用扩展。 ");
+            if (!_enabled.GetValueOrDefault(id)) throw new InvalidOperationException(ServiceMessages.Get("ExtensionManagerEnableTheExtensionFirst"));
             await StopLockedAsync(id, cancellationToken).ConfigureAwait(false);
             await StartLockedAsync(id, cancellationToken).ConfigureAwait(false);
         }
@@ -293,15 +293,15 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         var manifest = ReadManifest(manifestPath);
         EnsureInstallable(manifest.Id);
         if (expectedId != null && !string.Equals(expectedId, manifest.Id, StringComparison.Ordinal))
-            throw new InvalidDataException($"列表中的扩展 ID {expectedId} 与清单中的 {manifest.Id} 不符。");
+            throw new InvalidDataException(ServiceMessages.Format("ExtensionManagerTheCatalogExtensionIDDiffersFromThe", expectedId, manifest.Id));
         string destination = PluginPath(manifest.Id);
         if (FindManifestPath(destination) is not null || _running.ContainsKey(manifest.Id))
-            throw new InvalidOperationException($"扩展已安装：{manifest.Id}");
+            throw new InvalidOperationException(ServiceMessages.Format("ExtensionManagerExtensionAlreadyInstalled", manifest.Id));
         string assemblyRoot = staging;
         if (!string.IsNullOrWhiteSpace(manifest.ProjectFile))
         {
             string project = ResolveInside(staging, manifest.ProjectFile);
-            if (!File.Exists(project)) throw new FileNotFoundException("扩展项目文件不存在。", project);
+            if (!File.Exists(project)) throw new FileNotFoundException(ServiceMessages.Get("ExtensionManagerExtensionProjectFileNotFound"), project);
             assemblyRoot = Path.Combine(staging, PublishDirectoryName);
             string feed = Path.Combine(Root, "packages");
             EnsureSdkPackages(feed);
@@ -323,14 +323,14 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             File.Copy(manifestPath, Path.Combine(assemblyRoot, ManifestFileName), overwrite: true);
         }
         string assemblyPath = ResolveInside(assemblyRoot, manifest.EntryAssembly);
-        if (!File.Exists(assemblyPath)) throw new FileNotFoundException("扩展入口程序集不存在。", assemblyPath);
+        if (!File.Exists(assemblyPath)) throw new FileNotFoundException(ServiceMessages.Get("ExtensionManagerExtensionEntryAssemblyNotFound"), assemblyPath);
 
         string gitDirectory = Path.Combine(staging, ".git");
         if (Directory.Exists(gitDirectory)) DeleteCopiedDirectory(gitDirectory);
         if (Directory.Exists(destination))
         {
             if (!Directory.Exists(Path.Combine(destination, PublishDirectoryName)))
-                throw new IOException($"安装目录已被占用：{destination}");
+                throw new IOException(ServiceMessages.Format("ExtensionManagerTheInstallationDirectoryIsAlreadyInUse", destination));
             await DeleteDirectoryWithRetryAsync(destination, cancellationToken).ConfigureAwait(false);
         }
         Directory.Move(staging, destination);
@@ -348,7 +348,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         string manifestPath = FindManifestPath(pluginPath) ?? Path.Combine(pluginPath, ManifestFileName);
         var manifest = ReadManifest(manifestPath);
         if (!string.Equals(manifest.Id, id, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("扩展目录名称与清单 ID 不一致。");
+            throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerTheExtensionDirectoryNameDoesNotMatch"));
 
         bool precompiled = string.IsNullOrWhiteSpace(manifest.ProjectFile);
         string assemblyRoot = precompiled ? pluginPath : Path.Combine(pluginPath, PublishDirectoryName);
@@ -364,16 +364,16 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
                 ? assembly.GetType(typeName, throwOnError: false, ignoreCase: false)
                 : assembly.GetTypes().SingleOrDefault(type => !type.IsAbstract && typeof(ILauncherGoExtension).IsAssignableFrom(type));
             if (entryType == null || !typeof(ILauncherGoExtension).IsAssignableFrom(entryType) || entryType.IsAbstract)
-                throw new InvalidDataException("扩展入口类型必须实现 ILauncherGoExtension。");
+                throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerTheExtensionEntryTypeMustImplementILauncherGoExtension"));
             extension = Activator.CreateInstance(entryType) as ILauncherGoExtension
-                ?? throw new InvalidDataException("扩展入口类型需要公开的无参数构造函数。");
+                ?? throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerTheExtensionEntryTypeNeedsAPublic"));
             var api = new ExtensionApi(services, manifest.Id, Path.Combine(Root, "data", manifest.Id), (message, level) => Log(manifest.Id, level, message));
             Directory.CreateDirectory(api.DataDirectory);
             await extension.StartAsync(api, cancellationToken).ConfigureAwait(false);
             var pages = extension.GetPages();
             if (pages.Any(page => string.IsNullOrWhiteSpace(page.Id) || string.IsNullOrWhiteSpace(page.Title)) ||
                 pages.Select(page => page.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != pages.Count)
-                throw new InvalidDataException("扩展页面 ID 必须唯一，且页面标题不能为空。");
+                throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerUseUniqueExtensionPageIDsAndEnter"));
             _running[id] = new Runtime(id, manifest.Name, loadContext, extension, api, pages.ToArray());
             _errors.TryRemove(id, out _);
             Log(id, "Information", "扩展已启动。");
@@ -417,9 +417,9 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
 
     private string NormalizeInstalledId(string extensionId)
     {
-        if (!IsExtensionId(extensionId)) throw new ArgumentException("扩展 ID 格式无效。", nameof(extensionId));
+        if (!IsExtensionId(extensionId)) throw new ArgumentException(ServiceMessages.Get("ExtensionManagerInvalidExtensionID"), nameof(extensionId));
         if (FindManifestPath(PluginPath(extensionId)) is null)
-            throw new DirectoryNotFoundException($"扩展未安装：{extensionId}");
+            throw new DirectoryNotFoundException(ServiceMessages.Format("ExtensionManagerExtensionIsNotInstalled", extensionId));
         return extensionId;
     }
 
@@ -428,14 +428,14 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
 
     private static ExtensionManifest ReadManifest(string path)
     {
-        if (!File.Exists(path)) throw new FileNotFoundException($"缺少 {ManifestFileName} 扩展清单。", path);
-        if (new FileInfo(path).Length > 64 * 1024) throw new InvalidDataException("扩展清单超过 64 KiB。");
+        if (!File.Exists(path)) throw new FileNotFoundException(ServiceMessages.Format("ExtensionManagerMissingExtensionManifest", ManifestFileName), path);
+        if (new FileInfo(path).Length > 64 * 1024) throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerTheExtensionManifestExceedsKiB"));
         var manifest = JsonSerializer.Deserialize<ExtensionManifest>(File.ReadAllText(path), JsonOptions)
-            ?? throw new InvalidDataException("扩展清单为空。");
-        if (manifest.ApiVersion != 1) throw new InvalidDataException($"不支持扩展 API 版本：{manifest.ApiVersion}");
+            ?? throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerTheExtensionManifestIsEmpty"));
+        if (manifest.ApiVersion != 1) throw new InvalidDataException(ServiceMessages.Format("ExtensionManagerUnsupportedExtensionAPIVersion", manifest.ApiVersion));
         if (string.IsNullOrEmpty(manifest.Id) || !IsExtensionId(manifest.Id) || string.IsNullOrWhiteSpace(manifest.Name) || string.IsNullOrWhiteSpace(manifest.Version) ||
             string.IsNullOrWhiteSpace(manifest.EntryAssembly))
-            throw new InvalidDataException("扩展清单需要有效的 id、name、version 和 entryAssembly。");
+            throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerTheExtensionManifestNeedsValidIdName"));
         return manifest;
     }
 
@@ -468,11 +468,11 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
 
     private static string ResolveInside(string root, string relativePath)
     {
-        if (Path.IsPathRooted(relativePath)) throw new InvalidDataException("扩展文件路径必须相对于扩展目录。");
+        if (Path.IsPathRooted(relativePath)) throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerExtensionFilePathsMustBeRelativeTo"));
         string fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         string fullPath = Path.GetFullPath(Path.Combine(root, relativePath));
         if (!fullPath.StartsWith(fullRoot, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-            throw new InvalidDataException("扩展文件路径不能离开扩展目录。");
+            throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerExtensionFilePathsMustStayInsideThe"));
         return fullPath;
     }
 
@@ -494,7 +494,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
 
     private static StoreState ReadState(string path) =>
         File.Exists(path) ? JsonSerializer.Deserialize<StoreState>(File.ReadAllText(path), JsonOptions)
-            ?? throw new JsonException($"扩展状态为空：{path}") : new([], []);
+            ?? throw new JsonException(ServiceMessages.Format("ExtensionManagerExtensionStateIsEmpty", path)) : new([], []);
 
     private void SaveState() => WriteState(StatePath, new(new(_enabled), new(_sources)));
 
@@ -592,7 +592,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             await Task.Delay(TimeSpan.FromMilliseconds(100 * (attempt + 1)), cancellationToken).ConfigureAwait(false);
         }
 
-        throw last ?? new IOException($"无法删除扩展目录：{directory}");
+        throw last ?? new IOException(ServiceMessages.Format("ExtensionManagerCouldNotRemoveTheExtensionDirectory", directory));
     }
 
     private bool TryMoveToPendingDelete(string directory, string extensionId)
@@ -641,7 +641,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
     {
         string relative = Path.GetRelativePath(source, destination);
         if (!Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            throw new IOException("扩展安装位置不能位于导入目录内。");
+            throw new IOException(ServiceMessages.Get("ExtensionManagerTheExtensionInstallationDirectoryCannotBeInside"));
         CopyContents(new DirectoryInfo(source), destination);
 
         void CopyContents(DirectoryInfo directory, string target)
@@ -656,7 +656,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
                 {
                     if (skipBuildOutputs && IsBuildDirectory(child.Name)) continue;
                     if (child.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                        throw new IOException($"扩展目录包含目录链接：{child.FullName}");
+                        throw new IOException(ServiceMessages.Format("ExtensionManagerTheExtensionDirectoryContainsADirectoryLink", child.FullName));
                     CopyContents(child, path);
                 }
                 else File.Copy(entry.FullName, path);
@@ -687,7 +687,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             startInfo.Environment["HTTPS_PROXY"] = proxy.AbsoluteUri;
         foreach (string argument in arguments) startInfo.ArgumentList.Add(argument);
         using var process = new Process { StartInfo = startInfo };
-        if (!process.Start()) throw new InvalidOperationException($"无法启动 {fileName}。");
+        if (!process.Start()) throw new InvalidOperationException(ServiceMessages.Format("ExtensionManagerCouldNotStart", fileName));
         try
         {
             var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
@@ -699,7 +699,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             {
                 string detail = string.IsNullOrWhiteSpace(standardError) ? standardOutput : standardError;
                 if (detail.Length > 4000) detail = detail[^4000..];
-                throw new InvalidOperationException($"{fileName} 执行失败（{process.ExitCode}）：{detail.Trim()}");
+                throw new InvalidOperationException(ServiceMessages.Format("ExtensionManagerFailedWithExitCode", fileName, process.ExitCode, detail.Trim()));
             }
         }
         catch (OperationCanceledException)
@@ -753,7 +753,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         public IServerTransport ServerTransport => GetService<IServerTransport>();
 
         public T GetService<T>() where T : notnull => _provider.GetService<T>()
-            ?? throw new InvalidOperationException($"宿主未注册服务：{typeof(T).FullName}");
+            ?? throw new InvalidOperationException(ServiceMessages.Format("ExtensionManagerTheHostHasNotRegisteredService", typeof(T).FullName));
 
         public void Log(string message, string level = "Information") => _log(message, level);
     }

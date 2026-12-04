@@ -86,7 +86,7 @@ internal static class ServerConfigFileIO
         CancellationToken cancellationToken)
     {
         var directory = Path.GetDirectoryName(path)
-                        ?? throw new InvalidOperationException($"无效配置路径：{path}");
+                        ?? throw new InvalidOperationException(ServiceMessages.Format("ServerConfigFileIOInvalidConfigurationPath", path));
         Directory.CreateDirectory(directory);
 
         var tempPath = BuildTempPath(path);
@@ -106,7 +106,7 @@ internal static class ServerConfigFileIO
     private static void WriteAllTextAtomicCore(string path, string content)
     {
         var directory = Path.GetDirectoryName(path)
-                        ?? throw new InvalidOperationException($"无效配置路径：{path}");
+                        ?? throw new InvalidOperationException(ServiceMessages.Format("ServerConfigFileIOInvalidConfigurationPath", path));
         Directory.CreateDirectory(directory);
 
         var tempPath = BuildTempPath(path);
@@ -143,7 +143,7 @@ internal static class ServerConfigFileIO
         }
 
         var directory = Path.GetDirectoryName(destinationPath)
-                        ?? throw new InvalidOperationException($"无效配置路径：{destinationPath}");
+                        ?? throw new InvalidOperationException(ServiceMessages.Format("ServerConfigFileIOInvalidConfigurationPath", destinationPath));
         var backupDirectory = Path.Combine(directory, "ConfigBackups");
         Directory.CreateDirectory(backupDirectory);
 
@@ -166,7 +166,7 @@ internal static class ServerConfigFileIO
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            throw new InvalidOperationException("配置路径不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerConfigFileIOConfigurationPathCannotBeEmpty"));
         }
 
         return Path.GetFullPath(path.Trim());

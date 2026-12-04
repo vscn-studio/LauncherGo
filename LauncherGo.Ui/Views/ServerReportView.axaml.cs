@@ -19,7 +19,7 @@ public partial class ServerReportView : UserControl
 {
     private readonly InstanceProfile _instance;
     private readonly IServerReportService _service;
-    private readonly bool _chinese;
+    private readonly Func<string, string, string> _translate;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ComboBox _reports = new() { MinWidth = 160, MaxWidth = 270, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly NumericUpDown _duration = new() { Value = 10, Minimum = 1, Maximum = 300, Increment = 1, FormatString = "0", Width = 82 };
@@ -35,20 +35,23 @@ public partial class ServerReportView : UserControl
     private bool _capturing;
     private bool _closed;
 
-    private string L(string chinese, string english) => _chinese ? chinese : english;
+    private string L(string chinese, string english) => _translate(chinese, english);
     private static string Number(double? number, string unit = "") => number is { } value && double.IsFinite(value)
         ? value.ToString("0.##", CultureInfo.CurrentCulture) + (unit.Length > 0 ? " " + unit : "") : "—";
     private static string Percent(long part, long total) => total > 0 ? (part * 100d / total).ToString("0.##") + "%" : "—";
     private static string LocalTime(long time) => DateTimeOffset.FromUnixTimeMilliseconds(time).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
     public ServerReportView() : this(new InstanceProfile(), ServiceLocator.GetRequiredService<IServerReportService>(),
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh") { }
+        ExtensionLayout.L) { }
 
     public ServerReportView(InstanceProfile instance, IServerReportService service, bool chinese)
+        : this(instance, service, (zh, en) => chinese ? zh : en) { }
+
+    internal ServerReportView(InstanceProfile instance, IServerReportService service, Func<string, string, string> translate)
     {
         _instance = instance;
         _service = service;
-        _chinese = chinese;
+        _translate = translate;
         AvaloniaXamlLoader.Load(this);
         _reports.PlaceholderText = L("选择历史报告", "Select a saved report");
         AutomationProperties.SetName(_reports, L("采集报告", "Collected reports"));
@@ -200,7 +203,7 @@ public partial class ServerReportView : UserControl
         if (_capturing || _closed) return;
         _capturing = true;
         _toolbar.IsEnabled = false;
-        Feedback(seconds.HasValue ? L($"正在采样 {seconds} 秒，等待服务端生成报告…", $"Sampling for {seconds} seconds. Waiting for the server report…") :
+        Feedback(seconds.HasValue ? string.Format(L("正在采样 {0} 秒，等待服务端生成报告…", "Sampling for {0} seconds. Waiting for the server report…"), seconds) :
             L("正在采集健康报告…", "Collecting health report…"));
         try
         {

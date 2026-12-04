@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Threading;
 using LauncherGo.Abstractions.Services.I18n;
 
 namespace LauncherGo.Ui.Views;
@@ -9,6 +10,32 @@ public partial class LauncherMainWindow
 
     private void ApplyLanguage()
     {
+        Resources["ShellAppearance"] = L("外观", "Appearance");
+        Resources["ShellSearchSettings"] = L("搜索设置", "Search settings");
+        Resources["ShellInstance"] = L("实例", "Instance");
+        Resources["ShellDiskPending"] = L("磁盘", "Disk") + " --";
+        Resources["ShellAccessibility"] = L("无障碍", "Accessibility");
+        Resources["ShellPalette"] = L("主题预设", "Theme preset");
+        Resources["ShellDefaultPalette"] = L("默认", "Default");
+        Resources["ShellForest"] = L("森林", "Forest");
+        Resources["ShellOcean"] = L("海洋", "Ocean");
+        Resources["ShellGraphite"] = L("石墨", "Graphite");
+        Resources["ShellAccent"] = L("强调色", "Accent color");
+        Resources["ShellCanvas"] = L("背景色", "Background color");
+        Resources["ShellWallpaper"] = L("背景图片", "Background image");
+        Resources["ShellChooseWallpaper"] = L("选择背景图片", "Choose background image");
+        Resources["ShellRemoveWallpaper"] = L("移除背景图片", "Remove background image");
+        Resources["ShellOpacity"] = L("背景不透明度", "Background opacity");
+        Resources["ShellResetAppearance"] = L("恢复默认外观", "Restore default appearance");
+        Resources["ShellInterfaceScale"] = L("界面缩放", "Interface scale");
+        Resources["ShellFontSize"] = L("正文字号", "Body text size");
+        Resources["ShellHighContrast"] = L("高对比度", "High contrast");
+        Resources["ShellReduceMotion"] = L("减少动态效果", "Reduce motion");
+        Resources["ShellStrongFocus"] = L("增强键盘焦点提示", "Highlight keyboard focus");
+        Resources["ShellReleasePage"] = L("打开发行页", "Open release page");
+        Resources["ShellInstallRestart"] = L("安装并重启", "Install and restart");
+        Resources["ShellStoppedStatus"] = L("服务器已停止", "Server stopped");
+        Resources["ShellStartAll"] = L("启动所有服务器", "Start all servers");
         Resources["ShellServerEngine"] = L("服务端类型", "Server engine");
         Resources["ShellVanillaServer"] = L("Vintage Story 原版", "Vintage Story (vanilla)");
         Resources["ShellVanillaTab"] = L("原版", "Vanilla");
@@ -181,13 +208,18 @@ public partial class LauncherMainWindow
         Resources["ShellNoInstanceSelected"] = _localization.Resolve("尚未选择实例", "No instance selected");
     }
 
-    private void ApplySettingsLanguage(string code)
+    private void OnLanguageChanged(object? sender, LanguageChangedEventArgs change)
     {
-        if (string.Equals(code, _localization.CurrentCulture.Name, StringComparison.OrdinalIgnoreCase)) return;
-        if (!_localization.SetLanguage(code)) return;
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnLanguageChanged(sender, change));
+            return;
+        }
+        if (!Equals(change.NewCulture, _localization.CurrentCulture)) return;
         ApplyLanguage();
         LogsPage.ApplyLanguage();
         UpdateAdministrationLanguage();
+        RenderServerPackageTable();
         RenderProfileRows();
         if (_instancePage is { } page)
         {

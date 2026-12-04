@@ -30,7 +30,7 @@ internal sealed class ServerStartStages(string profileId, string profileName, IL
         CancellationToken cancellationToken, Action<T>? discardResult = null)
     {
         if (!PendingCleanup.IsCompleted)
-            throw new InvalidOperationException("上一个启动阶段仍在取消清理中。 / Previous startup stage is still settling.");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerStartStagesPreviousStartupStageIsStillSettling"));
         cancellationToken.ThrowIfCancellationRequested();
         var clock = Stopwatch.StartNew();
         var stageCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -60,7 +60,8 @@ internal sealed class ServerStartStages(string profileId, string profileName, IL
             logger.LogWarning(error, "Server startup stage failed. ProfileId={ProfileId}, Stage={Stage}, ElapsedMs={ElapsedMs}, TimedOut={TimedOut}.",
                 profileId, stage, clock.ElapsedMilliseconds, timedOut);
             if (timedOut)
-                throw new TimeoutException($"启动服务器阶段超时：{profileName}；阶段：{stage}；已耗时 {clock.Elapsed.TotalSeconds:F1} 秒，限时 {timeout.TotalSeconds:0} 秒。后台操作若尚未返回，将等待其安全结束后才能重试。 / Server startup stage timed out: {profileName}; stage: {stage.Split(" / ")[^1]}; elapsed: {clock.Elapsed.TotalSeconds:F1} s; limit: {timeout.TotalSeconds:0} s. Pending work must settle before retrying.");
+                throw new TimeoutException(ServiceMessages.Format("ServerStartStagesServerStartupStageTimedOutStageElapsed",
+                    profileName, stage, clock.Elapsed.TotalSeconds, timeout.TotalSeconds));
             throw;
         }
     }

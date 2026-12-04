@@ -62,6 +62,8 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="LauncherToolTipSurface" Color="#D9363940" />
+            <x:Double x:Key="LauncherBodySize">14</x:Double>
+            <ScaleTransform x:Key="InterfaceTransform" />
             <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip">
                 <Setter Property="MaxWidth" Value="{CompiledBinding $parent[Popup].PlacementTarget.(controls:ToolTipPositioning.Layout).MaxWidth}" />
                 <Setter Property="MaxHeight" Value="{CompiledBinding $parent[Popup].PlacementTarget.(controls:ToolTipPositioning.Layout).MaxHeight}" />
@@ -114,6 +116,28 @@
     <Application.Styles>
         <semi:SemiTheme Locale="zh-CN" />
         <StyleInclude Source="avares://LauncherGo.Ui/Controls/PageTabs.axaml" />
+        <Style Selector=":is(Window), :is(TextBlock), :is(TextBox), :is(Button), ComboBox, ComboBoxItem, NumericUpDown, CheckBox, MenuItem">
+            <Setter Property="TextElement.FontSize" Value="{DynamicResource LauncherBodySize}" />
+        </Style>
+        <Style Selector="Window.strongFocus :is(Control):focus-visible">
+            <Setter Property="FocusAdorner">
+                <Template><Border BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource TextBoxFocusBorderBrush}" IsHitTestVisible="False" /></Template>
+            </Setter>
+        </Style>
+        <Style Selector="Window.customPalette, Window.customPalette :is(TextBox), Window.customPalette ComboBox, Window.customPalette ComboBoxItem, Window.customPalette NumericUpDown, Window.customPalette CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource SemiColorText0}" />
+        </Style>
+        <Style Selector="Window.reducedMotion ProgressBar[IsIndeterminate=True]">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_Track" Background="{DynamicResource SemiColorFill1}" CornerRadius="2" ClipToBounds="True">
+                        <Grid ColumnDefinitions="*,*,*">
+                            <Border x:Name="PART_Indicator" Grid.Column="1" Background="{DynamicResource ActionForeground}" CornerRadius="2" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
         <Style Selector="CheckBox">
             <Setter Property="Height" Value="32" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -221,8 +245,8 @@
                       Clicked="OnTrayIconClicked">
                 <TrayIcon.Menu>
                     <NativeMenu>
-                        <NativeMenuItem Header="显示窗口" Command="{Binding ShowWindowCommand}" />
-                        <NativeMenuItem Header="退出" Command="{Binding ExitCommand}" />
+                        <NativeMenuItem Header="{DynamicResource TrayShowWindow}" Command="{Binding ShowWindowCommand}" />
+                        <NativeMenuItem Header="{DynamicResource TrayExit}" Command="{Binding ExitCommand}" />
                     </NativeMenu>
                 </TrayIcon.Menu>
             </TrayIcon>

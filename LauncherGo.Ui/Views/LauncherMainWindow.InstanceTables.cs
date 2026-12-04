@@ -150,7 +150,21 @@ public partial class LauncherMainWindow
             handle.DragDelta += (_, e) =>
             {
                 var target = Math.Max(MinProfileColumnWidth, column.ActualWidth + e.Vector.X);
-                if (layout == null) { column.Width = new GridLength(target); return; }
+                if (layout == null)
+                {
+                    if (column.Width.IsStar && double.IsFinite(column.MaxWidth))
+                    {
+                        var remaining = table.Bounds.Width - target;
+                        var next = table.ColumnDefinitions[index + 1];
+                        if (remaining > MinProfileColumnWidth && next.Width.IsStar)
+                        {
+                            column.Width = new GridLength(next.Width.Value * target / remaining, GridUnitType.Star);
+                            column.MaxWidth = target;
+                        }
+                    }
+                    else column.Width = new GridLength(target);
+                    return;
+                }
                 layout.ManualWidths ??= table.ColumnDefinitions.Select((c, i) => layout.Hidden.Contains(i) ? columns[i].Width : c.ActualWidth).ToArray();
                 layout.ManualWidths[index] = target;
                 Fit();

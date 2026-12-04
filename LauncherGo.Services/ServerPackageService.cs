@@ -58,7 +58,7 @@ public sealed partial class ServerPackageService : IServerPackageService
                 .ToList();
         }
 
-        throw new InvalidOperationException($"服务端版本列表加载失败：{string.Join("; ", errors)}");
+        throw new InvalidOperationException(ServiceMessages.Format("ServerPackageCouldNotLoadTheServerVersions", string.Join("; ", errors)));
     }
 
     private static async Task<IReadOnlyList<ServerDownloadEntry>> LoadCatalogEntriesAsync(
@@ -181,7 +181,7 @@ public sealed partial class ServerPackageService : IServerPackageService
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         if (fileName.IndexOfAny(['/', '\\']) >= 0 ||
             fileName != Path.GetFileName(fileName) || !IsServerPackageFileName(fileName))
-            throw new ArgumentException("无效的服务端压缩包文件名。", nameof(fileName));
+            throw new ArgumentException(ServiceMessages.Get("ServerPackageInvalidServerPackageFileName"), nameof(fileName));
 
         cancellationToken.ThrowIfCancellationRequested();
         var root = Path.GetFullPath(serverDirectory.Trim());
@@ -230,24 +230,24 @@ public sealed partial class ServerPackageService : IServerPackageService
     {
         if (string.IsNullOrWhiteSpace(sourceFilePath))
         {
-            throw new InvalidOperationException("导入文件路径不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerPackageSelectAFileToImport"));
         }
 
         if (string.IsNullOrWhiteSpace(targetDirectory))
         {
-            throw new InvalidOperationException("服务端目录不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerPackageServerDirectoryCannotBeEmpty"));
         }
 
         var sourceFullPath = Path.GetFullPath(sourceFilePath.Trim());
         if (!File.Exists(sourceFullPath))
         {
-            throw new InvalidOperationException($"导入文件不存在：{sourceFullPath}");
+            throw new InvalidOperationException(ServiceMessages.Format("ServerPackageFileToImportNotFound", sourceFullPath));
         }
 
         var fileName = Path.GetFileName(sourceFullPath);
         if (!IsServerPackageFileName(fileName))
         {
-            throw new InvalidOperationException("仅支持导入 Vintage Story 服务端压缩包（vs_server_<platform>_<version>.zip 或 .tar.gz）。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerPackageSelectAVintageStoryServerPackageNamed"));
         }
 
         var targetRoot = Path.GetFullPath(targetDirectory.Trim());

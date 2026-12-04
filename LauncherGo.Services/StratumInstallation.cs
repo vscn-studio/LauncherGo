@@ -23,14 +23,14 @@ internal sealed partial class StratumInstallation(ILauncherPreferencesService pr
     private static partial Regex VersionPattern();
     public static string BaseVersion(string build) =>
         VersionPattern().Match(build) is { Success: true } match ? match.Groups["base"].Value
-            : throw new InvalidDataException($"无效的 Stratum 版本 / Invalid Stratum version: {build}");
+            : throw new InvalidDataException(ServiceMessages.Format("StratumInstallationInvalidStratumVersion", build));
 
     private static string Root(LauncherPreferences prefs) => Path.Combine(prefs.ServerDirectory, "stratum");
     public static string Resolve(string serverDirectory, string version, string build)
     {
-        if (BaseVersion(build) != version) throw new InvalidDataException("Stratum base version mismatch.");
+        if (BaseVersion(build) != version) throw new InvalidDataException(ServiceMessages.Get("StratumInstallationStratumBaseVersionMismatch"));
         var path = BuildPath(serverDirectory, build);
-        if (!IsPrepared(path, build)) throw new DirectoryNotFoundException($"请先安装 Stratum / Install Stratum first: {build}");
+        if (!IsPrepared(path, build)) throw new DirectoryNotFoundException(ServiceMessages.Format("StratumInstallationInstallStratumFirst", build));
         return path;
     }
 
@@ -128,7 +128,7 @@ internal sealed partial class StratumInstallation(ILauncherPreferencesService pr
                     {
                         var api = ReleasesApi + (expected == null ? "latest" : "tags/v" + expected);
                         var release = await Client.GetFromJsonAsync<JsonElement>(LauncherUpdateService.BuildProxyUrl(api, prefs.GitHubProxy), token);
-                        selected = ReleaseForPlatform(release, Rid) ?? throw new InvalidDataException($"No verified {Rid} Stratum release asset.");
+                        selected = ReleaseForPlatform(release, Rid) ?? throw new InvalidDataException(ServiceMessages.Format("StratumInstallationNoVerifiedStratumReleaseAsset", Rid));
                     }
                     expected = selected.Build;
                     BaseVersion(expected);
@@ -155,31 +155,31 @@ internal sealed partial class StratumInstallation(ILauncherPreferencesService pr
                 var name = Path.GetFileName(source) ?? "";
                 var suffix = "-" + Rid + ".zip";
                 if (!IsPackage(name) || !name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"请选择 {Rid} Stratum 发行包。 / Select a {Rid} Stratum ZIP.");
+                    throw new InvalidDataException(ServiceMessages.Format("StratumInstallationSelectAStratumZIP", Rid));
                 expected = name[8..^suffix.Length];
                 BaseVersion(expected);
                 ZipFile.ExtractToDirectory(source!, install);
             }
             var exe = Path.Combine(install, Executable);
-            if (!File.Exists(exe)) throw new FileNotFoundException("StratumServer was not found in the release.", exe);
+            if (!File.Exists(exe)) throw new FileNotFoundException(ServiceMessages.Get("StratumInstallationStratumServerWasNotFoundInTheRelease"), exe);
             if (OperatingSystem.IsLinux()) File.SetUnixFileMode(exe, File.GetUnixFileMode(exe) | UnixFileMode.UserExecute);
             var runtime = GameRuntime.Resolve(AppContext.BaseDirectory);
             var probe = await RunAsync(exe, runtime, token, "--stratum-version");
             var build = probe.Split('\n').Select(s => s.Trim()).FirstOrDefault(s => s.StartsWith("Stratum ", StringComparison.Ordinal))?[8..]
-                ?? throw new InvalidDataException("Stratum did not report a build version.");
+                ?? throw new InvalidDataException(ServiceMessages.Get("StratumInstallationStratumDidNotReportABuildVersion"));
             var version = BaseVersion(build);
             if (expected != null && build != expected || !probe.Split('\n').Any(l => l.Trim() == "Base game: Vintage Story " + version))
-                throw new InvalidDataException("Stratum release version and base game do not match.");
+                throw new InvalidDataException(ServiceMessages.Get("StratumInstallationStratumReleaseVersionAndBaseGameDo"));
             var destination = Path.Combine(root, build);
             if (IsPrepared(destination, build)) return build;
             var help = await RunAsync(exe, runtime, token, "--stratum-help");
             if (!help.Contains("--stratum-prepare-only", StringComparison.Ordinal) || !help.Contains("--stratum-skip-bootstrap", StringComparison.Ordinal))
-                throw new NotSupportedException($"此构建缺少独立安装接口。 / {build} does not support separate bootstrap preparation.");
+                throw new NotSupportedException(ServiceMessages.Format("StratumInstallationDoesNotSupportSeparateBootstrapPreparation", build));
             var vanilla = $"vs_server_{Rid}_{version}." + (OperatingSystem.IsWindows() ? "zip" : "tar.gz");
             if (File.Exists(Path.Combine(prefs.ServerDirectory, vanilla)))
                 File.Copy(Path.Combine(prefs.ServerDirectory, vanilla), Path.Combine(Directory.CreateDirectory(Path.Combine(install, ".vanilla-cache")).FullName, vanilla));
             await RunAsync(exe, runtime, token, "--stratum-prepare-only", "--dataPath", Path.Combine(stage, "data"));
-            if (!IsPrepared(install, build)) throw new InvalidDataException("Stratum did not prepare the patched server.");
+            if (!IsPrepared(install, build)) throw new InvalidDataException(ServiceMessages.Get("StratumInstallationStratumDidNotPrepareThePatchedServer"));
             // Leave the downloaded archive and duplicate extraction in staging, outside the installed build.
             var cache = Path.Combine(install, ".vanilla-cache");
             if (Directory.Exists(cache)) Directory.Move(cache, Path.Combine(stage, "bootstrap-cache"));
@@ -220,13 +220,13 @@ internal sealed partial class StratumInstallation(ILauncherPreferencesService pr
         await using var input = File.OpenRead(destination);
         var digest = "sha256:" + Convert.ToHexString(await SHA256.HashDataAsync(input, limit.Token));
         if (!digest.Equals(asset.Digest, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Stratum SHA-256 mismatch.");
+            throw new InvalidDataException(ServiceMessages.Get("StratumInstallationStratumSHAMismatch"));
     }
 
     private static string ReadCheckoutVersion(string directory)
     {
         var path = Path.Combine(directory, "sources", "VintagestoryLib", "Vintagestory.Server", "StratumInfo.cs");
-        if (!File.Exists(path)) throw new InvalidDataException("请选择官方源码或包含 StratumServer 的发行目录。 / Select a Stratum checkout or release folder.");
+        if (!File.Exists(path)) throw new InvalidDataException(ServiceMessages.Get("StratumInstallationSelectAStratumCheckoutOrReleaseFolder"));
         var source = File.ReadAllText(path);
         string Value(string key) => Regex.Match(source, "const string " + key + " = \"([^\"]*)\";").Groups[1].Value;
         var pre = Value("PreRelease");
@@ -242,7 +242,7 @@ internal sealed partial class StratumInstallation(ILauncherPreferencesService pr
         var start = new ProcessStartInfo { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false,
             CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         runtime.Configure(start, exe, args);
-        using var process = Process.Start(start) ?? throw new IOException("Could not start Stratum.");
+        using var process = Process.Start(start) ?? throw new IOException(ServiceMessages.Get("StratumInstallationCouldNotStartStratum"));
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         try { await process.WaitForExitAsync(timeout.Token); }

@@ -182,7 +182,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
                 WorldRuleType.Number when long.TryParse(normalizedValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) => JsonValue.Create(value),
                 WorldRuleType.Decimal when decimal.TryParse(normalizedValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) => JsonValue.Create(value),
                 WorldRuleType.Text or WorldRuleType.Choice => JsonValue.Create(rule.Value),
-                _ => throw new InvalidDataException($"配置项 {rule.Definition.Key} 的值无效：{rule.Value}")
+                _ => throw new InvalidDataException(ServiceMessages.Format("InstanceServerConfigInvalidValueFor", rule.Definition.Key, rule.Value))
             };
         }
 
@@ -207,7 +207,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
     {
         if (string.IsNullOrWhiteSpace(json))
         {
-            throw new InvalidOperationException("JSON 内容为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceServerConfigTheJSONDocumentIsEmpty"));
         }
 
         JsonNode? node;
@@ -217,12 +217,12 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
         }
         catch (JsonException ex)
         {
-            throw new InvalidOperationException($"JSON 语法错误：{ex.Message}", ex);
+            throw new InvalidOperationException(ServiceMessages.Format("InstanceServerConfigJSONSyntaxError", ex.Message), ex);
         }
 
         if (node is not JsonObject root)
         {
-            throw new InvalidOperationException("配置根节点必须是 JSON 对象。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceServerConfigExpectedAJSONObjectAtTheRoot"));
         }
 
         var flatWorld = importing && root["WorldConfig"] is not JsonObject && !root.ContainsKey("ServerName") &&
@@ -250,18 +250,18 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
     {
         if (string.IsNullOrWhiteSpace(jsonFilePath))
         {
-            throw new InvalidOperationException("导入配置文件路径不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceServerConfigSelectAConfigurationFileToImport"));
         }
 
         var fullPath = Path.GetFullPath(jsonFilePath.Trim());
         if (!File.Exists(fullPath))
         {
-            throw new InvalidOperationException($"导入配置文件不存在：{fullPath}");
+            throw new InvalidOperationException(ServiceMessages.Format("InstanceServerConfigConfigurationFileToImportNotFound", fullPath));
         }
 
         if (!Path.GetExtension(fullPath).Equals(".json", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("仅支持导入 JSON 配置文件。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceServerConfigSelectAJSONConfigurationFile"));
         }
 
         var rawJson = await File.ReadAllTextAsync(fullPath, cancellationToken);
@@ -274,7 +274,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
 
         if (!File.Exists(configPath))
         {
-            throw new FileNotFoundException($"配置文件不存在：{configPath}", configPath);
+            throw new FileNotFoundException(ServiceMessages.Format("InstanceServerConfigConfigurationFileNotFound", configPath), configPath);
         }
 
         try
@@ -282,11 +282,11 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
             await using var stream = new FileStream(configPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             var node = await JsonNode.ParseAsync(stream, cancellationToken: cancellationToken);
             return node as JsonObject
-                   ?? throw new InvalidDataException($"配置根节点必须是 JSON 对象：{configPath}");
+                   ?? throw new InvalidDataException(ServiceMessages.Format("InstanceServerConfigExpectedAJSONObjectAtTheRoot2", configPath));
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException($"配置文件无法解析，已保留原文件未覆盖：{configPath}", ex);
+            throw new InvalidDataException(ServiceMessages.Format("InstanceServerConfigCouldNotParseTheConfigurationTheOriginal", configPath), ex);
         }
         catch (InvalidDataException)
         {
@@ -294,7 +294,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw new IOException($"配置文件读取失败：{configPath}。{ex.Message}", ex);
+            throw new IOException(ServiceMessages.Format("InstanceServerConfigCouldNotReadConfigurationFile", configPath, ex.Message), ex);
         }
     }
 

@@ -33,7 +33,7 @@ internal sealed partial class LauncherMcpTools
     {
         var service = Service<IServerPackageService>();
         var entry = (await service.GetServerDownloadEntriesAsync(token)).FirstOrDefault(p => p.FileName == fileName && SupportsPackage(fileName))
-            ?? throw new McpException("Unknown package in the configured catalog.");
+            ?? throw new McpException(ServiceMessages.Get("McpToolsUnknownPackageInTheConfiguredCatalog"));
         var root = Directory.CreateDirectory(Preferences.Load().ServerDirectory).FullName;
         var temp = Path.Combine(root, Guid.NewGuid().ToString("N") + ".part");
         try
@@ -43,7 +43,7 @@ internal sealed partial class LauncherMcpTools
             {
                 await using var stream = File.OpenRead(temp);
                 var hash = Convert.ToHexString(await System.Security.Cryptography.MD5.HashDataAsync(stream, token));
-                if (!hash.Equals(entry.Md5, StringComparison.OrdinalIgnoreCase)) throw new McpException("Package MD5 mismatch.");
+                if (!hash.Equals(entry.Md5, StringComparison.OrdinalIgnoreCase)) throw new McpException(ServiceMessages.Get("McpToolsPackageMDMismatch"));
             }
             File.Move(temp, Path.Combine(root, fileName), true);
             return fileName;
@@ -54,7 +54,7 @@ internal sealed partial class LauncherMcpTools
     [LauncherTool("delete_server_package", "删除本地安装包", Management = true, Destructive = true), Description("Delete a downloaded package by its exact file name. Registered instances are retained.")]
     public Task DeletePackage(string fileName, CancellationToken token)
     {
-        if (!SupportsPackage(fileName)) throw new McpException("Invalid package file name.");
+        if (!SupportsPackage(fileName)) throw new McpException(ServiceMessages.Get("McpToolsInvalidPackageFileName"));
         return Service<IServerPackageService>().DeleteServerPackageAsync(Preferences.Load().ServerDirectory, fileName, token);
     }
 
@@ -71,13 +71,13 @@ internal sealed partial class LauncherMcpTools
     {
         var p = StoppedInstance(instanceId);
         if ((await Saves.GetSavesAsync(p, token)).Any(s => Path.GetFileNameWithoutExtension(s.FileName).Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)))
-            throw new McpException("A save with this name already exists.");
+            throw new McpException(ServiceMessages.Get("McpToolsASaveWithThisNameAlreadyExists"));
         return Path.GetFileName(await Saves.CreateSaveAsync(p, name, token));
     }
 
     private async Task<SaveFileEntry> Save(InstanceProfile p, string fileName, CancellationToken token) =>
         (await Saves.GetSavesAsync(p, token)).FirstOrDefault(s => s.FileName.Equals(fileName, StringComparison.OrdinalIgnoreCase))
-        ?? throw new McpException("Unknown save file for this instance.");
+        ?? throw new McpException(ServiceMessages.Get("McpToolsUnknownSaveFileForThisInstance"));
 
     [LauncherTool("activate_save", "切换实例存档", Management = true), Description("Select an existing save by its fileName for the next server start.")]
     public async Task ActivateSave(string instanceId, string fileName, CancellationToken token)
@@ -92,11 +92,11 @@ internal sealed partial class LauncherMcpTools
         var p = Instance(instanceId);
         var entry = await Save(p, fileName, token);
         if (string.Equals(p.ActiveSaveFile, entry.FullPath, StringComparison.OrdinalIgnoreCase))
-            throw new McpException("Select another save before deleting the active one.");
+            throw new McpException(ServiceMessages.Get("McpToolsSelectAnotherSaveBeforeDeletingTheActive"));
         return await Saves.DeleteSavesAsync(p, [entry.FullPath], token);
     }
 
-    [LauncherTool("backup_save", "备份当前存档", Management = true), Description("Back up the active save. A running server queues a native /genbackup; a stopped server returns the completed backup path.")]
+    [LauncherTool("backup_save", "备份当前存档。运行中的服务器会将 /genbackup 加入队列，已停止的服务器会返回备份文件路径。", Management = true), Description("Back up the active save. A running server queues a native /genbackup; a stopped server returns the completed backup path.")]
     public async Task<object> Backup(string instanceId, CancellationToken token)
     {
         var p = Instance(instanceId);
@@ -118,7 +118,7 @@ internal sealed partial class LauncherMcpTools
     {
         var matches = (await Mods.GetModsAsync(p, token)).Where(m => m.ModId.Equals(modId, StringComparison.OrdinalIgnoreCase) &&
             (version == null || m.Version == version) && (fileName == null || Path.GetFileName(m.FilePath) == fileName)).ToArray();
-        if (matches.Length != 1) throw new McpException("Select one installed mod by modId, version and, for duplicates, fileName.");
+        if (matches.Length != 1) throw new McpException(ServiceMessages.Get("McpToolsSelectOneInstalledModByModIdVersion"));
         return matches[0];
     }
 
@@ -147,7 +147,7 @@ internal sealed partial class LauncherMcpTools
         var target = targetVersion ?? check.LatestVersion;
         if (target == mod.Version) return target;
         var url = target == check.LatestVersion ? check.DownloadUrl : check.Releases.FirstOrDefault(r => r.Version == target)?.DownloadUrl;
-        if (string.IsNullOrWhiteSpace(url)) throw new McpException("Unknown release.");
+        if (string.IsNullOrWhiteSpace(url)) throw new McpException(ServiceMessages.Get("McpToolsUnknownRelease"));
         return (await Mods.UpdateModAsync(p, mod, url, token, target)).Version;
     }
 

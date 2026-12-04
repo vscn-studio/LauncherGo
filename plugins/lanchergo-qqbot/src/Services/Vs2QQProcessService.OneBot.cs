@@ -366,7 +366,7 @@ internal sealed partial class Vs2QQProcessService
                         }
                         catch (Exception ex)
                         {
-                            _log(L($"[warn] OneBot 事件处理失败。{ex.Message}", $"[warn] Could not handle the OneBot event. {ex.Message}"));
+                            _log(string.Format(L("[warn] OneBot 事件处理失败。{0}", "[warn] Could not handle the OneBot event. {0}"), ex.Message));
                         }
                     }, cancellationToken);
                 }

@@ -3,7 +3,10 @@ using System.Text.Json.Nodes;
 namespace LauncherGo.Domains.Models;
 
 public sealed record WorldPlayStyle(string Code, string LabelZh, string LabelEn, string WorldType,
-    decimal ListOrder, JsonObject? Defaults = null, string? DescriptionZh = null, string? DescriptionEn = null);
+    decimal ListOrder, JsonObject? Defaults = null, string? DescriptionZh = null, string? DescriptionEn = null)
+{
+    public string LanguageKey { get; init; } = Code;
+}
 
 public sealed record ModIconSource(string PackagePath, string AssetPath)
 {
@@ -23,6 +26,16 @@ public sealed record WorldRuleCategory(IReadOnlyList<WorldRuleValue> Rules, bool
 
 public sealed record WorldConfigurationOptions(IReadOnlyList<WorldRuleValue> Rules, IReadOnlyList<WorldPlayStyle> PlayStyles)
 {
+    public IReadOnlyDictionary<string, Dictionary<string, string>> GameTranslations { get; init; } =
+        new Dictionary<string, Dictionary<string, string>>();
+
+    public string? TranslatedAsset(string cultureName, string key)
+    {
+        if (!GameTranslations.TryGetValue(cultureName, out var labels))
+            GameTranslations.TryGetValue(cultureName.Split('-')[0], out labels);
+        return labels?.GetValueOrDefault(key);
+    }
+
     public IEnumerable<WorldRuleCategory> GetRuleCategories()
     {
         var categories = new List<WorldRuleCategory>();

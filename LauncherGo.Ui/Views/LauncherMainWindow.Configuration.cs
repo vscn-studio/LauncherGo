@@ -49,7 +49,7 @@ public partial class LauncherMainWindow
 
     private sealed record ConfigSection(string Key, string[] Names, Grid Table, Button Navigation)
     {
-        private GridLength? _labelWidth;
+        private (GridLength Width, double Maximum)? _labelWidth;
         public string Title => Names[0];
         public List<(string Terms, Border[] Cells)> Fields { get; } = [];
 
@@ -57,15 +57,16 @@ public partial class LauncherMainWindow
         {
             if (!showValues && _labelWidth == null)
             {
-                _labelWidth = Table.ColumnDefinitions[0].Width;
+                _labelWidth = (Table.ColumnDefinitions[0].Width, Table.ColumnDefinitions[0].MaxWidth);
+                Table.ColumnDefinitions[0].MaxWidth = double.PositiveInfinity;
                 Table.ColumnDefinitions[0].Width = GridLength.Star;
             }
             else if (showValues && _labelWidth is { } width)
             {
-                Table.ColumnDefinitions[0].Width = width;
+                Table.ColumnDefinitions[0].MaxWidth = width.Maximum;
+                Table.ColumnDefinitions[0].Width = width.Width;
                 _labelWidth = null;
             }
-            Table.ColumnDefinitions[1].MinWidth = showValues ? 150 : 0;
             Table.ColumnDefinitions[1].MaxWidth = showValues ? double.PositiveInfinity : 0;
             Table.ColumnDefinitions[1].Width = showValues ? GridLength.Star : new GridLength(0);
             foreach (var header in Table.Children.TakeWhile(c => Grid.GetRow(c) == 0))
@@ -124,8 +125,9 @@ public partial class LauncherMainWindow
     private Grid SettingTable(double labelWidth = 190)
     {
         var grid = CreateDetailTable((L("配置项", "Setting"), labelWidth), (L("值", "Value"), 350));
+        grid.ColumnDefinitions[0].Width = new GridLength(0.65, GridUnitType.Star);
+        grid.ColumnDefinitions[0].MaxWidth = labelWidth;
         grid.ColumnDefinitions[1].Width = GridLength.Star;
-        grid.ColumnDefinitions[1].MinWidth = 150;
         return grid;
     }
 
@@ -143,6 +145,8 @@ public partial class LauncherMainWindow
     private void BuildConfigForm(InstancePage page, ConfigData data, IReadOnlyDictionary<string, string?>? editedRules = null)
     {
         var form = new ConfigForm(data) { Stratum = editedRules == null ? null : _configForm?.Stratum };
+        string GameText(string key, string chinese, string english) =>
+            data.Options.TranslatedAsset(_localization.CurrentCulture.Name, key) ?? L(chinese, english);
         var groups = new StackPanel { Spacing = 10 };
         var sections = new List<ConfigSection>();
         var presetFields = new List<Action<WorldPlayStyle?>>();
@@ -224,6 +228,8 @@ public partial class LauncherMainWindow
         var role = new TextBox { Text = s.DefaultRoleCode };
         var roles = new ComboBox { ItemsSource = new[] { "suplayer", "sumod", "suadmin", "crplayer", "crmod", "cradmin" },
             PlaceholderText = L("预设角色", "Preset role") };
+        AutomationProperties.SetName(roles, roles.PlaceholderText);
+        AutomationProperties.SetName(role, L("默认角色代码", "Default role code"));
         roles.SelectionChanged += (_, _) => { if (roles.SelectedItem is string code) role.Text = code; };
         var roleField = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 6 };
         Grid.SetColumn(role, 1);
@@ -271,7 +277,7 @@ public partial class LauncherMainWindow
         Text(nameof(w.WorldName), L("世界名称", "World name"), w.WorldName, v => w.WorldName = v);
         Text(nameof(w.Seed), L("种子", "Seed"), w.Seed, v => w.Seed = v, creationOnly: true);
         var playStyle = Choice(nameof(w.PlayStyle), L("游戏风格", "Play style"), w.PlayStyle,
-            data.Options.PlayStyles.Select(p => new ConfigChoice(p.Code, L(p.LabelZh, p.LabelEn))),
+            data.Options.PlayStyles.Select(p => new ConfigChoice(p.Code, GameText("playstyle-" + p.LanguageKey, p.LabelZh, p.LabelEn))),
             v => w.PlayStyle = v, true);
         var playStyleInfo = lastInfo;
         var worldType = Choice(nameof(w.WorldType), L("世界类型", "World type"), w.WorldType, [new("standard", L("标准地形", "Standard")),
@@ -295,13 +301,13 @@ public partial class LauncherMainWindow
                 "multiplayer" => LucideIconKind.Users,
                 _ => category.IsModCategory ? LucideIconKind.Puzzle : LucideIconKind.SlidersHorizontal
             };
-            Section("rule:" + group.Category, L(group.CategoryZh, group.CategoryEn), icon, category.SearchNames);
+            Section("rule:" + group.Category, GameText("worldconfig-category-" + group.Category, group.CategoryZh, group.CategoryEn), icon, category.SearchNames);
             worldTables.Add(table);
             foreach (var rule in category.Rules)
             {
                 var d = rule.Definition;
                 var value = editedRules?.GetValueOrDefault(d.Key) ?? rule.Value ?? d.DefaultValue ?? "";
-                var label = L(d.LabelZh, d.LabelEn);
+                var label = GameText("worldattribute-" + d.Key, d.LabelZh, d.LabelEn);
                 void RuleField(Control input, Func<string> read, Action<string> write)
                 {
                     var initial = read();
@@ -311,7 +317,7 @@ public partial class LauncherMainWindow
                         var current = read();
                         if (current != initial || applied != null || editedRules?.ContainsKey(d.Key) == true)
                             form.ChangedRules.Add(new WorldRuleValue { Definition = d, Value = current });
-                    }, d.OnlyDuringWorldCreate, WorldRuleHelp(d), string.Join('\n', d.LabelZh, d.LabelEn, d.SourceModName, d.SourceModId));
+                    }, d.OnlyDuringWorldCreate, WorldRuleHelp(d, GameText), string.Join('\n', d.LabelZh, d.LabelEn, d.SourceModName, d.SourceModId));
                     presetFields.Add(preset =>
                     {
                         var next = preset?.Defaults?[d.Key] is JsonValue presetValue ? presetValue.ToString() : d.DefaultValue;
@@ -331,7 +337,8 @@ public partial class LauncherMainWindow
                 {
                     var input = ChoiceInput(value, d.Choices.Select((v, i) => {
                         var en = d.ChoiceNames.ElementAtOrDefault(i) ?? v;
-                        return new ConfigChoice(v, L(d.ChoiceNamesZh.ElementAtOrDefault(i) ?? en, en));
+                        var key = $"worldconfig-{d.Key}-{d.ChoiceLanguageKeys.ElementAtOrDefault(i) ?? en}";
+                        return new ConfigChoice(v, GameText(key, d.ChoiceNamesZh.ElementAtOrDefault(i) ?? en, en));
                     }));
                     RuleField(input, () => ((ConfigChoice)input.SelectedItem!).Value, v => SelectConfigValue(input, v));
                 }
@@ -359,7 +366,7 @@ public partial class LauncherMainWindow
         void SetPreset(bool apply)
         {
             var preset = data.Options.PlayStyles.FirstOrDefault(p => p.Code == (playStyle.SelectedItem as ConfigChoice)?.Value);
-            var description = L(preset?.DescriptionZh ?? "", preset?.DescriptionEn ?? "");
+            var description = GameText("playstyle-desc-" + preset?.LanguageKey, preset?.DescriptionZh ?? "", preset?.DescriptionEn ?? "");
             var help = description.Length > 0 ? description : ServerSettingHelp(nameof(w.PlayStyle));
             ButtonToolTips.SetCustomTip(playStyleInfo, help);
             AutomationProperties.SetHelpText(playStyle, help);
@@ -452,8 +459,6 @@ public partial class LauncherMainWindow
             forkButton.IsVisible = forkMatches;
             forkButton.Classes.Set("active", showFork);
             forkHost.IsVisible = showFork;
-            ConfigScroll.HorizontalScrollBarVisibility = showFork
-                ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
             form.ShowingStratum = showFork;
             if (showFork)
             {
@@ -462,6 +467,8 @@ public partial class LauncherMainWindow
             }
             ConfigPathText.Text = Path.Combine(page.Profile.DirectoryPath, showFork ? form.Stratum!.SelectedFile : "serverconfig.json");
             if (showBridge || showFork) selected = null;
+            ConfigScroll.HorizontalScrollBarVisibility = showFiles
+                ? Avalonia.Controls.Primitives.ScrollBarVisibility.Auto : Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
             bridgeButton.IsVisible = bridgeMatches;
             bridgeButton.Classes.Set("active", showBridge);
             bridgeHost.IsVisible = showBridge;

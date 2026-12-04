@@ -319,11 +319,11 @@ public sealed partial class ServerProcessService : IServerProcessService
     {
         if (string.IsNullOrWhiteSpace(profileId))
         {
-            throw new InvalidOperationException("请先选择运行中的服务器。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerProcessSelectARunningServerFirst"));
         }
 
         var controller = GetExistingController(profileId.Trim())
-                         ?? throw new InvalidOperationException("所选服务器未运行。");
+                         ?? throw new InvalidOperationException(ServiceMessages.Get("ServerProcessTheSelectedServerIsStopped"));
         _activeProfileId = profileId.Trim();
         return controller.SendCommandAsync(command, cancellationToken);
     }
@@ -333,7 +333,7 @@ public sealed partial class ServerProcessService : IServerProcessService
         var status = GetCurrentStatus();
         if (string.IsNullOrWhiteSpace(status.ProfileId))
         {
-            throw new InvalidOperationException("服务器未运行。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerProcessTheServerIsStopped"));
         }
 
         return SendCommandAsync(status.ProfileId, command, cancellationToken);
@@ -775,7 +775,7 @@ internal sealed partial class SingleServerProcessController
                 _manualStopRequested = false;
 
                 if (_process is { HasExited: false })
-                    throw new InvalidOperationException("服务器已在运行中。");
+                    throw new InvalidOperationException(ServiceMessages.Get("ServerProcessTheServerIsAlreadyRunning"));
 
                 if (await WaitForRestartingRelayAsync(profile, ct))
                 {
@@ -796,10 +796,10 @@ internal sealed partial class SingleServerProcessController
                         if (!HasControlChannel())
                         {
                             if (_relayState is not null && IsRelayHostProcess(_relayState))
-                                throw new InvalidOperationException("ServerHost 正在运行，但控制通道尚未恢复，请稍后重试。");
+                                throw new InvalidOperationException(ServiceMessages.Get("ServerProcessServerHostIsRunningWaitForTheControl"));
 
                             throw new InvalidOperationException(
-                                $"检测到该档案存在外部或旧版服务端进程（PID={_currentStatus.ProcessId}），无法恢复命令输入。请先停止该进程，再由 LauncherGo 重新启动。");
+                                ServiceMessages.Format("ServerProcessAnExternalOrLegacyServerIsRunning", _currentStatus.ProcessId));
                         }
 
                         return true;
@@ -809,7 +809,7 @@ internal sealed partial class SingleServerProcessController
                 }
 
                 if (await HasLiveServerHostForProfileAsync(profile, ct).ConfigureAwait(false))
-                    throw new InvalidOperationException("检测到该档案的 ServerHost 已在运行，控制通道正在恢复，请稍后重试。");
+                    throw new InvalidOperationException(ServiceMessages.Get("ServerProcessServerHostIsAlreadyRunningForThisInstance"));
                 return false;
             }, cancellationToken).ConfigureAwait(false);
             if (attached) return;
@@ -825,7 +825,7 @@ internal sealed partial class SingleServerProcessController
             }, cancellationToken).ConfigureAwait(false);
             var serverExe = LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath, profile);
             if (!File.Exists(serverExe))
-                throw new InvalidOperationException($"未找到服务端程序：{serverExe}");
+                throw new InvalidOperationException(ServiceMessages.Format("ServerConfigBootstrapperServerExecutableNotFound", serverExe));
 
             if (_automationLifecycleService is not null)
             {
@@ -985,7 +985,7 @@ internal sealed partial class SingleServerProcessController
                 !IsTrackedProcessForProfile(process, preferredProfile))
             {
                 throw new InvalidOperationException(
-                    $"当前控制器跟踪的进程不属于目标档案 {preferredProfile.Name}，已拒绝停止以避免误停其他服务器。");
+                    ServiceMessages.Format("ServerProcessTheTrackedProcessDoesNotBelongTo", preferredProfile.Name));
             }
 
             if (process is null || IsProcessTerminated(process))
@@ -1069,7 +1069,7 @@ internal sealed partial class SingleServerProcessController
                 }
                 catch (Exception ex)
                 {
-                    throw new InvalidOperationException($"强制终止服务器进程失败：{ex.Message}", ex);
+                    throw new InvalidOperationException(ServiceMessages.Format("ServerProcessCouldNotTerminateTheServerProcess", ex.Message), ex);
                 }
             }
 
@@ -1084,7 +1084,7 @@ internal sealed partial class SingleServerProcessController
                 if (remainingMatchedProcessCount > 0)
                 {
                     throw new InvalidOperationException(
-                        $"停服后仍检测到 {remainingMatchedProcessCount} 个同档案服务端进程残留，请稍后重试。");
+                        ServiceMessages.Format("ServerProcessFoundProcessesStillRunningForThisInstance", remainingMatchedProcessCount));
                 }
             }
 
@@ -1122,7 +1122,7 @@ internal sealed partial class SingleServerProcessController
     {
         var normalized = string.IsNullOrWhiteSpace(command) ? string.Empty : command.Trim();
         if (string.IsNullOrWhiteSpace(normalized))
-            throw new InvalidOperationException("命令不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerBridgeEnterACommand"));
         if (!normalized.StartsWith('/'))
             normalized = "/" + normalized;
 
@@ -1159,7 +1159,7 @@ internal sealed partial class SingleServerProcessController
                     if (!bridgeSettings.AllowRelayFallback)
                     {
                         throw new InvalidOperationException(
-                            $"服务器桥接不可用，且已关闭 Relay 回退：{ex.Message}",
+                            ServiceMessages.Format("ServerProcessServerBridgeIsUnavailableAndRelayFallback", ex.Message),
                             ex);
                     }
                 }
@@ -1168,7 +1168,7 @@ internal sealed partial class SingleServerProcessController
             if (!bridgeSettings.AllowRelayFallback)
             {
                 throw new InvalidOperationException(
-                    "服务器桥接未启用，且已关闭 Relay 回退。请启用服务器桥接后重试。");
+                    ServiceMessages.Get("ServerProcessEnableServerBridgeAndTryAgainRelay"));
             }
         }
 
@@ -1182,19 +1182,19 @@ internal sealed partial class SingleServerProcessController
         if (_relayState is not null)
         {
             if (!_relayConnected && !await TryRecoverRelayForTrackedProcessAsync(cancellationToken))
-                throw new InvalidOperationException("ServerHost 控制通道暂时不可达，请稍后重试。");
+                throw new InvalidOperationException(ServiceMessages.Get("ServerProcessTheServerHostControlChannelIsUnavailableTry"));
 
             if (!IsRelayHostProcess(_relayState))
             {
                 _relayState = null;
                 _relayConnected = false;
-                throw new InvalidOperationException("后台控制通道不可用。");
+                throw new InvalidOperationException(ServiceMessages.Get("ServerProcessTheBackgroundControlChannelIsUnavailable"));
             }
 
             if (_relayState.CommandChannelAvailable == false)
             {
                 throw new InvalidOperationException(
-                    "Relay 仍可连接，但其 stdin 命令写入正在阻塞。请启用 LauncherGo Server Bridge，或等待当前写入恢复后重试。");
+                    ServiceMessages.Get("ServerProcessRelayIsConnectedButItsCommandInput"));
             }
 
             var response = await ServerRelayClient.SendCommandAsync(
@@ -1215,7 +1215,13 @@ internal sealed partial class SingleServerProcessController
                 if (!IsRelayHostProcess(_relayState))
                     _relayState = null;
 
-                throw new InvalidOperationException(response.Error ?? "后台控制通道不可用。");
+                throw new InvalidOperationException(response.Error switch
+                {
+                    "Relay command forwarding timed out." => ServiceMessages.Get("ServerProcessRelayRelayCommandForwardingTimedOut"),
+                    "Relay command channel is unavailable after a console write failure." => ServiceMessages.Get("ServerProcessRelayRelayCommandChannelIsUnavailableAfterA"),
+                    null => ServiceMessages.Get("ServerProcessTheBackgroundControlChannelIsUnavailable"),
+                    _ => response.Error
+                });
             }
 
             if (response.State is not null)
@@ -1228,7 +1234,7 @@ internal sealed partial class SingleServerProcessController
         }
 
         if (_process is null || _process.HasExited)
-            throw new InvalidOperationException("服务器未运行。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerProcessTheServerIsStopped"));
 
         if (!_canWriteStandardInput)
         {
@@ -1239,7 +1245,7 @@ internal sealed partial class SingleServerProcessController
             }
 
             throw new InvalidOperationException(
-                "当前服务端进程不是由可恢复的 ServerHost 管理，无法安全发送命令。请停止该外部或旧版进程后重新启动。");
+                ServiceMessages.Get("ServerProcessThisExternalOrLegacyProcessCannotReceive"));
         }
 
         await WriteServerConsoleCommandAsync(_process, normalized, cancellationToken);
@@ -2132,7 +2138,7 @@ internal sealed partial class SingleServerProcessController
                 var hostPath = prepared.ExecutablePath;
                 if (string.IsNullOrWhiteSpace(hostPath) || !File.Exists(hostPath))
                     throw new InvalidOperationException(
-                    $"未找到独立服务端控制程序 {ServerRelayProtocol.ServerHostExecutableName}，请重新安装或重新发布 LauncherGo。");
+                    ServiceMessages.Format("ServerProcessServerControllerIsMissingReinstallOrRepublish", ServerRelayProtocol.ServerHostExecutableName));
 
                 var pipeName = ServerRelayProtocol.CreatePipeName(profile.Id);
                 var statePath = WorkspacePathHelper.GetServerRelayStatePath(profile.Id);
@@ -2182,7 +2188,7 @@ internal sealed partial class SingleServerProcessController
                 {
                     ct.ThrowIfCancellationRequested();
                     if (!relayProcess.Start())
-                        throw new InvalidOperationException("启动后台控制通道失败。");
+                        throw new InvalidOperationException(ServiceMessages.Get("ServerProcessCouldNotStartTheBackgroundControlChannel"));
                     // Windows may delay Process.Start; a late return must clean up only
                     // the Host owned by this attempt, never proceed after cancellation.
                     ct.ThrowIfCancellationRequested();
@@ -2236,7 +2242,7 @@ internal sealed partial class SingleServerProcessController
             cancellationToken.ThrowIfCancellationRequested();
 
             if (IsProcessTerminated(relayProcess))
-                throw new InvalidOperationException($"后台控制通道启动后已退出，退出码：{TryGetExitCode(relayProcess)}。");
+                throw new InvalidOperationException(ServiceMessages.Format("ServerProcessTheBackgroundControlChannelExitedWithCode", TryGetExitCode(relayProcess)));
 
             var cachedState = TryReadRelayState(statePath);
             var state = cachedState is not null &&
@@ -2474,7 +2480,7 @@ internal sealed partial class SingleServerProcessController
         if (IsRelayHostProcess(liveState))
         {
             throw new InvalidOperationException(
-                "服务端正在自动重启，尚未在限定时间内恢复。Relay 会继续按重试策略处理，请稍后再查看状态。");
+                ServiceMessages.Get("ServerProcessTheServerIsStillRestartingRelayWill"));
         }
 
         return false;
@@ -2499,7 +2505,7 @@ internal sealed partial class SingleServerProcessController
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    throw new InvalidOperationException($"停止等待重启的后台 Relay 失败：{ex.Message}", ex);
+                    throw new InvalidOperationException(ServiceMessages.Format("ServerProcessCouldNotStopTheRelayWaitingTo", ex.Message), ex);
                 }
             }
         }
@@ -2866,12 +2872,12 @@ internal sealed partial class SingleServerProcessController
     private void AttachToRelayState(ServerRelayState state, InstanceProfile? profile, bool emitOutput)
     {
         var process = TryOpenProcess(state.ServerProcessId)
-                      ?? throw new InvalidOperationException("后台控制通道已启动，但未能打开服务端进程。");
+                      ?? throw new InvalidOperationException(ServiceMessages.Get("ServerProcessTheBackgroundControlChannelStartedButCould"));
 
         try
         {
             if (!IsServerProcessForState(process, state))
-                throw new InvalidOperationException("后台控制通道返回的服务端进程身份不匹配。");
+                throw new InvalidOperationException(ServiceMessages.Get("ServerProcessTheControlChannelReturnedADifferentServer"));
 
             AttachToRelayProcess(process, state, profile, emitOutput);
         }

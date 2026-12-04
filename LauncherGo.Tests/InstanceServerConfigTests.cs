@@ -122,6 +122,9 @@ public sealed class InstanceServerConfigTests : IDisposable
                  "worldconfig-category-sea":"Sea","worldconfig-mode-rough":"Rough"}
                 """);
             PackageFile(zip, "assets/tides/lang/broken-zh-cn.json", "{");
+            PackageFile(zip, "assets/tides/lang/de.json", """
+                {"worldattribute-tide":"Gezeiten","worldattribute-tide-desc":"Höhe<br>in Blöcken","worldconfig-mode-rough":"Rau"}
+                """);
             PackageFile(zip, "worldconfig.json", """
                 { // same comments and trailing commas accepted by the game
                   "worldConfigAttributes":[
@@ -147,6 +150,9 @@ public sealed class InstanceServerConfigTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(older, "worldconfig.json"), """{"worldConfigAttributes":[{"code":"oldTide","category":"legacy","dataType":"Bool"}]}""");
 
         var options = await _service.LoadWorldOptionsAsync(Profile);
+        Assert.Equal("Gezeiten", options.TranslatedAsset("de-DE", "worldattribute-tide"));
+        Assert.Equal("Höhe\nin Blöcken", options.TranslatedAsset("de-DE", "worldattribute-tide-desc"));
+        Assert.Equal("Rau", options.TranslatedAsset("de-DE", "worldconfig-mode-rough"));
         Assert.Contains("broken-zh-cn.json", Assert.Single(options.ReadErrors));
         var rules = options.Rules.ToDictionary(r => r.Definition.Key);
         var tide = rules["tide"].Definition;

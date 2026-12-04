@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using System.Windows.Input;
 using Avalonia;
@@ -41,6 +42,7 @@ public partial class App : Application
         DataContext = this;
         AvaloniaXamlLoader.Load(this);
         ButtonToolTips.Initialize();
+        LauncherAppearance.Initialize();
         TemplatedControl.TemplateAppliedEvent.AddClassHandler<ComboBox>((_, e) =>
         {
             // Semi binds the popup's minimum width locally, overriding the content-sized dropdown style.
@@ -82,23 +84,22 @@ public partial class App : Application
 
             var localizationService = ServiceLocator.GetRequiredService<ILocalizationService>();
             localizationService.SetLanguage(preferences.Language);
+            void LocalizeApplication()
+            {
+                Resources["TrayShowWindow"] = localizationService.Resolve("显示窗口", "Show window");
+                Resources["TrayExit"] = localizationService.Resolve("退出", "Exit");
+                if (Styles.OfType<Semi.Avalonia.SemiTheme>().FirstOrDefault() is { } theme)
+                    theme.Locale = localizationService.CurrentCulture;
+            }
+            LocalizeApplication();
+            localizationService.LanguageChanged += (_, _) => LocalizeApplication();
 
-            ApplyTheme(preferences.ThemeMode);
+            LauncherAppearance.Apply(preferences);
 
             desktop.MainWindow = ServiceLocator.GetRequiredService<LauncherMainWindow>();
         }
 
         base.OnFrameworkInitializationCompleted();
-    }
-
-    private void ApplyTheme(ThemeMode mode)
-    {
-        RequestedThemeVariant = mode switch
-        {
-            ThemeMode.Dark => ThemeVariant.Dark,
-            ThemeMode.Light => ThemeVariant.Light,
-            _ => ThemeVariant.Default
-        };
     }
 
     private void OnTrayIconClicked(object? sender, EventArgs e)

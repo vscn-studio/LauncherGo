@@ -94,7 +94,7 @@ internal static class ServerHostRuntimeStager
 
             Checkpoint("verify-staged-files");
             if (!IsStagedCopyComplete(sourceDirectory, targetDirectory, files, completionMarkerPath))
-                throw new IOException($"Host runtime staging did not produce a complete copy: {targetDirectory}");
+                throw new IOException(ServiceMessages.Format("ServerHostRuntimeStagerHostRuntimeStagingDidNotProduceA", targetDirectory));
 
             Checkpoint("touch-completion-marker");
             File.SetLastWriteTimeUtc(completionMarkerPath, DateTime.UtcNow);
@@ -185,7 +185,7 @@ internal static class ServerHostRuntimeStager
             !root.TryGetProperty("targets", out var targets) ||
             !targets.TryGetProperty(runtimeTargetName.GetString() ?? string.Empty, out var target))
         {
-            throw new InvalidOperationException("ServerHost dependency manifest is invalid.");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerHostRuntimeStagerServerHostDependencyManifestIsInvalid"));
         }
 
         foreach (var library in target.EnumerateObject())
@@ -308,7 +308,7 @@ internal static class ServerHostRuntimeStager
                     contentHash.AppendData(buffer.AsSpan(0, read));
                 }
                 if (stamp != FileStamp.Read(file))
-                    throw new IOException("Host source changed during preparation; retry after the update finishes.");
+                    throw new IOException(ServiceMessages.Get("ServerHostRuntimeStagerHostSourceChangedDuringPreparationRetryAfter"));
                 entry = new(stamp, Convert.ToHexString(contentHash.GetHashAndReset()));
                 readCount++;
             }

@@ -80,12 +80,15 @@ public partial class LauncherMainWindow : Window
         _frp = frp;
         _easyTier = easyTier;
 
+        ExtensionLayout.Localize = _localization.Resolve;
         InitializeComponent();
+        InitializeAppearanceSettings();
         InitializeColumnMenus();
         ObserveFormEditors(SettingsContentGrid, UpdateSettingsApply);
         TroubleTarget.ItemsSource = _profiles;
         _easyTier.StatusChanged += OnEasyTierStatus;
         ApplyLanguage();
+        _localization.LanguageChanged += OnLanguageChanged;
         AddHandler(PointerPressedEvent, ButtonRipple.OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, ReleaseSidebarToggleOnPointerMove, RoutingStrategies.Tunnel);
         ProfilesTable.AddHandler(PointerPressedEvent, OnProfileTablePointerPressed, RoutingStrategies.Tunnel);
@@ -162,7 +165,7 @@ public partial class LauncherMainWindow : Window
         }
         catch (Exception ex)
         {
-            AppendLog($"[系统] 恢复服务器状态失败：{ex.Message}");
+            AppendLog(L("恢复服务器状态失败", "Could not restore server status") + " · " + ex.Message);
         }
 
         if (_networkClosed) return;
@@ -183,11 +186,12 @@ public partial class LauncherMainWindow : Window
         if (preferences.AutoStartServerOnLaunch)
             foreach (var profile in _profiles.Where(p => StartupIds(preferences).Contains(p.Id)).ToArray())
                 if (!_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
-                    await RunAction("自动启动 " + profile.Name, () => _serverProcessService.StartAsync(profile));
+                    await RunAction(L("自动启动", "Automatic startup") + " · " + profile.Name, () => _serverProcessService.StartAsync(profile));
     }
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        _localization.LanguageChanged -= OnLanguageChanged;
         CloseNetworkServices();
         LogsPage.Close();
         StopAdministrationPage();
@@ -254,7 +258,7 @@ public partial class LauncherMainWindow : Window
         catch (OperationCanceledException) when (load.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            AppendLog($"[系统] 加载实例失败：{ex.Message}");
+            AppendLog(L("加载实例失败", "Could not load instance") + " · " + ex.Message);
         }
         finally
         {
@@ -269,7 +273,7 @@ public partial class LauncherMainWindow : Window
         var (engine, version, build) = SelectedCreateVersion();
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(version))
         {
-            AppendLog("[系统] 请输入实例名称并选择已安装的服务端版本。");
+            Report(L("创建实例", "Create instance"), L("请输入实例名称并选择已安装的服务端版本。", "Enter an instance name and select an installed server version."));
             return;
         }
 
@@ -277,7 +281,7 @@ public partial class LauncherMainWindow : Window
             name + Environment.NewLine + L("将在实例 Mods 目录安装 Server Bridge，用于读取状态、玩家事件和性能报告。",
                 "Server Bridge will be installed in this instance’s Mods directory for status, player events and performance reports."),
             L("创建并部署", "Create and deploy"))) return;
-        await RunAction($"创建实例 {name}", async () =>
+        await RunAction(L("创建实例", "Create instance") + " · " + name, async () =>
         {
             var profileDirectory = Path.GetDirectoryName(CreateSavesPathTextBox.Text) ?? _preferencesService.Load().ProfileDirectory;
             var profile = await Task.Run(() => _profileService.CreateProfile(name, version, profileDirectory, engine, build));
@@ -297,7 +301,7 @@ public partial class LauncherMainWindow : Window
         if (folders.Count == 0 || string.IsNullOrWhiteSpace(folders[0].TryGetLocalPath()))
             return;
 
-        await RunAction("导入服务端目录", async () =>
+        await RunAction(L("导入服务端目录", "Import server folder"), async () =>
         {
             var path = folders[0].TryGetLocalPath()!;
             var (engine, version, build) = SelectedCreateVersion();
@@ -326,7 +330,7 @@ public partial class LauncherMainWindow : Window
         try
         {
             if (!running && !await ConfirmBridgeForStart([profile])) return;
-            await RunAction($"{(running ? "停止" : "启动")} {profile.Name}", () => running
+            await RunAction((running ? L("停止", "Stop") : L("启动", "Start")) + " · " + profile.Name, () => running
                 ? _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(20))
                 : _serverProcessService.StartAsync(profile));
         }

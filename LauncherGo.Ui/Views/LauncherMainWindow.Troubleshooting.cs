@@ -104,8 +104,7 @@ public partial class LauncherMainWindow
         }
         catch (JsonException ex)
         {
-            result.Add("serverconfig.json · " + L($"JSON 语法错误，第 {ex.LineNumber + 1} 行，字节位置 {ex.BytePositionInLine + 1}",
-                $"Invalid JSON at line {ex.LineNumber + 1}, byte {ex.BytePositionInLine + 1}"));
+            result.Add("serverconfig.json · " + string.Format(L("JSON 语法错误，第 {0} 行，字节位置 {1}", "Invalid JSON at line {0}, byte {1}"), ex.LineNumber + 1, ex.BytePositionInLine + 1));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
         { result.Add("serverconfig.json · " + ex.Message); }

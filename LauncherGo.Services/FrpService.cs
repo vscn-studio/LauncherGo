@@ -35,11 +35,11 @@ public sealed class FrpService : IFrpService
     public void UpdateConfigFile(string path, string expected, string updated)
     {
         var fullPath = ResolvePath(path);
-        if (!File.Exists(fullPath)) throw new FileNotFoundException("找不到 FRP 配置文件。", fullPath);
+        if (!File.Exists(fullPath)) throw new FileNotFoundException(ServiceMessages.Get("FrpFRPConfigurationFileNotFound"), fullPath);
         ServerConfigFileIO.UpdateTextFile(fullPath, current =>
         {
             if (current == updated) return null;
-            if (current != expected) throw new IOException("文件已被其他程序修改，请重新打开配置。");
+            if (current != expected) throw new IOException(ServiceMessages.Get("FrpAnotherProgramChangedTheFileReopenThe"));
             return updated;
         });
     }
@@ -68,13 +68,13 @@ public sealed class FrpService : IFrpService
         string arguments = profile.Arguments;
         if (arguments.Contains("{config}", StringComparison.Ordinal))
         {
-            if (configFile == null || !File.Exists(configFile)) throw new FileNotFoundException("找不到 FRP 配置文件。", configFile);
+            if (configFile == null || !File.Exists(configFile)) throw new FileNotFoundException(ServiceMessages.Get("FrpFRPConfigurationFileNotFound"), configFile);
             // The placeholder represents a single filename, including when its directory contains spaces.
             var quoted = "\"" + configFile.Replace("\"", "\\\"") + "\"";
             arguments = arguments.Replace("\"{config}\"", "{config}").Replace("{config}", quoted);
         }
         string exe = store.Resolve(profile.ExecutablePath);
-        if (!File.Exists(exe)) throw new FileNotFoundException("请选择 FRP 可执行文件。", exe);
+        if (!File.Exists(exe)) throw new FileNotFoundException(ServiceMessages.Get("FrpSelectAnFRPExecutable"), exe);
         return new ProcessStartInfo(exe, arguments)
         {
             UseShellExecute = false, CreateNoWindow = true,
@@ -90,17 +90,17 @@ public sealed class FrpService : IFrpService
         using var guard = await BackgroundHostFiles.AcquireControlAsync(directory, token).ConfigureAwait(false);
         using var existing = FindProcess(directory);
         if (existing != null) return false;
-        var profile = store.Read().FirstOrDefault(p => p.Id == id) ?? throw new InvalidOperationException("启动配置已移除。");
+        var profile = store.Read().FirstOrDefault(p => p.Id == id) ?? throw new InvalidOperationException(ServiceMessages.Get("FrpThisStartupConfigurationHasBeenRemoved"));
         token.ThrowIfCancellationRequested();
         var launch = LaunchInfo(store, profile);
-        using var process = Process.Start(launch) ?? throw new IOException("FRP 进程启动失败。");
+        using var process = Process.Start(launch) ?? throw new IOException(ServiceMessages.Get("FrpCouldNotStartFRP"));
         try
         {
             var state = new BackgroundHostState { ProcessId = process.Id, ProcessStartTimeUtcTicks = process.StartTime.ToUniversalTime().Ticks,
                 ExecutablePath = launch.FileName };
             await BackgroundHostFiles.WriteAsync(StateFile(directory), state).ConfigureAwait(false);
             await Task.Delay(400, token).ConfigureAwait(false);
-            if (process.HasExited) throw new IOException($"FRP 启动后退出（{process.ExitCode}），请检查此配置的程序、参数和配置文件。");
+            if (process.HasExited) throw new IOException(ServiceMessages.Format("FrpFRPExitedWithCodeCheckTheExecutable", process.ExitCode));
             // The main module can be missing while Windows initializes the child. Record a resolved symlink once it is available.
             if (process.MainModule?.FileName is { } actual && actual != state.ExecutablePath)
             {

@@ -182,8 +182,7 @@ internal sealed partial class Vs2QQProcessService
                 }
                 catch (Exception ex)
                 {
-                    EmitOutput(L($"[warn] 无法在群 {groupId} 查询被提及的昵称。{ex.Message}",
-                        $"[warn] Could not resolve a mentioned nickname in group {groupId}. {ex.Message}"));
+                    EmitOutput(string.Format(L("[warn] 无法在群 {0} 查询被提及的昵称。{1}", "[warn] Could not resolve a mentioned nickname in group {0}. {1}"), groupId, ex.Message));
                 }
             }
         }

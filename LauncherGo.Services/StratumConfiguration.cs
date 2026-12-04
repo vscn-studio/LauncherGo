@@ -73,7 +73,7 @@ internal static class StratumConfiguration
         ServerConfigFileIO.UpdateTextFile(path, current =>
         {
             if ((File.Exists(path) ? current : null) != draft.Original)
-                throw new IOException($"{file} 已在外部修改，请重新载入。 / File changed on disk. Reload before applying.");
+                throw new IOException(ServiceMessages.Format("StratumConfigurationFileChangedOnDiskReloadBeforeApplying", file));
             return json;
         });
         return draft with { Original = json, Error = null };
@@ -82,7 +82,7 @@ internal static class StratumConfiguration
     private static void CheckFile(InstanceProfile profile, string file)
     {
         if (profile.Engine != ServerEngine.Stratum || file is not ("stratum.json" or "stratum-performance.json" or "stratum-commands.json" or RolesFile))
-            throw new InvalidOperationException("无效的 Stratum 配置文件。 / Invalid Stratum configuration file.");
+            throw new InvalidOperationException(ServiceMessages.Get("StratumConfigurationInvalidStratumConfigurationFile"));
     }
 
     // Sync only the two role properties. Other settings in either file belong to that file.
@@ -131,7 +131,7 @@ internal static class StratumConfiguration
             ValidateRoles(roles);
             if (rejectRoleEdits && new[] { "Roles", "DefaultRoleCode" }.Any(k =>
                     common.ContainsKey(k) && !JsonNode.DeepEquals(common[k], roles[k])))
-                throw new InvalidDataException("请在 Stratum 角色页编辑权限与默认角色。 / Edit roles in serverroles.json.");
+                throw new InvalidDataException(ServiceMessages.Get("StratumConfigurationEditRolesInServerrolesJson"));
             CopyRoles(roles, common);
         }
     }
@@ -148,6 +148,6 @@ internal static class StratumConfiguration
         if (value["Roles"] is not JsonArray { Count: > 0 } roles ||
             roles.Any(role => role is not JsonObject obj || obj["Code"]?.GetValue<string>() is not { Length: > 0 } code || !codes.Add(code)) ||
             !codes.Contains(value["DefaultRoleCode"]?.GetValue<string>() ?? ""))
-            throw new InvalidDataException("角色代码须唯一，且默认角色必须存在。 / Use unique role codes and a defined default role.");
+            throw new InvalidDataException(ServiceMessages.Get("StratumConfigurationUseUniqueRoleCodesAndADefined"));
     }
 }

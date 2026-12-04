@@ -41,7 +41,7 @@ internal static class ServerConfigBootstrapper
         var serverExe = LauncherWorkspacePathHelper.ResolveServerExecutablePath(installPath, profile);
         if (!File.Exists(serverExe))
         {
-            throw new InvalidOperationException($"未找到服务端程序：{serverExe}");
+            throw new InvalidOperationException(ServiceMessages.Format("ServerConfigBootstrapperServerExecutableNotFound", serverExe));
         }
 
         Directory.CreateDirectory(profile.DirectoryPath);
@@ -78,17 +78,17 @@ internal static class ServerConfigBootstrapper
         if (!process.WaitForExit(60_000))
         {
             TryKill(process);
-            throw new InvalidOperationException("生成 serverconfig 超时。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerConfigBootstrapperTimedOutGeneratingServerconfigJson"));
         }
 
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"生成 serverconfig 失败，退出码 {process.ExitCode}。{stderr.ToString().Trim()}");
+            throw new InvalidOperationException(ServiceMessages.Format("ServerConfigBootstrapperCouldNotGenerateServerconfigJsonExitCode", process.ExitCode, stderr.ToString().Trim()));
         }
 
         if (!File.Exists(configPath))
         {
-            throw new InvalidOperationException("服务端未生成 serverconfig.json。");
+            throw new InvalidOperationException(ServiceMessages.Get("ServerConfigBootstrapperTheServerDidNotGenerateServerconfigJson"));
         }
 
         ApplyLocalizedLanguage(configPath);

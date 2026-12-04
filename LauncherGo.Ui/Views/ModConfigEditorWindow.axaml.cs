@@ -136,7 +136,7 @@ public partial class ModConfigEditorWindow : Window
         }
         catch (Exception ex)
         {
-            ShowError(T($"保存失败：{ex.Message}", $"Save failed: {ex.Message}"));
+            ShowError(string.Format(T("保存失败：{0}", "Save failed: {0}"), ex.Message));
         }
         finally
         {
@@ -174,7 +174,7 @@ public partial class ModConfigEditorWindow : Window
         catch (Exception ex)
         {
             Editor.IsReadOnly = true;
-            ShowError(T($"读取失败：{ex.Message}", $"Load failed: {ex.Message}"));
+            ShowError(string.Format(T("读取失败：{0}", "Load failed: {0}"), ex.Message));
         }
         UpdateDocumentState();
     }
@@ -189,7 +189,7 @@ public partial class ModConfigEditorWindow : Window
         }
 
         var location = Editor.Document.GetLocation(problem.Offset);
-        var message = T($"{problem.Format} · 第 {location.Line} 行，第 {location.Column} 列", $"{problem.Format} · Line {location.Line}, column {location.Column}")
+        var message = string.Format(T("{0} · 第 {1} 行，第 {2} 列", "{0} · Line {1}, column {2}"), problem.Format, location.Line, location.Column)
             + Environment.NewLine + problem.Reason;
         _marker.Show(problem, message);
         ShowError(message);

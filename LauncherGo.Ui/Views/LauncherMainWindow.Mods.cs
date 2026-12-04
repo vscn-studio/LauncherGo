@@ -133,7 +133,7 @@ public partial class LauncherMainWindow
                 }
                 RenderMods(page);
                 if (failures.Count > 0)
-                    Report(label, L($"{failures.Count} 个模组检查失败", $"Checks failed for {failures.Count} mods") + " · " + failures[0], true);
+                    Report(label, string.Format(L("{0} 个模组检查失败", "Checks failed for {0} mods"), failures.Count) + " · " + failures[0], true);
             }, page);
         }
         finally

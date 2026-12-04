@@ -192,7 +192,7 @@ public sealed class ServerAuthService : IServerAuthService
         {
             var rawJson = await _serverConfigService.LoadRawJsonAsync(profile, cancellationToken);
             var root = JsonNode.Parse(rawJson) as JsonObject
-                       ?? throw new InvalidOperationException("配置格式错误。");
+                       ?? throw new InvalidOperationException(ServiceMessages.Get("InstanceModInvalidConfigurationFormat"));
 
             var disabledMods = GetOrCreateDisabledModsArray(root);
             var cleanupSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -430,7 +430,7 @@ public sealed class ServerAuthService : IServerAuthService
             return legacyFallback;
 
         throw new InvalidOperationException(
-            $"未找到内置认证模组文件，请先重新构建启动器。查找路径：{primary}；{legacyPrimary}；{fallback}；{legacyFallback}");
+            ServiceMessages.Format("ServerAuthRebuildTheLauncherToRestoreTheBundled", primary, legacyPrimary, fallback, legacyFallback));
     }
 
     private static bool IsAuthModPresent(InstanceProfile profile)

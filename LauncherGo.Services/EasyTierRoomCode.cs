@@ -36,12 +36,12 @@ public static class EasyTierRoomCode
 
         if (uniqueId.Length != UniqueIdLength)
         {
-            throw new ArgumentException($"Unique ID must be {UniqueIdLength} bytes.", nameof(uniqueId));
+            throw new ArgumentException(ServiceMessages.Format("EasyTierRoomCodeUniqueIDMustBeBytes", UniqueIdLength), nameof(uniqueId));
         }
 
         if (secret.Length != SecretLength)
         {
-            throw new ArgumentException($"Secret must be {SecretLength} bytes.", nameof(secret));
+            throw new ArgumentException(ServiceMessages.Format("EasyTierRoomCodeSecretMustBeBytes", SecretLength), nameof(secret));
         }
 
         Span<byte> combined = stackalloc byte[2 + SecretLength];
@@ -131,7 +131,7 @@ public static class EasyTierRoomCode
         var value = prefix?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(value) || value.Contains('-'))
         {
-            throw new ArgumentException("Room prefix must not be empty or contain '-'.", nameof(prefix));
+            throw new ArgumentException(ServiceMessages.Get("EasyTierRoomCodeRoomPrefixMustNotBeEmptyOr"), nameof(prefix));
         }
 
         return value;
@@ -142,7 +142,7 @@ public static class EasyTierRoomCode
         var source = value.ToByteArray(isUnsigned: true, isBigEndian: true);
         if (source.Length > length)
         {
-            throw new FormatException("Encoded room value is too large.");
+            throw new FormatException(ServiceMessages.Get("EasyTierRoomCodeEncodedRoomValueIsTooLarge"));
         }
 
         var result = new byte[length];
@@ -182,7 +182,7 @@ public static class EasyTierRoomCode
             {
                 >= '0' and <= '9' => character - '0',
                 >= 'a' and <= 'z' => character - 'a' + 10,
-                _ => throw new FormatException("Invalid base36 character.")
+                _ => throw new FormatException(ServiceMessages.Get("EasyTierRoomCodeInvalidBaseCharacter"))
             };
             result = result * 36 + digit;
         }

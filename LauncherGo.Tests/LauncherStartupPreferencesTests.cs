@@ -105,4 +105,19 @@ public sealed class LauncherStartupPreferencesTests
 
         Assert.Empty(preferences.EasyTier.PeerNodesText);
     }
+
+    [Fact]
+    public void AppearanceSurvivesNormalizationAndPreferenceRoundTrip()
+    {
+        var old = JsonSerializer.Deserialize<LauncherPreferences>("{}")!;
+        Assert.Equal(new AppearanceSettings(), old.Appearance);
+        old.Appearance = new() { Preset = ThemePreset.Forest, AccentColor = " 1234ab ", BackgroundColor = "bad",
+            BackgroundImage = " wallpaper.png ", BackgroundOpacity = 0, InterfaceScale = 170,
+            FontSize = 22, HighContrast = true, ReduceMotion = true, StrongFocus = false };
+        var normalize = typeof(LauncherPreferencesService).GetMethod("Normalize", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var saved = (LauncherPreferences)normalize.Invoke(null, [old])!;
+        var actual = JsonSerializer.Deserialize<LauncherPreferences>(JsonSerializer.Serialize(saved))!.Appearance;
+        Assert.Equal(old.Appearance with { AccentColor = "#1234AB", BackgroundColor = "", BackgroundImage = "wallpaper.png",
+            BackgroundOpacity = 50, InterfaceScale = 150 }, actual);
+    }
 }

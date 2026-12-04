@@ -104,7 +104,7 @@ internal static class EasyTierPeerNodeResolver
             "base62" => Encoding.UTF8.GetString(DecodeBase62(address)),
             "base64" => Encoding.UTF8.GetString(Convert.FromBase64String(address)),
             "" or "none" => address,
-            _ => throw new FormatException($"不支持的节点编码：{codec}")
+            _ => throw new FormatException(ServiceMessages.Format("EasyTierPeerNodeResolverUnsupportedNodeEncoding", codec))
         };
 
     internal static byte[] DecodeBase62(ReadOnlySpan<char> token)
@@ -136,7 +136,7 @@ internal static class EasyTierPeerNodeResolver
                     var digit = CharToDigit(token[i]);
                     if (digit < 0)
                     {
-                        throw new FormatException("发现非法 Base62 节点地址。");
+                        throw new FormatException(ServiceMessages.Get("EasyTierPeerNodeResolverInvalidBaseNodeAddress"));
                     }
 
                     chunk = checked(chunk * 62 + (uint)digit);
@@ -174,7 +174,7 @@ internal static class EasyTierPeerNodeResolver
 
             if (byteCount < 2)
             {
-                throw new FormatException("Base62 节点地址数据不完整。");
+                throw new FormatException(ServiceMessages.Get("EasyTierPeerNodeResolverTheBaseNodeAddressIsIncomplete"));
             }
 
             var originalLength = (ushort)(limbs[0] & 0xFFFF);

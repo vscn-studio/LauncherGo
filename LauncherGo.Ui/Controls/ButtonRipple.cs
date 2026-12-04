@@ -29,7 +29,7 @@ internal sealed class ButtonRipple(Button button, Point origin) : Control
 
     internal static void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is not Visual source ||
+        if (LauncherAppearance.Current.ReduceMotion || e.Source is not Visual source ||
             source.FindAncestorOfType<Button>(includeSelf: true) is not { IsEffectivelyEnabled: true } button)
             return;
 

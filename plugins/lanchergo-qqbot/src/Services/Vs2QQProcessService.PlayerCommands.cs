@@ -48,7 +48,7 @@ internal sealed partial class Vs2QQProcessService
             targetResolution.Profile.Id,
             commandText,
             cancellationToken);
-        await ReplyAsync(runtime, eventPayload, L($"已发送服务端指令：{commandText}", $"Server command sent: {commandText}"), cancellationToken);
+        await ReplyAsync(runtime, eventPayload, string.Format(L("已发送服务端指令：{0}", "Server command sent: {0}"), commandText), cancellationToken);
     }
 
     private async Task HandleBindCommandAsync(
@@ -114,7 +114,7 @@ internal sealed partial class Vs2QQProcessService
             : null;
         if (player is null)
         {
-            await ReplyAsync(runtime, eventPayload, L($"未在服务器 {profile.Name} 找到在线玩家：{normalizedName}", $"{normalizedName} is not online on {profile.Name}."), cancellationToken);
+            await ReplyAsync(runtime, eventPayload, string.Format(L("未在服务器 {1} 找到在线玩家：{0}", "{0} is not online on {1}."), normalizedName, profile.Name), cancellationToken);
             return;
         }
 
@@ -128,7 +128,7 @@ internal sealed partial class Vs2QQProcessService
         await ReplyAsync(
             runtime,
             eventPayload,
-            L($"绑定验证已开始：请使用游戏玩家 {canonicalName} 在服务器聊天中发送 QQ 号 {qqUserId}。验证在 10 分钟内有效。", $"As {canonicalName}, send your QQ ID {qqUserId} in the game chat within 10 minutes."),
+            string.Format(L("绑定验证已开始：请使用游戏玩家 {0} 在服务器聊天中发送 QQ 号 {1}。验证在 10 分钟内有效。", "As {0}, send your QQ ID {1} in the game chat within 10 minutes."), canonicalName, qqUserId),
             cancellationToken);
     }
 
@@ -176,8 +176,8 @@ internal sealed partial class Vs2QQProcessService
                 : string.Equals(result.ErrorCode, "unsupported-capability", StringComparison.OrdinalIgnoreCase)
                     ? L("服务器桥接未启用扩展玩家信息，请由管理员启用后重试。", "Ask an administrator to enable extended player details in Server Bridge.")
                     : string.Equals(result.ErrorCode, "player-not-online", StringComparison.OrdinalIgnoreCase)
-                        ? L($"绑定玩家 {binding.PlayerName} 当前不在线，无法读取实时信息。", $"{binding.PlayerName} is offline. Live details are unavailable.")
-                        : L($"玩家信息查询失败：{Safe(result.Error)}", $"Could not read player details: {Safe(result.Error)}");
+                        ? string.Format(L("绑定玩家 {0} 当前不在线，无法读取实时信息。", "{0} is offline. Live details are unavailable."), binding.PlayerName)
+                        : string.Format(L("玩家信息查询失败：{0}", "Could not read player details: {0}"), Safe(result.Error));
             await ReplyAsync(runtime, eventPayload, message, cancellationToken);
             return;
         }
@@ -229,7 +229,7 @@ internal sealed partial class Vs2QQProcessService
 
         if (!runtime.TeleportPoints.TryGetValue(requestedName, out var point))
         {
-            await ReplyAsync(runtime, eventPayload, L($"未找到设置点：{requestedName}\n{BuildTeleportPointUsage(runtime)}", $"Unknown teleport point: {requestedName}\n{BuildTeleportPointUsage(runtime)}"), cancellationToken);
+            await ReplyAsync(runtime, eventPayload, string.Format(L("未找到设置点：{0}\n{1}", "Unknown teleport point: {0}\n{1}"), requestedName, BuildTeleportPointUsage(runtime)), cancellationToken);
             return;
         }
 
@@ -263,7 +263,7 @@ internal sealed partial class Vs2QQProcessService
             var message = consumeResult?.ErrorCode switch
             {
                 "unsupported-capability" => L("服务器桥接未启用扩展玩家信息，暂时无法验证时空齿轮。", "Enable extended player details in Server Bridge to verify temporal gears."),
-                "player-not-online" => L($"绑定玩家 {binding.PlayerName} 当前不在线。", $"{binding.PlayerName} is offline."),
+                "player-not-online" => string.Format(L("绑定玩家 {0} 当前不在线。", "{0} is offline."), binding.PlayerName),
                 _ => L("传送需要消耗 1 个时空齿轮，你的背包中没有该物品。", "Teleporting costs one temporal gear. Your inventory has none.")
             };
             await ReplyAsync(runtime, eventPayload, message, cancellationToken);
@@ -274,7 +274,7 @@ internal sealed partial class Vs2QQProcessService
         await ReplyAsync(
             runtime,
             eventPayload,
-            L($"已将 {binding.PlayerName} 传送到设置点 {point.Name}（{FormatTeleportCoordinate(point.X)}, {FormatTeleportCoordinate(point.Y)}, {FormatTeleportCoordinate(point.Z)}）。", $"Teleported {binding.PlayerName} to {point.Name} ({FormatTeleportCoordinate(point.X)}, {FormatTeleportCoordinate(point.Y)}, {FormatTeleportCoordinate(point.Z)})."),
+            string.Format(L("已将 {0} 传送到设置点 {1}（{2}, {3}, {4}）。", "Teleported {0} to {1} ({2}, {3}, {4})."), binding.PlayerName, point.Name, FormatTeleportCoordinate(point.X), FormatTeleportCoordinate(point.Y), FormatTeleportCoordinate(point.Z)),
             cancellationToken);
     }
 
@@ -286,8 +286,8 @@ internal sealed partial class Vs2QQProcessService
             .ToList();
         return names.Count == 0
             ? L("用法：/tp <设置点名称>。管理员尚未配置设置点。", "Usage: /tp <point>. No teleport points are configured.")
-            : LimitText(L($"用法：/tp <设置点名称>\n可用设置点：{string.Join("、", names)}",
-                $"Usage: /tp <point>\nAvailable points: {string.Join(", ", names)}"), MaxOneBotMessageLength);
+            : LimitText(string.Format(L("用法：/tp <设置点名称>\n可用设置点：{0}", "Usage: /tp <point>\nAvailable points: {0}"),
+                string.Join(CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ", names)), MaxOneBotMessageLength);
     }
 
     internal static bool TryBuildTeleportServerCommand(
@@ -391,7 +391,7 @@ internal sealed partial class Vs2QQProcessService
                 await runtime.OneBot.UploadPrivateFileAsync(userId, outputPath, fileName, cancellationToken);
             }
 
-            await ReplyAsync(runtime, eventPayload, L($"已输出模组清单：{fileName}", $"Mod list exported: {fileName}"), cancellationToken);
+            await ReplyAsync(runtime, eventPayload, string.Format(L("已输出模组清单：{0}", "Mod list exported: {0}"), fileName), cancellationToken);
         }
         finally
         {
@@ -415,13 +415,13 @@ internal sealed partial class Vs2QQProcessService
 
         if (!IsGroupMessage(eventPayload))
         {
-            await ReplyAsync(runtime, eventPayload, L($"请在群聊中使用 {commandName}。", $"Use {commandName} in a group chat."), cancellationToken);
+            await ReplyAsync(runtime, eventPayload, string.Format(L("请在群聊中使用 {0}。", "Use {0} in a group chat."), commandName), cancellationToken);
             return;
         }
 
         if (!string.IsNullOrWhiteSpace(args))
         {
-            await ReplyAsync(runtime, eventPayload, L($"用法：{commandName}", $"Usage: {commandName}"), cancellationToken);
+            await ReplyAsync(runtime, eventPayload, string.Format(L("用法：{0}", "Usage: {0}"), commandName), cancellationToken);
             return;
         }
 
@@ -469,7 +469,7 @@ internal sealed partial class Vs2QQProcessService
 
             await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken);
             var scopeText = scope == ModFileArchiveScope.All ? L("全部模组", "all mods") : L("Universal 模组", "universal mods");
-            await ReplyAsync(runtime, eventPayload, L($"已发送模组压缩包：{fileName}（{includedCount} 个{scopeText}）", $"Sent mod archive: {fileName} ({includedCount}, {scopeText})"), cancellationToken);
+            await ReplyAsync(runtime, eventPayload, string.Format(L("已发送模组压缩包：{0}（{1} 个{2}）", "Sent mod archive: {0} ({1}, {2})"), fileName, includedCount, scopeText), cancellationToken);
         }
         finally
         {

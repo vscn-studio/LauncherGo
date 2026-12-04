@@ -89,12 +89,12 @@ public sealed class InstanceProfileService(
     {
         if (string.IsNullOrWhiteSpace(profileName))
         {
-            throw new InvalidOperationException("档案名称不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileEnterAnInstanceName"));
         }
 
         if (string.IsNullOrWhiteSpace(version))
         {
-            throw new InvalidOperationException("请先选择服务端版本。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileSelectAServerVersionFirst"));
         }
 
         var preferences = LoadPreferences();
@@ -114,12 +114,12 @@ public sealed class InstanceProfileService(
             if (existingProfiles.Any(existing => LauncherWorkspacePathHelper.NormalizePath(existing.DirectoryPath)
                     .Equals(LauncherWorkspacePathHelper.NormalizePath(profileDirectory), StringComparison.OrdinalIgnoreCase)))
             {
-                throw new InvalidOperationException("该实例目录已被其他实例使用。");
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileAnotherInstanceAlreadyUsesThisDirectory"));
             }
 
             if (Directory.Exists(profileDirectory) && Directory.EnumerateFileSystemEntries(profileDirectory).Any())
             {
-                throw new InvalidOperationException("实例目录必须为空，或尚未创建。");
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileChooseAnEmptyDirectoryOrOneThat"));
             }
 
             var profile = new InstanceProfile
@@ -200,18 +200,18 @@ public sealed class InstanceProfileService(
     {
         if (string.IsNullOrWhiteSpace(directoryPath))
         {
-            throw new InvalidOperationException("请选择档案目录。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileSelectAnInstanceDirectory"));
         }
 
         var fullPath = Path.GetFullPath(directoryPath.Trim());
         if (!Directory.Exists(fullPath))
         {
-            throw new InvalidOperationException($"档案目录不存在：{fullPath}");
+            throw new InvalidOperationException(ServiceMessages.Format("InstanceProfileInstanceDirectoryNotFound", fullPath));
         }
 
         if (!File.Exists(Path.Combine(fullPath, "serverconfig.json")))
         {
-            throw new InvalidOperationException("所选目录不是有效服务端档案目录，缺少 serverconfig.json。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileTheSelectedInstanceDirectoryIsMissingServerconfig"));
         }
 
         var preferences = LoadPreferences();
@@ -265,7 +265,7 @@ public sealed class InstanceProfileService(
                 p.Engine == ServerEngine.Stratum && p.StratumBuild == build ||
                 LauncherWorkspacePathHelper.IsSameOrChildPath(p.DirectoryPath, path) ||
                 LauncherWorkspacePathHelper.IsSameOrChildPath(p.SaveDirectory, path));
-            if (profile != null) throw new InvalidOperationException($"实例正在使用此构建 / Build in use: {profile.Name}");
+            if (profile != null) throw new InvalidOperationException(ServiceMessages.Format("InstanceProfileBuildInUse", profile.Name));
             if (!Directory.Exists(path)) return;
             StratumInstallation.Resolve(preferences.ServerDirectory, StratumInstallation.BaseVersion(build), build);
             Directory.Delete(path, true);
@@ -283,11 +283,11 @@ public sealed class InstanceProfileService(
             if (name != null) ArgumentException.ThrowIfNullOrWhiteSpace(name);
             bool changeBuild = profile.Engine != engine || profile.Version != version || profile.StratumBuild != build;
             if (running && (changeBuild || profile.HideStratumBanner != hideBanner))
-                throw new InvalidOperationException("请先停止实例再更改服务端。 / Stop this instance before changing the server engine.");
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileStopThisInstanceBeforeChangingTheServer"));
             if (changeBuild)
             {
                 if (profile.Engine != engine && profile.Version.Length > 0 && profile.Version != version)
-                    throw new InvalidOperationException("切换服务端类型时请选择相同的游戏基础版本。 / Switch engines on the same base game version.");
+                    throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileSwitchEnginesOnTheSameBaseGame"));
                 if (engine == ServerEngine.Stratum) StratumInstallation.Resolve(preferences.ServerDirectory, version, build);
                 else EnsureVersionInstalled(version);
             }
@@ -307,7 +307,7 @@ public sealed class InstanceProfileService(
     {
         if (string.IsNullOrWhiteSpace(profile.Id))
         {
-            throw new InvalidOperationException("档案 ID 不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileInstanceIDCannotBeEmpty"));
         }
 
         var preferences = LoadPreferences();
@@ -318,12 +318,12 @@ public sealed class InstanceProfileService(
                 item.Id.Equals(profile.Id, StringComparison.OrdinalIgnoreCase));
             if (existing is null)
             {
-                throw new InvalidOperationException("未找到要更新的档案。");
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileTheInstanceToUpdateWasNotFound"));
             }
 
             existing.Name = string.IsNullOrWhiteSpace(profile.Name) ? existing.Name : profile.Name.Trim();
             if (existing.Engine == ServerEngine.Stratum && existing.Version != profile.Version)
-                throw new InvalidOperationException("Stratum 构建与基础版本必须一起切换。 / Change the Stratum build and base version together.");
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileChangeTheStratumBuildAndBaseVersion"));
             existing.Version = profile.Version;
             existing.DirectoryPath = profile.DirectoryPath;
             existing.SaveDirectory = profile.SaveDirectory;
@@ -398,7 +398,7 @@ public sealed class InstanceProfileService(
     {
         if (string.IsNullOrWhiteSpace(version))
         {
-            throw new InvalidOperationException("服务端版本不能为空。");
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileServerVersionCannotBeEmpty"));
         }
 
         var preferences = LoadPreferences();
@@ -413,7 +413,7 @@ public sealed class InstanceProfileService(
         var packagePath = FindPackagePath(preferences, selectedVersion);
         if (string.IsNullOrWhiteSpace(packagePath))
         {
-            throw new InvalidOperationException($"未找到版本 {selectedVersion} 的官方服务端压缩包，请先下载或导入。");
+            throw new InvalidOperationException(ServiceMessages.Format("InstanceProfileDownloadOrImportTheOfficialServerPackage", selectedVersion));
         }
 
         var tempRoot = Path.Combine(
@@ -436,11 +436,11 @@ public sealed class InstanceProfileService(
                 .FirstOrDefault();
             if (string.IsNullOrWhiteSpace(extractedExe))
             {
-                throw new InvalidOperationException($"压缩包内未找到 {LauncherWorkspacePathHelper.ServerEntryFileName}。");
+                throw new InvalidOperationException(ServiceMessages.Format("InstanceProfileTheArchiveDoesNotContain", LauncherWorkspacePathHelper.ServerEntryFileName));
             }
 
             var extractedServerDirectory = Path.GetDirectoryName(extractedExe)
-                ?? throw new InvalidOperationException("无法识别服务端目录。");
+                ?? throw new InvalidOperationException(ServiceMessages.Get("InstanceProfileCouldNotIdentifyTheServerDirectory"));
 
             Directory.CreateDirectory(Path.GetDirectoryName(installPath)!);
             using var installationLock = CacheDirectoryLease.EnterRoot(installPath, wait: true);
@@ -747,7 +747,7 @@ public sealed class InstanceProfileService(
     {
         if (!LauncherWorkspacePathHelper.IsSameOrChildPath(directoryPath, rootPath))
         {
-            throw new InvalidOperationException($"拒绝删除工作区外目录：{directoryPath}");
+            throw new InvalidOperationException(ServiceMessages.Format("InstanceProfileCannotDeleteADirectoryOutsideTheWorkspace", directoryPath));
         }
 
         Directory.Delete(directoryPath, recursive: true);

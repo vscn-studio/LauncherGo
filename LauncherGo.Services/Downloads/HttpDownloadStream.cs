@@ -20,7 +20,7 @@ internal static class HttpDownloadStream
             transfer?.Report(new(received, total));
             if (total is > 0) fraction?.Report((double)received / total.Value);
         }
-        if (total.HasValue && received != total.Value) throw new EndOfStreamException("Incomplete download.");
+        if (total.HasValue && received != total.Value) throw new EndOfStreamException(ServiceMessages.Get("HttpDownloadStreamIncompleteDownload"));
         fraction?.Report(1);
         return received;
     }

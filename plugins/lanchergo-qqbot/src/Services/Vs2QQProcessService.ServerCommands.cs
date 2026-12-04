@@ -165,7 +165,7 @@ internal sealed partial class Vs2QQProcessService
             var userId = GetInt64(eventPayload, "user_id");
             if (userId > 0)
             {
-                await runtime.OneBot.SendPrivateMsgAsync(userId, L($"服务器加入密码：{passwordText}", $"Server password: {passwordText}"), cancellationToken);
+                await runtime.OneBot.SendPrivateMsgAsync(userId, string.Format(L("服务器加入密码：{0}", "Server password: {0}"), passwordText), cancellationToken);
                 if (IsGroupMessage(eventPayload))
                 {
                     await ReplyAsync(runtime, eventPayload, L("密码已通过私聊发送。", "The password was sent privately."), cancellationToken);
@@ -234,8 +234,8 @@ internal sealed partial class Vs2QQProcessService
         {
             var status = _serverProcessService.GetCurrentStatus(profile.Id);
             var players = string.Join("、", status.OnlinePlayerNames);
-            var description = playersOnly ? L($"在线 {status.OnlinePlayers} 人 {players}", $"{status.OnlinePlayers} online {players}").TrimEnd() :
-                status.IsRunning ? L($"运行中 · CPU {status.CpuPercent:F1}% · RAM {status.MemoryBytes / 1048576d:F0} MB · 在线 {status.OnlinePlayers} 人", $"Running · CPU {status.CpuPercent:F1}% · RAM {status.MemoryBytes / 1048576d:F0} MB · {status.OnlinePlayers} online") : L("已停止", "Stopped");
+            var description = playersOnly ? string.Format(L("在线 {0} 人 {1}", "{0} online {1}"), status.OnlinePlayers, players).TrimEnd() :
+                status.IsRunning ? string.Format(L("运行中 · CPU {0:F1}% · RAM {1:F0} MB · 在线 {2} 人", "Running · CPU {0:F1}% · RAM {1:F0} MB · {2} online"), status.CpuPercent, status.MemoryBytes / 1048576d, status.OnlinePlayers) : L("已停止", "Stopped");
             rows.Add($"{profile.Name} · {description}");
         }
         await ReplyAsync(runtime, message, rows.Count == 0 ? L("请先为此群绑定实例。", "Link this group to an instance first.") : string.Join(Environment.NewLine, rows), token);
@@ -269,13 +269,13 @@ internal sealed partial class Vs2QQProcessService
 
         if (_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
         {
-            await ReplyAsync(runtime, eventPayload, L($"服务器已在运行：{profile.Name}", $"Server already running: {profile.Name}"), cancellationToken);
+            await ReplyAsync(runtime, eventPayload, string.Format(L("服务器已在运行：{0}", "Server already running: {0}"), profile.Name), cancellationToken);
             return;
         }
 
         var launchableProfile = await EnsureLaunchableProfileAsync(profile, profile.ActiveSaveFile, cancellationToken);
         await _serverProcessService.StartAsync(launchableProfile, cancellationToken);
-        await ReplyAsync(runtime, eventPayload, L($"已启动服务器：{launchableProfile.Name}", $"Server started: {launchableProfile.Name}"), cancellationToken);
+        await ReplyAsync(runtime, eventPayload, string.Format(L("已启动服务器：{0}", "Server started: {0}"), launchableProfile.Name), cancellationToken);
     }
 
     private async Task HandleServerStopCommandAsync(
@@ -306,12 +306,12 @@ internal sealed partial class Vs2QQProcessService
         var profile = targetResolution.Profile;
         if (!_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
         {
-            await ReplyAsync(runtime, eventPayload, L($"服务器档案未运行：{profile.Name}", $"Server stopped: {profile.Name}"), cancellationToken);
+            await ReplyAsync(runtime, eventPayload, string.Format(L("服务器档案未运行：{0}", "Server stopped: {0}"), profile.Name), cancellationToken);
             return;
         }
 
         await _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(15), cancellationToken);
-        await ReplyAsync(runtime, eventPayload, L($"已停止服务器：{profile.Name}", $"Stopped server: {profile.Name}"), cancellationToken);
+        await ReplyAsync(runtime, eventPayload, string.Format(L("已停止服务器：{0}", "Stopped server: {0}"), profile.Name), cancellationToken);
     }
 
     private RobotServerCommandTargetResolution ResolveServerCommandProfile(

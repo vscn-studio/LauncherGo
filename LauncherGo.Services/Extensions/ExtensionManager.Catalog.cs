@@ -16,7 +16,7 @@ public sealed partial class ExtensionManager
 
     private static Stream BundledFile(string name) =>
         typeof(ExtensionManager).Assembly.GetManifestResourceStream("LauncherGo.Extensions." + name)
-        ?? throw new InvalidDataException($"找不到内置扩展列表文件 {name}。");
+        ?? throw new InvalidDataException(ServiceMessages.Format("ExtensionManagerBundledExtensionCatalogFileNotFound", name));
 
     public IReadOnlyList<ExtensionCatalogEntry> GetBundledCatalog()
     {
@@ -63,7 +63,7 @@ public sealed partial class ExtensionManager
         })).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (results.Length > 0 && results.All(result => !result.Online))
-            throw new HttpRequestException("未能读取在线扩展清单。");
+            throw new HttpRequestException(ServiceMessages.Get("ExtensionManagerCouldNotReadTheOnlineExtensionManifest"));
         return new(results.Select(r => r.Entry).OfType<ExtensionCatalogEntry>().ToArray(), results.Any(r => !r.Online));
 
         async Task<T> Fetch<T>(string repository, string branch, string path, Func<Stream, T> read)
@@ -90,23 +90,23 @@ public sealed partial class ExtensionManager
     internal static IReadOnlyList<CatalogPackage> ReadCatalog(Stream stream)
     {
         var catalog = JsonSerializer.Deserialize<CatalogDocument>(stream, JsonOptions);
-        if (catalog?.Extensions == null) throw new InvalidDataException("扩展列表格式无效。");
+        if (catalog?.Extensions == null) throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerInvalidExtensionCatalogFormat"));
         var packages = new List<CatalogPackage>();
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in catalog.Extensions)
         {
             if (item == null || string.IsNullOrEmpty(item.Id) || !IsExtensionId(item.Id) || !ids.Add(item.Id))
-                throw new InvalidDataException("扩展列表中的 ID 无效或重复。");
+                throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerTheCatalogContainsAnInvalidOrDuplicate"));
             if (item.Id.Equals("serverbridge", StringComparison.OrdinalIgnoreCase)) continue;
             string repository = string.IsNullOrWhiteSpace(item.Repository) ? catalog.Repository : item.Repository;
             string branch = string.IsNullOrWhiteSpace(item.Branch) ? catalog.Branch : item.Branch;
             if (!Uri.TryCreate(repository, UriKind.Absolute, out var repo) || repo.Scheme != Uri.UriSchemeHttps ||
                 repo.Host != "github.com" || repo.UserInfo.Length != 0 || repo.Query.Length != 0 || repo.Fragment.Length != 0 ||
                 repo.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Length != 2 || string.IsNullOrWhiteSpace(branch))
-                throw new InvalidDataException($"扩展 {item.Id} 缺少有效的 GitHub 仓库或分支。");
+                throw new InvalidDataException(ServiceMessages.Format("ExtensionManagerExtensionIsMissingAValidGitHubRepository", item.Id));
             string directory = item.Directory ?? "";
             if (directory.Length != 0 && !IsPackageRelativePath(directory))
-                throw new InvalidDataException($"扩展 {item.Id} 的仓库子目录无效。");
+                throw new InvalidDataException(ServiceMessages.Format("ExtensionManagerExtensionHasAnInvalidRepositorySubdirectory", item.Id));
             packages.Add(item with { Repository = repository, Branch = branch, Directory = directory });
         }
         return packages;
@@ -117,7 +117,7 @@ public sealed partial class ExtensionManager
         var manifest = JsonSerializer.Deserialize<ExtensionManifest>(stream, JsonOptions);
         if (manifest == null || manifest.Id != package.Id || string.IsNullOrWhiteSpace(manifest.Name) ||
             string.IsNullOrWhiteSpace(manifest.Version) || manifest.ApiVersion != 1)
-            throw new InvalidDataException($"扩展 {package.Id} 的清单无效。");
+            throw new InvalidDataException(ServiceMessages.Format("ExtensionManagerExtensionHasAnInvalidManifest", package.Id));
         Uri? icon = ResolveIcon(manifest.Icon, path => GitHubFile(package.Repository, package.Branch,
             package.Directory.Length == 0 ? path : package.Directory + "/" + path, cdn: true));
         return new() { Id = package.Id, Name = manifest.Name, Description = manifest.Description, Author = manifest.Author,

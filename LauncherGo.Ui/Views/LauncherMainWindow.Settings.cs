@@ -10,6 +10,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
+using LauncherGo.Ui.Controls;
 
 namespace LauncherGo.Ui.Views;
 
@@ -21,13 +22,14 @@ public partial class LauncherMainWindow
     private sealed record SettingsDraft(string Workspace, string Language, ThemeMode Theme, bool WindowsStartup,
         bool StartHidden, bool CloseToTray, bool AutoRestart, bool AutoLaunch, List<string> StartupIds,
         List<string> Commands, List<ConsoleLogFilterRule> Filters, SaveCompressionSettings Compression,
-        string Catalog, GitHubProxyKind Proxy, bool CheckUpdates, bool Chunked, int Chunks, int Threads)
+        string Catalog, GitHubProxyKind Proxy, bool CheckUpdates, bool Chunked, int Chunks, int Threads, AppearanceSettings Appearance)
     {
         public void WriteTo(LauncherPreferences prefs)
         {
             prefs.WorkspaceRoot = Workspace;
             prefs.Language = Language;
             prefs.ThemeMode = Theme;
+            prefs.Appearance = Appearance.Normalize();
             prefs.StartWithWindows = WindowsStartup;
             prefs.StartHiddenOnLaunch = StartHidden;
             prefs.CloseToTrayOnExit = CloseToTray;
@@ -69,7 +71,7 @@ public partial class LauncherMainWindow
         CheckUpdates: AutoCheck.IsChecked == true,
         Chunked: Chunked.IsChecked == true,
         Chunks: (int)(ChunkCount.Value ?? 4),
-        Threads: (int)(ThreadCount.Value ?? 4));
+        Threads: (int)(ThreadCount.Value ?? 4), Appearance: ReadAppearance());
 
     private string SettingsSignature() => JsonSerializer.Serialize(ReadSettingsDraft());
 
@@ -120,7 +122,7 @@ public partial class LauncherMainWindow
     private async void OnApplySettings(object? sender, RoutedEventArgs e)
     {
         if (!SettingsApply.IsEnabled || !ValidateDirectory(WorkspacePathText, "instances", false) ||
-            !ValidateDirectory(CompressionPath, "backup", true)) return;
+            !ValidateDirectory(CompressionPath, "backup", true) || !ValidateAppearance()) return;
         var draft = ReadSettingsDraft();
         if (!Uri.TryCreate(draft.Catalog, UriKind.Absolute, out var catalogUrl) || catalogUrl.Scheme is not ("http" or "https"))
         {
@@ -174,12 +176,8 @@ public partial class LauncherMainWindow
                     if (LogsPage.IsVisible) LogsPage.Start(_profiles.ToArray());
                     if (AdministrationPage.IsVisible) _ = RefreshAdministrationAsync();
                 }
-                ApplySettingsLanguage(draft.Language);
-                if (Application.Current is { } app)
-                    app.RequestedThemeVariant = draft.Theme switch
-                    {
-                        ThemeMode.Dark => ThemeVariant.Dark, ThemeMode.Light => ThemeVariant.Light, _ => ThemeVariant.Default
-                    };
+                _localization.SetLanguage(draft.Language);
+                LauncherAppearance.Apply(prefs);
                 LoadSettings();
                 UpdateMessage.Text = L("设置已应用", "Settings applied");
             }

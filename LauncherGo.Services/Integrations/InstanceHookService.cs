@@ -52,7 +52,7 @@ public sealed class InstanceHookService(IServerProcessService servers, IInstance
         if (string.IsNullOrWhiteSpace(definition.Id) || definition.Id.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_')) ||
             BridgeEvents.Any(item => item.Id == definition.Id) ||
             definition.Id is "server.started" or "server.stopped" or "player.joined" or "player.left" or "hook.test")
-            throw new ArgumentException("Invalid or reserved event ID.", nameof(definition));
+            throw new ArgumentException(ServiceMessages.Get("InstanceHookInvalidOrReservedEventID"), nameof(definition));
         var registration = new RegisteredEvent(this, definition, supports);
         lock (_gate) _events.Add(definition.Id, registration);
         return registration;
@@ -106,7 +106,7 @@ public sealed class InstanceHookService(IServerProcessService servers, IInstance
             if (_file == file) return;
             await CloseWorkspaceAsync().ConfigureAwait(false);
             var rules = File.Exists(file)
-                ? JsonSerializer.Deserialize<List<InstanceHook>>(await File.ReadAllTextAsync(file).ConfigureAwait(false), Json) ?? throw new InvalidDataException("Invalid hook configuration.")
+                ? JsonSerializer.Deserialize<List<InstanceHook>>(await File.ReadAllTextAsync(file).ConfigureAwait(false), Json) ?? throw new InvalidDataException(ServiceMessages.Get("InstanceHookInvalidHookConfiguration"))
                 : [];
             var queue = Channel.CreateBounded<Delivery>(new BoundedChannelOptions(512) { SingleReader = true });
             lock (_gate)
@@ -151,7 +151,7 @@ public sealed class InstanceHookService(IServerProcessService servers, IInstance
 
     private void Persist(List<InstanceHook> next)
     {
-        var file = _file ?? throw new InvalidOperationException("Open a workspace first.");
+        var file = _file ?? throw new InvalidOperationException(ServiceMessages.Get("InstanceHookOpenAWorkspaceFirst"));
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -165,23 +165,23 @@ public sealed class InstanceHookService(IServerProcessService servers, IInstance
 
     private static void Validate(InstanceHook rule)
     {
-        if (string.IsNullOrWhiteSpace(rule.Name) || rule.Name.Any(char.IsControl)) throw new ArgumentException("请输入推送规则名称。");
-        if (rule.Events == InstanceEventKind.None && rule.AdditionalEvents.Count == 0) throw new ArgumentException("Select at least one instance event.");
+        if (string.IsNullOrWhiteSpace(rule.Name) || rule.Name.Any(char.IsControl)) throw new ArgumentException(ServiceMessages.Get("InstanceHookEnterANameForTheHookRule"));
+        if (rule.Events == InstanceEventKind.None && rule.AdditionalEvents.Count == 0) throw new ArgumentException(ServiceMessages.Get("InstanceHookSelectAtLeastOneInstanceEvent"));
         if (rule.Channel == PushChannel.Webhook)
         {
             if (!Uri.TryCreate(rule.Url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
-                string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo)) throw new ArgumentException("请输入有效的 HTTP 或 HTTPS URL。");
-            if (rule.Method is not ("POST" or "PUT" or "PATCH")) throw new ArgumentException("Select POST, PUT or PATCH.");
-            if (rule.BearerToken.Any(char.IsControl)) throw new ArgumentException("Invalid Bearer token.");
+                string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo)) throw new ArgumentException(ServiceMessages.Get("InstanceHookEnterAValidHTTPOrHTTPSURL"));
+            if (rule.Method is not ("POST" or "PUT" or "PATCH")) throw new ArgumentException(ServiceMessages.Get("InstanceHookSelectPOSTPUTOrPATCH"));
+            if (rule.BearerToken.Any(char.IsControl)) throw new ArgumentException(ServiceMessages.Get("InstanceHookInvalidBearerToken"));
         }
         else if (rule.Channel == PushChannel.Smtp)
         {
-            if (string.IsNullOrWhiteSpace(rule.MailHost) || rule.MailPort is < 1 or > 65535) throw new ArgumentException("请输入 SMTP 主机和有效的端口。");
+            if (string.IsNullOrWhiteSpace(rule.MailHost) || rule.MailPort is < 1 or > 65535) throw new ArgumentException(ServiceMessages.Get("InstanceHookEnterAnSMTPHostAndAValid"));
             _ = new MailAddress(rule.From);
             var recipients = new MailAddressCollection();
             recipients.Add(rule.To);
         }
-        else throw new ArgumentException("未知推送方式。");
+        else throw new ArgumentException(ServiceMessages.Get("InstanceHookUnknownDeliveryMethod"));
     }
 
     private void StatusChanged(object? sender, ServerRuntimeStatus status)

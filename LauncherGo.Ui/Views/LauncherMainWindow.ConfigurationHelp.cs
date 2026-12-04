@@ -5,25 +5,25 @@ namespace LauncherGo.Ui.Views;
 
 public partial class LauncherMainWindow
 {
-    private string WorldRuleHelp(WorldRuleDefinition rule)
+    private string WorldRuleHelp(WorldRuleDefinition rule, Func<string, string, string, string> gameText)
     {
         var details = new List<string>();
-        var description = L(rule.DescriptionZh ?? "", rule.DescriptionEn ?? "");
+        var description = gameText($"worldattribute-{rule.Key}-desc", rule.DescriptionZh ?? "", rule.DescriptionEn ?? "");
         if (!string.IsNullOrWhiteSpace(description)) details.Add(description);
         details.Add(rule.Key);
         if (rule.DefaultValue is { } value)
         {
-            var unit = L(rule.UnitFormatZh ?? "", rule.UnitFormatEn ?? "");
+            var unit = gameText($"worldattribute-{rule.Key}-unit", rule.UnitFormatZh ?? "", rule.UnitFormatEn ?? "");
             if (rule.DisplayUnit > 0 && unit.Contains("{0}") && decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var raw))
                 value += " (" + unit.Replace("{0}", (raw / rule.DisplayUnit).ToString("G29", CultureInfo.CurrentCulture)) + ")";
-            details.Add(L($"默认值：{value}", $"Default: {value}"));
+            details.Add(string.Format(L("默认值：{0}", "Default: {0}"), value));
         }
         if (rule.Minimum.HasValue && rule.Maximum.HasValue)
-            details.Add(L($"范围：{rule.Minimum} – {rule.Maximum}", $"Range: {rule.Minimum} – {rule.Maximum}"));
+            details.Add(string.Format(L("范围：{0} – {1}", "Range: {0} – {1}"), rule.Minimum, rule.Maximum));
         else if (rule.Minimum.HasValue)
-            details.Add(L($"最小值：{rule.Minimum}", $"Minimum: {rule.Minimum}"));
+            details.Add(string.Format(L("最小值：{0}", "Minimum: {0}"), rule.Minimum));
         else if (rule.Maximum.HasValue)
-            details.Add(L($"最大值：{rule.Maximum}", $"Maximum: {rule.Maximum}"));
+            details.Add(string.Format(L("最大值：{0}", "Maximum: {0}"), rule.Maximum));
         if (rule.OnlyDuringWorldCreate) details.Add(L("仅在创建世界时设置。", "Set when creating a world."));
         return string.Join(Environment.NewLine, details);
     }

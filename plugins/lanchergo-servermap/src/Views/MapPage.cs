@@ -44,7 +44,7 @@ internal static class MapPage
             if (await ui.ConfirmAsync(L("部署地图模组 · ", "Deploy map mod · ") + target.Name, $"{preview.InstalledVersion} → {preview.SourceVersion}\n{preview.TargetPath}", L("部署", "Deploy")))
             {
                 var result = await map.DeployMapModAsync(target, preview);
-                Report(L($"已部署 {target.Name} 的地图模组", $"Map mod deployed to {target.Name}") +
+                Report(string.Format(L("已部署 {0} 的地图模组", "Map mod deployed to {0}"), target.Name) +
                     $" · {preview.SourceVersion}" + (result.BackupPath == null ? "" : L(" · 备份 ", " · Backup ") + result.BackupPath));
                 await redraw();
             }
@@ -56,7 +56,7 @@ internal static class MapPage
             if (!await ui.ConfirmAsync(L("重置网页 · ", "Reset web files · ") + target.Name, preview.TargetPath ?? L("默认网页将在下次启动时部署。", "The default web files will be deployed on the next start."), L("重置", "Reset"), true)) return;
             var result = await map.ResetWebRootAsync(target, preview);
             Report(result.AppliesOnNextStart ? L("默认网页将在下次启动时部署。", "The default web files will be deployed on the next start.") :
-                L($"已重置 {result.FilesChanged} 个网页文件，备份 {result.BackupPath}", $"Reset {result.FilesChanged} web files. Backup {result.BackupPath}") +
+                string.Format(L("已重置 {0} 个网页文件，备份 {1}", "Reset {0} web files. Backup {1}"), result.FilesChanged, result.BackupPath) +
                 (result.RequiresHostRestart ? L("，重启地图后生效。", ". Restart the map for changes to take effect.") : ""));
             await redraw();
         });
@@ -111,8 +111,7 @@ internal static class MapPage
                 inspectedProfile = current.Id;
                 var installed = deployment.TargetHash == null ? L("无", "None") : deployment.InstalledVersion;
                 mod.Text = deployment.Conflicts.Count > 0 ? L("模组冲突 · ", "Mod conflict · ") + string.Join(", ", deployment.Conflicts)
-                    : L($"地图模组 · 已安装 {installed}  /  内置 {deployment.SourceVersion}",
-                        $"Map mod · Installed {installed}  /  Bundled {deployment.SourceVersion}");
+                    : string.Format(L("地图模组 · 已安装 {0}  /  内置 {1}", "Map mod · Installed {0}  /  Bundled {1}"), installed, deployment.SourceVersion);
             }
             var online = api.Servers.GetOnlinePlayers().Where(p => p.ProfileId == current.Id);
             players.Content = ui.Table([(L("玩家", "Player"),125),(L("位置", "Position"),130),(L("维度", "Dimension"),76),("Ping",65)], online.Select(p =>
@@ -133,10 +132,8 @@ internal static class MapPage
                     }
                 }
                 rebuild.IsEnabled = server.CanSendCommands && !info.Rebuilding && !requests.ContainsKey(current.Id);
-                progress.Text = L($"{info.Phase}  ·  待处理 {info.Pending}  ·  等待保存 {info.AwaitingSave}  ·  已完成 {info.Completed}  ·  失败 {info.Failed}",
-                    $"{info.Phase}  ·  Pending {info.Pending}  ·  Awaiting save {info.AwaitingSave}  ·  Completed {info.Completed}  ·  Failed {info.Failed}") +
-                    Environment.NewLine + L($"地表 {info.SurfaceExtraction}  ·  着色 {info.Coloring}  ·  缩放 {info.Parents}  ·  传送器端点 {info.TranslocatorCount}  ·  待探索 {info.DeferredGeneration}",
-                        $"Surface {info.SurfaceExtraction}  ·  Coloring {info.Coloring}  ·  Zoom {info.Parents}  ·  Translocators {info.TranslocatorCount}  ·  Unexplored {info.DeferredGeneration}") +
+                progress.Text = string.Format(L("{0}  ·  待处理 {1}  ·  等待保存 {2}  ·  已完成 {3}  ·  失败 {4}", "{0}  ·  Pending {1}  ·  Awaiting save {2}  ·  Completed {3}  ·  Failed {4}"), info.Phase, info.Pending, info.AwaitingSave, info.Completed, info.Failed) +
+                    Environment.NewLine + string.Format(L("地表 {0}  ·  着色 {1}  ·  缩放 {2}  ·  传送器端点 {3}  ·  待探索 {4}", "Surface {0}  ·  Coloring {1}  ·  Zoom {2}  ·  Translocators {3}  ·  Unexplored {4}"), info.SurfaceExtraction, info.Coloring, info.Parents, info.TranslocatorCount, info.DeferredGeneration) +
                     $"  {info.Error}";
             }
             catch (Exception ex) { if (read == generation) progress.Text = ex.Message; }

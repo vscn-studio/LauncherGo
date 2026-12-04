@@ -136,13 +136,13 @@ public partial class InstanceModService
         var full = Path.GetFullPath(file.FullPath);
         var relative = Path.GetRelativePath(root, full);
         if (Path.IsPathRooted(relative) || relative.Split(Path.DirectorySeparatorChar).Contains("..") || !IsConfigurationFile(full))
-            throw new IOException("配置文件路径超出指定目录。");
+            throw new IOException(ServiceMessages.Get("InstanceModTheConfigurationPathIsOutsideTheSpecified"));
         var current = root;
         foreach (var part in relative.Split(Path.DirectorySeparatorChar).Prepend(""))
         {
             current = Path.Combine(current, part);
             if (File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException($"配置文件路径已变更 · {current}");
+                throw new IOException(ServiceMessages.Format("InstanceModTheConfigurationPathHasChanged", current));
         }
         File.Delete(full);
         return Task.CompletedTask;

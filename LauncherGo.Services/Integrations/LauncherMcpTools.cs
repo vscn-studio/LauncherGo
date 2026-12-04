@@ -21,12 +21,12 @@ internal sealed partial class LauncherMcpTools(IServiceProvider services)
     private T Service<T>() where T : notnull => services.GetRequiredService<T>();
     private IInstanceProfileService Profiles => Service<IInstanceProfileService>();
     private IServerProcessService Servers => Service<IServerProcessService>();
-    private InstanceProfile Instance(string instanceId) => Profiles.GetProfileById(instanceId) ?? throw new McpException("Unknown instance ID.");
+    private InstanceProfile Instance(string instanceId) => Profiles.GetProfileById(instanceId) ?? throw new McpException(ServiceMessages.Get("McpToolsUnknownInstanceID"));
 
     private InstanceProfile StoppedInstance(string instanceId)
     {
         var p = Instance(instanceId);
-        if (Servers.GetCurrentStatus(p.Id).IsRunning) throw new McpException("Stop this instance first.");
+        if (Servers.GetCurrentStatus(p.Id).IsRunning) throw new McpException(ServiceMessages.Get("McpToolsStopThisInstanceFirst"));
         return p;
     }
 
@@ -47,7 +47,7 @@ internal sealed partial class LauncherMcpTools(IServiceProvider services)
     public object CreateInstance(string name, string version)
     {
         var installed = Profiles.GetInstalledVersions().FirstOrDefault(v => v.Equals(version, StringComparison.OrdinalIgnoreCase))
-            ?? throw new McpException("Unknown local version. Download a server package first.");
+            ?? throw new McpException(ServiceMessages.Get("McpToolsUnknownLocalVersionDownloadAServerPackage"));
         var p = Profiles.CreateProfile(name, installed);
         return new { instanceId = p.Id, p.Name, p.Version };
     }
@@ -83,7 +83,7 @@ internal sealed partial class LauncherMcpTools(IServiceProvider services)
     public Task SendServerCommand(string instanceId, string command, CancellationToken token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
-        if (command.Any(char.IsControl)) throw new McpException("Provide a single console command.");
+        if (command.Any(char.IsControl)) throw new McpException(ServiceMessages.Get("McpToolsProvideASingleConsoleCommand"));
         return Servers.SendCommandAsync(Instance(instanceId).Id, command.Trim(), token);
     }
 }

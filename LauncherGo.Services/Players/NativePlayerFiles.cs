@@ -56,7 +56,7 @@ internal static class NativePlayerFiles
         return JsonNode.Parse(file, new JsonNodeOptions { PropertyNameCaseInsensitive = true }, GameJson);
     }
 
-    private static JsonArray Records(string path) => ReadNode(path) as JsonArray ?? throw new InvalidDataException($"玩家档案格式无效 · {path}");
+    private static JsonArray Records(string path) => ReadNode(path) as JsonArray ?? throw new InvalidDataException(ServiceMessages.Format("NativePlayerFilesInvalidPlayerProfileFormat", path));
 
     internal static IEnumerable<NativePlayer> ReadPlayers(string path)
     {

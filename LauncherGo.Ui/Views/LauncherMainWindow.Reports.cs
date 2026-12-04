@@ -14,7 +14,7 @@ public partial class LauncherMainWindow
     private void OpenServerReport(InstanceProfile profile)
     {
         var view = new ServerReportView(profile, ServiceLocator.GetRequiredService<IServerReportService>(),
-            _localization.CurrentCulture.TwoLetterISOLanguageName == "zh");
+            _localization.Resolve);
         OpenAdministrationDrawer(L("服务器报告", "Server report") + " · " + profile.Name, view);
         _serverReport = view;
         _restoreReportSidebar = !_sidebarCollapsed;

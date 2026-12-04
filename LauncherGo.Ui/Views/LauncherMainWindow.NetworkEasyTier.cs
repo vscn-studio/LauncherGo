@@ -122,8 +122,7 @@ public partial class LauncherMainWindow
             restart.IsEnabled = state.IsRunning;
             importCore.IsEnabled = importCli.IsEnabled = !state.IsRunning;
             status.Text = state.IsRunning ? (state.IsReady ? L("已就绪", "Ready") : L("启动中", "Starting")) +
-                $" · PID {state.ProcessId} · " + L($"节点 {state.ConnectedPeerCount} · 玩家 {state.ConnectedPlayerCount}",
-                    $"Peers {state.ConnectedPeerCount} · Players {state.ConnectedPlayerCount}") : L("已停止", "Stopped");
+                $" · PID {state.ProcessId} · " + string.Format(L("节点 {0} · 玩家 {1}", "Peers {0} · Players {1}"), state.ConnectedPeerCount, state.ConnectedPlayerCount) : L("已停止", "Stopped");
             if (!string.IsNullOrEmpty(state.LastError)) status.Text += " · " + state.LastError;
             room.Text = state.RoomCode;
             address.Text = state.GameAddress;

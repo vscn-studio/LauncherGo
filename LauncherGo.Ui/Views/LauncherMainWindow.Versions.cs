@@ -401,7 +401,7 @@ public partial class LauncherMainWindow
             if (fileName.IndexOfAny(['/', '\\']) >= 0 ||
                 !string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal) ||
                 !ServerPackageFilePattern.IsMatch(fileName))
-                throw new InvalidDataException("目录返回的服务端文件名无效。");
+                throw new InvalidDataException(L("目录返回的服务端文件名无效。", "The catalog returned an invalid server filename."));
 
             Directory.CreateDirectory(root);
             var partial = Path.Combine(root, Guid.NewGuid().ToString("N") + ".part");

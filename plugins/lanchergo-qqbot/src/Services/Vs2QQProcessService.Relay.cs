@@ -34,8 +34,7 @@ internal sealed partial class Vs2QQProcessService
             if (completed is not null)
             {
                 var profileName = _instanceProfileService.GetProfileById(profileId)?.Name ?? profileId;
-                var confirmation = L($"已将 QQ {completed.QqUserId} 绑定到 {profileName} 的玩家 {completed.PlayerName}。",
-                    $"Linked QQ {completed.QqUserId} to player {completed.PlayerName} on {profileName}.");
+                var confirmation = string.Format(L("已将 QQ {0} 绑定到 {2} 的玩家 {1}。", "Linked QQ {0} to player {1} on {2}."), completed.QqUserId, completed.PlayerName, profileName);
                 try { await runtime.OneBot.SendGroupMsgAsync(completed.GroupId, confirmation, cancellationToken).ConfigureAwait(false); } catch { }
                 cancellationToken.ThrowIfCancellationRequested();
                 try { await runtime.OneBot.SendPrivateMsgAsync(completed.QqUserId, confirmation, cancellationToken).ConfigureAwait(false); } catch { }
@@ -56,15 +55,15 @@ internal sealed partial class Vs2QQProcessService
         var time = evt.TimestampUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
         var body = evt.Event switch
         {
-            "player.joined" => L($"{name} 进入服务器", $"{name} joined the server"),
-            "player.left" => L($"{name} 离开服务器", $"{name} left the server"),
+            "player.joined" => string.Format(L("{0} 进入服务器", "{0} joined the server"), name),
+            "player.left" => string.Format(L("{0} 离开服务器", "{0} left the server"), name),
             "player.died" => FormatDeathNotification(evt.Data, name),
             "chat" => $"{name}{L("：", ": ")}{content}",
             "server.notification" => content,
             _ => string.Empty
         };
         if (string.IsNullOrWhiteSpace(body)) return;
-        var message = L($"[服务器 {time}]{body}", $"[Server {time}] {body}");
+        var message = string.Format(L("[服务器 {0}]{1}", "[Server {0}] {1}"), time, body);
         foreach (var groupId in runtime.ProfileBindings
                      .Where(x => string.Equals(x.ProfileId, profileId, StringComparison.OrdinalIgnoreCase) && x.GroupId > 0)
                      .Select(x => x.GroupId).Distinct())
@@ -196,7 +195,7 @@ internal sealed partial class Vs2QQProcessService
                 .ToList();
             if (names.Count > 0)
                 lines.Add(Field("在线", "Online", string.Join(L("、", ", "), names) +
-                    (onlinePlayers > names.Count ? L($" 等 {onlinePlayers} 人", $" ({onlinePlayers} total)") : string.Empty)));
+                    (onlinePlayers > names.Count ? string.Format(L(" 等 {0} 人", " ({0} total)"), onlinePlayers) : string.Empty)));
         }
 
         if (recentEvents is { Count: > 0 })
@@ -300,7 +299,7 @@ internal sealed partial class Vs2QQProcessService
             return lines;
         }
 
-        lines.Add(L($"背包物品（{inventory.Count} 类）：", $"Inventory ({inventory.Count} item types):"));
+        lines.Add(string.Format(L("背包物品（{0} 类）：", "Inventory ({0} item types):"), inventory.Count));
         foreach (var item in inventory.OfType<JsonObject>())
         {
             var quantity = ReadInt(item, "quantity") ?? 0;
@@ -329,7 +328,7 @@ internal sealed partial class Vs2QQProcessService
             return exactMessage.StartsWith(playerName, StringComparison.OrdinalIgnoreCase)
                 ? exactMessage
                 : $"{playerName}{exactMessage}";
-        return L($"{playerName} 死亡", $"{playerName} died");
+        return string.Format(L("{0} 死亡", "{0} died"), playerName);
     }
 
     private static string FormatPlayerPosition(JsonObject player)
@@ -342,7 +341,7 @@ internal sealed partial class Vs2QQProcessService
     }
 
     private static string Field(string chinese, string english, string value) =>
-        L($"{chinese}：{value}", $"{english}: {value}");
+        string.Format(L("{0}：{1}", "{0}: {1}"), L(chinese, english), value);
 
     private static string FormatRange(double? current, double? maximum) =>
         current is null ? "-" : maximum is null ? $"{current.Value:F1}" : $"{current.Value:F1}/{maximum.Value:F1}";
@@ -422,8 +421,8 @@ internal sealed partial class Vs2QQProcessService
         if (seconds is null || seconds < 0) return "-";
         var span = TimeSpan.FromSeconds(seconds.Value);
         return span.TotalDays >= 1
-            ? L($"{(int)span.TotalDays}天{span.Hours:00}时{span.Minutes:00}分", $"{(int)span.TotalDays}d {span.Hours:00}h {span.Minutes:00}m")
-            : L($"{span.Hours:00}时{span.Minutes:00}分{span.Seconds:00}秒", $"{span.Hours:00}h {span.Minutes:00}m {span.Seconds:00}s");
+            ? string.Format(L("{0}天{1:00}时{2:00}分", "{0}d {1:00}h {2:00}m"), (int)span.TotalDays, span.Hours, span.Minutes)
+            : string.Format(L("{0:00}时{1:00}分{2:00}秒", "{0:00}h {1:00}m {2:00}s"), span.Hours, span.Minutes, span.Seconds);
     }
 
     private static string LimitText(string value, int maxLength)
@@ -448,7 +447,7 @@ internal sealed partial class Vs2QQProcessService
         var boundProfileIds = runtime.CommandScope.GetProfileIdsForGroup(groupId);
         if (boundProfileIds.Count > 1)
         {
-            EmitOutput(L($"[warn] 群 {groupId} 绑定了多个实例，无法转发消息。", $"[warn] Could not relay chat for group {groupId}: it is linked to multiple instances."));
+            EmitOutput(string.Format(L("[warn] 群 {0} 绑定了多个实例，无法转发消息。", "[warn] Could not relay chat for group {0}: it is linked to multiple instances."), groupId));
             return;
         }
 
@@ -479,7 +478,7 @@ internal sealed partial class Vs2QQProcessService
                 }
                 if (attempt > 1)
                 {
-                    EmitOutput(L($"[vs2qq] 群 {groupId} 消息补发成功。", $"[vs2qq] Relayed the message for group {groupId} after retrying."));
+                    EmitOutput(string.Format(L("[vs2qq] 群 {0} 消息补发成功。", "[vs2qq] Relayed the message for group {0} after retrying."), groupId));
                 }
 
                 return;
@@ -491,8 +490,7 @@ internal sealed partial class Vs2QQProcessService
             catch (Exception ex)
             {
                 lastError = ex;
-                EmitOutput(L($"[warn] 群 {groupId} 消息第 {attempt} 次转发失败。{ex.Message}",
-                    $"[warn] Chat relay for group {groupId} failed on attempt {attempt}. {ex.Message}"));
+                EmitOutput(string.Format(L("[warn] 群 {0} 消息第 {1} 次转发失败。{2}", "[warn] Chat relay for group {0} failed on attempt {1}. {2}"), groupId, attempt, ex.Message));
                 if (attempt < 2)
                 {
                     await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
@@ -500,7 +498,7 @@ internal sealed partial class Vs2QQProcessService
             }
         }
 
-        throw new InvalidOperationException(L($"群 {groupId} 的消息转发失败。", $"Could not relay chat from group {groupId}."), lastError);
+        throw new InvalidOperationException(string.Format(L("群 {0} 的消息转发失败。", "Could not relay chat from group {0}."), groupId), lastError);
     }
 
     private static bool TryBuildOutboundGroupMessage(Vs2QQRuntimeContext runtime, JsonObject eventPayload, string rawMessage, out string outboundMessage)
@@ -535,7 +533,7 @@ internal sealed partial class Vs2QQProcessService
         }
 
         var timeLabel = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        outboundMessage = L($"[群聊 {timeLabel}]{Safe(senderName)}：{plain}", $"[Group {timeLabel}] {Safe(senderName)}: {plain}");
+        outboundMessage = string.Format(L("[群聊 {0}]{1}：{2}", "[Group {0}] {1}: {2}"), timeLabel, Safe(senderName), plain);
         return true;
     }
 
