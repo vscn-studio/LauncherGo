@@ -22,7 +22,7 @@
 
 ## 简介
 
-LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多个独立实例、存档、模组、日志和计划任务。官方发布包面向 Windows x64 和 Linux x64，同一版本的实例可以共用服务端程序和保持各自的数据目录。
+LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本、多个独立实例、存档、模组、日志和计划任务。官方发布包面向 Windows x64 和 Linux x64，同一版本的实例可以共用服务端程序和保持各自的数据目录。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/images/instances-dark.png">
@@ -33,7 +33,7 @@ LauncherGo 3.0.0 面向 Vintage Story 服主，集中管理服务器版本、多
 
 ## 下载与安装
 
-[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.0 版本说明](./docs/releases/v3.0.0.zh-CN.md)
+[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1-pre.1 预发布说明](./docs/releases/v3.0.1-pre.1.zh-CN.md)
 
 - **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
 - **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 完整解压后运行 `LauncherGo.App.exe`。启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11，缺少运行时时会弹出安装提示。
@@ -192,7 +192,7 @@ dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\Launch
 在 x86_64 Linux 上安装 .NET 11 SDK、Bash、GNU tar 和 `dpkg-deb`，从仓库根目录运行。生成的两个包位于 `artifacts/linux/`。
 
 ```bash
-bash scripts/package-linux.sh 3.0.0
+bash scripts/package-linux.sh
 ```
 
 ### 发布 Windows x64 安装包和便携包
@@ -200,7 +200,7 @@ bash scripts/package-linux.sh 3.0.0
 安装 PowerShell 7、.NET 11 SDK 和 Inno Setup 6 后，从仓库根目录运行。安装包和便携 ZIP 分别输出到 `artifacts/installer/` 和 `artifacts/portable/`。[Windows 打包](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.0
+./scripts/package-windows.ps1 -Version 3.0.1-pre.1
 ```
 
 ## 许可证与声明

@@ -2,7 +2,6 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
-    <Version>3.0.0</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Nullable>enable</Nullable>
     <AppHostDotNetSearch Condition="'$(SelfContained)' != 'true'">EnvironmentVariable;Global</AppHostDotNetSearch>

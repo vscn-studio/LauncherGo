@@ -68,7 +68,7 @@ public sealed class McpService : IMcpService, IAsyncDisposable
                 options.Listen(IPAddress.Loopback, settings.Port);
                 options.Limits.MaxRequestBodySize = 256 * 1024;
             });
-            builder.Services.AddMcpServer(options => options.ServerInfo = new() { Name = "LauncherGo", Version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "3.0.0" })
+            builder.Services.AddMcpServer(options => options.ServerInfo = new() { Name = "LauncherGo", Version = LauncherUpdateService.ReadCurrentVersion() })
                 .WithHttpTransport(options => options.Stateless = true)
                 .WithTools(_tools.Where(t => settings.AllowManagement || !_managementTools.Contains(t.ProtocolTool.Name)))
                 .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (request, token) =>

@@ -3,7 +3,7 @@ set -euo pipefail
 umask 022
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-version=${1:-3.0.0}
+version=${1:-$(dotnet msbuild "$repo/LauncherGo.App/LauncherGo.App.csproj" -nologo -getProperty:Version)}
 version=${version#v}
 if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
     echo "Invalid release version: $version" >&2
@@ -21,7 +21,7 @@ trap 'rm -rf -- "$stage"' EXIT
 payload="$stage/deb/opt/launchergo"
 mkdir -p "$payload"
 dotnet publish "$repo/LauncherGo.App/LauncherGo.App.csproj" -c Release -r linux-x64 --self-contained false \
-    -p:Version="$version" -p:InformationalVersion="$version" -p:DebugType=None -p:DebugSymbols=false \
+    -p:LauncherGoVersion="$version" -p:DebugType=None -p:DebugSymbols=false \
     -p:StripPublishSymbols=true -o "$payload"
 
 for host in LauncherGo.App LauncherGo.ServerHost; do test -s "$payload/$host"; chmod 755 "$payload/$host"; done
@@ -41,7 +41,7 @@ printf 'LinuxPortable\n' > "$payload/launchergo-package-kind.txt"
 tar -C "$payload" --transform "s,^\.,$name," --owner=0 --group=0 -czf "$stage/$name.tar.gz" .
 printf 'LinuxDebian\n' > "$payload/launchergo-package-kind.txt"
 
-deb_version=${version/-/~}
+deb_version=${version/-/\~}
 deb="$stage/deb"
 install -d "$deb/DEBIAN" "$deb/usr/bin" "$deb/usr/share/applications" "$deb/usr/share/icons/hicolor/scalable/apps"
 ln -s /opt/launchergo/LauncherGo.App "$deb/usr/bin/launchergo"

@@ -22,7 +22,7 @@
 
 ## Overview
 
-LauncherGo 3.0.0 helps Vintage Story server administrators manage server versions, multiple independent instances, saves, mods, logs, and scheduled tasks. Official releases target Windows x64 and Linux x64. Instances using the same server version can share its server files while keeping separate data directories.
+LauncherGo 3.0 helps Vintage Story server administrators manage server versions, multiple independent instances, saves, mods, logs, and scheduled tasks. Official releases target Windows x64 and Linux x64. Instances using the same server version can share its server files while keeping separate data directories.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/images/instances-dark.png">
@@ -33,7 +33,7 @@ The dot beside each instance name shows its state. The chart button in its actio
 
 ## Download and Install
 
-[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.0 release notes](./docs/releases/v3.0.0.en-US.md)
+[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1-pre.1 preview notes](./docs/releases/v3.0.1-pre.1.en-US.md)
 
 - **Online installer** `LauncherGo-Setup-<version>-win-x64.exe` checks for the .NET 11 and ASP.NET Core 11 runtimes and installs them when needed.
 - **Portable package** `LauncherGo-portable-<version>-win-x64.zip` uses the system x64 .NET 11 and ASP.NET Core 11 runtimes for both the launcher and ServerHost. Extract the whole archive and run `LauncherGo.App.exe`. If a runtime is missing, a dialog links to its download.
@@ -192,7 +192,7 @@ dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\Launch
 On x86_64 Linux with the .NET 11 SDK, Bash, GNU tar and `dpkg-deb`, run the following from the repository root. Both release files are written to `artifacts/linux/`.
 
 ```bash
-bash scripts/package-linux.sh 3.0.0
+bash scripts/package-linux.sh
 ```
 
 ### Build the Windows x64 installer and portable ZIP
@@ -200,7 +200,7 @@ bash scripts/package-linux.sh 3.0.0
 Run this command from the repository root with PowerShell 7, the .NET 11 SDK and Inno Setup 6. The installer and portable ZIP are written to `artifacts/installer/` and `artifacts/portable/`. [Windows packaging](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.0
+./scripts/package-windows.ps1 -Version 3.0.1-pre.1
 ```
 
 ## License and Notices

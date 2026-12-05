@@ -13,8 +13,8 @@ $stage = [IO.Directory]::CreateTempSubdirectory('launchergo-win-')
 try {
     $payload = Join-Path $stage.FullName 'publish'
     dotnet publish (Join-Path $repo 'LauncherGo.App/LauncherGo.App.csproj') -c Release -r win-x64 --self-contained false `
-        -p:LauncherGoHostSelfContained=false -p:LauncherGoHostPublishSingleFile=false -p:Version=$Version `
-        -p:InformationalVersion=$Version -p:StripPublishSymbols=true -p:DebugType=None -p:DebugSymbols=false -o $payload
+        -p:LauncherGoHostSelfContained=false -p:LauncherGoHostPublishSingleFile=false -p:LauncherGoVersion=$Version `
+        -p:StripPublishSymbols=true -p:DebugType=None -p:DebugSymbols=false -o $payload
     if ($LASTEXITCODE) { throw 'Windows publish failed.' }
 
     $dotnetRoot = Split-Path -Parent (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source

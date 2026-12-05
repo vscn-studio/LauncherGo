@@ -42,9 +42,9 @@ Ubuntu 24.04 若找不到 APT 包，可启用 `ppa:dotnet/backports` 或使用 S
 ```bash
 dotnet build LauncherGo.slnx -c Release
 dotnet test LauncherGo.slnx -c Release --no-build
-bash scripts/package-linux.sh 3.0.0
-dpkg-deb -f artifacts/linux/launchergo_3.0.0_amd64.deb Package Version Architecture
-tar -tzf artifacts/linux/LauncherGo-portable-3.0.0-linux-x64.tar.gz | head
+bash scripts/package-linux.sh
+dpkg-deb -f artifacts/linux/launchergo_3.0.1~pre.1_amd64.deb Package Version Architecture
+tar -tzf artifacts/linux/LauncherGo-portable-3.0.1-pre.1-linux-x64.tar.gz | head
 ```
 
 推送版本标签或手动运行 **Build Linux packages** 会生成两个独立的 GitHub Actions 附件。**Publish Release** 工作流在 Linux 构建成功后将它们与 Windows 发布包附到同一个版本。[Linux 构建](../.github/workflows/linux-packages.yml) · [版本发布](../.github/workflows/publish-release.yml)
@@ -57,7 +57,7 @@ LauncherGo targets x86_64 Linux desktops with glibc and X11 or XWayland. The lau
 - **Portable**. Run `tar -xzf LauncherGo-portable-3.0.0-linux-x64.tar.gz`, then `./LauncherGo-portable-3.0.0-linux-x64/LauncherGo.App`. Keep the directory together with its executable permissions. If a runtime is missing, Zenity, KDialog or xmessage displays the installation prompt. Headless launches print the download URL. The desktop needs ICU, OpenSSL 3, zlib, X11, XRender, fontconfig, FreeType and system fonts. For Chinese PDF export, install `fonts-droid-fallback`.
 - **Run a server**. In Versions, download the server or import `vs_server_linux-x64_<version>.tar.gz`. Create and start an instance using that version. Open its report from the instance row. The workspace defaults to `${XDG_DATA_HOME:-$HOME/.local/share}/LauncherGo`.
 - **Upgrade**. The updater downloads the matching package and opens its folder. Stop the servers and quit the launcher. Install the new Debian file with `sudo apt install ./<filename>.deb` or extract the portable archive to a new directory. Uninstall with `sudo apt remove launchergo` or remove the portable program directory. Back up your workspace and any external instance directories separately.
-- **Package locally**. On x86_64 Linux, install the .NET 11 SDK, Bash, GNU tar and `dpkg-deb`. Run `bash scripts/package-linux.sh 3.0.0` from the repository root. Both files are written to `artifacts/linux/`. An optional second argument sets the output directory.
+- **Package locally**. On x86_64 Linux, install the .NET 11 SDK, Bash, GNU tar and `dpkg-deb`. Run `bash scripts/package-linux.sh` from the repository root to build the project version. Both files are written to `artifacts/linux/`. An optional second argument sets the output directory.
 
 ### Install .NET 11
 

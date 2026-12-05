@@ -284,7 +284,7 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
         return client;
     }
 
-    private static string ReadCurrentVersion()
+    internal static string ReadCurrentVersion()
     {
         var entry = Assembly.GetEntryAssembly();
         var value = entry?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
