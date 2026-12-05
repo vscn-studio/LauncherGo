@@ -58,6 +58,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             _errors.Clear();
             lock (_logs) _logs.Clear();
             if (migrated) Log("host", "Information", $"已将旧扩展复制到 {Root}。");
+            RestoreInterruptedUpdates();
             CleanupPendingDeletes();
             LoadState();
             PruneMissingExtensions();
@@ -100,6 +101,14 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         finally { AppContext.SetData("LauncherGo.ResumingServices", null); }
     }
 
+    private async Task StopForRestartAsync(string id, Dictionary<string, string[]> connections, CancellationToken token)
+    {
+        if (id != "qqbot") { await StopLockedAsync(id, token).ConfigureAwait(false); return; }
+        AppContext.SetData("LauncherGo.RestartingServices", connections);
+        try { await StopLockedAsync(id, token).ConfigureAwait(false); }
+        finally { AppContext.SetData("LauncherGo.RestartingServices", null); }
+    }
+
     public async Task PrepareForRestartAsync(Func<Dictionary<string, string[]>, Task> saveState, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -111,9 +120,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             {
                 if (hadBot)
                 {
-                    AppContext.SetData("LauncherGo.RestartingServices", connections);
-                    try { await StopLockedAsync("qqbot", cancellationToken).ConfigureAwait(false); }
-                    finally { AppContext.SetData("LauncherGo.RestartingServices", null); }
+                    await StopForRestartAsync("qqbot", connections, cancellationToken).ConfigureAwait(false);
                 }
                 await saveState(connections).ConfigureAwait(false);
             }
@@ -198,9 +205,9 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         InstallGitPackageAsync(repository, branch, "", null, cancellationToken);
 
     public Task InstallFromCatalogAsync(ExtensionCatalogEntry entry, CancellationToken cancellationToken = default) =>
-        InstallGitPackageAsync(entry.Repository, entry.Branch, entry.Directory, entry.Id, cancellationToken);
+        InstallGitPackageAsync(entry.Repository, entry.Branch, entry.Directory, entry, cancellationToken);
 
-    private async Task InstallGitPackageAsync(string repository, string? branch, string directory, string? expectedId, CancellationToken cancellationToken)
+    private async Task InstallGitPackageAsync(string repository, string? branch, string directory, ExtensionCatalogEntry? catalog, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(repository)) throw new ArgumentException(ServiceMessages.Get("ExtensionManagerEnterAGitRepositoryURL"), nameof(repository));
         if (directory.Length > 0 && !IsPackageRelativePath(directory)) throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerInvalidExtensionRepositorySubdirectory"));
@@ -226,15 +233,15 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             arguments.Add(repository.Trim());
             arguments.Add(checkout ?? packageDirectory);
             Uri.TryCreate(repository, UriKind.Absolute, out var remote);
-            await RunProcessAsync("git", arguments, Root, cancellationToken, expectedId == null ? null : remote).ConfigureAwait(false);
+            await RunProcessAsync("git", arguments, Root, cancellationToken, catalog == null ? null : remote).ConfigureAwait(false);
             if (checkout != null)
             {
                 await RunProcessAsync("git", ["--literal-pathspecs", "restore", "--source=HEAD", "--worktree", "--", directory], checkout, cancellationToken).ConfigureAwait(false);
                 var package = ResolveInside(checkout, directory);
                 CopyDirectory(package, packageDirectory, cancellationToken, skipBuildOutputs: !string.IsNullOrWhiteSpace(ReadManifest(PackageManifestPath(package)).ProjectFile));
             }
-            string source = expectedId == null ? repository.Trim() : $"{repository} @ {branch}" + (directory.Length == 0 ? "" : $" · {directory}");
-            await InstallStagedAsync(staging, packageDirectory, source, cancellationToken, expectedId).ConfigureAwait(false);
+            string source = catalog == null ? repository.Trim() : $"{repository} @ {branch}" + (directory.Length == 0 ? "" : $" · {directory}");
+            await InstallStagedAsync(staging, packageDirectory, source, cancellationToken, catalog).ConfigureAwait(false);
             staging = null;
         }
         finally
@@ -350,15 +357,19 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         return Directory.CreateDirectory(Path.Combine(staging, PackageDirectoryPrefix + installationId)).FullName;
     }
 
-    private async Task InstallStagedAsync(string staging, string packageDirectory, string source, CancellationToken cancellationToken, string? expectedId = null)
+    private async Task InstallStagedAsync(string staging, string packageDirectory, string source, CancellationToken cancellationToken, ExtensionCatalogEntry? catalog = null)
     {
         string manifestPath = PackageManifestPath(packageDirectory);
         var manifest = ReadManifest(manifestPath);
         EnsureInstallable(manifest.Id);
-        if (expectedId != null && !string.Equals(expectedId, manifest.Id, StringComparison.Ordinal))
-            throw new InvalidDataException(ServiceMessages.Format("ExtensionManagerTheCatalogExtensionIDDiffersFromThe", expectedId, manifest.Id));
+        if (catalog != null && catalog.Id != manifest.Id)
+            throw new InvalidDataException(ServiceMessages.Format("ExtensionManagerTheCatalogExtensionIDDiffersFromThe", catalog.Id, manifest.Id));
+        if (catalog != null && catalog.Version != manifest.Version)
+            throw new InvalidDataException(ExtensionLayout.L("扩展版本已变更，请刷新扩展库。", "The extension version changed. Refresh the catalog."));
         string destination = PluginPath(manifest.Id);
-        if (FindManifestPath(destination) is not null || _running.ContainsKey(manifest.Id))
+        var installed = FindManifestPath(destination);
+        bool update = catalog != null && installed != null && ReadManifest(installed).Version != manifest.Version;
+        if (!update && (installed != null || _running.ContainsKey(manifest.Id)))
             throw new InvalidOperationException(ServiceMessages.Format("ExtensionManagerExtensionAlreadyInstalled", manifest.Id));
         string assemblyRoot = packageDirectory;
         if (!string.IsNullOrWhiteSpace(manifest.ProjectFile))
@@ -390,6 +401,12 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
 
         string gitDirectory = Path.Combine(packageDirectory, ".git");
         if (Directory.Exists(gitDirectory)) DeleteCopiedDirectory(gitDirectory);
+        if (update)
+        {
+            await ReplaceInstalledAsync(manifest.Id, staging, destination, source, cancellationToken).ConfigureAwait(false);
+            Log(manifest.Id, "Information", $"已更新 {manifest.Name} {manifest.Version}。");
+            return;
+        }
         if (Directory.Exists(destination))
         {
             if (!Directory.Exists(Path.Combine(destination, PublishDirectoryName)))
@@ -401,6 +418,44 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         _sources[manifest.Id] = source;
         SaveState();
         Log(manifest.Id, "Information", $"已安装 {manifest.Name} {manifest.Version}。");
+    }
+
+    private async Task ReplaceInstalledAsync(string id, string staging, string destination, string source, CancellationToken token)
+    {
+        var previous = Path.Combine(Root, ".previous-" + id);
+        var retired = Path.Combine(Root, $".pending-delete-{id}-{Guid.NewGuid():N}");
+        var oldSource = _sources.GetValueOrDefault(id);
+        var wasRunning = _running.ContainsKey(id);
+        var connections = new Dictionary<string, string[]>();
+        token.ThrowIfCancellationRequested();
+        await StopForRestartAsync(id, connections, token).ConfigureAwait(false);
+        bool movedOld = false, movedNew = false;
+        try
+        {
+            Directory.Move(destination, previous);
+            movedOld = true;
+            Directory.Move(staging, destination);
+            movedNew = true;
+            if (_enabled.GetValueOrDefault(id)) await StartWithConnectionsAsync(id, connections, token).ConfigureAwait(false);
+            _sources[id] = source;
+            SaveState();
+            Directory.Move(previous, retired);
+        }
+        catch
+        {
+            if (movedNew)
+            {
+                await StopLockedAsync(id, CancellationToken.None).ConfigureAwait(false);
+                Directory.Move(destination, retired);
+            }
+            if (movedOld) Directory.Move(previous, destination);
+            if (oldSource != null) _sources[id] = oldSource;
+            else _sources.TryRemove(id, out _);
+            SaveState();
+            if (wasRunning) await StartWithConnectionsAsync(id, connections, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+        finally { TryDeleteDirectory(retired); }
     }
 
     private async Task StartLockedAsync(string id, CancellationToken cancellationToken)
@@ -588,6 +643,20 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         foreach (string directory in Directory.EnumerateDirectories(Root, ".pending-delete-*", SearchOption.TopDirectoryOnly))
         {
             TryDeleteDirectory(directory);
+        }
+    }
+
+    private void RestoreInterruptedUpdates()
+    {
+        const string prefix = ".previous-";
+        foreach (var previous in Directory.GetDirectories(Root, prefix + "*"))
+        {
+            var id = Path.GetFileName(previous)[prefix.Length..];
+            if (!IsExtensionId(id) || FindManifestPath(previous) == null) continue;
+            var destination = PluginPath(id);
+            if (Directory.Exists(destination) && !TryMoveToPendingDelete(destination, id))
+                throw new IOException(ExtensionLayout.L("无法恢复扩展更新，请先关闭占用扩展的程序。", "Could not restore the previous extension. Close the program using its files."));
+            Directory.Move(previous, destination);
         }
     }
 

@@ -255,10 +255,15 @@ public sealed partial class ServerPackageService : IServerPackageService
 
         var targetFilePath = Path.Combine(targetRoot, fileName);
 
-        await using var source = new FileStream(sourceFullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        await using var destination = new FileStream(targetFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
-        await source.CopyToAsync(destination, cancellationToken);
-
+        var stage = targetFilePath + "." + Guid.NewGuid().ToString("N") + ".part";
+        try
+        {
+            await using (var source = File.OpenRead(sourceFullPath))
+            await using (var destination = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                await source.CopyToAsync(destination, cancellationToken);
+            File.Move(stage, targetFilePath, true);
+        }
+        finally { File.Delete(stage); }
         return targetFilePath;
     }
 

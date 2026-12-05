@@ -19,7 +19,8 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IInstanceServerConfigService, InstanceServerConfigService>();
         services.AddSingleton<ILogTailService, LogTailService>();
         services.AddTransient<ILogBrowserSession, LogBrowserSession>();
-        services.AddSingleton<IAutomationSettingsService, AutomationSettingsService>();
+        services.AddSingleton<AutomationSettingsService>();
+        services.AddSingleton<IAutomationSettingsService>(p => p.GetRequiredService<AutomationSettingsService>());
         services.AddSingleton<IAutomationHistory, AutomationHistory>();
         services.AddSingleton<IAutomationLifecycleService, AutomationLifecycleService>();
         services.AddSingleton<IAutomationService, AutomationService>();

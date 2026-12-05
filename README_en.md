@@ -90,7 +90,13 @@ The **Players online**, **Average TPS** and **Memory** cards show the last two m
 
 On the server computer, open **Network services → Remote control**, select the listening address, port and access mode, then enable **LauncherGo Agent**. On the other computer, open **Instances → Add remote connection** and enter the HTTPS address and pairing key from the host. Select a saved host beside the Instances heading.
 
-Read-only connections can inspect instance status, mods and the latest 100 log entries. Management access also supports creating a vanilla instance from a version installed on the host, starting, stopping or restarting instances, and sending game console commands. Both computers need a route to the listening port. Rotating the host's pairing key revokes the previous key. [Headless Linux setup](./docs/linux-cli.md#english)
+Use **Test connection** to check the host, platform, access level and instance count. Read-only connections can inspect instance status, mods and the latest 100 log entries. Instance management adds creation from an installed vanilla version, start, stop, restart and game console commands.
+
+**Full hosting** adds server package upload or download for the host platform, server and world settings, mod ZIPs and release selection, saves, backup download and restore, autostart and graphical schedules. Rename an instance in its settings. Stop it to switch between installed vanilla or Stratum builds, or to unregister it and keep its files and saves. Running instances queue backups in the game. Restore a backup to a separate save while the instance is stopped. Schedules use host time. Configure lifecycle scripts on the host.
+
+The FRP, EasyTier and Extensions buttons above the instance list act on the selected host. Import or edit FRP configurations, control tunnels and autostart, and copy local and public addresses from the TOML connections table. Configure EasyTier rooms and peers and copy room codes. Install, update, enable, disable, restart or remove catalog extensions and inspect their logs. Open extension-provided settings pages on the host desktop. Use paths on the host when selecting an FRP executable or importing an EasyTier component.
+
+To upgrade an existing connection, update both computers, stop the Agent, select **Full hosting**, and start it again. Use **Edit connection** on the controller to enter the new hosting key. Existing keys keep their previous access. Rotating the key revokes previously issued keys. [Headless Linux setup](./docs/linux-cli.md#english)
 
 ### Extension library
 

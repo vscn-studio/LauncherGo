@@ -79,6 +79,8 @@ launchergo-cli agent key
 
 在桌面启动器进入「实例 → 添加远程连接」，输入 `https://192.168.1.10:18766` 和配对密钥。将 `manage` 换成 `readonly` 可限制为查看状态、日志和模组。运行 `agent status` 查看状态，`agent rotate` 更换密钥，`agent stop` 关闭监听并取消随管理器启动。更改监听设置前先停止 Agent。
 
+使用 `launchergo-cli agent start 192.168.1.10 18766 hosting` 开启完全托管，再执行 `launchergo-cli agent key` 获取托管密钥。控制端可管理服务端包、已安装的实例版本、实例及世界配置、模组、存档备份、自动启动和计划任务，也可管理 Linux 主机上的 FRP、EasyTier 和扩展。计划任务使用主机的时区。停服后可移除实例登记，主机保留原有文件和存档。旧的只读和实例管理密钥保留原权限。
+
 ## English
 
 The Linux x64 CLI runs on headless glibc servers. Install the x64 .NET 11 and ASP.NET Core 11 runtimes using APT, Snap or paru. Add the .NET 11 SDK to build source extensions. Install the Debian package with `sudo apt install ./launchergo-cli_3.0.1~pre.3_amd64.deb`, or follow the portable installation commands above. The archive includes the user unit. [Runtime installation](./linux-packaging.md#install-net-11)
@@ -91,4 +93,4 @@ Use the instance commands above or run `launchergo-cli --help` for the full list
 
 Restarting the unit preserves running game and FRP processes. Stopping the manager suspends schedules and in-process extensions. To stop the game and tunnels too, stop them from the CLI before stopping the unit. After upgrading the package, run `systemctl --user daemon-reload` and `systemctl --user restart launchergo-cli`.
 
-To pair a desktop client, run `launchergo-cli agent start 192.168.1.10 18766 manage` with the host's listening IP, then `launchergo-cli agent key`. Enter the HTTPS address and key under **Instances → Add remote connection**. Use `readonly` to share status, logs and mods only. The agent resumes when the manager restarts. Use `agent rotate` to revoke the old key or `agent stop` to disable the listener.
+To pair a desktop client, run `launchergo-cli agent start 192.168.1.10 18766 manage` with the host's listening IP, then `launchergo-cli agent key`. Enter the HTTPS address and key under **Instances → Add remote connection**. Use `readonly` to share status, logs and mods only. Choose `hosting` for instance provisioning, configuration, mods, backups, autostart, schedules, FRP, EasyTier and extensions. Stop the Agent before changing modes and copy the hosting key to each controller that needs it. Existing keys retain their previous access. The Agent resumes with the manager. `agent rotate` revokes previous keys and `agent stop` disables the listener.

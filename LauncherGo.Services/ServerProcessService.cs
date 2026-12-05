@@ -271,7 +271,8 @@ public sealed partial class ServerProcessService : IServerProcessService
         }
 
         using var lease = await Players.InstanceStartLock.AcquireAsync([profile.Id], cancellationToken);
-        profile = _profileService?.GetProfileById(profile.Id) ?? profile;
+        if (_profileService != null)
+            profile = _profileService.GetProfileById(profile.Id) ?? throw new KeyNotFoundException(ServiceMessages.Get("InstanceProfileTheInstanceToUpdateWasNotFound"));
         _activeProfileId = profile.Id;
         await GetOrCreateController(profile).StartAsync(profile, cancellationToken);
     }

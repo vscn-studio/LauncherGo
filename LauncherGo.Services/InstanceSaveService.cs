@@ -519,6 +519,22 @@ public sealed class InstanceSaveService(
         return new ManagedBackupManifest();
     }
 
+    internal static IReadOnlyList<FileInfo> InstanceBackups(InstanceProfile profile)
+    {
+        var root = new DirectoryInfo(Path.Combine(profile.DirectoryPath, "Backups"));
+        if (!root.Exists || root.Attributes.HasFlag(FileAttributes.ReparsePoint)) return [];
+        var files = root.EnumerateFiles().Where(f => !f.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
+            (f.Extension.Equals(".vcdbs", StringComparison.OrdinalIgnoreCase) || IsCompressedSavePath(f.Name))).ToList();
+        foreach (var entry in LoadManagedBackupManifest(root.FullName).Backups)
+        {
+            if (!IsManagedCompressedPath(entry.CompressedPath)) continue;
+            var file = new FileInfo(entry.CompressedPath!);
+            if (file.Exists && file.Directory?.Name == LauncherWorkspacePathHelper.SanitizeFileName(profile.Id) &&
+                !file.Attributes.HasFlag(FileAttributes.ReparsePoint)) files.Add(file);
+        }
+        return files.OrderByDescending(f => f.LastWriteTimeUtc).DistinctBy(f => f.Name, StringComparer.Ordinal).ToArray();
+    }
+
     private static void SaveManagedBackupManifest(string backupRoot, ManagedBackupManifest manifest)
     {
         var manifestPath = Path.Combine(backupRoot, ManagedManifestFileName);

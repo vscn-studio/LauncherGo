@@ -63,6 +63,7 @@
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="LauncherToolTipSurface" Color="#D9363940" />
             <x:Double x:Key="LauncherBodySize">14</x:Double>
+            <x:Double x:Key="LauncherToolTipSize">14</x:Double>
             <ScaleTransform x:Key="InterfaceTransform" />
             <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip">
                 <Setter Property="MaxWidth" Value="{CompiledBinding $parent[Popup].PlacementTarget.(controls:ToolTipPositioning.Layout).MaxWidth}" />
@@ -72,7 +73,7 @@
                 <Setter Property="Padding" Value="8,5" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontSize" Value="{DynamicResource LauncherToolTipSize}" />
                 <Setter Property="Opacity" Value="0" />
                 <Setter Property="Template">
                     <ControlTemplate>
@@ -118,6 +119,9 @@
         <StyleInclude Source="avares://LauncherGo.Ui/Controls/PageTabs.axaml" />
         <Style Selector=":is(Window), :is(TextBlock), :is(TextBox), :is(Button), ComboBox, ComboBoxItem, NumericUpDown, CheckBox, MenuItem">
             <Setter Property="TextElement.FontSize" Value="{DynamicResource LauncherBodySize}" />
+        </Style>
+        <Style Selector="ToolTip :is(TextBlock)">
+            <Setter Property="FontSize" Value="{DynamicResource LauncherToolTipSize}" />
         </Style>
         <Style Selector=":is(Window):not(.strongFocus) :is(Control)">
             <Setter Property="FocusAdorner" Value="{x:Null}" />

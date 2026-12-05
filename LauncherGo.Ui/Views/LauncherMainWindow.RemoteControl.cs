@@ -37,11 +37,22 @@ public partial class LauncherMainWindow
         var settings = _remote.Settings(workspace);
         var ip = new TextBox { Text = settings.ListenAddress };
         var port = new NumericUpDown { Minimum = 1, Maximum = 65535, Value = settings.Port, FormatString = "0" };
-        var manage = new CheckBox { Content = L("允许管理实例和发送游戏指令", "Allow instance management and game commands"), IsChecked = settings.AllowManagement };
+        var access = new ComboBox { ItemsSource = new[] { L("只读", "Read only"), L("实例管理", "Instance management"), L("完全托管", "Full hosting") },
+            SelectedIndex = settings.AllowHosting ? 2 : settings.AllowManagement ? 1 : 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var description = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        void Explain() => description.Text = access.SelectedIndex switch
+        {
+            2 => L("完全托管密钥可管理实例、安装包、模组、存档、计划任务、FRP、EasyTier 和扩展。请将此密钥复制到需要托管权限的控制端。", "The hosting key grants access to instances, packages, mods, saves, schedules, FRP, EasyTier and extensions. Copy this key to the managing computer."),
+            1 => L("可创建和启停实例、发送游戏指令，并查看日志和模组。", "Create and control instances, send game commands, and view logs and mods."),
+            _ => L("可查看实例状态、日志和模组。", "View instance status, logs and mods.")
+        };
+        access.SelectionChanged += (_, _) => Explain();
+        Explain();
         var fields = new StackPanel { Spacing = 8, Children = {
-            EasyFields(2, 160, Caption(L("监听 IP", "Listen IP"), ip), Caption(L("监听端口", "Listen port"), port)), manage } };
+            EasyFields(3, 150, Caption(L("监听 IP", "Listen IP"), ip), Caption(L("监听端口", "Listen port"), port),
+                Caption(L("连接权限", "Access"), access)), description } };
         var toggle = NetworkSwitch("LauncherGo Agent", () => _remote.IsRunning,
-            async () => { await _remote.ConfigureAsync(workspace, new(true, ip.Text?.Trim() ?? "", (int)(port.Value ?? 0), manage.IsChecked == true), _networkLifetime.Token); ShowNetworkPane(); },
+            async () => { await _remote.ConfigureAsync(workspace, new(true, ip.Text?.Trim() ?? "", (int)(port.Value ?? 0), access.SelectedIndex > 0, access.SelectedIndex == 2), _networkLifetime.Token); ShowNetworkPane(); },
             async () => { await _remote.ConfigureAsync(workspace, settings with { Enabled = false }, _networkLifetime.Token); ShowNetworkPane(); });
         page.Children.Add(ListHeading("LauncherGo Agent", toggle.Toggle));
         page.Children.Add(fields);
@@ -102,6 +113,7 @@ public partial class LauncherMainWindow
         LocalInstancesPanel.IsVisible = ProfileColumnsButton.IsVisible = local;
         RemoteInstancesPanel.IsVisible = !local;
         InstancesCreateButton.IsEnabled = local;
+        if (!local) RemoteInstancesPanel.Content = null;
         if (_selectedRemote != null && known != null)
         {
             _nextRemoteRead = DateTime.UtcNow.AddSeconds(15);
@@ -148,24 +160,40 @@ public partial class LauncherMainWindow
             "On the host, enable LauncherGo Agent under Network services → Remote control, then copy its address and pairing key.") };
         var form = new StackPanel { Spacing = 12, Children = { hint, Caption(L("连接名称", "Connection name"), name),
             Caption(L("Agent 地址", "Agent address"), url), Caption(L("配对密钥", "Pairing key"), key), status } };
-        var connect = RemoteButton(L("连接", "Connect"), async () =>
+        var id = existing?.Id ?? Guid.NewGuid();
+        int attempt = 0;
+        url.TextChanging += (_, _) => { ++attempt; status.Text = ""; };
+        key.TextChanging += (_, _) => { ++attempt; status.Text = ""; };
+        async Task Connect(bool save)
         {
-            var item = new RemoteConnection(existing?.Id ?? Guid.NewGuid(), name.Text?.Trim() ?? "", url.Text?.Trim() ?? "", key.Text?.Trim() ?? "");
+            var item = new RemoteConnection(id, name.Text?.Trim() ?? "", url.Text?.Trim() ?? "", key.Text?.Trim() ?? "");
+            var serial = ++attempt;
             status.Text = L("连接中…", "Connecting…");
             try
             {
                 var info = await _remote.InspectAsync(item, _networkLifetime.Token);
-                if (AdministrationDrawerContent.Content != form || workspace != RemoteWorkspace) return;
-                if (item.Name.Length == 0) item = item with { Name = info.Name };
+                if (serial != attempt || AdministrationDrawerContent.Content != form || workspace != RemoteWorkspace) return;
+                if (!save)
+                {
+                    status.Text = string.Join(" · ", new[] { info.Name, info.Platform, RemoteAccessLabel(info),
+                        string.Format(L("{0} 个实例", "{0} instances"), info.Instances.Length) }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                    return;
+                }
+                item = item with { Name = string.IsNullOrWhiteSpace(name.Text) ? info.Name : name.Text.Trim() };
                 await _remote.SaveConnectionAsync(workspace, item, _networkLifetime.Token);
                 if (AdministrationDrawerContent.Content != form || workspace != RemoteWorkspace) return;
                 CloseAdministrationDrawer();
                 SetRemoteHosts(item.Id, info);
             }
-            catch (Exception ex) { status.Text = L("连接失败", "Connection failed") + " · " + ex.GetBaseException().Message; }
-        });
+            catch (Exception ex) { if (serial == attempt) status.Text = L("连接失败", "Connection failed") + " · " + ex.GetBaseException().Message; }
+        }
+        form.Children.Insert(form.Children.Count - 1, RemoteButton(L("测试连接", "Test connection"), () => Connect(false)));
+        var connect = RemoteButton(L("连接", "Connect"), () => Connect(true));
         OpenAdministrationDrawer(existing == null ? L("添加远程连接", "Add remote connection") : L("编辑远程连接", "Edit remote connection"), form, connect);
     }
+
+    private string RemoteAccessLabel(RemoteHostInfo info) => info.AllowHosting ? L("完全托管", "Full hosting")
+        : info.AllowManagement ? L("实例管理", "Instance management") : L("只读连接", "Read-only connection");
 
     private void RenderRemoteInstances()
     {
@@ -185,9 +213,20 @@ public partial class LauncherMainWindow
         if (info == null) panel.Children.Add(LabeledText(_remoteError ?? L("连接中…", "Connecting…")));
         else
         {
-            if (!info.AllowManagement) panel.Children.Add(LabeledText(L("只读连接", "Read-only connection")));
+            panel.Children.Add(RemoteText(string.Join(" · ", new[] { info.Name, info.Platform, RemoteAccessLabel(info) }.Where(s => !string.IsNullOrWhiteSpace(s)))));
+            if (info.AllowHosting)
+            {
+                var tools = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
+                tools.Children.Add(RemoteButton(L("服务端安装包", "Server packages"), () => OpenRemotePackages(c)));
+                tools.Children.Add(RemoteButton("FRP", () => OpenRemoteFrp(c)));
+                tools.Children.Add(RemoteButton("EasyTier", () => OpenRemoteEasyTier(c)));
+                tools.Children.Add(RemoteButton(L("扩展", "Extensions"), () => OpenRemoteExtensions(c)));
+                panel.Children.Add(tools);
+            }
+            else if (!info.SupportsHosting)
+                panel.Children.Add(new TextBlock { Text = L("升级主机上的 LauncherGo 后，可启用完全托管。", "Update LauncherGo on the host to enable full hosting."), TextWrapping = TextWrapping.Wrap });
             var table = CreateDetailTable((L("实例", "Instance"), 150), (L("版本", "Version"), 95), (L("状态", "Status"), 100),
-                (L("在线玩家", "Players"), 80), (L("操作", "Actions"), 174));
+                (L("在线玩家", "Players"), 80), (L("操作", "Actions"), info.AllowHosting ? 234 : 174));
             var query = ProfileSearch.Text?.Trim() ?? "";
             foreach (var row in info.Instances.Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || p.Id.Contains(query, StringComparison.OrdinalIgnoreCase)))
             {
@@ -195,8 +234,14 @@ public partial class LauncherMainWindow
                     write ? () => RunRemoteAction(c, row, row.Running ? "stop" : "start") : null);
                 var restart = DetailButton(LucideIconKind.RotateCw, L("重启", "Restart"), write && row.Running ? () => RunRemoteAction(c, row, "restart") : null);
                 var console = DetailButton(LucideIconKind.Terminal, L("控制台和日志", "Console and logs"), () => OpenRemoteDetails(c, row, false));
-                var mods = DetailButton(LucideIconKind.Puzzle, L("模组", "Mods"), () => OpenRemoteDetails(c, row, true));
-                AddDetailRow(table, row.Name, row.Version, row.Running ? L("运行中", "Running") : L("已停止", "Stopped"), row.Players.ToString(), Actions(start, restart, console, mods));
+                var mods = DetailButton(LucideIconKind.Puzzle, L("模组", "Mods"), () => info.AllowHosting ? OpenRemoteMods(c, row) : OpenRemoteDetails(c, row, true));
+                var actions = Actions(start, restart, console, mods);
+                if (info.AllowHosting)
+                {
+                    actions.Children.Add(DetailButton(LucideIconKind.Settings, L("实例设置和计划任务", "Instance settings and schedules"), () => OpenRemoteSettings(c, row)));
+                    actions.Children.Add(DetailButton(LucideIconKind.Archive, L("存档与备份", "Saves and backups"), () => OpenRemoteSaves(c, row)));
+                }
+                AddDetailRow(table, row.Name, row.Version, row.Running ? L("运行中", "Running") : L("已停止", "Stopped"), row.Players.ToString(), actions);
             }
             if (table.RowDefinitions.Count == 1) AddTableMessage(table, L("没有匹配的实例", "No matching instances"));
             panel.Children.Add(EditTable(table, 0));

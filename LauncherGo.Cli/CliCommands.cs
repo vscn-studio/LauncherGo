@@ -64,10 +64,7 @@ internal sealed class CliCommands(IServiceProvider services, string workspace, b
                     var autoProfile = Profile(targetId);
                     var preferences = Get<ILauncherPreferencesService>();
                     var settings = preferences.Load();
-                    settings.AutoStartServerProfileIds.RemoveAll(id => Matches(id, autoProfile.Id));
-                    if (a[3] == "on") settings.AutoStartServerProfileIds.Add(autoProfile.Id);
-                    settings.AutoStartServerOnLaunch = settings.AutoStartServerProfileIds.Count > 0 && (settings.AutoStartServerOnLaunch || a[3] == "on");
-                    settings.AutoStartServerProfileId = settings.AutoStartServerProfileIds.FirstOrDefault() ?? "";
+                    settings.SetInstanceAutoStart(autoProfile.Id, a[3] == "on");
                     preferences.Save(settings);
                     text = $"{autoProfile.Name}\tautostart {a[3]}"; break;
                 case ["instance", "command", var target, _, ..]:
@@ -163,9 +160,11 @@ internal sealed class CliCommands(IServiceProvider services, string workspace, b
         switch (args)
         {
             case ["agent", "key" or "rotate"]: return await agent.PairingKeyAsync(workspace, args[1] == "rotate", token);
-            case ["agent", "start", var ip, var port, .. var access] when access is [] or ["readonly"] or ["manage"]:
+            case ["agent", "start", var ip, var port, .. var access] when access is [] or ["readonly"] or ["manage"] or ["hosting"]:
                 if (!int.TryParse(port, out int number)) throw new ArgumentException("Invalid agent port.");
-                settings = settings with { ListenAddress = ip, Port = number, AllowManagement = access.Length == 0 ? settings.AllowManagement : access[0] == "manage" };
+                settings = settings with { ListenAddress = ip, Port = number,
+                    AllowManagement = access.Length == 0 ? settings.AllowManagement : access[0] != "readonly",
+                    AllowHosting = access.Length == 0 ? settings.AllowHosting : access[0] == "hosting" };
                 await agent.ConfigureAsync(workspace, settings with { Enabled = true }, token); break;
             case ["agent", "start"]:
                 await agent.ConfigureAsync(workspace, settings with { Enabled = true }, token); break;
@@ -174,7 +173,7 @@ internal sealed class CliCommands(IServiceProvider services, string workspace, b
             case ["agent", "status"]: break;
             default: throw new ArgumentException("Unknown agent command. See --help.");
         }
-        return $"{(agent.IsRunning ? "running" : "stopped")}\t{settings.ListenAddress}\t{settings.Port}\t{(settings.AllowManagement ? "manage" : "readonly")}";
+        return $"{(agent.IsRunning ? "running" : "stopped")}\t{settings.ListenAddress}\t{settings.Port}\t{(settings.AllowHosting ? "hosting" : settings.AllowManagement ? "manage" : "readonly")}";
     }
 
     private Task ReloadSchedules(CancellationToken token) => serving ? Get<IAutomationService>().ReloadAsync(token) : Task.CompletedTask;

@@ -61,24 +61,30 @@ public partial class LauncherMainWindow
         RefreshVersions();
     }, L("导入中", "Importing"));
 
-    private sealed record EngineOption(ServerEngine Engine, string Version, string Build, string Label)
-    {
-        public override string ToString() => Label;
-    }
-
     private void OpenEngineSettings(InstanceProfile profile)
     {
-        bool Compatible(ServerEngine engine, string version) => engine == profile.Engine || profile.Version.Length == 0 || profile.Version == version;
-        var choices = _profileService.GetInstalledVersions().Where(v => Compatible(ServerEngine.Vanilla, v))
-            .Select(v => new EngineOption(ServerEngine.Vanilla, v, "", L("原版 ", "Vanilla ") + v))
-            .Concat(Stratum.GetBuilds().Where(b => Compatible(ServerEngine.Stratum, b.BaseVersion))
-                .Select(b => new EngineOption(ServerEngine.Stratum, b.BaseVersion, b.Build, "Stratum " + b.Build))).ToList();
-        var current = new EngineOption(profile.Engine, profile.Version, profile.StratumBuild, EngineLabel(profile));
+        var builds = _profileService.GetInstalledVersions().Select(v => new RemoteBuild(ServerEngine.Vanilla, v, ""))
+            .Concat(Stratum.GetBuilds().Select(b => new RemoteBuild(ServerEngine.Stratum, b.BaseVersion, b.Build)));
+        var settings = new RemoteInstanceSettings(profile.Name, new(profile.Engine, profile.Version, profile.StratumBuild), profile.HideStratumBanner);
+        ShowEngineEditor(profile.Name, settings, builds, _serverProcessService.GetCurrentStatus(profile.Id).IsRunning, async next =>
+        {
+            var b = next.Build;
+            var updated = await Stratum.SwitchAsync(profile.Id, b.Engine, b.Version, b.Build, next.HideBanner, _networkLifetime.Token, next.Name);
+            RefreshProfiles(updated.Id);
+        });
+    }
+
+    private void ShowEngineEditor(string title, RemoteInstanceSettings settings, IEnumerable<RemoteBuild> builds, bool running,
+        Func<RemoteInstanceSettings, Task> save)
+    {
+        var current = settings.Build;
+        var choices = builds.Where(b => b.Engine == current.Engine || current.Version.Length == 0 || b.Version == current.Version).ToList();
         if (!choices.Contains(current)) choices.Insert(0, current);
-        var name = new TextBox { Text = profile.Name };
-        var running = _serverProcessService.GetCurrentStatus(profile.Id).IsRunning;
-        var selector = new ComboBox { ItemsSource = choices, SelectedItem = current, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = !running };
-        var banner = DetailSwitch(profile.HideStratumBanner, L("隐藏 Stratum 启动横幅", "Hide Stratum startup banner"));
+        var name = new TextBox { Text = settings.Name };
+        var selector = new ComboBox { ItemsSource = choices.Select(b => new ComboBoxItem { Tag = b,
+            Content = b.Engine == ServerEngine.Stratum ? "Stratum " + b.Build : L("原版 ", "Vanilla ") + b.Version }).ToArray(),
+            SelectedIndex = choices.IndexOf(current), HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = !running };
+        var banner = DetailSwitch(settings.HideBanner, L("隐藏 Stratum 启动横幅", "Hide Stratum startup banner"));
         var bannerRow = ExtensionLayout.Caption(L("隐藏启动横幅", "Hide startup banner"), banner);
         banner.IsEnabled = !running;
         var versionWarning = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Text = L(
@@ -86,24 +92,23 @@ public partial class LauncherMainWindow
         var apply = new Button { Content = L("应用", "Apply") };
         void Update()
         {
-            var next = selector.SelectedItem as EngineOption;
+            var next = (selector.SelectedItem as ComboBoxItem)?.Tag as RemoteBuild;
             bannerRow.IsVisible = next?.Engine == ServerEngine.Stratum;
-            versionWarning.IsVisible = next != null && next.Version != profile.Version;
-            apply.IsEnabled = !string.IsNullOrWhiteSpace(name.Text) && next != null && (name.Text.Trim() != profile.Name ||
-                next != current || bannerRow.IsVisible && banner.IsChecked != profile.HideStratumBanner);
+            versionWarning.IsVisible = next != null && next.Version != current.Version;
+            apply.IsEnabled = !string.IsNullOrWhiteSpace(name.Text) && next != null && (name.Text.Trim() != settings.Name ||
+                next != current || bannerRow.IsVisible && banner.IsChecked != settings.HideBanner);
         }
         name.TextChanged += (_, _) => Update();
         selector.SelectionChanged += (_, _) => Update();
         banner.IsCheckedChanged += (_, _) => Update();
         apply.Click += async (_, _) =>
         {
-            if (selector.SelectedItem is not EngineOption next) return;
-            var hide = next.Engine == ServerEngine.Stratum && banner.IsChecked == true;
+            if (selector.SelectedItem is not ComboBoxItem { Tag: RemoteBuild next }) return;
+            var generation = _drawerGeneration;
             await RunAction(L("实例设置", "Instance settings"), async () =>
             {
-                var updated = await Stratum.SwitchAsync(profile.Id, next.Engine, next.Version, next.Build, hide, _networkLifetime.Token, name.Text?.Trim());
-                RefreshProfiles(updated.Id);
-                CloseAdministrationDrawer();
+                await save(new(name.Text!.Trim(), next, next.Engine == ServerEngine.Stratum && banner.IsChecked == true));
+                if (generation == _drawerGeneration) CloseAdministrationDrawer();
             }, apply);
         };
         var content = ExtensionLayout.Page(ExtensionLayout.Caption(L("实例名称", "Instance name"), name),
@@ -111,7 +116,7 @@ public partial class LauncherMainWindow
             new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Text = L(
                 "更改服务端需先停服。切换原版与 Stratum 时，两个构建的基础游戏版本须一致。",
                 "Stop the instance to change the server. Switching between vanilla and Stratum requires the same base game version.") });
-        OpenAdministrationDrawer(L("实例设置", "Instance settings") + " · " + profile.Name, content, apply);
+        OpenAdministrationDrawer(L("实例设置", "Instance settings") + " · " + title, content, apply);
         Update();
     }
 }

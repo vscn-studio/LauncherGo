@@ -19,9 +19,17 @@ public static class ButtonToolTips
         if (_initialized) return;
         _initialized = true;
         ToolTipPositioning.Initialize();
+        // Only hovered standalone labels need a preview binding. Buttons own their caption and any explicit hint.
+        TextBlock.PointerEnteredEvent.AddClassHandler<TextBlock>((label, _) =>
+        {
+            if (TableTextTip.GetEnabled(label) || ToolTip.GetTip(label) != null ||
+                label.GetVisualAncestors().Any(v => v is Button or TextBox or ToolTip || v is Control c && ToolTip.GetTip(c) != null)) return;
+            TableTextTip.SetEnabled(label, true);
+        });
         Control.LoadedEvent.AddClassHandler<Button>((button, _) => Update(button));
         Button.ContentProperty.Changed.AddClassHandler<Button, object?>((button, _) => Update(button));
         AutomationProperties.NameProperty.Changed.AddClassHandler<Button, string?>((button, _) => Update(button));
+        ToolTip.TipProperty.Changed.AddClassHandler<Button>((button, _) => button.Classes.Remove(GeneratedClass));
         TextBlock.TextProperty.Changed.AddClassHandler<TextBlock, string?>((text, _) =>
         {
             var button = text.FindAncestorOfType<Button>();
@@ -37,7 +45,8 @@ public static class ButtonToolTips
         if (string.IsNullOrWhiteSpace(tip))
         {
             if (ToolTip.GetIsOpen(control)) ToolTip.SetIsOpen(control, false);
-            ToolTip.SetTip(control, null);
+            control.ClearValue(ToolTip.TipProperty);
+            if (control is Button button) Update(button);
             return;
         }
         ToolTipPositioning.Prefer(control, placement);
@@ -48,6 +57,7 @@ public static class ButtonToolTips
 
     private static void Update(Button button)
     {
+        if (TableTextTip.OwnsTip(button)) TableTextTip.SetEnabled(button, false);
         bool sidebarTooltip = button.Classes.Contains("sidebarTooltip");
         var icon = button.Content as LucideIcon ?? (button.Content as Control)?.GetVisualDescendants().OfType<LucideIcon>().FirstOrDefault();
         if (button is CheckBox || button.Name?.StartsWith("PART_", StringComparison.OrdinalIgnoreCase) == true ||
@@ -56,9 +66,11 @@ public static class ButtonToolTips
             icon?.Kind is LucideIconKind.X or LucideIconKind.Copy or LucideIconKind.Trash ||
             (sidebarTooltip && !button.Classes.Contains("sidebarCollapsed")))
         {
-            if (button.Classes.Contains(GeneratedClass))
-                SetCustomTip(button, null);
+            if (button.Classes.Contains(GeneratedClass)) button.ClearValue(ToolTip.TipProperty);
             button.Classes.Remove(GeneratedClass);
+            if (button.Name?.StartsWith("PART_", StringComparison.OrdinalIgnoreCase) != true &&
+                (GetContentLabel(button) != null || button is ToggleSwitch) && ToolTip.GetTip(button) == null)
+                TableTextTip.SetEnabled(button, true);
             return;
         }
 
@@ -71,8 +83,9 @@ public static class ButtonToolTips
         if (string.IsNullOrWhiteSpace(tip) || !sidebarTooltip && contentLabel is not null &&
             string.Equals(contentLabel.Trim(), tip.Trim(), StringComparison.Ordinal))
         {
-            SetCustomTip(button, null);
+            if (button.Classes.Contains(GeneratedClass)) button.ClearValue(ToolTip.TipProperty);
             button.Classes.Remove(GeneratedClass);
+            if (contentLabel != null) TableTextTip.SetEnabled(button, true);
             return;
         }
 

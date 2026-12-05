@@ -18,4 +18,5 @@ public interface IRemoteControlService
     Task<InstalledModInfo[]> ModsAsync(RemoteConnection connection, string instanceId, CancellationToken token);
     Task ExecuteAsync(RemoteConnection connection, string instanceId, RemoteInstanceAction action, CancellationToken token);
     Task CreateAsync(RemoteConnection connection, RemoteInstanceCreation request, CancellationToken token);
+    IRemoteHostingClient Hosting(RemoteConnection connection);
 }

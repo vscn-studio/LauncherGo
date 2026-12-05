@@ -13,7 +13,7 @@ namespace LauncherGo.Ui.Views;
 public partial class LauncherMainWindow
 {
     private void BuildScheduleSections(AutomationSettings s, Func<string, LucideIconKind, ScheduleSection> section,
-        Action<ScheduleSection, bool> changed, Action dateChanged)
+        Action<ScheduleSection, bool> changed, Action dateChanged, bool includeLocalScripts = true)
     {
         var enabled = L("启用", "Enabled");
         var time = L("时间", "Time");
@@ -66,6 +66,7 @@ public partial class LauncherMainWindow
         var cache = section(L("启动缓存", "Startup cache"), LucideIconKind.Database);
         ScheduleOption(cache, ScheduleToggle(L("开服前清理缓存", "Clear cache before start"), s.ClearCacheBeforeStart, v => s.ClearCacheBeforeStart = v));
 
+        if (!includeLocalScripts) return;
         var scripts = section(L("生命周期脚本", "Lifecycle scripts"), LucideIconKind.FileCode);
         scripts.Enabled = ScheduleToggle(L("执行生命周期脚本", "Run lifecycle scripts"), s.AutomationScriptsEnabled, v => s.AutomationScriptsEnabled = v);
         var trigger = L("触发时机", "Trigger");

@@ -68,6 +68,14 @@ public class LauncherPreferences
 
     public List<string> AutoStartServerProfileIds { get; set; } = [];
 
+    public void SetInstanceAutoStart(string profileId, bool enabled)
+    {
+        AutoStartServerProfileIds.RemoveAll(id => id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
+        if (enabled) AutoStartServerProfileIds.Add(profileId);
+        AutoStartServerOnLaunch = AutoStartServerProfileIds.Count > 0 && (AutoStartServerOnLaunch || enabled);
+        AutoStartServerProfileId = AutoStartServerProfileIds.FirstOrDefault() ?? "";
+    }
+
     public bool AutoStartFrpOnLaunch { get; set; }
 
     public bool AutoStartThirdPartyFrpcOnLaunch { get; set; }

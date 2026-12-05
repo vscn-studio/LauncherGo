@@ -108,6 +108,25 @@ public sealed class ExtensionWorkspaceTests : IDisposable
         Assert.Empty(Directory.GetDirectories(manager.InstallDirectory, ".staging-*"));
         await manager.SetEnabledAsync(Id, true);
         Assert.True(Assert.Single(manager.GetInstalled()).IsRunning);
+        var settings = Path.Combine(manager.InstallDirectory, "data", Id, "settings.json");
+        await File.WriteAllTextAsync(settings, "user settings");
+        async Task Publish(string version, string? type)
+        {
+            File.WriteAllText(manifest, JsonSerializer.Serialize(metadata with { Version = version, EntryType = type }));
+            await Git("add", ".");
+            await Git("-c", "user.name=Tests", "-c", "user.email=tests@localhost", "-c", "commit.gpgsign=false", "commit", "-m", version);
+        }
+        await Publish("1.1", metadata.EntryType);
+        await manager.InstallFromCatalogAsync(entry with { Version = "1.1" });
+        installed = Assert.Single(manager.GetInstalled());
+        Assert.Equal(("1.1", true), (installed.Version, installed.IsRunning));
+        await Publish("1.2", "Missing.EntryType");
+        await Assert.ThrowsAsync<InvalidDataException>(() => manager.InstallFromCatalogAsync(entry with { Version = "1.2" }));
+        installed = Assert.Single(manager.GetInstalled());
+        Assert.Equal(("1.1", true, true), (installed.Version, installed.IsRunning, installed.Enabled));
+        Assert.Equal("user settings", await File.ReadAllTextAsync(settings));
+        Assert.Empty(Directory.GetDirectories(manager.InstallDirectory, ".previous-*"));
+        Assert.Empty(Directory.GetDirectories(manager.InstallDirectory, ".staging-*"));
         await manager.RemoveAsync(Id);
         await manager.InstallFromGitAsync(repository, "release");
         installedPackage = Directory.GetDirectories(Path.Combine(manager.InstallDirectory, Id), ".package-*").Single();
@@ -127,6 +146,35 @@ public sealed class ExtensionWorkspaceTests : IDisposable
             await process.WaitForExitAsync();
             Assert.True(process.ExitCode == 0, error);
         }
+    }
+
+    [Fact]
+    public async Task OpeningWorkspaceRestoresLastWorkingExtensionAfterInterruptedUpdate()
+    {
+        var workspace = Path.Combine(_temp.FullName, "workspace");
+        var extensions = Path.Combine(workspace, "extensions");
+        var previous = Path.Combine(extensions, ".previous-" + Id);
+        WriteExtension(previous);
+        var interrupted = Path.Combine(extensions, Id);
+        WriteExtension(interrupted);
+        var manifest = Path.Combine(interrupted, "manifest.json");
+        var candidate = JsonSerializer.Deserialize<ExtensionManifest>(File.ReadAllText(manifest))!;
+        File.WriteAllText(manifest, JsonSerializer.Serialize(candidate with { Version = "2.0", EntryType = "Missing.Type" }));
+        File.WriteAllText(Path.Combine(extensions, "state.json"), JsonSerializer.Serialize(new
+        {
+            Enabled = new Dictionary<string, bool> { [Id] = true },
+            Sources = new Dictionary<string, string> { [Id] = "catalog" }
+        }));
+        var manager = Manager();
+        await manager.OpenWorkspaceAsync(workspace);
+        try
+        {
+            var restored = Assert.Single(manager.GetInstalled());
+            Assert.Equal(("1.0", "catalog", true, true), (restored.Version, restored.Source, restored.IsRunning, restored.Enabled));
+            Assert.False(Directory.Exists(previous));
+            Assert.Empty(Directory.GetDirectories(extensions, ".pending-delete-*"));
+        }
+        finally { await manager.ShutdownAsync(); }
     }
 
     [Fact]

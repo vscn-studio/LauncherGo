@@ -32,6 +32,8 @@ public static class LauncherAppearance
     {
         Current = prefs.Appearance.Normalize();
         if (Application.Current is not { } app) return;
+        // Tooltips are hosted in the popup layer, outside the window's LayoutTransformControl.
+        app.Resources["LauncherToolTipSize"] = Current.FontSize * Current.InterfaceScale / 100d;
         app.RequestedThemeVariant = prefs.ThemeMode switch
         {
             ThemeMode.Light => ThemeVariant.Light, ThemeMode.Dark => ThemeVariant.Dark, _ => ThemeVariant.Default

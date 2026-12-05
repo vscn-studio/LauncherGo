@@ -13,7 +13,8 @@ namespace LauncherGo.Services;
 
 internal sealed partial class RemoteControlService(IServiceProvider services, ILogger<RemoteControlService> logger) : IRemoteControlService, IDisposable
 {
-    private sealed record Store(RemoteAgentSettings Agent, RemoteConnection[] Connections, string Secret)
+    private sealed record Store(RemoteAgentSettings Agent, RemoteConnection[] Connections, string Secret, string HostingSecret = "",
+        bool? BasicManagement = null)
     {
         internal static Store Empty => new(new(), [], "");
     }
@@ -90,13 +91,17 @@ internal sealed partial class RemoteControlService(IServiceProvider services, IL
         using var guard = await BackgroundHostFiles.AcquireControlAsync(DirectoryFor(workspace), token).ConfigureAwait(false);
         using var cert = LoadCertificate(workspace);
         var store = Read(workspace);
-        if (rotate || store.Secret.Length == 0)
+        bool hosting = store.Agent.AllowManagement && store.Agent.AllowHosting;
+        if (rotate || store.Secret.Length == 0 || hosting && string.IsNullOrEmpty(store.HostingSecret))
         {
-            store = store with { Secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) };
+            store = store with { Secret = rotate || store.Secret.Length == 0 ? NewSecret() : store.Secret,
+                HostingSecret = rotate || string.IsNullOrEmpty(store.HostingSecret) ? NewSecret() : store.HostingSecret };
             WritePrivate(StorePath(workspace), JsonSerializer.SerializeToUtf8Bytes(store));
         }
-        return $"LG1.{cert.GetCertHashString(HashAlgorithmName.SHA256)}.{store.Secret}";
+        return $"LG1.{cert.GetCertHashString(HashAlgorithmName.SHA256)}.{(hosting ? store.HostingSecret : store.Secret)}";
     }
+
+    private static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
     public Task SaveConnectionAsync(string workspace, RemoteConnection connection, CancellationToken token)
     {
@@ -120,6 +125,8 @@ internal sealed partial class RemoteControlService(IServiceProvider services, IL
     {
         if (!System.Net.IPAddress.TryParse(settings.ListenAddress, out var address) || settings.Port is < 1 or > 65535)
             throw new ArgumentException("Enter a valid listening IP address and port (1–65535).");
+        if (settings.AllowHosting && !settings.AllowManagement)
+            throw new ArgumentException("Full hosting requires management access.");
         await _lifecycle.WaitAsync(token).ConfigureAwait(false);
         FileStream? lease = null;
         try
@@ -142,7 +149,10 @@ internal sealed partial class RemoteControlService(IServiceProvider services, IL
                     app = BuildAgent(workspace, address, settings, cert);
                     await app.StartAsync(token).ConfigureAwait(false);
                     var store = Read(workspace);
-                    if (store.Agent != settings) WritePrivate(StorePath(workspace), JsonSerializer.SerializeToUtf8Bytes(store with { Agent = settings }));
+                    var next = store with { Agent = settings, BasicManagement = settings.AllowHosting
+                        ? store.BasicManagement ?? store.Agent.AllowManagement : settings.AllowManagement };
+                    if (settings.AllowHosting && string.IsNullOrEmpty(next.HostingSecret)) next = next with { HostingSecret = NewSecret() };
+                    if (next != store) WritePrivate(StorePath(workspace), JsonSerializer.SerializeToUtf8Bytes(next));
                     _certificate = cert;
                     _owner = lease;
                     lease = null;

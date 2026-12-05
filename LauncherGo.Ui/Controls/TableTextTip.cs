@@ -2,23 +2,26 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 namespace LauncherGo.Ui.Controls;
 
 public sealed class TableTextTip : AvaloniaObject
 {
     public static readonly AttachedProperty<bool> EnabledProperty =
-        AvaloniaProperty.RegisterAttached<TableTextTip, TextBlock, bool>("Enabled");
-    public static bool GetEnabled(TextBlock text) => text.GetValue(EnabledProperty);
-    public static void SetEnabled(TextBlock text, bool value) => text.SetValue(EnabledProperty, value);
+        AvaloniaProperty.RegisterAttached<TableTextTip, Control, bool>("Enabled");
+    public static bool GetEnabled(Control owner) => owner.GetValue(EnabledProperty);
+    public static void SetEnabled(Control owner, bool value) => owner.SetValue(EnabledProperty, value);
     private static readonly AttachedProperty<object> PreviewProperty =
-        AvaloniaProperty.RegisterAttached<TableTextTip, TextBlock, object>("Preview", new object());
+        AvaloniaProperty.RegisterAttached<TableTextTip, Control, object>("Preview", new object());
     private static readonly AttachedProperty<IDisposable?> PreviewBindingProperty =
-        AvaloniaProperty.RegisterAttached<TableTextTip, TextBlock, IDisposable?>("PreviewBinding");
+        AvaloniaProperty.RegisterAttached<TableTextTip, Control, IDisposable?>("PreviewBinding");
+
+    internal static bool OwnsTip(Control owner) => GetEnabled(owner) && ReferenceEquals(owner.GetValue(PreviewProperty), ToolTip.GetTip(owner));
 
     static TableTextTip()
     {
-        EnabledProperty.Changed.AddClassHandler<TextBlock>((text, _) =>
+        EnabledProperty.Changed.AddClassHandler<Control>((text, _) =>
         {
             if (GetEnabled(text))
             {
@@ -42,19 +45,32 @@ public sealed class TableTextTip : AvaloniaObject
 
     private static void OnOpening(object? sender, CancelRoutedEventArgs e)
     {
-        var text = (TextBlock)sender!;
-        var preview = text.GetValue(PreviewProperty);
-        if (!ReferenceEquals(preview, ToolTip.GetTip(text))) return;
-        var full = text.Text ?? text.Inlines?.Text;
-        if (text.Tag is LogMessagePreview log) full = log.FullText;
-        if (string.IsNullOrEmpty(full) || !(text.Tag is LogMessagePreview || text.TextLayout.TextLines.Any(line => line.HasCollapsed || line.HasOverflowed)))
+        var owner = (Control)sender!;
+        if (!OwnsTip(owner)) return;
+        var label = owner as TextBlock ?? owner.GetVisualDescendants().OfType<TextBlock>()
+            .FirstOrDefault(t => t.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(t.Text ?? t.Inlines?.Text) && IsClipped(t, owner));
+        var full = label?.Tag is LogMessagePreview log ? log.FullText : label?.Text ?? label?.Inlines?.Text;
+        if (string.IsNullOrEmpty(full) || label == null || !(label.Tag is LogMessagePreview || IsClipped(label, owner)))
         {
             e.Cancel = true;
             return;
         }
-        var tip = preview as ToolTip ?? new ToolTip();
+        var tip = owner.GetValue(PreviewProperty) as ToolTip ?? new ToolTip();
         tip.Content = full;
-        text.SetValue(PreviewProperty, tip);
+        owner.SetValue(PreviewProperty, tip);
+    }
+
+    private static bool IsClipped(TextBlock label, Control owner)
+    {
+        var layout = label.TextLayout;
+        if (layout.TextLines.Any(line => line.HasCollapsed || line.HasOverflowed)) return true;
+        if (label.GetTransformedBounds() is not { } bounds || owner.GetTransformedBounds() is not { } parent) return false;
+        // A horizontal StackPanel may measure a caption at its natural width, then clip it at the button edge.
+        var visible = bounds.Bounds.TransformToAABB(bounds.Transform).Intersect(bounds.Clip)
+            .Intersect(parent.Bounds.TransformToAABB(parent.Transform)).Intersect(parent.Clip);
+        var ink = new Rect(label.Padding.Left, label.Padding.Top, layout.Width, layout.Height).TransformToAABB(bounds.Transform);
+        var shown = ink.Intersect(visible);
+        return ink.Width - shown.Width > 1 || ink.Height - shown.Height > 1;
     }
 }
 

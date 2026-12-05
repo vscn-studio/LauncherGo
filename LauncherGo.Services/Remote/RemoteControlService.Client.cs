@@ -23,32 +23,45 @@ internal sealed partial class RemoteControlService
         throw new ArgumentException("Invalid pairing key. Copy the full key from the remote host.");
     }
 
-    private static async Task<T> RequestAsync<T>(RemoteConnection connection, string path, object? body, CancellationToken token)
+    private static HttpClient OpenClient(RemoteConnection connection, TimeSpan timeout)
     {
         var endpoint = Endpoint(connection.Endpoint);
         var (pin, secret) = ParseKey(connection.PairingKey);
-        using var client = new HttpClient(new HttpClientHandler
+        var client = new HttpClient(new HttpClientHandler
         {
             UseProxy = false, AllowAutoRedirect = false,
             ServerCertificateCustomValidationCallback = (_, cert, _, _) => cert != null &&
                 DateTime.Now >= cert.NotBefore && DateTime.Now <= cert.NotAfter &&
                 CryptographicOperations.FixedTimeEquals(pin, cert.GetCertHash(HashAlgorithmName.SHA256))
-        }) { Timeout = body == null ? TimeSpan.FromSeconds(15) : TimeSpan.FromMinutes(3), MaxResponseContentBufferSize = 4 * 1024 * 1024 };
-        using var request = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, new Uri(endpoint, "/agent/v1/" + path));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
-        if (body != null) request.Content = JsonContent.Create(body);
-        using var response = await client.SendAsync(request, token).ConfigureAwait(false);
+        }) { BaseAddress = new Uri(endpoint, "/agent/v1/"), Timeout = timeout, MaxResponseContentBufferSize = 16 * 1024 * 1024 };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+        return client;
+    }
+
+    private static async Task CheckResponse(HttpResponseMessage response, CancellationToken token)
+    {
         if (!response.IsSuccessStatusCode)
         {
             var message = response.StatusCode switch
             {
                 HttpStatusCode.Unauthorized => "The pairing key was rejected. Copy the current key from the remote host.",
-                HttpStatusCode.Forbidden => "This agent is configured for read-only access.",
+                HttpStatusCode.Forbidden => "The host has not granted this pairing key access to that operation.",
                 HttpStatusCode.NotFound => "The remote instance or agent endpoint was not found.",
                 _ => await response.Content.ReadAsStringAsync(token).ConfigureAwait(false)
             };
             throw new HttpRequestException($"{(int)response.StatusCode} · {message}", null, response.StatusCode);
         }
+    }
+
+    private static async Task<T> RequestAsync<T>(RemoteConnection connection, string path, object? body, CancellationToken token)
+    {
+        using var client = OpenClient(connection, path.StartsWith("hosting/", StringComparison.Ordinal)
+            ? (body == null ? TimeSpan.FromSeconds(90) : TimeSpan.FromMinutes(30))
+            : body == null ? TimeSpan.FromSeconds(15) : TimeSpan.FromMinutes(3));
+        using var request = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, path);
+        if (body != null) request.Content = body is HttpContent content ? content : JsonContent.Create(body);
+        using var response = await client.SendAsync(request, token).ConfigureAwait(false);
+        await CheckResponse(response, token).ConfigureAwait(false);
         return await response.Content.ReadFromJsonAsync<T>(token).ConfigureAwait(false) ?? throw new InvalidDataException("Empty agent response.");
     }
 
