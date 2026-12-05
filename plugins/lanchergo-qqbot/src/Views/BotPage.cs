@@ -71,7 +71,7 @@ internal static class BotPage
             enabled = settings.Enabled;
             bindings.Content = ui.Table([(L("实例", "Instance"), 140), (L("绑定群", "Group"), 102), (L("实例管理员 QQ", "QQ administrator"), 144)], settings.ProfileBindings.Select(b =>
                 new object?[] { profiles.FirstOrDefault(p => p.ProfileId == b.ProfileId)?.Name ?? b.ProfileId, b.GroupId, b.SuperUserId }), 0, L("暂无实例绑定", "No instance links"));
-            var help = Vs2QQProcessService.BuiltInCommands(settings.Ai.Enabled)
+            var help = Vs2QQProcessService.BuiltInCommands(settings.Ai)
                 .Select(command => new object?[] { command.Command, command.Description });
             commands.Content = ui.Table([(L("指令", "Command"),195),(L("功能", "Description"),230)], help.Concat(settings.CustomCommands.Select(c =>
                 new object?[] { c.Command, c.MessageType + " · " + c.Content })), 1, L("暂无指令", "No commands"));

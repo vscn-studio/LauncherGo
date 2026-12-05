@@ -104,6 +104,22 @@ public sealed class RobotCommandScopeTests
         Assert.False(scope.IsAdmin(42));
     }
 
+    [Fact]
+    public void McpWorkspaceAccessRequiresGlobalAdminGroupAndBotScope()
+    {
+        var scope = CreateScope(superUsers: [42], boundGroupIds: [100],
+            bindings: [Binding(ProfileA.Id, groupId: 200, superUserId: 43)]);
+        InstanceProfile[] profiles = [ProfileA, ProfileB];
+        Assert.Null(scope.GetMcpProfiles(42, 0, profiles, _ => true));
+        Assert.Null(scope.GetMcpProfiles(42, 100, profiles, _ => true));
+        Assert.Same(ProfileA, Assert.Single(scope.GetMcpProfiles(42, 200, profiles, _ => true)!));
+        Assert.Same(ProfileA, Assert.Single(scope.GetMcpProfiles(43, 0, profiles, _ => true)!));
+        Assert.Same(ProfileA, Assert.Single(scope.GetMcpProfiles(43, 0, [ProfileA], _ => true)!));
+        Assert.Same(ProfileB, Assert.Single(scope.GetMcpProfiles(42, 100, profiles, id => id == ProfileB.Id)!));
+        Assert.Empty(scope.GetMcpProfiles(42, 300, profiles, _ => true)!);
+        Assert.Empty(scope.GetMcpProfiles(44, 100, profiles, _ => true)!);
+    }
+
     private static RobotCommandScope CreateScope(
         IReadOnlyList<long>? superUsers = null,
         IReadOnlyList<long>? boundGroupIds = null,

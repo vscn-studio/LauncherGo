@@ -71,6 +71,16 @@ internal sealed class RobotCommandScope
         return groupId > 0 && _boundGroupIds.Contains(groupId);
     }
 
+    // Null represents workspace access, including tools which cannot target just one instance.
+    public InstanceProfile[]? GetMcpProfiles(long userId, long groupId, IReadOnlyList<InstanceProfile> profiles, Func<string, bool> acceptsProfile)
+    {
+        if (!IsAdmin(userId) || groupId > 0 && !IsGroupBound(groupId)) return [];
+        var allowed = profiles.Where(p => acceptsProfile(p.Id) &&
+            RobotServerCommandTargetResolver.IsAuthorized(this, userId, groupId, p.Id)).ToArray();
+        return _superUsers.Contains(userId) && !_profilesByGroupId.ContainsKey(groupId) && allowed.Length == profiles.Count
+            ? null : allowed;
+    }
+
     public bool CanControlProfile(long userId, string profileId)
     {
         if (userId <= 0 || string.IsNullOrWhiteSpace(profileId))
@@ -230,7 +240,7 @@ internal static class RobotServerCommandTargetResolver
             : Failed(string.Format(L("无权控制实例：{0}", "You lack permission to manage {0}."), profile.Name));
     }
 
-    private static bool IsAuthorized(
+    internal static bool IsAuthorized(
         RobotCommandScope commandScope,
         long userId,
         long? groupId,

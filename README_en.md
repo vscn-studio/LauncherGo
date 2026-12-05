@@ -92,7 +92,7 @@ Open **Extensions → Extension library → Available** to install from the onli
 | Official extension | What it provides |
 | --- | --- |
 | ServerAuth | Authentication mod deployment, player authentication, Discourse and OAuth2/OIDC. |
-| QQ Bot | Per-instance OneBot WebSocket connections, tokens, groups and AI, with optional queries through the running MCP service. |
+| QQ Bot | Per-instance OneBot connections, groups and AI. In extension 3.0.1, `/ai` can search logs and manage instances and saves through MCP, subject to administrator permissions and group bindings. |
 | Server Map | Per-instance web maps, map mod deployment, rendering progress and cache management. |
 | TCP Gateway | Multi-backend routing, health checks, player transfers and maintenance draining. |
 

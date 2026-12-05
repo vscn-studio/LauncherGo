@@ -54,7 +54,7 @@ internal static class BotSettingsDrawer
             ("API Key", Input(assistant.ApiKey, value => assistant.ApiKey = value, true)),
             (L("系统提示词", "System prompt"), Input(assistant.Instructions, value => assistant.Instructions = value)));
         aiForm.Children.Add(Check(L("允许管理员使用 /ai", "Allow admins to use /ai"), assistant.Enabled, value => assistant.Enabled = value));
-        aiForm.Children.Add(Check(L("使用 LauncherGo MCP 查询当前实例", "Use LauncherGo MCP to query this instance"), assistant.UseMcp, value => assistant.UseMcp = value));
+        aiForm.Children.Add(Check(L("允许 /ai 调用 LauncherGo MCP 工具", "Allow /ai to use LauncherGo MCP tools"), assistant.UseMcp, value => assistant.UseMcp = value));
         ui.OpenForm(L("机器人设置", "Bot settings"), IconTabs((L("连接", "Connection"), "Plug", general), (L("实例联动", "Instance links"), "Link", bindingEditor),
             (L("指令", "Command"), "Terminal", commandEditor), (L("传送点", "Teleport points"), "MapPin", pointEditor), ("AI", "Sparkles", aiForm)), async () =>
         {

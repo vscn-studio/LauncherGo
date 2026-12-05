@@ -294,7 +294,7 @@ internal sealed partial class Vs2QQProcessService
         return runtime.CommandScope.IsAdmin(GetInt64(eventPayload, "user_id"));
     }
 
-    internal static IReadOnlyList<(string Command, string Description)> BuiltInCommands(bool aiEnabled)
+    internal static IReadOnlyList<(string Command, string Description)> BuiltInCommands(RobotAiSettings ai)
     {
         List<(string Command, string Description)> commands =
         [
@@ -313,14 +313,17 @@ internal sealed partial class Vs2QQProcessService
             ("/myinfo", L("私聊查看已绑定玩家的信息", "Show linked player information in a private chat")),
             ("/tp <point>", L("传送到配置好的位置（绑定群）", "Teleport to a configured point (linked groups)"))
         ];
-        if (aiEnabled) commands.Add(("/ai <question>", L("向 AI 提问（管理员）", "Ask the AI assistant (admins)")));
+        if (ai.Enabled)
+            commands.Add(("/ai <question>", ai.UseMcp
+                ? L("让 AI 查日志或调用 MCP 工具（管理员）", "Ask AI to search logs or use MCP tools (admins)")
+                : L("向 AI 提问（管理员）", "Ask the AI assistant (admins)")));
         return commands;
     }
 
     private static string BuildHelpText(Vs2QQRuntimeContext runtime)
     {
 
-        var commands = BuiltInCommands(runtime.Settings.Ai.Enabled).Select(item => $"{item.Command} - {item.Description}");
+        var commands = BuiltInCommands(runtime.Settings.Ai).Select(item => $"{item.Command} - {item.Description}");
         if (runtime.CustomCommands.Count == 0)
             return string.Join(Environment.NewLine, commands);
         var custom = runtime.CustomCommands.Values

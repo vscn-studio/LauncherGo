@@ -7,6 +7,8 @@ namespace LauncherGo.QQBot.Services;
 
 internal static class RobotOneBotMessageBuilder
 {
+    public static JsonArray BuildTextMessage(string text) => BuildSegment("text", "text", text);
+
     public static JsonArray BuildCustomMessage(RobotCustomCommand command)
     {
         if (!RobotCustomCommandRules.TryNormalize(command, out var normalized))
@@ -16,7 +18,7 @@ internal static class RobotOneBotMessageBuilder
 
         return normalized.MessageType switch
         {
-            RobotCustomMessageType.Text => BuildSegment("text", "text", normalized.Content),
+            RobotCustomMessageType.Text => BuildTextMessage(normalized.Content),
             RobotCustomMessageType.Image => BuildSegment("image", "file", normalized.Content),
             _ => throw new ArgumentOutOfRangeException(nameof(command), normalized.MessageType, null)
         };

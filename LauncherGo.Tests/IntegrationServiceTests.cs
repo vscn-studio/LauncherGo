@@ -10,6 +10,7 @@ using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using LauncherGo.Services;
 using LauncherGo.Services.Extensions;
+using LauncherGo.Services.Players;
 using LauncherGo.QQBot;
 using LauncherGo.QQBot.Configuration;
 using LauncherGo.QQBot.Services;
@@ -18,6 +19,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -101,24 +103,29 @@ public sealed class IntegrationServiceTests : IDisposable
         var first = _profiles.GetProfiles().Single();
         var second = new InstanceProfile { Id = "b", Name = "Other instance", DirectoryPath = _workspace.CreateSubdirectory("b").FullName };
         ((ServerAdministrationTests.ScheduleProxy)_profiles).Profiles = [first, second];
+        foreach (var profile in new[] { first, second })
+        {
+            var logs = Directory.CreateDirectory(Path.Combine(profile.DirectoryPath, "Logs"));
+            File.WriteAllText(Path.Combine(logs.FullName, "server-main.log"),
+                $"5.12.2026 10:00:00 [Error] example-{profile.Id}\n5.12.2026 10:01:00 [Notification] ignore-this-info\n");
+        }
 
+        var mcpSettings = LocalMcpSettings();
         await using var services = new ServiceCollection().AddLogging().AddLauncherGoServices()
+            .AddSingleton<ILauncherPreferencesService>(new BotPreferences(new() { WorkspaceRoot = _workspace.FullName, Mcp = mcpSettings }))
             .AddSingleton(_profiles).AddSingleton(_servers).BuildServiceProvider();
         var hooks = services.GetRequiredService<IInstanceHookService>();
         await hooks.OpenWorkspaceAsync(_workspace.FullName);
         var mcp = services.GetRequiredService<IMcpService>();
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        await mcp.StartAsync(new McpSettings { Port = port, Token = Guid.NewGuid().ToString("N") }, token);
+        await mcp.StartAsync(mcpSettings, token);
 
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
         await using var receiver = builder.Build();
         receiver.UseWebSockets();
-        var replies = Channel.CreateUnbounded<(string Instance, string Action, string Text)>();
+        const string aiReply = "Recent error: example-a [CQ:at,qq=all]";
+        var replies = Channel.CreateUnbounded<(string Instance, string Action, JsonNode Message)>();
         var events = Channel.CreateUnbounded<InstancePushEvent>();
         receiver.Map("/bot/{instance}", async context =>
         {
@@ -129,14 +136,14 @@ public sealed class IntegrationServiceTests : IDisposable
                 return;
             }
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
-            var prompt = instance == first.Id ? "/ai Status?" : "/help";
+            var prompt = instance == first.Id ? "/ai Show recent errors" : "/help";
             var qqId = instance == first.Id ? 101L : 102L;
             var message = new JsonObject { ["post_type"] = "message", ["message_type"] = "private", ["raw_message"] = prompt, ["user_id"] = qqId };
             await socket.SendAsync(Encoding.UTF8.GetBytes(message.ToJsonString()), WebSocketMessageType.Text, true, token);
             var bytes = new byte[8192];
             var result = await socket.ReceiveAsync(new ArraySegment<byte>(bytes), token);
             var action = JsonNode.Parse(Encoding.UTF8.GetString(bytes, 0, result.Count))!;
-            await replies.Writer.WriteAsync((instance, (string)action["action"]!, (string)action["params"]!["message"]!), token);
+            await replies.Writer.WriteAsync((instance, (string)action["action"]!, action["params"]!["message"]!), token);
             var ack = new JsonObject { ["status"] = "ok", ["retcode"] = 0, ["echo"] = action["echo"]!.DeepClone() };
             await socket.SendAsync(Encoding.UTF8.GetBytes(ack.ToJsonString()), WebSocketMessageType.Text, true, token);
             await socket.ReceiveAsync(new ArraySegment<byte>(bytes), context.RequestAborted);
@@ -146,14 +153,29 @@ public sealed class IntegrationServiceTests : IDisposable
             var call = await request.ReadFromJsonAsync<JsonObject>(token);
             Assert.Equal("Bearer mock-ai", request.Headers.Authorization.ToString());
             Assert.Equal("test-model", (string?)call!["model"]);
-            if (call["tools"] is JsonArray)
+            var definitions = call["tools"]!.AsArray().Select(t => t!["function"]!).ToDictionary(f => (string)f["name"]!);
+            Assert.Contains("level", definitions["read_logs"]["parameters"]!["properties"]!.AsObject());
+            Assert.DoesNotContain("start_instance", definitions.Keys);
+            Assert.DoesNotContain("read_player_logs", definitions.Keys);
+            var outputs = call["messages"]!.AsArray().Where(m => (string?)m!["role"] == "tool").Select(m => (string)m!["content"]!).ToArray();
+            if (outputs.Length == 0)
                 return Results.Text("""
-                    {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"call-1","type":"function","function":{"name":"instance_status","arguments":"{\"instanceId\":\"b\"}"}}]}}]}
+                    {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"list","type":"function","function":{"name":"list_instances","arguments":"{}"}}]}}]}
                     """, "application/json");
-            var toolData = (string)call["messages"]!.AsArray().Last()!["content"]!;
-            Assert.Contains(first.Name, toolData);
-            Assert.DoesNotContain(second.Name, toolData);
-            return Results.Text("""{"choices":[{"message":{"role":"assistant","content":"AI answered for the first instance."}}]}""", "application/json");
+            Assert.Contains(first.Name, outputs[0]);
+            Assert.DoesNotContain(second.Name, outputs[0]);
+            if (outputs.Length == 1)
+                return Results.Text("""
+                    {"choices":[{"message":{"role":"assistant","tool_calls":[
+                    {"id":"logs","type":"function","function":{"name":"read_logs","arguments":"{\"level\":\"Error\",\"search\":\"example\",\"limit\":1}"}},
+                    {"id":"foreign","type":"function","function":{"name":"instance_status","arguments":"{\"instanceId\":\"b\"}"}}]}}]}
+                    """, "application/json");
+            Assert.Contains("example-a", outputs[1]);
+            Assert.DoesNotContain("example-b", outputs[1]);
+            Assert.DoesNotContain("ignore-this-info", outputs[1]);
+            Assert.Contains("not available", outputs[2]);
+            Assert.DoesNotContain(second.Name, outputs[2]);
+            return Results.Json(new { choices = new[] { new { message = new { role = "assistant", content = aiReply } } } });
         });
         receiver.MapMethods("/hook", ["PATCH"], async (HttpRequest request) =>
         {
@@ -180,21 +202,89 @@ public sealed class IntegrationServiceTests : IDisposable
         try
         {
             await extension.StartAsync(api, token);
-            var result = new Dictionary<string, (string Action, string Text)>();
+            var result = new Dictionary<string, (string Action, JsonNode Message)>();
             for (int i = 0; i < 2; i++)
             {
                 var reply = await replies.Reader.ReadAsync(token);
-                result.Add(reply.Instance, (reply.Action, reply.Text));
+                result.Add(reply.Instance, (reply.Action, reply.Message));
             }
-            Assert.Equal(("send_private_msg", "AI answered for the first instance."), result[first.Id]);
-            Assert.Contains("/help", result[second.Id].Text);
-            Assert.DoesNotContain("/ai", result[second.Id].Text);
+            Assert.Equal("send_private_msg", result[first.Id].Action);
+            var segment = Assert.Single(result[first.Id].Message.AsArray());
+            Assert.Equal("text", (string?)segment!["type"]);
+            Assert.Equal(aiReply, (string?)segment["data"]!["text"]);
+            var help = result[second.Id].Message.GetValue<string>();
+            Assert.Contains("/help", help);
+            Assert.DoesNotContain("/ai", help);
             var delivered = await events.Reader.ReadAsync(token);
             Assert.Equal(first.Id, delivered.InstanceId);
             Assert.Contains(await hooks.GetAvailableEventsAsync(second.Id, token), item => item.Id == "qqbot.connected");
         }
         finally { await extension.StopAsync(CancellationToken.None); }
         Assert.Empty(await hooks.GetAvailableEventsAsync(second.Id, token));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GlobalBotUsesTheRunningMcpCatalogAndForwardsManagementArguments(bool management)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var settings = LocalMcpSettings();
+        settings.AllowManagement = management;
+        using var services = new ServiceCollection().AddSingleton(_profiles).AddSingleton(_servers).BuildServiceProvider();
+        await using var server = new McpService(services);
+        await server.StartAsync(settings, timeout.Token);
+        InstanceProfile[]? scope = null;
+        await using var session = await RobotMcpSession.ConnectAsync(settings, () => scope, timeout.Token);
+        var names = session.Definitions.AsArray().Select(t => (string)t!["function"]!["name"]!).Order().ToArray();
+        Assert.Equal(server.Tools.Where(t => t.ReadOnly || management).Select(t => t.Name).Order(), names);
+        var result = await session.CallAsync("send_server_command", """{"instanceId":"a","command":"/time"}""", timeout.Token);
+        if (management) Assert.Equal(("a", "/time"), Assert.Single(Runtime.Commands));
+        else
+        {
+            Assert.Contains("unavailable", result);
+            Assert.Empty(Runtime.Commands);
+        }
+        scope = [];
+        Assert.Contains("unavailable", await session.CallAsync("read_player_logs", """{"uid":"other"}""", timeout.Token));
+        Assert.Contains("not available", await session.CallAsync("read_logs", """{"instanceId":"launcher"}""", timeout.Token));
+    }
+
+    [Fact]
+    public async Task ScopedBotListsPlayersFromItsInstanceIncludingLocalBans()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var profile = _profiles.GetProfiles().Single();
+        var data = Directory.CreateDirectory(Path.Combine(profile.DirectoryPath, "Playerdata"));
+        File.WriteAllText(Path.Combine(data.FullName, "playerdata.json"), """[{"PlayerUID":"uid-local","LastKnownPlayername":"Local"}]""");
+        File.WriteAllText(Path.Combine(_workspace.FullName, PlayerReviewState.FileName),
+            """{"Bans":{"uid-local":["Local"],"uid-workspace":["WorkspaceOnly"]}}""");
+        using var players = new PlayerReviewService(_servers, NullLogger<PlayerReviewService>.Instance, _workspace.FullName);
+        using var services = new ServiceCollection().AddSingleton(_profiles).AddSingleton<IPlayerReviewService>(players).BuildServiceProvider();
+        var settings = LocalMcpSettings();
+        await using var server = new McpService(services);
+        await server.StartAsync(settings, timeout.Token);
+        InstanceProfile[]? scope = null;
+        await using var session = await RobotMcpSession.ConnectAsync(settings, () => scope, timeout.Token);
+        Assert.Contains("uid-workspace", await session.CallAsync("list_players", "{}", timeout.Token));
+        scope = [profile];
+        var result = await session.CallAsync("list_players", "{}", timeout.Token);
+        var row = Assert.Single(JsonNode.Parse(result)!.AsArray())!;
+        Assert.Equal("uid-local", (string?)row["uid"]);
+        Assert.True((bool)row["banned"]!);
+    }
+
+    private static McpSettings LocalMcpSettings()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return new() { Port = ((IPEndPoint)listener.LocalEndpoint).Port, Token = Guid.NewGuid().ToString("N") };
+    }
+
+    private sealed class BotPreferences(LauncherPreferences preferences) : ILauncherPreferencesService
+    {
+        public LauncherPreferences Load() => preferences;
+        public void Save(LauncherPreferences value) => throw new NotSupportedException();
     }
 
     [Fact]
