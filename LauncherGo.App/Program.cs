@@ -1,5 +1,6 @@
 using Avalonia;
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using LauncherGo.Services.Extensions;
@@ -58,6 +59,8 @@ internal static class Program
         {
             Log.CloseAndFlush();
         }
+        if (LauncherMainWindow.RelaunchAfterExit is { } restart)
+            Process.Start(restart)?.Dispose();
     }
 
     public static AppBuilder BuildAvaloniaApp()

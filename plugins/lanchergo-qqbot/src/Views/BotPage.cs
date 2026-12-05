@@ -19,7 +19,7 @@ internal static class BotPage
         var profiles = api.Instances.GetProfiles().Select(p => new BotChoice(p.Id, p.Name)).ToArray();
         var picker = new ComboBox { ItemsSource = profiles.Prepend(new(null, L("共用连接", "Shared connection"))).ToArray(),
             SelectedIndex = 0, MinWidth = 110, MaxWidth = 200, VerticalAlignment = VerticalAlignment.Center };
-        RobotService Current() => fleet.ForProfile((picker.SelectedItem as BotChoice)?.ProfileId);
+        RobotService selected = fleet.ForProfile(null);
         bool enabled = true;
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var bindings = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -37,26 +37,25 @@ internal static class BotPage
         var stop = ui.AddPageAction("Square", L("停止机器人", "Stop bot"));
         start.Click += async (_, _) =>
         {
-            var bot = Current();
-            try { await bot.StartAsync(await bot.LoadSettingsAsync()); }
+            try { await selected.StartAsync(); }
             catch (Exception ex) { summary.Text = ex.Message; return; }
             PaintStatus();
         };
         stop.Click += async (_, _) =>
         {
-            try { await Current().StopAsync(TimeSpan.FromSeconds(5)); }
+            try { await selected.StopAsync(TimeSpan.FromSeconds(5)); }
             catch (Exception ex) { summary.Text = ex.Message; return; }
             PaintStatus();
         };
         ui.AddPageAction("Settings", L("机器人设置", "Bot settings"), async () =>
         {
-            var bot = Current();
+            var bot = selected;
             BotSettingsDrawer.Open(api, ui, bot, await bot.LoadSettingsAsync(), Refresh);
         });
         ui.AddPageAction("RefreshCw", L("刷新", "Refresh"), Refresh);
         void PaintStatus()
         {
-            var runtime = Current().GetCurrentStatus();
+            var runtime = selected.GetCurrentStatus();
             start.IsEnabled = enabled && !runtime.IsRunning;
             stop.IsEnabled = runtime.IsRunning;
             summary.Text = !enabled ? L("已停用", "Disabled") : !runtime.IsRunning ? L("已停止", "Stopped")
@@ -65,9 +64,9 @@ internal static class BotPage
         }
         async Task Refresh()
         {
-            var bot = Current();
+            var bot = selected;
             var settings = await bot.LoadSettingsAsync();
-            if (bot != Current()) return;
+            if (bot != selected) return;
             enabled = settings.Enabled;
             bindings.Content = ui.Table([(L("实例", "Instance"), 140), (L("绑定群", "Group"), 102), (L("实例管理员 QQ", "QQ administrator"), 144)], settings.ProfileBindings.Select(b =>
                 new object?[] { profiles.FirstOrDefault(p => p.ProfileId == b.ProfileId)?.Name ?? b.ProfileId, b.GroupId, b.SuperUserId }), 0, L("暂无实例绑定", "No instance links"));
@@ -81,9 +80,14 @@ internal static class BotPage
         }
         picker.SelectionChanged += async (_, _) =>
         {
-            enabled = false;
-            PaintStatus();
-            try { await Refresh(); } catch (Exception ex) { summary.Text = ex.Message; }
+            try
+            {
+                selected = fleet.ForProfile((picker.SelectedItem as BotChoice)?.ProfileId);
+                enabled = false;
+                PaintStatus();
+                await Refresh();
+            }
+            catch (Exception ex) { summary.Text = ex.Message; }
         };
         page.AttachedToVisualTree += async (_, _) => { try { await Refresh(); } catch(Exception ex) { summary.Text = ex.Message; } };
         RefreshWhileVisible(page, () => { PaintStatus(); return Task.CompletedTask; }, TimeSpan.FromSeconds(2), ex => summary.Text = ex.Message);

@@ -23,6 +23,9 @@ public partial class LauncherMainWindow : Window
     private InstanceProfile? _selectedProfile;
     private CancellationTokenSource? _selectionLoad;
     private bool _exitRequested;
+    private bool _preserveServicesOnExit;
+    private Task _startingServices = Task.CompletedTask;
+    public static ProcessStartInfo? RelaunchAfterExit { get; private set; }
 
     public LauncherMainWindow()
         : this(
@@ -146,7 +149,35 @@ public partial class LauncherMainWindow : Window
         e.Cancel = true;
         if (_extensionClosePending) return;
         _extensionClosePending = true;
-        await _extensions.ShutdownAsync();
+        IsEnabled = false;
+        try
+        {
+            await _startingServices;
+            if (_networkIdle != null) await _networkIdle.Task;
+            if (_integrationIdle != null) await _integrationIdle.Task;
+            if (_preserveServicesOnExit)
+            {
+                var workspace = _activeWorkspace ?? _preferencesService.Load().WorkspaceRoot;
+                var restart = LauncherRestartState.Capture(_frp, _ownedFrp, _easyTier.GetCurrentStatus().IsRunning, _mcp.IsRunning);
+                await _extensions.PrepareForRestartAsync(connections => (restart with { Extensions = connections }).SaveAsync(workspace));
+            }
+            else
+            {
+                await Task.WhenAll(_ownedFrp.Select(id => _frp.StopAsync(id)).Append(
+                    _startedEasyTier ? _easyTier.StopAsync(NetworkStopTimeout) : Task.CompletedTask));
+                await _extensions.ShutdownAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _extensionClosePending = _preserveServicesOnExit = _exitRequested = false;
+            RelaunchAfterExit = null;
+            IsEnabled = true;
+            _updates.CancelPendingUpdate();
+            InstallUpdateButton.IsEnabled = true;
+            Report(L("关闭启动器失败", "Could not close the launcher"), ex.Message, true);
+            return;
+        }
         _extensionClosePending = false;
         _extensionCloseComplete = true;
         Dispatcher.UIThread.Post(Close);
@@ -156,9 +187,19 @@ public partial class LauncherMainWindow : Window
     {
         var preferences = _preferencesService.Load();
         _activeWorkspace = preferences.WorkspaceRoot;
+        LauncherRestartState? restart = null;
+        try { restart = LauncherRestartState.Take(_activeWorkspace); }
+        catch (Exception ex) { Report(L("读取重启状态失败", "Could not read restart state"), ex.Message, true); }
         RefreshVersions();
         RefreshProfiles();
         StartStatusTimer();
+        if (preferences.StartHiddenOnLaunch)
+        {
+            ShowInTaskbar = false;
+            Hide();
+        }
+        LoadSettings();
+        _startingServices = RunAction(L("恢复启动器服务", "Restore launcher services"), () => StartLauncherServicesAsync(preferences, restart));
         try
         {
             await _serverProcessService.RefreshStatusesAsync();
@@ -169,25 +210,26 @@ public partial class LauncherMainWindow : Window
             AppendLog(L("恢复服务器状态失败", "Could not restore server status") + " · " + ex.Message);
         }
 
-        if (_networkClosed) return;
-        if (preferences.StartHiddenOnLaunch)
-        {
-            ShowInTaskbar = false;
-            Hide();
-        }
-        LoadSettings();
-        await InitializeIntegrationsAsync(preferences);
-        if (_networkClosed) return;
-        await RunExtensionAction(L("启动扩展", "Start extensions"), () => _extensions.InitializeAsync(_networkLifetime.Token));
-        if (_networkClosed) return;
-        if (ExtensionsPage.IsVisible) ShowExtensions();
-        StartNetworkServicesOnLaunch(preferences);
+        await _startingServices;
+        if (_networkClosed || _extensionClosePending) return;
         if (preferences.AutoCheckUpdates)
             _ = CheckUpdatesAsync(false);
         if (preferences.AutoStartServerOnLaunch)
             foreach (var profile in _profiles.Where(p => StartupIds(preferences).Contains(p.Id)).ToArray())
                 if (!_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
                     await RunAction(L("自动启动", "Automatic startup") + " · " + profile.Name, () => _serverProcessService.StartAsync(profile));
+    }
+
+    private async Task StartLauncherServicesAsync(LauncherPreferences preferences, LauncherRestartState? restart)
+    {
+        await InitializeIntegrationsAsync(preferences, restart);
+        if (_networkClosed) return;
+        await RunExtensionAction(L("启动扩展", "Start extensions"), () => restart == null
+            ? _extensions.InitializeAsync(_networkLifetime.Token) : _extensions.ResumeAfterRestartAsync(restart.Extensions, _networkLifetime.Token));
+        if (_networkClosed) return;
+        if (ExtensionsPage.IsVisible) ShowExtensions();
+        if (_networkIdle != null) await _networkIdle.Task;
+        await StartNetworkServicesOnLaunch(preferences, restart);
     }
 
     private void OnWindowClosed(object? sender, EventArgs e)

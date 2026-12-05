@@ -8,6 +8,7 @@ public interface ILauncherUpdateService
     string CurrentVersion { get; }
 
     LauncherPackageKind PackageKind { get; }
+    void CancelPendingUpdate() { }
 
     Task<LauncherUpdateCheckResult> CheckLatestAsync(
         GitHubProxyKind proxy,

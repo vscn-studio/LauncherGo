@@ -92,7 +92,7 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 | 官方扩展 | 用途 |
 | --- | --- |
 | ServerAuth | 管理实例认证模组、玩家认证、Discourse 和 OAuth2/OIDC。 |
-| QQ Bot | 按实例配置 OneBot WebSocket、群组和 AI。扩展 3.0.1 的 `/ai` 可通过 MCP 查日志、管理实例和存档，工具按管理员权限和群绑定提供。 |
+| QQ Bot | 按实例配置 OneBot WebSocket、群组和 AI。`/ai` 可通过 MCP 查日志、管理实例和存档，工具按管理员权限和群绑定提供。 |
 | Server Map | 部署地图模组，管理每个实例的网页地图、渲染进度和缓存。 |
 | TCP Gateway | 管理多后端路由、健康检查、玩家转移和维护疏散。 |
 
@@ -103,6 +103,8 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 Windows 默认工作区为 `%LOCALAPPDATA%\LauncherGo`，Linux 默认为 `~/.local/share/LauncherGo`（遵循 `XDG_DATA_HOME`），可在设置中更改。`servers` 存放服务端包，`servers\installed` 存放解压后的服务端，`profiles\profiles.json` 记录实例和数据目录。实例日志位于各自的 `Logs` 目录，备份位于 `Backups` 或所选压缩目录。
 
 服务器由独立的 `LauncherGo.ServerHost` 进程托管。关闭桌面窗口后服务器仍可运行，重新打开启动器后会恢复连接。计划任务由桌面程序调度，需要持续运行时可启用关闭窗口后最小化到托盘。
+
+通过启动器内的更新或「重启启动器」替换桌面进程时，正在运行的 FRP 隧道、EasyTier 房间、服务器地图和 TCP 网关继续运行。桌面重新打开后会接管这些服务，并重新连接之前开启的 MCP 和 QQ 机器人（扩展 3.0.2 起）。桌面重启期间，QQ 指令和 MCP 请求会短暂中断。第一次从缺少交接功能的旧版升级时，服务仍按旧版的退出设置处理。
 
 游戏子进程按服务端自己的 `runtimeconfig.json` 选择已安装的 x64 .NET，包括配置声明的补丁和跨版本策略。例如 Vintage Story 1.22.7 默认需要 .NET 10。缺少配置文件时，启动器会弹窗选择本次使用的运行时，后台崩溃重启沿用该选择。安装的扩展位于工作区的 `extensions/<id>/`，各自的设置位于 `extensions/data/<id>/`，卸载扩展会保留这些设置。[Windows 发布与运行时](./docs/windows-packaging.md)
 

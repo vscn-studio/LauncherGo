@@ -74,7 +74,7 @@ internal sealed partial class Vs2QQProcessService
                     connected = true;
                     _connectionChanged(true);
                     _log("[onebot] Connected.");
-                    await ConsumeMessagesAsync(socket, cancellationToken);
+                    await RunConnectionAsync(socket, cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -246,37 +246,38 @@ internal sealed partial class Vs2QQProcessService
             }
         }
 
-        public async ValueTask DisposeAsync()
+        private async Task RunConnectionAsync(ClientWebSocket socket, CancellationToken lifetime)
         {
-            SetSocket(null);
-            FailPendingWaiters(new OperationCanceledException("OneBot client disposed."));
-
-            ClientWebSocket? snapshot;
-            lock (_socketGate)
+            using var events = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+            using var reader = new CancellationTokenSource();
+            var handlers = new List<Task>();
+            var receive = ConsumeMessagesAsync(socket, handlers, events.Token, reader.Token);
+            try { await receive.WaitAsync(lifetime).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
             {
-                snapshot = _socket;
-                _socket = null;
-            }
-
-            if (snapshot is not null)
-            {
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(1));
                 try
                 {
-                    if (snapshot.State is WebSocketState.Open or WebSocketState.CloseReceived)
-                    {
-                        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-                        await snapshot.CloseAsync(WebSocketCloseStatus.NormalClosure, "dispose", cts.Token);
-                    }
+                    await _sendGate.WaitAsync(deadline.Token).ConfigureAwait(false);
+                    try { await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "shutdown", deadline.Token).ConfigureAwait(false); }
+                    finally { _sendGate.Release(); }
+                    await receive.WaitAsync(deadline.Token).ConfigureAwait(false);
                 }
-                catch
-                {
-                    // Ignore shutdown errors.
-                }
-                finally
-                {
-                    snapshot.Dispose();
-                }
+                catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or InvalidOperationException) { }
             }
+            finally
+            {
+                events.Cancel();
+                reader.Cancel();
+                try { await receive.ConfigureAwait(false); }
+                finally { await Task.WhenAll(handlers).ConfigureAwait(false); }
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _sendGate.Dispose();
+            return ValueTask.CompletedTask;
         }
 
         private void SetSocket(ClientWebSocket? socket)
@@ -319,11 +320,11 @@ internal sealed partial class Vs2QQProcessService
             }
         }
 
-        private async Task ConsumeMessagesAsync(ClientWebSocket socket, CancellationToken cancellationToken)
+        private async Task ConsumeMessagesAsync(ClientWebSocket socket, List<Task> handlers, CancellationToken events, CancellationToken reader)
         {
-            while (!cancellationToken.IsCancellationRequested && socket.State == WebSocketState.Open)
+            while (socket.State is WebSocketState.Open or WebSocketState.CloseSent)
             {
-                var text = await ReceiveTextAsync(socket, cancellationToken);
+                var text = await ReceiveTextAsync(socket, reader).ConfigureAwait(false);
                 if (text is null)
                 {
                     break;
@@ -352,15 +353,16 @@ internal sealed partial class Vs2QQProcessService
                     continue;
                 }
 
-                if (payload["post_type"] is not null)
+                if (!events.IsCancellationRequested && GetString(payload, "post_type") == "message")
                 {
-                    _ = Task.Run(async () =>
+                    handlers.RemoveAll(static task => task.IsCompleted);
+                    handlers.Add(Task.Run(async () =>
                     {
                         try
                         {
-                            await _eventHandler(payload, cancellationToken);
+                            await _eventHandler(payload, events).ConfigureAwait(false);
                         }
-                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        catch (OperationCanceledException) when (events.IsCancellationRequested)
                         {
                             // Normal shutdown.
                         }
@@ -368,7 +370,7 @@ internal sealed partial class Vs2QQProcessService
                         {
                             _log(string.Format(L("[warn] OneBot 事件处理失败。{0}", "[warn] Could not handle the OneBot event. {0}"), ex.Message));
                         }
-                    }, cancellationToken);
+                    }));
                 }
             }
         }

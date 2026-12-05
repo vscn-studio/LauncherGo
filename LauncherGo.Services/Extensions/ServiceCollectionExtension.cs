@@ -34,7 +34,7 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IServerBridgeService, ServerBridgeService>();
         services.AddSingleton<IServerReportService, ServerReportService>();
         services.AddSingleton<IFrpService, FrpService>();
-        services.AddSingleton<IEasyTierService, EasyTierService>();
+        services.AddSingleton<IEasyTierService, EasyTierHostService>();
         services.AddSingleton<IServerPackageService, ServerPackageService>();
         services.AddSingleton<IInstanceSaveService, InstanceSaveService>();
         services.AddSingleton<IInstanceModService, InstanceModService>();

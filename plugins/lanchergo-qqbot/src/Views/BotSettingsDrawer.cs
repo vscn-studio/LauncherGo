@@ -72,10 +72,7 @@ internal static class BotSettingsDrawer
             draft.ProfileBindings = bindings;
             draft.CustomCommands = commands;
             draft.TeleportPoints = points;
-            await bot.SaveSettingsAsync(draft);
-            bool running = bot.GetCurrentStatus().IsRunning;
-            if (running) await bot.StopAsync(TimeSpan.FromSeconds(5));
-            if (draft.Enabled && (running || !wasEnabled)) await bot.StartAsync(draft);
+            await bot.ApplySettingsAsync(draft, wasEnabled);
             await refresh();
         }, L("保存", "Save"));
     }

@@ -1423,6 +1423,7 @@ public partial class LauncherMainWindow
         UpdateProgressText.IsVisible = true;
         if (!success) { UpdateProgressText.Text = L("下载失败，详情见通知。", "Download failed. See Notifications for details."); return; }
         InstallUpdateButton.IsEnabled = false;
+        _preserveServicesOnExit = true;
         if (update.PackageKind is LauncherPackageKind.LinuxDebian or LauncherPackageKind.LinuxPortable)
         {
             UpdateProgressText.Text = update.PackageKind == LauncherPackageKind.LinuxDebian
@@ -1431,9 +1432,8 @@ public partial class LauncherMainWindow
             return;
         }
         UpdateProgressText.Text = L("更新程序已启动，正在重启 LauncherGo。", "The updater is restarting LauncherGo.");
-        await Task.Delay(300);
-        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.Shutdown();
+        RelaunchAfterExit = null;
+        RequestExit();
     }
 
     private async void OnCompressBackups(object? sender, RoutedEventArgs e) =>
@@ -1497,7 +1497,8 @@ public partial class LauncherMainWindow
             var args = Environment.GetCommandLineArgs();
             foreach (var arg in args.Skip(Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase) ? 0 : 1))
                 start.ArgumentList.Add(arg);
-            Process.Start(start);
+            RelaunchAfterExit = start;
+            _preserveServicesOnExit = true;
             RequestExit();
             return Task.CompletedTask;
         });

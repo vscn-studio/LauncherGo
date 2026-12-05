@@ -1,6 +1,7 @@
 using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 using LauncherGo.Services;
+using LauncherGo.Ui.Views;
 using Xunit;
 
 namespace LauncherGo.Tests;
@@ -127,6 +128,37 @@ public sealed class FrpProfileTests : IDisposable
             await Service.StopAsync(first.Id);
             await Service.StopAsync(second.Id);
         }
+    }
+
+    [Fact]
+    public async Task UpdateHandoffKeepsTheManualTunnelAndDoesNotStartAStoppedProfile()
+    {
+        var old = Service;
+        var manual = old.AddProfile("manual");
+        var stopped = old.AddProfile("stopped");
+        old.UpdateProfile(stopped, stopped with { AutoStart = true });
+        old.UpdateProfile(manual, manual with
+        {
+            ExecutablePath = OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "ping.exe") : "/bin/sleep",
+            Arguments = OperatingSystem.IsWindows() ? "-n 60 127.0.0.1" : "60"
+        });
+        try
+        {
+            await old.StartAsync(manual.Id);
+            int? pid = old.GetCurrentStatus(manual.Id).ProcessId;
+            var handoff = LauncherRestartState.Capture(old, [manual.Id, stopped.Id], easyTier: true, mcp: true);
+            await handoff.SaveAsync(_workspace.FullName);
+            var replacement = Service;
+            var saved = LauncherRestartState.Take(_workspace.FullName)!;
+            Assert.True(saved.EasyTier && saved.Mcp);
+            Assert.Null(LauncherRestartState.Take(_workspace.FullName));
+            Assert.Equal(manual.Id, Assert.Single(LauncherRestartState.ProfilesToStart(replacement.GetProfiles(), saved)).Id);
+            Assert.False(await replacement.StartAsync(manual.Id));
+            Assert.Equal(pid, replacement.GetCurrentStatus(manual.Id).ProcessId);
+            Assert.False(replacement.GetCurrentStatus(stopped.Id).IsRunning);
+            Assert.Equal(stopped.Id, Assert.Single(LauncherRestartState.ProfilesToStart(replacement.GetProfiles(), null)).Id);
+        }
+        finally { await old.StopAsync(manual.Id); }
     }
 
     private string WriteFile(string directory, string name, string content)

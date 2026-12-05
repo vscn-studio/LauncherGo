@@ -39,7 +39,11 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
     public Task InitializeAsync(CancellationToken cancellationToken = default) =>
         OpenWorkspaceAsync(WorkspacePathHelper.WorkspaceRoot, cancellationToken);
 
-    internal async Task OpenWorkspaceAsync(string workspaceRoot, CancellationToken cancellationToken = default)
+    public Task ResumeAfterRestartAsync(IReadOnlyDictionary<string, string[]> connections, CancellationToken cancellationToken = default) =>
+        OpenWorkspaceAsync(WorkspacePathHelper.WorkspaceRoot, cancellationToken, connections);
+
+    internal async Task OpenWorkspaceAsync(string workspaceRoot, CancellationToken cancellationToken = default,
+        IReadOnlyDictionary<string, string[]>? connections = null)
     {
         string root = Path.Combine(LauncherPathHelper.GetWorkspaceRootOrDefault(workspaceRoot), "extensions");
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -64,7 +68,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             }
             foreach (var id in _enabled.Where(pair => pair.Value).Select(pair => pair.Key).ToArray())
             {
-                try { await StartLockedAsync(id, cancellationToken).ConfigureAwait(false); }
+                try { await StartWithConnectionsAsync(id, connections, cancellationToken).ConfigureAwait(false); }
                 catch (Exception ex) { Log(id, "Error", ex.Message); }
             }
         }
@@ -82,10 +86,59 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         finally { _gate.Release(); }
     }
 
-    private async Task StopAllLockedAsync(CancellationToken cancellationToken)
+    // Older QQ packages and PluginSdk 3.0 can use the same host. Only expose the handoff
+    // while invoking the corresponding extension under the manager's lifecycle lock.
+    private async Task StartWithConnectionsAsync(string id, IReadOnlyDictionary<string, string[]>? connections, CancellationToken token)
+    {
+        if (id != "qqbot" || connections == null)
+        {
+            await StartLockedAsync(id, token).ConfigureAwait(false);
+            return;
+        }
+        AppContext.SetData("LauncherGo.ResumingServices", connections);
+        try { await StartLockedAsync(id, token).ConfigureAwait(false); }
+        finally { AppContext.SetData("LauncherGo.ResumingServices", null); }
+    }
+
+    public async Task PrepareForRestartAsync(Func<Dictionary<string, string[]>, Task> saveState, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var connections = new Dictionary<string, string[]>();
+            bool hadBot = _running.ContainsKey("qqbot");
+            try
+            {
+                if (hadBot)
+                {
+                    AppContext.SetData("LauncherGo.RestartingServices", connections);
+                    try { await StopLockedAsync("qqbot", cancellationToken).ConfigureAwait(false); }
+                    finally { AppContext.SetData("LauncherGo.RestartingServices", null); }
+                }
+                await saveState(connections).ConfigureAwait(false);
+            }
+            catch
+            {
+                if (hadBot) await StartWithConnectionsAsync("qqbot", connections, CancellationToken.None).ConfigureAwait(false);
+                throw;
+            }
+            await StopAllLockedAsync(cancellationToken, preserveBackgroundHosts: true).ConfigureAwait(false);
+            _root = null;
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task StopAllLockedAsync(CancellationToken cancellationToken, bool preserveBackgroundHosts = false)
     {
         foreach (string id in _running.Keys)
         {
+            // These official extensions already run detached hosts. Their ordinary StopAsync
+            // explicitly terminates those hosts, including in packages installed before 3.0.1.
+            if (preserveBackgroundHosts && id is ("servermap" or "gateway"))
+            {
+                if (_running.TryRemove(id, out var detached)) detached.LoadContext.Unload();
+                continue;
+            }
             try { await StopLockedAsync(id, cancellationToken).ConfigureAwait(false); }
             catch (Exception ex) { Log(id, "Error", ex.Message); }
         }

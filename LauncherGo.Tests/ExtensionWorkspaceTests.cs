@@ -10,6 +10,7 @@ using Xunit;
 
 namespace LauncherGo.Tests;
 
+[Collection("Launcher restart")]
 public sealed class ExtensionWorkspaceTests : IDisposable
 {
     private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory("LauncherGo-extensions-");
@@ -249,11 +250,38 @@ public sealed class ExtensionWorkspaceTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_temp.FullName, "other", "extensions", Id)));
     }
 
-    private static void WriteExtension(string directory, string manifestName = "manifest.json", string? projectFile = null)
+    [Fact]
+    public async Task RestartPersistsConnectionsBeforeDetachingHostsAndRecoversIfSavingFails()
+    {
+        string workspace = Path.Combine(_temp.FullName, "active");
+        string directory = Path.Combine(workspace, "extensions");
+        string[] ids = ["qqbot", "gateway", "servermap", Id];
+        foreach (var id in ids) WriteExtension(Path.Combine(directory, id), id: id);
+        var manager = Manager();
+        await manager.OpenWorkspaceAsync(workspace);
+        foreach (var id in ids) await manager.SetEnabledAsync(id, true);
+        bool WasStopped(string id) => File.Exists(Path.Combine(directory, "data", id, "stopped"));
+        await Assert.ThrowsAsync<IOException>(() => manager.PrepareForRestartAsync(_ => throw new IOException("Cannot save")));
+        Assert.All(manager.GetInstalled(), extension => Assert.True(extension.IsRunning));
+        Assert.All(ids.Except(["qqbot"]), id => Assert.False(WasStopped(id)));
+        Assert.Equal("instance", File.ReadAllText(Path.Combine(directory, "data", "qqbot", "resumed")));
+
+        Dictionary<string, string[]>? saved = null;
+        await manager.PrepareForRestartAsync(state => { saved = state; return Task.CompletedTask; });
+        Assert.Equal(["instance"], saved!["qqbot"]);
+        Assert.True(WasStopped(Id));
+        Assert.False(WasStopped("gateway"));
+        Assert.False(WasStopped("servermap"));
+        await manager.OpenWorkspaceAsync(workspace, connections: saved);
+        await manager.ShutdownAsync();
+        Assert.All(ids, id => Assert.True(WasStopped(id)));
+    }
+
+    private static void WriteExtension(string directory, string manifestName = "manifest.json", string? projectFile = null, string id = Id)
     {
         Directory.CreateDirectory(Path.Combine(directory, "bin"));
         var assembly = typeof(WorkspaceExtension).Assembly;
-        var manifest = new ExtensionManifest { Id = Id, Name = "Workspace test", Version = "1.0",
+        var manifest = new ExtensionManifest { Id = id, Name = "Workspace test", Version = "1.0",
             EntryAssembly = "bin/" + Path.GetFileName(assembly.Location), EntryType = typeof(WorkspaceExtension).FullName, ProjectFile = projectFile };
         File.Copy(assembly.Location, Path.Combine(directory, manifest.EntryAssembly));
         File.WriteAllText(Path.Combine(directory, "bin", "content.txt"), "original resources");
@@ -275,15 +303,25 @@ public sealed class ExtensionWorkspaceTests : IDisposable
 
     public sealed class WorkspaceExtension : ILauncherGoExtension
     {
+        private ILauncherGoExtensionApi? _api;
         public IReadOnlyList<LauncherGoExtensionPage> GetPages() => [new("test", "Test")];
         public async Task StartAsync(ILauncherGoExtensionApi api, CancellationToken token)
         {
+            _api = api;
+            if (api.ExtensionId == "qqbot" && AppContext.GetData("LauncherGo.ResumingServices") is IReadOnlyDictionary<string, string[]> state)
+                await File.WriteAllTextAsync(Path.Combine(api.DataDirectory, "resumed"), state["qqbot"].Single(), token);
             string assembly = typeof(WorkspaceExtension).Assembly.Location;
             await File.WriteAllTextAsync(Path.Combine(api.DataDirectory, "started"), assembly, token);
             string content = await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(assembly)!, "content.txt"), token);
             await File.WriteAllTextAsync(Path.Combine(api.DataDirectory, "content"), content, token);
         }
-        public Task StopAsync(CancellationToken token) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken token)
+        {
+            if (_api == null) return Task.CompletedTask;
+            if (_api.ExtensionId == "qqbot" && AppContext.GetData("LauncherGo.RestartingServices") is IDictionary<string, string[]> state)
+                state["qqbot"] = ["instance"];
+            return File.WriteAllTextAsync(Path.Combine(_api.DataDirectory, "stopped"), "", token);
+        }
         public Control CreatePage(string pageId, ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui) =>
             new StackPanel();
     }

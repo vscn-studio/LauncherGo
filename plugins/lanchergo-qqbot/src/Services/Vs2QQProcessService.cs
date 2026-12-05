@@ -12,6 +12,7 @@ using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 
 using LauncherGo.QQBot.Configuration;
+using LauncherGo.PluginSdk.Hosting;
 using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.QQBot.Services;
@@ -50,6 +51,11 @@ internal sealed partial class Vs2QQProcessService
     private readonly IServerBridgeService? _serverBridgeService;
     private readonly LauncherGo.PluginSdk.ILauncherGoExtensionApi _api;
     private readonly Func<string, bool> _acceptsProfile;
+    private readonly string _connectionDirectory;
+    private readonly string? _profileId;
+    private readonly Func<string?, RobotSettings, long, bool>? _yieldGroup;
+    private readonly HashSet<(long Self, long Group, long User, long Message)> _recentMessages = [];
+    private readonly Queue<(long Self, long Group, long User, long Message)> _messageOrder = new();
     private CancellationTokenSource? _runCts;
     private Task? _runTask;
     private Vs2QQRuntimeContext? _runtime;
@@ -59,12 +65,17 @@ internal sealed partial class Vs2QQProcessService
     public event EventHandler<RobotRuntimeStatus>? StatusChanged;
 
     public bool IsConnected => _runtime?.OneBot.IsConnected == true;
+    internal RobotSettings? RunningSettings => Volatile.Read(ref _runtime)?.Settings;
 
     public RobotRuntimeStatus CurrentStatus { get; private set; } = new();
 
-    public Vs2QQProcessService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api, Func<string, bool> acceptsProfile)
+    public Vs2QQProcessService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api, string connectionDirectory,
+        string? profileId, Func<string?, RobotSettings, long, bool>? yieldGroup, Func<string, bool> acceptsProfile)
     {
         _api = api;
+        _connectionDirectory = connectionDirectory;
+        _profileId = profileId;
+        _yieldGroup = yieldGroup;
         _acceptsProfile = acceptsProfile;
         _serverProcessService = api.Servers;
         _serverTransport = api.ServerTransport;
@@ -85,6 +96,7 @@ internal sealed partial class Vs2QQProcessService
     public async Task<OperationResult> StartAsync(RobotSettings settings, CancellationToken cancellationToken = default)
     {
         await _runtimeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        FileStream? ownership = null;
         try
         {
             if (_runtime is not null && CurrentStatus.IsRunning)
@@ -99,6 +111,13 @@ internal sealed partial class Vs2QQProcessService
             }
 
             var normalized = normalizeResult.Value;
+            var bridgeProfiles = normalized.ProfileBindings.Select(b => b.ProfileId).Where(id => id.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(GetScopedProfile).OfType<InstanceProfile>().ToArray();
+            try { ownership = BackgroundHostFiles.AcquireHost(_connectionDirectory); }
+            catch (IOException ex)
+            {
+                return OperationResult.Failed(L("此 QQ 连接正在被其他启动器使用，或无法锁定连接目录。", "This QQ connection is in use or its directory could not be locked."), ex);
+            }
             var runtime = new Vs2QQRuntimeContext(normalized);
             var oneBot = new Vs2QQOneBotClient(
                 normalized.OneBotWsUrl,
@@ -117,10 +136,8 @@ internal sealed partial class Vs2QQProcessService
             var runToken = _runCts.Token;
             if (_serverBridgeService is not null)
             {
-                foreach (var profileId in normalized.ProfileBindings.Select(x => x.ProfileId).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase))
+                foreach (var profile in bridgeProfiles)
                 {
-                    var profile = GetScopedProfile(profileId);
-                    if (profile is null) continue;
                     runtime.BridgeConnectionTasks.Add(Task.Run(
                         () => MaintainBridgeSubscriptionAsync(runtime, profile, runToken),
                         CancellationToken.None));
@@ -128,7 +145,9 @@ internal sealed partial class Vs2QQProcessService
             }
 
             _runtime = runtime;
-            _runTask = Task.Run(() => RunRuntimeAsync(runtime, runToken), CancellationToken.None);
+            var lease = ownership;
+            _runTask = Task.Run(() => RunRuntimeAsync(runtime, runToken, lease), CancellationToken.None);
+            ownership = null;
 
             CurrentStatus = new RobotRuntimeStatus
             {
@@ -149,6 +168,7 @@ internal sealed partial class Vs2QQProcessService
         }
         finally
         {
+            ownership?.Dispose();
             _runtimeGate.Release();
         }
     }
@@ -162,7 +182,6 @@ internal sealed partial class Vs2QQProcessService
     public async Task<OperationResult> StopAsync(TimeSpan gracefulTimeout, CancellationToken cancellationToken = default)
     {
         Task? runTask;
-        Vs2QQRuntimeContext? runtime;
 
         await _runtimeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -173,7 +192,6 @@ internal sealed partial class Vs2QQProcessService
             }
 
             runTask = _runTask;
-            runtime = _runtime;
             _runCts?.Cancel();
         }
         finally
@@ -183,18 +201,10 @@ internal sealed partial class Vs2QQProcessService
 
         try
         {
-            var timeoutTask = Task.Delay(gracefulTimeout, cancellationToken);
-            var completed = await Task.WhenAny(runTask!, timeoutTask).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (!ReferenceEquals(completed, runTask))
-            {
-                return OperationResult.Failed(L("等待 QQ 机器人停止超时。", "Timed out waiting for the QQ bot to stop."));
-            }
-
-            await runTask!.ConfigureAwait(false);
+            await runTask.WaitAsync(gracefulTimeout, cancellationToken).ConfigureAwait(false);
             return OperationResult.Success(L("QQ 机器人已停止。", "QQ bot stopped."));
         }
+        catch (TimeoutException) { return OperationResult.Failed(L("等待 QQ 机器人停止超时。", "Timed out waiting for the QQ bot to stop.")); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
@@ -205,7 +215,7 @@ internal sealed partial class Vs2QQProcessService
         }
     }
 
-    private async Task RunRuntimeAsync(Vs2QQRuntimeContext runtime, CancellationToken cancellationToken)
+    private async Task RunRuntimeAsync(Vs2QQRuntimeContext runtime, CancellationToken cancellationToken, FileStream lease)
     {
         try
         {
@@ -221,58 +231,37 @@ internal sealed partial class Vs2QQProcessService
         }
         finally
         {
-            await FinalizeRuntimeAsync(runtime);
+            await FinalizeRuntimeAsync(runtime, lease).ConfigureAwait(false);
         }
     }
 
-    private async Task FinalizeRuntimeAsync(Vs2QQRuntimeContext runtime)
+    private async Task FinalizeRuntimeAsync(Vs2QQRuntimeContext runtime, FileStream lease)
     {
-        bool shouldNotifyStopped = false;
-        string? wsUrl = null;
-        CancellationTokenSource? ctsToDispose = null;
-
-        await _runtimeGate.WaitAsync();
         try
         {
-            if (!ReferenceEquals(_runtime, runtime))
+            _runCts!.Cancel();
+            try { await Task.WhenAll(runtime.BridgeConnectionTasks).ConfigureAwait(false); } catch { }
+            foreach (var subscription in runtime.BridgeSubscriptions)
             {
-                return;
+                try { await subscription.DisposeAsync().ConfigureAwait(false); } catch { }
             }
-
-            wsUrl = runtime.Settings.OneBotWsUrl;
-            ctsToDispose = _runCts;
-            _runCts = null;
-            _runTask = null;
-            _runtime = null;
-            shouldNotifyStopped = CurrentStatus.IsRunning;
-
-            CurrentStatus = new RobotRuntimeStatus
-            {
-                IsRunning = false,
-                ProcessId = null,
-                StartedAtUtc = null,
-                OneBotWsUrl = wsUrl
-            };
+            await runtime.DisposeAsync().ConfigureAwait(false);
         }
         finally
         {
-            _runtimeGate.Release();
-        }
-
-        ctsToDispose?.Cancel();
-        try { await Task.WhenAll(runtime.BridgeConnectionTasks).ConfigureAwait(false); } catch { }
-        foreach (var subscription in runtime.BridgeSubscriptions)
-        {
-            try { await subscription.DisposeAsync().ConfigureAwait(false); } catch { }
-        }
-        runtime.BridgeSubscriptions.Clear();
-        ctsToDispose?.Dispose();
-        await runtime.DisposeAsync();
-
-        if (shouldNotifyStopped)
-        {
-            StatusChanged?.Invoke(this, CurrentStatus);
-            EmitOutput(L("[system] QQ 机器人已停止。", "[system] QQ bot stopped."));
+            await _runtimeGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                lease.Dispose();
+                _runCts!.Dispose();
+                _runCts = null;
+                _runTask = null;
+                _runtime = null;
+                CurrentStatus = new RobotRuntimeStatus { OneBotWsUrl = runtime.Settings.OneBotWsUrl };
+                StatusChanged?.Invoke(this, CurrentStatus);
+                EmitOutput(L("[system] QQ 机器人已停止。", "[system] QQ bot stopped."));
+            }
+            finally { _runtimeGate.Release(); }
         }
     }
 
@@ -290,6 +279,26 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_profileId != null && _instanceProfileService is not System.Collections.Specialized.INotifyCollectionChanged &&
+            _instanceProfileService.GetProfileById(_profileId) == null)
+        {
+            // Older hosts do not announce instance removal. Retire this socket on its next message.
+            _runCts!.Cancel();
+            return;
+        }
+        long group = GetInt64(eventPayload, "group_id");
+        if (group > 0 && _yieldGroup?.Invoke(_profileId, runtime.Settings, group) == true) return;
+        if (long.TryParse(GetString(eventPayload, "message_id"), out var messageId) && messageId != 0)
+        {
+            var key = (selfId, group, userId, messageId);
+            lock (_recentMessages)
+            {
+                if (!_recentMessages.Add(key)) return;
+                _messageOrder.Enqueue(key);
+                if (_messageOrder.Count > 2048) _recentMessages.Remove(_messageOrder.Dequeue());
+            }
+        }
         var rawMessage = (await ExtractPlainTextAsync(runtime, eventPayload, cancellationToken)).Trim();
         if (string.IsNullOrWhiteSpace(rawMessage))
         {
@@ -302,6 +311,7 @@ internal sealed partial class Vs2QQProcessService
             {
                 await HandleCommandAsync(runtime, eventPayload, rawMessage, cancellationToken);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 EmitOutput(string.Format(L("[warn] 命令处理失败。{0}", "[warn] Command failed. {0}"), ex.Message));

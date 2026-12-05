@@ -12,12 +12,13 @@ using LauncherGo.Services.Paths;
 
 namespace LauncherGo.Services;
 
-public sealed class LauncherUpdateService : ILauncherUpdateService
+public sealed class LauncherUpdateService : ILauncherUpdateService, IDisposable
 {
     private const string Repository = "vscn-studio/LauncherGo";
     private static readonly HttpClient HttpClient = CreateHttpClient();
     private static readonly HttpRangeFileDownloader FileDownloader = new(HttpClient);
     private readonly ILauncherPreferencesService _preferencesService;
+    private Process? _waitingUpdater;
 
     public LauncherUpdateService(ILauncherPreferencesService preferencesService)
     {
@@ -166,7 +167,7 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
             WindowStyle = ProcessWindowStyle.Hidden,
             Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\" -ParentProcessId {Environment.ProcessId} -Asset \"{assetPath}\" -Kind \"{update.PackageKind}\" -InstallDir \"{AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)}\" -Executable \"{processPath}\""
         };
-        using var updater = Process.Start(startInfo) ?? throw new InvalidOperationException(ServiceMessages.Get("UpdateCouldNotStartTheUpdater"));
+        var updater = Process.Start(startInfo) ?? throw new InvalidOperationException(ServiceMessages.Get("UpdateCouldNotStartTheUpdater"));
         // Keep our lease until the updater has acquired its own, before the UI exits.
         try
         {
@@ -177,10 +178,11 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
                     throw new InvalidOperationException(ServiceMessages.Get("UpdateTheUpdaterCouldNotOpenTheUpdate"));
                 await Task.Delay(100, cancellationToken).ConfigureAwait(false);
             }
+            CancelUpdater(Interlocked.Exchange(ref _waitingUpdater, updater));
         }
         catch
         {
-            if (!updater.HasExited) updater.Kill(entireProcessTree: true);
+            CancelUpdater(updater);
             throw;
         }
 
@@ -355,6 +357,20 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
         return 0;
     }
 
+    public void CancelPendingUpdate() => CancelUpdater(Interlocked.Exchange(ref _waitingUpdater, null));
+
+    private static void CancelUpdater(Process? updater)
+    {
+        if (updater == null) return;
+        using (updater)
+        {
+            try { if (!updater.HasExited) updater.Kill(); }
+            catch (InvalidOperationException) when (updater.HasExited) { }
+        }
+    }
+
+    public void Dispose() => Interlocked.Exchange(ref _waitingUpdater, null)?.Dispose();
+
     internal static string BuildUpdateScript() => """
 param([int]$ParentProcessId, [string]$Asset, [string]$Kind, [string]$InstallDir, [string]$Executable)
 $ErrorActionPreference = 'Stop'
@@ -362,7 +378,7 @@ $updateLease = $null
 try {
   $updateLease = [System.IO.File]::Open((Join-Path $PSScriptRoot '.use-lock'), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
   [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot '.updater-ready'), 'ready')
-  Wait-Process -Id $ParentProcessId -Timeout 60 -ErrorAction SilentlyContinue
+  Wait-Process -Id $ParentProcessId -ErrorAction SilentlyContinue
   if (Get-Process -Id $ParentProcessId -ErrorAction SilentlyContinue) { throw 'LauncherGo did not exit; update cancelled.' }
   Start-Sleep -Milliseconds 500
   if ($Kind -eq 'Installer' -or $Kind -eq 'SmallInstaller') {

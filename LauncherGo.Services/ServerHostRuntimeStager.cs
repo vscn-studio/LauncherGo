@@ -9,6 +9,15 @@ namespace LauncherGo.Services;
 internal static class ServerHostRuntimeStager
 {
     private const string CompletionMarkerName = ".complete";
+
+    internal static string ResolveExecutablePath()
+    {
+        var name = ServerRelayProtocol.ServerHostExecutableName;
+        string[] candidates = [Path.Combine(AppContext.BaseDirectory, name), Path.Combine(AppContext.BaseDirectory, "ServerHost", name),
+            Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? string.Empty, name)];
+        return candidates.FirstOrDefault(File.Exists) ?? candidates[0];
+    }
+
     public static PreparedHost Prepare(string sourceExecutablePath, string? runtimeRoot = null,
         CancellationToken cancellationToken = default, IEnumerable<string>? additionalFiles = null,
         Action<string, TimeSpan>? progress = null)

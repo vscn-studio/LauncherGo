@@ -64,8 +64,19 @@ public sealed class BackgroundHostRuntimeTests : IDisposable
         var ticks = current.StartTime.ToUniversalTime().Ticks;
         using var resolved = BackgroundHostFiles.ResolveProcess(current.Id, ticks, Environment.ProcessPath!);
         Assert.NotNull(resolved);
-        Assert.Null(BackgroundHostFiles.ResolveProcess(current.Id, ticks + 1, Environment.ProcessPath!));
+        long offset = OperatingSystem.IsLinux() ? 2 * TimeSpan.TicksPerSecond : 1;
+        Assert.Null(BackgroundHostFiles.ResolveProcess(current.Id, ticks + offset, Environment.ProcessPath!));
         Assert.Null(BackgroundHostFiles.ResolveProcess(current.Id, ticks, "wrong.exe"));
+        if (OperatingSystem.IsLinux())
+        {
+            var state = BackgroundHostFiles.CaptureProcess(current, Environment.ProcessPath!);
+            Assert.False(string.IsNullOrEmpty(state.LinuxStartId));
+            state.ProcessStartTimeUtcTicks += offset;
+            using var same = BackgroundHostFiles.ResolveProcess(state);
+            Assert.NotNull(same);
+            state.LinuxStartId += "1";
+            Assert.Null(BackgroundHostFiles.ResolveProcess(state));
+        }
     }
 
     [Fact]

@@ -115,6 +115,13 @@ public interface IExtensionManager
     string InstallDirectory { get; }
     Task InitializeAsync(CancellationToken cancellationToken = default);
     Task ShutdownAsync(CancellationToken cancellationToken = default);
+    Task ResumeAfterRestartAsync(IReadOnlyDictionary<string, string[]> connections, CancellationToken cancellationToken = default) =>
+        InitializeAsync(cancellationToken);
+    async Task PrepareForRestartAsync(Func<Dictionary<string, string[]>, Task> saveState, CancellationToken cancellationToken = default)
+    {
+        await saveState(new()).ConfigureAwait(false);
+        await ShutdownAsync(cancellationToken).ConfigureAwait(false);
+    }
     IReadOnlyList<ExtensionDescriptor> GetInstalled();
     IReadOnlyList<ExtensionCatalogEntry> GetBundledCatalog();
     Task<ExtensionCatalogResult> GetOnlineCatalogAsync(CancellationToken cancellationToken = default);

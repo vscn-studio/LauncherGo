@@ -1,4 +1,5 @@
 using System.Formats.Tar;
+using System.Collections.Specialized;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -10,8 +11,9 @@ namespace LauncherGo.Services;
 
 public sealed class InstanceProfileService(
     ILauncherPreferencesService preferencesService,
-    IServerBridgeService? serverBridgeService = null, IGameRuntimePicker? runtimePicker = null) : IInstanceProfileService
+    IServerBridgeService? serverBridgeService = null, IGameRuntimePicker? runtimePicker = null) : IInstanceProfileService, INotifyCollectionChanged
 {
+    public event NotifyCollectionChangedEventHandler? CollectionChanged;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true
@@ -191,6 +193,7 @@ public sealed class InstanceProfileService(
                     if (item.Directory) Directory.Move(item.Destination, item.Source); else File.Move(item.Destination, item.Source);
                 throw;
             }
+            CollectionChanged?.Invoke(this, new(NotifyCollectionChangedAction.Add, Clone(profile)));
             return Clone(profile);
         }
         finally
@@ -222,6 +225,7 @@ public sealed class InstanceProfileService(
         }
 
         var preferences = LoadPreferences();
+        InstanceProfile profile;
         lock (_gate)
         {
             if (_creating.Any(p => LauncherWorkspacePathHelper.NormalizePath(p.DirectoryPath)
@@ -241,7 +245,7 @@ public sealed class InstanceProfileService(
             else if (string.IsNullOrWhiteSpace(version)) version = GetInstalledVersions().FirstOrDefault() ?? string.Empty;
             var saveDirectory = Path.Combine(fullPath, "Saves");
             var activeSaveFile = ResolveImportedActiveSaveFile(fullPath, saveDirectory);
-            var profile = new InstanceProfile
+            profile = new InstanceProfile
             {
                 Id = profileId,
                 Name = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
@@ -260,8 +264,9 @@ public sealed class InstanceProfileService(
 
             index.Profiles.Add(profile);
             WriteIndex(preferences, index);
-            return Clone(profile);
         }
+        CollectionChanged?.Invoke(this, new(NotifyCollectionChangedAction.Add, Clone(profile)));
+        return Clone(profile);
     }
 
     internal void RemoveStratumBuild(string build, CancellationToken token)
@@ -380,6 +385,7 @@ public sealed class InstanceProfileService(
             WriteIndex(preferences, index);
         }
 
+        CollectionChanged?.Invoke(this, new(NotifyCollectionChangedAction.Remove, deleting));
         if (deleteData)
         {
             foreach (var profile in deleting)

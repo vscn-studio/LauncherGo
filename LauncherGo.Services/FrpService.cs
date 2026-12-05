@@ -51,7 +51,7 @@ public sealed class FrpService : IFrpService
     private static Process? FindProcess(string directory)
     {
         var state = BackgroundHostFiles.Read<BackgroundHostState>(StateFile(directory));
-        return state == null ? null : BackgroundHostFiles.ResolveProcess(state.ProcessId, state.ProcessStartTimeUtcTicks, state.ExecutablePath);
+        return state == null ? null : BackgroundHostFiles.ResolveProcess(state);
     }
 
     public FrpRuntimeStatus GetCurrentStatus(Guid id)
@@ -96,8 +96,7 @@ public sealed class FrpService : IFrpService
         using var process = Process.Start(launch) ?? throw new IOException(ServiceMessages.Get("FrpCouldNotStartFRP"));
         try
         {
-            var state = new BackgroundHostState { ProcessId = process.Id, ProcessStartTimeUtcTicks = process.StartTime.ToUniversalTime().Ticks,
-                ExecutablePath = launch.FileName };
+            var state = BackgroundHostFiles.CaptureProcess(process, launch.FileName);
             await BackgroundHostFiles.WriteAsync(StateFile(directory), state).ConfigureAwait(false);
             await Task.Delay(400, token).ConfigureAwait(false);
             if (process.HasExited) throw new IOException(ServiceMessages.Format("FrpFRPExitedWithCodeCheckTheExecutable", process.ExitCode));

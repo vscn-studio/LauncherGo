@@ -20,6 +20,8 @@ internal sealed class RobotService : IAsyncDisposable
     };
 
     private readonly Vs2QQProcessService _processService;
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private volatile bool _retired;
     private readonly object _consoleGate = new();
     private readonly List<string> _consoleLines = [];
     private volatile RobotRuntimeStatus _status = new();
@@ -29,17 +31,19 @@ internal sealed class RobotService : IAsyncDisposable
     private readonly string _directory;
     private readonly Func<CancellationToken, Task<RobotSettings>> _defaults;
     public string? ProfileId { get; }
+    internal RobotSettings? ConnectedSettings => _processService.IsConnected ? _processService.RunningSettings : null;
     private string SettingsPath => Path.Combine(_directory, "settings.json");
     internal bool HasSettings => File.Exists(SettingsPath);
 
     public RobotService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api,
-        string? profileId = null, Func<CancellationToken, Task<RobotSettings>>? defaults = null)
+        string? profileId = null, Func<CancellationToken, Task<RobotSettings>>? defaults = null,
+        Func<string?, RobotSettings, long, bool>? yieldGroup = null)
     {
         _api = api;
         ProfileId = profileId;
         _directory = profileId == null ? api.DataDirectory : ProfileDirectory(api, profileId);
         _defaults = defaults ?? ReadLegacyWorkspaceAsync;
-        _processService = new Vs2QQProcessService(api, profileId == null
+        _processService = new Vs2QQProcessService(api, _directory, profileId, yieldGroup, profileId == null
             ? id => !File.Exists(Path.Combine(ProfileDirectory(api, id), "settings.json"))
             : id => id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
         _status = _processService.CurrentStatus;
@@ -83,6 +87,17 @@ internal sealed class RobotService : IAsyncDisposable
     /// <inheritdoc />
     public async Task SaveSettingsAsync(RobotSettings settings, CancellationToken cancellationToken = default)
     {
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_retired, this);
+            await WriteSettingsAsync(settings, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _lifecycle.Release(); }
+    }
+
+    private async Task WriteSettingsAsync(RobotSettings settings, CancellationToken cancellationToken)
+    {
         Directory.CreateDirectory(_directory);
 
         var normalized = NormalizeSettings(settings);
@@ -123,19 +138,54 @@ internal sealed class RobotService : IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public async Task StartAsync(RobotSettings settings, CancellationToken cancellationToken = default)
+    public async Task StartAsync(CancellationToken cancellationToken = default)
     {
-        var normalized = NormalizeSettings(settings);
-        if (!normalized.Enabled) throw new InvalidOperationException(L("请先启用这个实例的机器人。", "Enable the bot for this instance first."));
-        await SaveSettingsAsync(normalized, cancellationToken).ConfigureAwait(false);
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_retired, this);
+            var settings = await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
+            if (!HasSettings && settings.Enabled) await WriteSettingsAsync(settings, cancellationToken).ConfigureAwait(false);
+            await StartRuntimeAsync(settings, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _lifecycle.Release(); }
+    }
 
-        var result = await _processService.StartAsync(normalized, cancellationToken).ConfigureAwait(false);
+    private async Task StartRuntimeAsync(RobotSettings settings, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_retired, this);
+        if (!settings.Enabled) throw new InvalidOperationException(L("请先启用这个实例的机器人。", "Enable the bot for this instance first."));
+        if (ProfileId != null && _api.Instances.GetProfileById(ProfileId) == null)
+            throw new InvalidOperationException(L("实例已移除。", "The instance has been removed."));
+        var result = await _processService.StartAsync(settings, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
             throw new InvalidOperationException(result.Message ?? L("QQ 机器人启动失败。", "Could not start the QQ bot."), result.Exception);
     }
 
+    public async Task ApplySettingsAsync(RobotSettings settings, bool wasEnabled)
+    {
+        await _lifecycle.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_retired, this);
+            await WriteSettingsAsync(settings, default).ConfigureAwait(false);
+            bool running = _processService.CurrentStatus.IsRunning;
+            if (running) await StopRuntimeAsync(TimeSpan.FromSeconds(5), default).ConfigureAwait(false);
+            if (settings.Enabled && (running || !wasEnabled))
+                await StartRuntimeAsync(NormalizeSettings(settings), default).ConfigureAwait(false);
+        }
+        finally { _lifecycle.Release(); }
+    }
+
     /// <inheritdoc />
     public async Task StopAsync(TimeSpan gracefulTimeout, CancellationToken cancellationToken = default)
+    {
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { await StopRuntimeAsync(gracefulTimeout, cancellationToken).ConfigureAwait(false); }
+        finally { _lifecycle.Release(); }
+    }
+
+    private async Task StopRuntimeAsync(TimeSpan gracefulTimeout, CancellationToken cancellationToken)
     {
         var result = await _processService.StopAsync(gracefulTimeout, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
@@ -258,13 +308,23 @@ internal sealed class RobotService : IAsyncDisposable
             : 0;
     }
 
-    public async ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync() => await RetireAsync().ConfigureAwait(false);
+
+    internal async Task<bool> RetireAsync()
     {
-        try { await StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); }
+        _retired = true;
+        await _lifecycle.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            bool running = _processService.CurrentStatus.IsRunning;
+            await StopRuntimeAsync(Timeout.InfiniteTimeSpan, default).ConfigureAwait(false);
+            return running;
+        }
         finally
         {
             _processService.StatusChanged -= OnProcessStatusChanged;
             _processService.OutputReceived -= OnProcessOutputReceived;
+            _lifecycle.Release();
         }
     }
 

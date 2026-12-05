@@ -20,6 +20,7 @@ public sealed class EasyTierService : IEasyTierService
     private const int ReadyTimeoutSeconds = 30;
     private readonly SemaphoreSlim _processGate = new(1, 1);
     private readonly ILauncherPreferencesService? _preferencesService;
+    private readonly EasyTierIntegrationSettings? _hostSettings;
     private readonly ILogger<EasyTierService> _logger;
     private Process? _process;
     private MvlRoomHost? _roomHost;
@@ -31,6 +32,9 @@ public sealed class EasyTierService : IEasyTierService
         : this(null, NullLogger<EasyTierService>.Instance)
     {
     }
+
+    internal EasyTierService(ILogger<EasyTierService> logger, EasyTierIntegrationSettings settings)
+        : this(logger) => _hostSettings = settings;
 
     public EasyTierService(ILogger<EasyTierService>? logger = null)
         : this(null, logger)
@@ -438,7 +442,14 @@ public sealed class EasyTierService : IEasyTierService
 
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        try { await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false); }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) when (process.HasExited) { }
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            throw;
+        }
         var output = await outputTask.ConfigureAwait(false);
         var error = await errorTask.ConfigureAwait(false);
         if (process.ExitCode != 0)
@@ -560,6 +571,7 @@ public sealed class EasyTierService : IEasyTierService
 
     private EasyTierIntegrationSettings GetCurrentSettings()
     {
+        if (_hostSettings != null) return _hostSettings;
         if (_preferencesService is null)
         {
             return new EasyTierIntegrationSettings();

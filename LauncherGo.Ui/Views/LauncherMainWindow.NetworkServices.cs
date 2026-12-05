@@ -21,6 +21,7 @@ public partial class LauncherMainWindow
     private bool _restoreNetworkSidebar, _easySelected, _networkBusy, _networkClosed, _startedEasyTier;
     private readonly HashSet<Guid> _ownedFrp = [];
     private readonly CancellationTokenSource _networkLifetime = new();
+    private TaskCompletionSource? _networkIdle;
     private static readonly TimeSpan NetworkStopTimeout = TimeSpan.FromSeconds(5);
     private Action? _paintNetworkStatus;
     private readonly Dictionary<TextBox, Action> _pendingNetworkEdits = [];
@@ -82,6 +83,7 @@ public partial class LauncherMainWindow
         if (_networkBusy || _networkClosed) return;
         FlushNetworkEdits();
         _networkBusy = true;
+        _networkIdle = new(TaskCreationOptions.RunContinuationsAsynchronously);
         WorkspaceBrowse.IsEnabled = NetworkBody.IsEnabled = FrpNav.IsEnabled = EasyTierNav.IsEnabled = false;
         try { await action(); }
         catch (OperationCanceledException) when (_networkClosed) { }
@@ -89,6 +91,8 @@ public partial class LauncherMainWindow
         finally
         {
             _networkBusy = false;
+            _networkIdle.SetResult();
+            _networkIdle = null;
             WorkspaceBrowse.IsEnabled = NetworkBody.IsEnabled = FrpNav.IsEnabled = EasyTierNav.IsEnabled = true;
             _paintNetworkStatus?.Invoke();
         }
@@ -231,16 +235,19 @@ public partial class LauncherMainWindow
         return true;
     }
 
-    private async void StartNetworkServicesOnLaunch(LauncherPreferences prefs)
+    private Task StartNetworkServicesOnLaunch(LauncherPreferences prefs, LauncherRestartState? restart)
     {
-        await NetworkAction(async () =>
+        return NetworkAction(async () =>
         {
             var tasks = new List<Task>();
-            if (prefs.AutoStartEasyTierOnLaunch) tasks.Add(RunAction("EasyTier", StartEasyTier));
+            if (restart?.EasyTier ?? prefs.AutoStartEasyTierOnLaunch) tasks.Add(RunAction("EasyTier", StartEasyTier));
             try
             {
-                foreach (var p in _frp.GetProfiles().Where(p => p.AutoStart))
-                    tasks.Add(RunAction(p.Name, () => StartFrp(p.Id), p.Id));
+                foreach (var p in LauncherRestartState.ProfilesToStart(_frp.GetProfiles(), restart))
+                {
+                    if (restart != null && _frp.GetCurrentStatus(p.Id).IsRunning) _ownedFrp.Add(p.Id);
+                    else tasks.Add(RunAction(p.Name, () => StartFrp(p.Id), p.Id));
+                }
             }
             finally { await Task.WhenAll(tasks); }
         }, L("启动网络服务", "Start network services"));
@@ -252,7 +259,5 @@ public partial class LauncherMainWindow
         _networkLifetime.Cancel();
         _easyTier.StatusChanged -= OnEasyTierStatus;
         _networkEditTimer?.Stop();
-        foreach (var id in _ownedFrp) _ = _frp.StopAsync(id);
-        if (_startedEasyTier) _ = _easyTier.StopAsync(NetworkStopTimeout);
     }
 }

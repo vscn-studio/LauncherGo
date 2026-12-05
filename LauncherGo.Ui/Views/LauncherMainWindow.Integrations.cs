@@ -21,6 +21,7 @@ public partial class LauncherMainWindow
     private IntegrationGroup _integration;
     private string _integrationTab = "";
     private bool _restoreIntegrationSidebar, _integrationBusy, _integrationsReady;
+    private TaskCompletionSource? _integrationIdle;
     private Action? _refreshIntegration;
     private LogBrowserView? _integrationLogView;
     private int _integrationGeneration;
@@ -112,8 +113,9 @@ public partial class LauncherMainWindow
 
     private async Task IntegrationAction(Func<Task> action, string label)
     {
-        if (_integrationBusy || _networkClosed) return;
+        if (_integrationBusy || _networkClosed || _extensionClosePending) return;
         _integrationBusy = true;
+        _integrationIdle = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IntegrationBody.IsEnabled = IntegrationTabs.IsEnabled = false;
         try
         {
@@ -125,6 +127,8 @@ public partial class LauncherMainWindow
         finally
         {
             _integrationBusy = false;
+            _integrationIdle.SetResult();
+            _integrationIdle = null;
             IntegrationBody.IsEnabled = IntegrationTabs.IsEnabled = true;
             if (!_networkClosed) _refreshIntegration?.Invoke();
         }
@@ -219,13 +223,13 @@ public partial class LauncherMainWindow
         catch (Exception ex) { _hookLoadError = ex.Message; Report(L("网络钩子", "Webhooks"), ex.Message, true); }
     }
 
-    private async Task InitializeIntegrationsAsync(LauncherPreferences prefs)
+    private async Task InitializeIntegrationsAsync(LauncherPreferences prefs, LauncherRestartState? restart)
     {
         await OpenHooksAsync(prefs.WorkspaceRoot);
         _integrationsReady = true;
         if (_networkClosed) return;
         if (_integration == IntegrationGroup.Hooks) ShowIntegrationPane();
-        if (prefs.Mcp.StartOnLaunch) await RunAction("MCP", () => _mcp.StartAsync(McpConnection(), _networkLifetime.Token));
+        if (restart?.Mcp ?? prefs.Mcp.StartOnLaunch) await RunAction("MCP", () => _mcp.StartAsync(McpConnection(), _networkLifetime.Token));
     }
 
     private IReadOnlyList<LogEntry> ReadIntegrationLog(string source)

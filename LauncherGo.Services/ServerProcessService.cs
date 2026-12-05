@@ -2133,7 +2133,7 @@ internal sealed partial class SingleServerProcessController
         var sourceHost = await stages.RunAsync("检查 Host 运行时 / Check Host runtime", ServerStartStages.StandardTimeout, ct =>
         {
             ct.ThrowIfCancellationRequested();
-            var source = ResolveServerHostPath();
+            var source = ServerHostRuntimeStager.ResolveExecutablePath();
             DotNetRuntimeRequirement.EnsureForHost(source);
             return Task.FromResult(source);
         }, cancellationToken).ConfigureAwait(false);
@@ -2379,20 +2379,6 @@ internal sealed partial class SingleServerProcessController
         var actualStartedAt = TryGetStartTimeUtc(process);
         return actualStartedAt.HasValue &&
                Math.Abs((actualStartedAt.Value - expectedStartedAt).TotalSeconds) <= 1;
-    }
-
-    private static string ResolveServerHostPath()
-    {
-        var candidates = new[]
-        {
-            Path.Combine(AppContext.BaseDirectory, ServerRelayProtocol.ServerHostExecutableName),
-            Path.Combine(AppContext.BaseDirectory, "ServerHost", ServerRelayProtocol.ServerHostExecutableName),
-            Path.Combine(
-                Path.GetDirectoryName(Environment.ProcessPath) ?? string.Empty,
-                ServerRelayProtocol.ServerHostExecutableName)
-        };
-
-        return candidates.FirstOrDefault(File.Exists) ?? candidates[0];
     }
 
     private static bool FixedTimeEquals(string left, string right)
