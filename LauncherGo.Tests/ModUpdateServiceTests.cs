@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LauncherGo.Domains.Models;
 using LauncherGo.Services;
 using Xunit;
 
@@ -48,5 +49,61 @@ public sealed class ModUpdateServiceTests
         var selected = ModUpdateService.SelectLatestRelease(document.RootElement.EnumerateArray());
 
         Assert.Equal("2026-10-04T12:00:00Z", selected.GetProperty("created").GetString());
+    }
+
+    [Fact]
+    public void ResponseKeepsEachReleasesChangelogAndCompatibleGameVersions()
+    {
+        using var document = JsonDocument.Parse("""
+            {
+              "statuscode": "200",
+              "mod": {
+                "urlalias": "example",
+                "releases": [
+                  { "modversion": "1.0.0", "filename": "old.zip", "mainfile": "https://example.test/old.zip",
+                    "created": "2026-10-05T12:00:00Z", "changelog": "<p>Old release</p>", "tags": ["1.21.6"] },
+                  { "modversion": "2.0.0", "filename": "new.zip", "mainfile": "https://example.test/new.zip",
+                    "created": "2026-10-04T12:00:00Z", "changelog": "<p>New &amp; improved</p><p>Second paragraph</p>",
+                    "tags": ["1.22.7", " 1.22.8 ", "1.22.7", "", null, 42] },
+                  { "modversion": "0.9.0" }
+                ]
+              }
+            }
+            """);
+        var mod = new ModEntry { Name = "Example", ModId = "example", Version = "1.0.0", Side = "Server", FilePath = "old.zip", Status = "Valid" };
+
+        var result = ModUpdateService.ParseResponse(mod, document.RootElement);
+
+        Assert.True(result.IsUpdateAvailable);
+        Assert.Equal("2.0.0", result.LatestVersion);
+        Assert.Equal(["2.0.0", "1.0.0", "0.9.0"], result.Releases.Select(release => release.Version));
+        Assert.Equal("New & improved\n\nSecond paragraph", result.Releases[0].Changelog);
+        Assert.Equal(result.Changelog, result.Releases[0].Changelog);
+        Assert.Equal(["1.22.7", "1.22.8"], result.Releases[0].GameVersions);
+        Assert.Equal("2026-10-04 20:00:00", result.Releases[0].Created);
+        Assert.Equal("https://example.test/new.zip", result.Releases[0].DownloadUrl);
+        Assert.False(result.Releases[0].IsInstalledVersion);
+        Assert.True(result.Releases[1].IsInstalledVersion);
+        Assert.Equal("Old release", result.Releases[1].Changelog);
+        Assert.Equal(["1.21.6"], result.Releases[1].GameVersions);
+        Assert.Empty(result.Releases[2].Changelog);
+        Assert.Empty(result.Releases[2].GameVersions);
+
+        var restored = JsonSerializer.Deserialize<ModUpdateCheckResult>(JsonSerializer.Serialize(result))!;
+        Assert.Equal(result.Releases[0].Changelog, restored.Releases[0].Changelog);
+        Assert.Equal(result.Releases[0].GameVersions, restored.Releases[0].GameVersions);
+    }
+
+    [Fact]
+    public void CachedReleasesWithoutDetailsStillLoad()
+    {
+        var release = JsonSerializer.Deserialize<ModRelease>("""
+            { "FileName": "old.zip", "Version": "1.0.0", "DownloadUrl": "https://example.test/old.zip",
+              "Created": "2026-10-04 20:00:00", "IsInstalledVersion": true }
+            """)!;
+        Assert.Equal("1.0.0", release.Version);
+        Assert.True(release.IsInstalledVersion);
+        Assert.Empty(release.Changelog);
+        Assert.Empty(release.GameVersions);
     }
 }

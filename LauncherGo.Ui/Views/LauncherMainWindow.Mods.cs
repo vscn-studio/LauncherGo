@@ -57,8 +57,8 @@ public partial class LauncherMainWindow
             var delete = DeleteButton(L("删除模组", "Delete mod"), mod.Name + Environment.NewLine + mod.FilePath, () => ChangeInstancePage(page,
                 () => _mods.DeleteModsAsync(page.Profile, [mod])));
             var result = page.VersionChecks.GetValueOrDefault((mod.FilePath, mod.Version));
-            var update = ModDownloadButton(page, mod, result?.LatestVersion, result?.DownloadUrl, result is { IsUpdateAvailable: true },
-                LucideIconKind.Download, L("更新模组", "Update mod"));
+            var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"),
+                result is { IsUpdateAvailable: true } ? () => OpenModUpdate(page, mod) : null);
             var enabled = DetailSwitch(!mod.IsDisabled, L("启用模组", "Enable mod"));
             enabled.IsEnabled = hasId;
             enabled.Click += async (_, _) => await RunAction(L("切换模组", "Toggle mod") + " · " + mod.Name,
@@ -200,8 +200,8 @@ public partial class LauncherMainWindow
             {
                 bool available = !release.IsInstalledVersion && !string.IsNullOrWhiteSpace(release.DownloadUrl) &&
                     !string.Equals(release.Version, mod.Version, StringComparison.OrdinalIgnoreCase);
-                var replace = ModDownloadButton(page, mod, release.Version, release.DownloadUrl, available,
-                    LucideIconKind.Replace, L("替换版本", "Replace version"));
+                var replace = DetailButton(LucideIconKind.Replace, L("替换版本", "Replace version"),
+                    available ? () => OpenModUpdate(page, mod, release) : null);
                 AddDetailRow(releases, string.IsNullOrWhiteSpace(release.FileName) ? mod.Name : release.FileName,
                     mod.ModId, release.Version, replace);
             }
@@ -218,18 +218,20 @@ public partial class LauncherMainWindow
     }
 
     private Button ModDownloadButton(InstancePage page, ModEntry mod, string? version, string? url, bool available,
-        LucideIconKind icon, string label)
+        LucideIconKind icon, string label, bool showText = false, Action? completed = null)
     {
         var button = TableIconButton(icon, label);
+        if (showText) button.Content = label;
         button.IsEnabled = available && !string.IsNullOrWhiteSpace(version) && !string.IsNullOrWhiteSpace(url);
         if (!button.IsEnabled) return button;
         var key = $"mod:{page.Profile.Id}:{mod.FilePath}:{version}";
-        WatchDownloadButton(button, key);
+        WatchDownloadButton(button, key, showText);
         button.Click += async (_, _) =>
         {
             if (page.Writing || _instancePage != page) return;
-            await RunDownloadAsync(key, $"{page.Profile.Name} · {mod.Name} {version}", progress =>
-                ChangeInstancePage(page, () => _mods.UpdateModAsync(page.Profile, mod, url!, _networkLifetime.Token, version, progress)));
+            if (await RunDownloadAsync(key, $"{page.Profile.Name} · {mod.Name} {version}", progress =>
+                    ChangeInstancePage(page, () => _mods.UpdateModAsync(page.Profile, mod, url!, _networkLifetime.Token, version, progress))))
+                completed?.Invoke();
         };
         return button;
     }

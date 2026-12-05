@@ -23,6 +23,8 @@ public partial class LauncherMainWindow
     private void BuildFrpPane(StackPanel page)
     {
         var profiles = _frp.GetProfiles();
+        var connections = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        void RefreshConnections() => connections.Content = EditTable(FrpConnectionsTable(_frp.GetProfiles()), 0);
         var add = NetworkButton(LucideIconKind.Plus, L("新建启动配置", "New launch profile"), () =>
         {
             int n = 1;
@@ -67,7 +69,7 @@ public partial class LauncherMainWindow
             Button edit = null!;
             var launch = NetworkButton(LucideIconKind.Settings2, L("启动设置", "Launch settings") + " · " + profile.Name, () =>
             {
-                OpenFrpSettings(() => profile, Update, file, edit);
+                OpenFrpSettings(() => profile, Update, file, edit, RefreshConnections);
                 return Task.CompletedTask;
             });
             edit = NetworkButton(LucideIconKind.FilePenLine, L("编辑配置文件", "Edit configuration") + " · " + profile.Name, async () =>
@@ -109,12 +111,49 @@ public partial class LauncherMainWindow
         }
         if (profiles.Count == 0) AddTableMessage(table, L("暂无 FRP 启动配置", "No FRP launch profiles"));
         page.Children.Add(EditTable(table, 1));
+        page.Children.Add(ListHeading(L("连接信息", "Connections")));
+        page.Children.Add(connections);
+        RefreshConnections();
         _paintNetworkStatus = () => { foreach (var update in paint) update(); };
     }
 
-    private void OpenFrpSettings(Func<FrpProfile> current, Action<FrpProfile> save, TextBlock file, Button edit)
+    private Grid FrpConnectionsTable(IReadOnlyList<FrpProfile> profiles)
+    {
+        var table = CreateDetailTable((L("名称", "Name"), 180), (L("协议", "Protocol"), 80),
+            (L("本地服务", "Local service"), 210), (L("公网连接", "Public connection"), 240));
+        foreach (var profile in profiles)
+        {
+            if (Path.GetFileNameWithoutExtension(profile.ExecutablePath).Equals("frps", StringComparison.OrdinalIgnoreCase)
+                || !Path.GetExtension(profile.ConfigPath).Equals(".toml", StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                var doc = new FrpClientDocument(File.ReadAllText(_frp.ResolvePath(profile.ConfigPath)));
+                if (doc.IsServerConfig) continue;
+                foreach (var mapping in doc.Mappings.Where(mapping => mapping.Enabled))
+                {
+                    var name = CreateProfileText(mapping.Name);
+                    ToolTip.SetTip(name, profile.Name);
+                    var local = mapping.LocalService;
+                    var remote = string.Join(Environment.NewLine, mapping.PublicConnections(doc.Server));
+                    Control publicCell = remote.Length > 0 ? CopyCell(CreateProfileText(remote), L("复制公网连接", "Copy public connection"))
+                        : LabeledText(mapping.PortMapping && mapping.RemotePort == 0 ? L("服务端分配", "Server-assigned") : "—");
+                    AddDetailRow(table, name, mapping.Type.ToUpperInvariant(), local.Length > 0
+                        ? CopyCell(CreateProfileText(local), L("复制本地服务", "Copy local service")) : LabeledText("—"), publicCell);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
+            {
+                AddTableMessage(table, profile.Name + " · " + ex.Message);
+            }
+        }
+        if (table.RowDefinitions.Count == 1) AddTableMessage(table, L("配置文件中暂无连接信息", "No connections in the configuration files"));
+        return table;
+    }
+
+    private void OpenFrpSettings(Func<FrpProfile> current, Action<FrpProfile> save, TextBlock file, Button edit, Action refreshConnections)
     {
         var section = new StackPanel { Spacing = 10 };
+        section.DetachedFromVisualTree += (_, _) => refreshConnections();
         var content = new ScrollViewer { Content = section, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         OpenAdministrationDrawer(L("启动设置", "Launch settings") + " · " + current().Name, content);
@@ -229,7 +268,7 @@ public partial class LauncherMainWindow
         host.Children.Add(ListHeading(L("端口映射", "Port mappings"), add));
         var table = CreateDetailTable((L("启用", "Enabled"), 58), (L("名称", "Name"), 112), (L("协议", "Protocol"), 100),
             (L("本地地址", "Local host"), 118), (L("本地端口", "Local port"), 100),
-            (L("远端端口", "Remote port"), 100), (L("操作", "Actions"), 58));
+            (L("远端端口", "Remote port"), 140), (L("操作", "Actions"), 58));
         foreach (var row in doc.Mappings)
         {
             var remove = RemoveDraftButton(L("删除映射", "Delete mapping"), () => row.Name, () =>
@@ -245,9 +284,23 @@ public partial class LauncherMainWindow
                 row.PortMapping && !row.UsesPlugin ? NetworkText("localIP", row.LocalHost,
                     v => EditText(v, () => row.LocalHost, value => row.LocalHost = value)) : LabeledText("—"),
                 row.PortMapping && !row.UsesPlugin ? ScheduleNumber("localPort", row.LocalPort, 1, 65535, v => Change(() => row.LocalPort = v)) : LabeledText("—"),
-                row.PortMapping ? ScheduleNumber("remotePort", row.RemotePort, 0, 65535, v => Change(() => row.RemotePort = v)) : LabeledText("—"), remove);
+                row.PortMapping ? FrpRemotePort(row.RemotePort, v => Change(() => row.RemotePort = v)) : LabeledText("—"), remove);
         }
         if (doc.Mappings.Count == 0) AddTableMessage(table, L("暂无映射", "No mappings"));
         host.Children.Add(EditTable(table, 1));
+    }
+
+    private NumericUpDown FrpRemotePort(int value, Action<int> change)
+    {
+        var input = new NumericUpDown { Minimum = 0, Maximum = 65535, Increment = 1, FormatString = "0",
+            Value = value == 0 ? null : value, PlaceholderText = L("服务端分配", "Server-assigned"), ShowButtonSpinner = false };
+        AutomationProperties.SetName(input, L("远端端口", "Remote port"));
+        ToolTip.SetTip(input, L("留空或填写 0 时由服务端分配端口。", "Leave empty or enter 0 for a server-assigned port."));
+        input.ValueChanged += (_, args) =>
+        {
+            var port = (int)(args.NewValue ?? 0);
+            if (port != (int)(args.OldValue ?? 0)) change(port);
+        };
+        return input;
     }
 }

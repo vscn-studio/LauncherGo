@@ -124,7 +124,7 @@ public partial class LauncherMainWindow
         InstanceBreadcrumb.IsVisible = true;
         page.Lifetime.Cancel();
         page.Lifetime.Dispose();
-        CloseModDetails();
+        CloseInstanceDrawers();
         if (page.RestoreSidebarOnLeave) SetSidebarCollapsed(false);
         SetConfigForm(null);
         ConfigSectionTitle.IsVisible = false;

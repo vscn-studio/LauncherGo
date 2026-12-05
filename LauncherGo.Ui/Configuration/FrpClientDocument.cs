@@ -14,6 +14,18 @@ internal sealed class FrpMapping
     public int RemotePort { get; set; } = 42420;
     public bool UsesPlugin { get; set; }
     public bool PortMapping => Type is "tcp" or "udp";
+    public IReadOnlyList<string> CustomDomains { get; init; } = [];
+    public string LocalService => UsesPlugin || LocalPort == 0 ? "" : Endpoint(LocalHost, LocalPort);
+
+    public IReadOnlyList<string> PublicConnections(string server) => Type switch
+    {
+        "tcp" or "udp" when RemotePort > 0 && !string.IsNullOrWhiteSpace(server) => [Endpoint(server, RemotePort)],
+        "http" or "https" => CustomDomains.Select(domain => $"{Type}://{domain}").ToArray(),
+        _ => []
+    };
+
+    private static string Endpoint(string host, int port) => host.Contains(':') && !host.StartsWith('[')
+        ? $"[{host}]:{port}" : $"{host}:{port}";
 }
 
 internal sealed class FrpClientDocument
@@ -44,7 +56,10 @@ internal sealed class FrpClientDocument
                     Type = ReadString(fields, "type", "tcp"), LocalHost = ReadString(fields, "localIP", "127.0.0.1"),
                     LocalPort = ReadPort(fields, "localPort", 0), RemotePort = ReadPort(fields, "remotePort", 0),
                     Enabled = Find(fields, "enabled")?.Value is not BooleanValueSyntax { Value: false },
-                    UsesPlugin = fields.Any(k => Key(k.Key) == "plugin") };
+                    UsesPlugin = fields.Any(k => Key(k.Key) == "plugin"),
+                    CustomDomains = Find(fields, "customDomains")?.Value is ArraySyntax domains
+                        ? domains.Items.Select(item => item.Value).OfType<StringValueSyntax>()
+                            .Select(value => value.Value ?? "").Where(value => !string.IsNullOrWhiteSpace(value)).ToArray() : [] };
                 Mappings.Add(current);
             }
             else if (current != null && t.Name!.DotKeys.FirstOrDefault()?.Key is { } part && KeyPart(part) == "plugin")

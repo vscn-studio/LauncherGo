@@ -35,7 +35,11 @@ public sealed class ModUpdateService : IModUpdateService
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        var root = document.RootElement;
+        return ParseResponse(mod, document.RootElement);
+    }
+
+    internal static ModUpdateCheckResult ParseResponse(ModEntry mod, JsonElement root)
+    {
         if (!IsSuccessfulResponse(root) || !root.TryGetProperty("mod", out var modElement) ||
             modElement.ValueKind != JsonValueKind.Object)
         {
@@ -74,8 +78,20 @@ public sealed class ModUpdateService : IModUpdateService
                 .ThenByDescending(r => ParseDate(GetString(r, "created")))
                 .Select(r => new ModRelease(GetString(r, "filename"), GetString(r, "modversion"),
                     GetString(r, "mainfile"), FormatDate(GetString(r, "created")))
-                    { IsInstalledVersion = CompareVersions(GetString(r, "modversion"), mod.Version) == 0 }).ToArray()
+                {
+                    IsInstalledVersion = CompareVersions(GetString(r, "modversion"), mod.Version) == 0,
+                    Changelog = NormalizeChangelog(GetString(r, "changelog")),
+                    GameVersions = ReadGameVersions(r)
+                }).ToArray()
         };
+    }
+
+    private static string[] ReadGameVersions(JsonElement release)
+    {
+        if (!release.TryGetProperty("tags", out var tags) || tags.ValueKind != JsonValueKind.Array) return [];
+        return tags.EnumerateArray().Where(tag => tag.ValueKind == JsonValueKind.String)
+            .Select(tag => tag.GetString()!.Trim()).Where(tag => tag.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     internal static int CompareVersions(string left, string right)

@@ -26,4 +26,6 @@ public sealed class ModUpdateCheckResult
 public sealed record ModRelease(string FileName, string Version, string DownloadUrl, string Created)
 {
     public bool IsInstalledVersion { get; init; }
+    public string Changelog { get; init; } = string.Empty;
+    public IReadOnlyList<string> GameVersions { get; init; } = [];
 }
