@@ -1,3 +1,4 @@
+using LauncherGo.PluginSdk.Hosting;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Avalonia.Controls;

@@ -9,4 +9,6 @@ public sealed record LogReadResult(IReadOnlyList<LogFileChange> Changes, bool Ha
 public interface ILogBrowserSession
 {
     LogReadResult Read(IReadOnlyList<InstanceProfile> profiles, bool loadEarlier, CancellationToken cancellationToken);
+    LogReadResult ReadInstance(InstanceProfile profile, bool loadEarlier, CancellationToken cancellationToken) =>
+        Read([profile], loadEarlier, cancellationToken);
 }

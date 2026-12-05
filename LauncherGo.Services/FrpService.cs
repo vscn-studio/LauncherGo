@@ -93,10 +93,11 @@ public sealed class FrpService : IFrpService
         var profile = store.Read().FirstOrDefault(p => p.Id == id) ?? throw new InvalidOperationException(ServiceMessages.Get("FrpThisStartupConfigurationHasBeenRemoved"));
         token.ThrowIfCancellationRequested();
         var launch = LaunchInfo(store, profile);
-        using var process = Process.Start(launch) ?? throw new IOException(ServiceMessages.Get("FrpCouldNotStartFRP"));
+        var executable = launch.FileName;
+        using var process = Process.Start(BackgroundProcessLauncher.Prepare(launch)) ?? throw new IOException(ServiceMessages.Get("FrpCouldNotStartFRP"));
         try
         {
-            var state = BackgroundHostFiles.CaptureProcess(process, launch.FileName);
+            var state = BackgroundHostFiles.CaptureProcess(process, executable);
             await BackgroundHostFiles.WriteAsync(StateFile(directory), state).ConfigureAwait(false);
             await Task.Delay(400, token).ConfigureAwait(false);
             if (process.HasExited) throw new IOException(ServiceMessages.Format("FrpFRPExitedWithCodeCheckTheExecutable", process.ExitCode));

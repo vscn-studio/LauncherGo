@@ -31,7 +31,40 @@ jobs:
       - name: Package
         env:
           PACKAGE_VERSION: ${{ inputs.version || github.ref_name }}
-        run: bash scripts/package-linux.sh "$PACKAGE_VERSION"
+        run: |
+          bash scripts/package-linux.sh "$PACKAGE_VERSION"
+          bash scripts/package-linux.sh "$PACKAGE_VERSION" "" cli
+      - name: Verify headless CLI packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cli-archive" "$RUNNER_TEMP/cli-deb"
+          tar -xzf artifacts/linux-cli/*.tar.gz -C "$RUNNER_TEMP/cli-archive" --strip-components=1
+          dpkg-deb -x artifacts/linux-cli/*.deb "$RUNNER_TEMP/cli-deb"
+          test "$(dpkg-deb -f artifacts/linux-cli/*.deb Package)" = launchergo-cli
+          test "$(dpkg-deb -f artifacts/linux-cli/*.deb Architecture)" = amd64
+          deps=$(dpkg-deb -f artifacts/linux-cli/*.deb Depends)
+          if grep -Eq 'dotnet|aspnetcore|x11|zenity|kdialog' <<< "$deps"; then exit 1; fi
+          grep -Fq 'GNU LESSER GENERAL PUBLIC LICENSE' "$RUNNER_TEMP/cli-deb/usr/share/doc/launchergo-cli/copyright"
+          cmp "$RUNNER_TEMP/cli-archive/launchergo-cli.service" "$RUNNER_TEMP/cli-deb/usr/lib/systemd/user/launchergo-cli.service"
+          pwsh -NoProfile -File scripts/verify-dependency-licenses.ps1 -AssetsFile LauncherGo.Cli/obj/project.assets.json
+          for pkg in "$RUNNER_TEMP/cli-archive" "$RUNNER_TEMP/cli-deb/opt/launchergo-cli"; do
+            test -x "$pkg/launchergo-cli" && test -x "$pkg/LauncherGo.ServerHost"
+            test ! -e "$pkg/LauncherGo.App" && test ! -e "$pkg/LauncherGo.Ui.dll"
+            for name in Cli ServerHost; do
+              jq -e '[.runtimeOptions.frameworks[] | select(.version | startswith("11.0.")) | .name] | sort == ["Microsoft.AspNetCore.App","Microsoft.NETCore.App"]' "$pkg/LauncherGo.$name.runtimeconfig.json"
+            done
+            pwsh -NoProfile -File ./scripts/verify-embedded-licenses.ps1 -OutputRoot "$pkg"
+          done
+          sudo dpkg -i artifacts/linux-cli/*.deb
+          systemd-analyze verify /usr/lib/systemd/user/launchergo-cli.service
+          /usr/bin/launchergo-cli --version
+          bash scripts/test-linux-cli.sh "$RUNNER_TEMP/cli-archive/launchergo-cli"
+          sudo loginctl enable-linger "$(id -un)"
+          sudo systemctl start "user@$(id -u).service"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          bash scripts/test-linux-cli.sh /usr/bin/launchergo-cli --systemd
       - name: Verify archive, Debian metadata and notices
         shell: bash
         run: |
@@ -126,4 +159,14 @@ jobs:
         with:
           name: LauncherGo-linux-x64-debian
           path: artifacts/linux/*.deb
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LauncherGo-cli-linux-x64-portable
+          path: artifacts/linux-cli/*.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LauncherGo-cli-linux-x64-debian
+          path: artifacts/linux-cli/*.deb
           if-no-files-found: error

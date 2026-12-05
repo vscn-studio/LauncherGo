@@ -593,6 +593,8 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
 
     private bool MigrateLegacyRoot(string root, CancellationToken cancellationToken)
     {
+        if (services.GetService<ILauncherPreferencesService>() is LauncherPreferencesService { UsesSeparateWorkspacePreferences: true })
+            return false;
         if (PathComparer.Equals(root, LegacyRoot) || !Directory.Exists(LegacyRoot) ||
             File.Exists(Path.Combine(LegacyRoot, WorkspaceMarker))) return false;
 

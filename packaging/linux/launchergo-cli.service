@@ -1,0 +1,16 @@
+[Unit]
+Description=LauncherGo headless Vintage Story server manager
+
+[Service]
+Type=exec
+EnvironmentFile=-%h/.config/launchergo-cli/environment
+ExecStart=launchergo-cli serve
+Restart=on-failure
+RestartSec=5
+# ServerHost, frpc and other detached hosts keep serving during manager updates.
+KillMode=process
+TimeoutStopSec=90
+UMask=0077
+
+[Install]
+WantedBy=default.target

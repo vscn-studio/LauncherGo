@@ -7,4 +7,4 @@ Upstream contact: https://github.com/vscn-studio/LauncherGo/issues
 The LauncherGo source and first-party extensions are distributed under MIT.
 Third-party components retain the licenses and copyrights of their authors.
 The component inventory below identifies their versions, source repositories
-and license documents. The files are also installed under /opt/launchergo.
+and license documents. Copies are installed alongside the LauncherGo executable.

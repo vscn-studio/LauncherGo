@@ -1,3 +1,4 @@
+using LauncherGo.PluginSdk.Hosting;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

@@ -1,7 +1,11 @@
 #!/bin/sh
 set -eu
-app_dir=$(dirname "$(readlink -f "$0")")
-host="$app_dir/LauncherGo.App.bin"
+entry=$(readlink -f "$0")
+app_dir=$(dirname "$entry")
+case ${entry##*/} in
+    launchergo-cli) host="$app_dir/LauncherGo.Cli.bin" ;;
+    *) host="$app_dir/LauncherGo.App.bin" ;;
+esac
 runtime_root=
 sdk_root=
 diagnostics=
@@ -97,7 +101,7 @@ Arch Linux: paru -S aspnet-runtime-bin'
 esac
 message=$(printf '%s\n\n%s' "$message" "$url")
 printf '%s\n' "$message" >&2
-if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+if [ "${entry##*/}" != launchergo-cli ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     open_page=false
     if command -v zenity >/dev/null 2>&1; then
         if zenity --question --no-markup --title="$title" --text="$message" --ok-label="$download" --cancel-label="$close"; then open_page=true; fi

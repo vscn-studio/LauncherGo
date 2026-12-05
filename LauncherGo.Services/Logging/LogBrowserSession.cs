@@ -11,7 +11,13 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
     private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private readonly Dictionary<string, LogFileCursor> _files = new(PathComparer);
 
-    public LogReadResult Read(IReadOnlyList<InstanceProfile> profiles, bool loadEarlier, CancellationToken cancellationToken)
+    public LogReadResult Read(IReadOnlyList<InstanceProfile> profiles, bool loadEarlier, CancellationToken cancellationToken) =>
+        ReadFiles(profiles, loadEarlier, cancellationToken, includeLauncher: true);
+
+    public LogReadResult ReadInstance(InstanceProfile profile, bool loadEarlier, CancellationToken cancellationToken) =>
+        ReadFiles([profile], loadEarlier, cancellationToken, includeLauncher: false);
+
+    private LogReadResult ReadFiles(IReadOnlyList<InstanceProfile> profiles, bool loadEarlier, CancellationToken cancellationToken, bool includeLauncher)
     {
         var changes = new List<LogFileChange>();
         var errors = new List<string>();
@@ -34,7 +40,7 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
 
         try
         {
-            if (Directory.Exists(LauncherPathHelper.LogDirectory))
+            if (includeLauncher && Directory.Exists(LauncherPathHelper.LogDirectory))
                 foreach (var path in Directory.EnumerateFiles(LauncherPathHelper.LogDirectory, "LauncherGo-*.log"))
                     ReadFile(new(path));
         }

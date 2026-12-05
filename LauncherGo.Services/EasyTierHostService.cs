@@ -73,7 +73,7 @@ internal sealed class EasyTierHostService(ILauncherPreferencesService preference
                 WorkingDirectory = Path.GetDirectoryName(staged.ExecutablePath)!,
                 ArgumentList = { "--easytier", settings.WorkspaceRoot }
             };
-            using var child = Process.Start(info) ?? throw new IOException("Could not start the EasyTier host.");
+            using var child = Process.Start(BackgroundProcessLauncher.Prepare(info)) ?? throw new IOException("Could not start the EasyTier host.");
             try
             {
                 await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(settings.EasyTier));

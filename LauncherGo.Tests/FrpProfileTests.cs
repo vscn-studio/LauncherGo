@@ -1,7 +1,7 @@
+using LauncherGo.PluginSdk.Hosting;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 using LauncherGo.Services;
-using LauncherGo.Ui.Views;
 using Xunit;
 
 namespace LauncherGo.Tests;

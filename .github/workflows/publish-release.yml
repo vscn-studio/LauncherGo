@@ -128,6 +128,13 @@ jobs:
           name: LauncherGo-linux-x64-debian
           path: artifacts/linux
 
+      - name: Download Linux CLI packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: LauncherGo-cli-linux-x64-*
+          merge-multiple: true
+          path: artifacts/linux-cli
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -141,4 +148,6 @@ jobs:
             artifacts/installer/*.exe
             artifacts/linux/*.tar.gz
             artifacts/linux/*.deb
+            artifacts/linux-cli/*.tar.gz
+            artifacts/linux-cli/*.deb
             artifacts/portable/LauncherGo-portable-${{ steps.meta.outputs.version }}-win-x64.zip

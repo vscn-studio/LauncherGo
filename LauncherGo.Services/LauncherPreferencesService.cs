@@ -9,6 +9,29 @@ namespace LauncherGo.Services;
 
 public sealed class LauncherPreferencesService : ILauncherPreferencesService
 {
+    private readonly string _path;
+    private readonly string? _workspace;
+    internal bool UsesSeparateWorkspacePreferences => _path != LauncherPathHelper.PreferencesFilePath;
+
+    public LauncherPreferencesService() { _path = LauncherPathHelper.PreferencesFilePath; }
+
+    private LauncherPreferencesService(string workspace, string preferencesPath)
+    {
+        _workspace = Path.GetFullPath(workspace);
+        _path = Path.GetFullPath(preferencesPath);
+    }
+
+    public static LauncherPreferencesService ForWorkspace(string? workspace)
+    {
+        var defaults = ReadPreferences(LauncherPathHelper.PreferencesFilePath, migrateLegacy: false);
+        if (string.IsNullOrWhiteSpace(workspace)) return new(defaults.WorkspaceRoot, LauncherPathHelper.PreferencesFilePath);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workspace));
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var path = root.Equals(Path.TrimEndingDirectorySeparator(defaults.WorkspaceRoot), comparison)
+            ? LauncherPathHelper.PreferencesFilePath : Path.Combine(root, ".launchergo-cli", "preferences.json");
+        return new(root, path);
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -19,9 +42,9 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
 
     public LauncherPreferences LoadForStartup() => Load(initializeUnconfigured: false);
 
-    private static LauncherPreferences Load(bool initializeUnconfigured)
+    private LauncherPreferences Load(bool initializeUnconfigured)
     {
-        var preferences = ReadPreferences(LauncherPathHelper.PreferencesFilePath);
+        var preferences = ReadPreferences(_path, _workspace);
         if (initializeUnconfigured || preferences.IsOnboardingCompleted)
         {
             try
@@ -38,27 +61,30 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
         return preferences;
     }
 
-    internal static LauncherPreferences ReadPreferences(string path)
+    internal static LauncherPreferences ReadPreferences(string path, string? workspace = null, bool migrateLegacy = true)
     {
-        if (!File.Exists(path)) return LauncherPathHelper.BuildDefaults();
+        LauncherPreferences Defaults() => workspace == null ? LauncherPathHelper.BuildDefaults() :
+            Normalize(new LauncherPreferences { WorkspaceRoot = workspace, IsOnboardingCompleted = true });
+        if (!File.Exists(path)) return Defaults();
 
         try
         {
             var rawJson = File.ReadAllText(path);
-            if (LegacyPreferences.NeedsUpgrade(rawJson))
+            if (migrateLegacy && LegacyPreferences.NeedsUpgrade(rawJson))
             {
                 ServerConfigFileIO.UpdateTextFile(path, current => LegacyPreferences.Upgrade(path, current));
                 rawJson = File.ReadAllText(path);
             }
             var parsed = JsonSerializer.Deserialize<LauncherPreferences>(rawJson, JsonOptions);
-            if (parsed is null) return LauncherPathHelper.BuildDefaults();
+            if (parsed is null) return Defaults();
+            if (workspace != null) parsed.WorkspaceRoot = workspace;
             // Earlier 3.0 builds saved a configured workspace without setting the onboarding flag.
             if (!string.IsNullOrWhiteSpace(parsed.WorkspaceRoot)) parsed.IsOnboardingCompleted = true;
             return Normalize(parsed);
         }
         catch (JsonException)
         {
-            return LauncherPathHelper.BuildDefaults();
+            return Defaults();
         }
     }
 
@@ -67,10 +93,9 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
         var normalized = Normalize(preferences);
         PrepareDirectories(normalized);
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
-        var path = LauncherPathHelper.PreferencesFilePath;
-        ServerConfigFileIO.UpdateTextFile(path, current =>
+        ServerConfigFileIO.UpdateTextFile(_path, current =>
         {
-            LegacyPreferences.Upgrade(path, current);
+            LegacyPreferences.Upgrade(_path, current);
             return json;
         });
         WorkspacePathHelper.SetWorkspaceRoot(normalized.WorkspaceRoot);

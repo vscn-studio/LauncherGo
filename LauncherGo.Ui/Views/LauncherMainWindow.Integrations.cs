@@ -1,3 +1,4 @@
+using LauncherGo.PluginSdk.Hosting;
 using System.Security.Cryptography;
 using System.Globalization;
 using Avalonia;

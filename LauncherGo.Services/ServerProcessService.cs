@@ -2200,7 +2200,7 @@ internal sealed partial class SingleServerProcessController
                 startInfo.ArgumentList.Add("--control-token");
                 startInfo.ArgumentList.Add(controlToken);
 
-                using var relayProcess = new Process { StartInfo = startInfo };
+                using var relayProcess = new Process { StartInfo = BackgroundProcessLauncher.Prepare(startInfo) };
                 try
                 {
                     ct.ThrowIfCancellationRequested();

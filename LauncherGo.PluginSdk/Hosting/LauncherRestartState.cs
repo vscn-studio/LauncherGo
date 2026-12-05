@@ -1,11 +1,10 @@
 using System.Text.Json;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
-using LauncherGo.PluginSdk.Hosting;
 
-namespace LauncherGo.Ui.Views;
+namespace LauncherGo.PluginSdk.Hosting;
 
-internal sealed record LauncherRestartState
+public sealed record LauncherRestartState
 {
     public Guid[] Frp { get; init; } = [];
     public bool EasyTier { get; init; }
@@ -25,6 +24,12 @@ internal sealed record LauncherRestartState
         var path = FilePath(workspace);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         return BackgroundHostFiles.WriteAsync(path, this);
+    }
+
+    public static Task UpdatePendingAsync(string workspace, Func<LauncherRestartState, LauncherRestartState> update)
+    {
+        var pending = BackgroundHostFiles.Read<LauncherRestartState>(FilePath(workspace));
+        return pending is { Frp: not null, Extensions: not null } ? update(pending).SaveAsync(workspace) : Task.CompletedTask;
     }
 
     public static LauncherRestartState? Take(string workspace)

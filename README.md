@@ -38,6 +38,7 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 - **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
 - **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 完整解压后运行 `LauncherGo.App.exe`。启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11，缺少运行时时会弹出安装提示。
 
+- **Linux x64 命令行版**提供独立的 Debian 包和便携包，可在 SSH 中管理实例、模组、日志和备份，使用 systemd 用户服务运行计划任务与扩展。[安装 CLI 和 systemd 服务](./docs/linux-cli.md)
 - **Linux 桌面版**提供 `launchergo_<版本>_amd64.deb` 和 `LauncherGo-portable-<版本>-linux-x64.tar.gz`，可分别下载。两个包共用系统 x64 .NET 11 和 ASP.NET Core 11。在 Debian/Ubuntu 中运行 `sudo apt install ./launchergo_3.0.0_amd64.deb`，从应用菜单或终端运行 `launchergo`。便携版解压后运行目录内的 `./LauncherGo.App`。[Linux 安装、更新与打包](./docs/linux-packaging.md)
 - **Linux 运行时**可通过 APT、Snap 或 paru 安装。Snap 用户执行 `sudo snap install aspnetcore-runtime-110` 后即可使用 `.deb` 或便携版。Arch Linux 用户执行 `paru -S aspnet-runtime-bin` 后使用便携版。[运行时与可选 SDK 安装步骤](./docs/linux-packaging.md#安装-net-11-运行时)
 
