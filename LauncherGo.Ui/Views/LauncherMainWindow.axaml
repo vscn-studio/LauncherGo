@@ -597,24 +597,30 @@
                             <ContentControl x:Name="SaveEditorHost" Grid.RowSpan="2" IsVisible="False"
                                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
                             <Grid x:Name="InstanceFilesPage" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                                    <controls:SearchTextBox x:Name="InstanceFileSearch" Width="220" HorizontalAlignment="Left" TextChanged="OnInstanceFileSearch" />
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                                        <Button x:Name="InstanceFilesColumnsButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="16" /></Button>
-                                        <Button x:Name="ImportModsButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportMods}">
-                                            <Button.Flyout>
-                                                <MenuFlyout OverlayDismissEventPassThrough="True">
-                                                    <MenuItem Header="{DynamicResource ShellImportModZip}" Click="OnImportModZips" />
-                                                    <MenuItem Header="{DynamicResource ShellImportModFolder}" Click="OnImportModFolders" />
-                                                </MenuFlyout>
-                                            </Button.Flyout>
-                                            <LucideIcon Kind="Import" Size="16" />
-                                        </Button>
-                                        <Button x:Name="CheckModVersionsButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellCheckVersions}" Click="OnCheckModVersions"><LucideIcon x:Name="ModCheckIcon" Kind="ListChecks" Size="16" /></Button>
-                                        <Button x:Name="ImportSaveButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportSave}" Click="OnImportSave"><LucideIcon Kind="Import" Size="16" /></Button>
-                                        <Button Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnRefreshInstancePage"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
-                                    </StackPanel>
-                                </Grid>
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                        <controls:SearchTextBox x:Name="InstanceFileSearch" Width="220" HorizontalAlignment="Left" TextChanged="OnInstanceFileSearch" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                            <Button x:Name="InstanceFilesColumnsButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}"><LucideIcon Kind="Columns3" Size="16" /></Button>
+                                            <Button x:Name="ImportModsButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportMods}">
+                                                <Button.Flyout>
+                                                    <MenuFlyout OverlayDismissEventPassThrough="True">
+                                                        <MenuItem Header="{DynamicResource ShellImportModZip}" Click="OnImportModZips" />
+                                                        <MenuItem Header="{DynamicResource ShellImportModFolder}" Click="OnImportModFolders" />
+                                                    </MenuFlyout>
+                                                </Button.Flyout>
+                                                <LucideIcon Kind="Import" Size="16" />
+                                            </Button>
+                                            <Button x:Name="CheckModVersionsButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellCheckVersions}" Click="OnCheckModVersions"><LucideIcon x:Name="ModCheckIcon" Kind="ListChecks" Size="16" /></Button>
+                                            <Button x:Name="ImportSaveButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportSave}" Click="OnImportSave"><LucideIcon Kind="Import" Size="16" /></Button>
+                                            <Button Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnRefreshInstancePage"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock x:Name="ModCheckStatus" IsVisible="False" FontSize="12" TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="{Binding #ModCheckStatus.Text}" />
+                                    <ProgressBar x:Name="ModCheckProgress" IsVisible="False" Height="4" Minimum="0"
+                                                 AutomationProperties.Name="{DynamicResource ShellCheckVersions}" AutomationProperties.ItemStatus="{Binding #ModCheckStatus.Text}"/>
+                                </StackPanel>
                                 <ScrollViewer x:Name="InstanceFilesScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="InstanceFilesTableHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" /></ScrollViewer>
                             </Grid>
                             <Grid x:Name="InstanceConfigPage" Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="12" ColumnSpacing="16" IsVisible="False">

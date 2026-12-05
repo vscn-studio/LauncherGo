@@ -18,5 +18,8 @@ public sealed class ModUpdateCheckCacheEntry
 
     public ModUpdateCheckResult? Result { get; init; }
 
+    public bool HasReleaseDetails { get; init; }
+    public string? Error { get; init; }
+
     public DateTimeOffset CheckedAtUtc { get; init; }
 }

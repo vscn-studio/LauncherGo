@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using LauncherGo.Domains.Models;
+using LauncherGo.Ui.Configuration;
 
 namespace LauncherGo.Ui.Views;
 
@@ -22,11 +23,12 @@ public partial class LauncherMainWindow
         public bool OpeningEditor { get; set; }
         public SaveEditorView? Editor { get; set; }
         public IReadOnlyList<ModEntry> Mods { get; set; } = [];
-        public bool CheckingVersions { get; set; }
+        public InstanceModChecks? ModChecks { get; set; }
+        public Action<ModUpdateCheckCacheEntry?>? ModCheckChanged { get; set; }
+        public Dictionary<(string Id, string Version), List<Action<ModUpdateCheckCacheEntry?>>> ModRows { get; } = [];
         public IReadOnlyList<SaveFileEntry> Saves { get; set; } = [];
         public DetailLayout TableLayout { get; } = new();
         public HashSet<string> SelectedFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<(string File, string Version), ModUpdateCheckResult?> VersionChecks { get; } = [];
     }
 
     private InstancePage? _instancePage;
@@ -43,6 +45,7 @@ public partial class LauncherMainWindow
     {
         LeaveInstancePage();
         var page = _instancePage = new InstancePage(profile, section);
+        if (section == InstanceSection.Mods) AttachModChecks(page);
         InstanceContentTitle.Text = profile.Name;
         UpdateInstancePageLabels(page);
         InstancesPage.IsVisible = false;
@@ -118,6 +121,7 @@ public partial class LauncherMainWindow
     {
         if (_instancePage is not { } page) return;
         _instancePage = null;
+        if (page.ModChecks != null) page.ModChecks.Changed -= page.ModCheckChanged;
         page.Editor?.Close();
         SaveEditorHost.Content = null;
         SaveEditorHost.IsVisible = false;
@@ -148,7 +152,9 @@ public partial class LauncherMainWindow
             {
                 if (page.Section == InstanceSection.Mods)
                 {
+                    var checks = page.ModChecks!.LoadAsync();
                     var mods = await Task.Run(() => _mods.GetModsAsync(page.Profile, token), token);
+                    await checks;
                     if (_instancePage != page || request != page.ReadNumber) return;
                     page.Mods = mods;
                     page.SelectedFiles.IntersectWith(mods.Select(m => m.FilePath));

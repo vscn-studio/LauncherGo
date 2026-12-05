@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
+using LauncherGo.Ui.Configuration;
 using Lucide.Avalonia;
 
 namespace LauncherGo.Ui.Views;
@@ -14,6 +15,7 @@ public partial class LauncherMainWindow
 {
     private readonly IInstanceModService _mods;
     private readonly IModUpdateService _modUpdates;
+    private readonly Dictionary<(string Workspace, string Profile), InstanceModChecks> _modChecks = [];
     private CancellationTokenSource? _detailLoad;
     private Bitmap? _detailBitmap;
 
@@ -36,13 +38,13 @@ public partial class LauncherMainWindow
             {
                 var imported = await Task.Run(() => _mods.ImportModsAsync(page.Profile, paths));
                 if (imported.Count == 0) throw new InvalidDataException(L("所选文件没有可导入的模组。", "No importable mods in the selected files."));
-                page.VersionChecks.Clear();
             });
         });
     }
 
     private void RenderMods(InstancePage page)
     {
+        page.ModRows.Clear();
         var selection = new TableSelection(page.SelectedFiles, L("选择全部模组", "Select all mods"));
         var table = CreateDetailTable(page.TableLayout, (selection.Header, 40), (L("名称", "Name"), 160), (L("模组 ID", "Mod ID"), 124),
             (L("版本", "Version"), 110), (L("添加于", "Added"), 138), (L("更新于", "Updated"), 138),
@@ -56,9 +58,18 @@ public partial class LauncherMainWindow
             var edit = DetailButton(LucideIconKind.Pencil, L("编辑模组", "Edit mod"), () => OpenModDetails(page, mod));
             var delete = DeleteButton(L("删除模组", "Delete mod"), mod.Name + Environment.NewLine + mod.FilePath, () => ChangeInstancePage(page,
                 () => _mods.DeleteModsAsync(page.Profile, [mod])));
-            var result = page.VersionChecks.GetValueOrDefault((mod.FilePath, mod.Version));
-            var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"),
-                result is { IsUpdateAvailable: true } ? () => OpenModUpdate(page, mod) : null);
+            var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"), () => OpenModUpdate(page, mod));
+            var version = CreateProfileText(mod.Version);
+            version.Tag = mod.Version;
+            void ShowCheck(ModUpdateCheckCacheEntry? entry)
+            {
+                PaintModVersion(version, mod, entry);
+                update.IsEnabled = entry?.Result?.IsUpdateAvailable == true;
+            }
+            var key = InstanceModChecks.Key(mod.ModId, mod.Version);
+            if (!page.ModRows.TryGetValue(key, out var rows)) page.ModRows[key] = rows = [];
+            rows.Add(ShowCheck);
+            ShowCheck(page.ModChecks!.Find(mod));
             var enabled = DetailSwitch(!mod.IsDisabled, L("启用模组", "Enable mod"));
             enabled.IsEnabled = hasId;
             enabled.Click += async (_, _) => await RunAction(L("切换模组", "Toggle mod") + " · " + mod.Name,
@@ -69,7 +80,7 @@ public partial class LauncherMainWindow
             bool hasIssues = mod.Status == "InvalidMetadata" || mod.DependencyIssues.Count > 0;
             issues.Classes.Set("modIssue", hasIssues);
             var problemCell = hasIssues ? (Control)CopyCell(issues, L("复制问题", "Copy issues")) : issues;
-            AddDetailRow(table, selection.Add(mod.FilePath, mod.Name), name, id, ModVersionCell(page, mod), mod.AddedAt, mod.UpdatedAt,
+            AddDetailRow(table, selection.Add(mod.FilePath, mod.Name), name, id, version, mod.AddedAt, mod.UpdatedAt,
                 mod.SizeBytes, ModSide(mod), mod.DependenciesText, problemCell,
                 Actions(edit, delete, update, enabled));
         }
@@ -77,6 +88,7 @@ public partial class LauncherMainWindow
         if (table.RowDefinitions.Count == 1)
             AddTableMessage(table, query.Length == 0 ? L("暂无模组", "No installed mods") : L("没有匹配的模组", "No matching mods"));
         InstanceFilesTableHost.Content = table;
+        UpdateModCheckButton(page);
     }
 
     private string ModSide(ModEntry mod) => mod.Side switch
@@ -87,67 +99,92 @@ public partial class LauncherMainWindow
     private string ModIssues(ModEntry mod) => mod.Status == "InvalidMetadata"
         ? L("清单无效", "Invalid manifest") : mod.IssuesText;
 
-    private TextBlock ModVersionCell(InstancePage page, ModEntry mod)
+    private void PaintModVersion(TextBlock text, ModEntry mod, ModUpdateCheckCacheEntry? entry)
     {
-        var text = CreateProfileText(mod.Version);
-        text.Tag = mod.Version;
-        if (!page.VersionChecks.TryGetValue((mod.FilePath, mod.Version), out var result)) return text;
-        if (result is { IsUpdateAvailable: true })
+        text.Inlines!.Clear();
+        text.Text = mod.Version;
+        if (entry == null) return;
+        bool failed = entry.Status == "Failed";
+        ToolTip.SetTip(text, string.Join(Environment.NewLine, new[] {
+            entry.CheckedAtUtc.ToLocalTime().ToString("g"), entry.Error }.Where(s => !string.IsNullOrEmpty(s))));
+        if (entry.Result is { IsUpdateAvailable: true } result)
         {
             text.Text = null;
             text.Inlines!.Add(new Run(mod.Version + " → "));
             text.Inlines.Add(new Run(result.LatestVersion) { Classes = { "modUpdate" } });
+            if (failed) text.Inlines.Add(new Run(L("（复查失败）", " (recheck failed)")));
         }
-        else text.Text += result == null ? L("（检查失败）", " (check failed)") :
-            string.IsNullOrWhiteSpace(result.LatestVersion) ? L("（暂无版本数据）", " (no release data)") : L("（最新）", " (current)");
-        return text;
+        else text.Text += failed ? L("（检查失败）", " (check failed)") :
+            string.IsNullOrWhiteSpace(entry.Result?.LatestVersion) ? L("（暂无版本数据）", " (no release data)") : L("（最新）", " (current)");
+    }
+
+    private void AttachModChecks(InstancePage page)
+    {
+        string workspace = _activeWorkspace ?? _preferencesService.Load().WorkspaceRoot;
+        var key = (workspace, page.Profile.Id);
+        foreach (var other in _modChecks.Where(pair => pair.Key != key && pair.Value.CanUnload).ToArray())
+            _modChecks.Remove(other.Key);
+        if (!_modChecks.TryGetValue(key, out var checks))
+            _modChecks[key] = checks = new(workspace, page.Profile.Id, _modUpdates, _preferencesService.Load);
+        page.ModChecks = checks;
+        page.ModCheckChanged = entry =>
+        {
+            if (_instancePage != page) return;
+            if (entry != null && page.ModRows.TryGetValue(InstanceModChecks.Key(entry.ModId, entry.CurrentVersion), out var rows))
+                foreach (var paint in rows) paint(entry);
+            UpdateModCheckButton(page);
+        };
+        checks.Changed += page.ModCheckChanged;
     }
 
     private async void OnCheckModVersions(object? sender, RoutedEventArgs e)
     {
-        if (_instancePage is not { Section: InstanceSection.Mods, CheckingVersions: false } page) return;
-        var token = page.Lifetime.Token;
-        var label = L("检查模组版本", "Check mod versions") + " · " + page.Profile.Name;
-        page.CheckingVersions = true;
-        UpdateModCheckButton(page);
-        try
-        {
-            await RunAction(label, async () =>
-            {
-                var failures = new List<string>();
-                foreach (var mod in page.Mods.Where(m => !string.IsNullOrEmpty(m.ModId)))
-                {
-                    try
-                    {
-                        var result = await _modUpdates.CheckAsync(mod, token);
-                        if (_instancePage != page) return;
-                        page.VersionChecks[(mod.FilePath, mod.Version)] = result;
-                    }
-                    catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-                    catch (Exception ex)
-                    {
-                        if (_instancePage != page) return;
-                        page.VersionChecks[(mod.FilePath, mod.Version)] = null;
-                        failures.Add($"{mod.Name} · {ex.Message}");
-                    }
-                }
-                RenderMods(page);
-                if (failures.Count > 0)
-                    Report(label, string.Format(L("{0} 个模组检查失败", "Checks failed for {0} mods"), failures.Count) + " · " + failures[0], true);
-            }, page);
-        }
-        finally
-        {
-            page.CheckingVersions = false;
-            if (_instancePage == page) UpdateModCheckButton(page);
-        }
+        if (_instancePage is not { ModChecks: { } checks } page) return;
+        if (checks.IsChecking) { checks.Cancel(); return; }
+        await RunAction(L("检查模组版本", "Check mod versions") + " · " + page.Profile.Name,
+            () => checks.StartAsync(page.Mods), checks);
     }
 
     private void UpdateModCheckButton(InstancePage page)
     {
-        CheckModVersionsButton.IsEnabled = !page.CheckingVersions;
-        ModCheckIcon.Kind = page.CheckingVersions ? LucideIconKind.LoaderCircle : LucideIconKind.ListChecks;
-        ModCheckIcon.Classes.Set("spinning", page.CheckingVersions);
+        var checks = page.ModChecks;
+        bool running = checks?.IsChecking == true;
+        var label = running ? L("取消检查", "Cancel check") : L("检查模组更新", "Check mod updates");
+        Avalonia.Automation.AutomationProperties.SetName(CheckModVersionsButton, label);
+        ToolTip.SetTip(CheckModVersionsButton, label);
+        ModCheckIcon.Kind = running ? LucideIconKind.X : LucideIconKind.ListChecks;
+        CheckModVersionsButton.IsEnabled = running ? !checks!.CancelRequested && checks.Completed < checks.Total : page.Mods.Any(InstanceModChecks.CanCheck);
+        ModCheckProgress.IsVisible = running;
+        ModCheckStatus.IsVisible = checks != null;
+        if (checks == null) return;
+        if (running)
+        {
+            ModCheckProgress.Maximum = Math.Max(1, checks.Total);
+            ModCheckProgress.Value = checks.Completed;
+            string action = checks.CancelRequested ? L("正在取消", "Cancelling") : checks.Completed == checks.Total
+                ? L("正在保存", "Saving") : L("正在检查", "Checking");
+            ModCheckStatus.Text = string.Format(L("{0} {1}/{2} · 可更新 {3} · 失败 {4}", "{0} {1}/{2} · {3} updates · {4} failed"),
+                action, checks.Completed, checks.Total, checks.Available, checks.Failed);
+            if (checks.WaitingFor.Length > 0 && !checks.CancelRequested)
+                ModCheckStatus.Text += " · " + string.Format(L("等待 {0}", "Waiting for {0}"), string.Join(", ", checks.WaitingFor));
+            if (checks.LastMod.Length > 0)
+                ModCheckStatus.Text += " · " + string.Format(L("最近完成 {0}", "Last completed {0}"), checks.LastMod);
+            return;
+        }
+        var eligible = page.Mods.Where(InstanceModChecks.CanCheck).ToArray();
+        var known = eligible.Select(checks.Find).OfType<ModUpdateCheckCacheEntry>().ToArray();
+        int skipped = page.Mods.Count - eligible.Length;
+        var summary = new List<string>();
+        if (checks.WasCancelled)
+            summary.Add(string.Format(L("已取消 {0}/{1}", "Cancelled at {0}/{1}"), checks.Completed, checks.Total));
+        if (known.Length > 0) summary.Add(string.Format(
+            L("上次检查 {0:g} · 已查 {1}/{2} · 可更新 {3} · 失败 {4}", "Last checked {0:g} · {1}/{2} checked · {3} updates · {4} failed"),
+            known.Max(e => e.CheckedAtUtc).ToLocalTime(), known.Length, eligible.Length,
+            known.Count(e => e.Result?.IsUpdateAvailable == true), known.Count(e => e.Status == "Failed")));
+        if (skipped > 0) summary.Add(string.Format(L("{0} 个缺少 ID 或版本", "{0} missing an ID or version"), skipped));
+        if (checks.StorageError != null) summary.Add(L("无法读写检查记录", "Cannot access saved checks") + " · " + checks.StorageError);
+        ModCheckStatus.Text = string.Join(" · ", summary);
+        ModCheckStatus.IsVisible = summary.Count > 0;
     }
 
     private async Task OpenModDetails(InstancePage page, ModEntry mod)
@@ -192,10 +229,8 @@ public partial class LauncherMainWindow
             _detailBitmap = icon;
             ModDetailIcon.Source = icon;
             ModFallbackIcon.IsVisible = icon == null;
-            var result = await _modUpdates.CheckAsync(mod, load.Token);
+            var result = await page.ModChecks!.ReleasesAsync(mod, load.Token);
             if (load.IsCancellationRequested) return;
-            page.VersionChecks[(mod.FilePath, mod.Version)] = result;
-            RenderMods(page);
             foreach (var release in result.Releases)
             {
                 bool available = !release.IsInstalledVersion && !string.IsNullOrWhiteSpace(release.DownloadUrl) &&

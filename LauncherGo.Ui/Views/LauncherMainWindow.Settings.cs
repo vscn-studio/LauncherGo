@@ -164,6 +164,7 @@ public partial class LauncherMainWindow
             async Task Save()
             {
                 if (switching && !await StopNetworkForWorkspaceChangeAsync(owner)) return;
+                if (switching) await Task.WhenAll(_modChecks.Values.Select(checks => checks.DrainAsync()));
                 var previous = _preferencesService.Load();
                 var prefs = reset ? new LauncherPreferences { WorkspaceRoot = workspace } : previous;
                 bool oldStartup = previous.StartWithWindows;

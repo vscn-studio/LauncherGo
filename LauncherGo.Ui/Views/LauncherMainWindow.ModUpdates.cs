@@ -63,10 +63,8 @@ public partial class LauncherMainWindow
         icon.DetachedFromVisualTree += (_, _) => { icon.Source = null; bitmap?.Dispose(); bitmap = null; };
         try
         {
-            var result = page.VersionChecks.GetValueOrDefault((mod.FilePath, mod.Version)) ?? await _modUpdates.CheckAsync(mod, load.Token);
+            var result = await page.ModChecks!.ReleasesAsync(mod, load.Token);
             if (load.IsCancellationRequested || AdministrationDrawerContent.Content != drawer) return;
-            page.VersionChecks[(mod.FilePath, mod.Version)] = result;
-            RenderMods(page);
             var duplicateVersions = result.Releases.GroupBy(release => release.Version, StringComparer.OrdinalIgnoreCase)
                 .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var choices = result.Releases.Select(release => new ComboBoxItem { Tag = release,

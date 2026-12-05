@@ -30,11 +30,11 @@ public sealed class ModUpdateService : IModUpdateService
         }
 
         var url = $"https://mods.vintagestory.at/api/mod/{Uri.EscapeDataString(mod.ModId.Trim())}";
-        using var response = await SharedHttpClient.GetAsync(url, cancellationToken);
+        using var response = await SharedHttpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
         return ParseResponse(mod, document.RootElement);
     }
 
@@ -52,37 +52,29 @@ public sealed class ModUpdateService : IModUpdateService
             throw new InvalidOperationException(ServiceMessages.Get("ModUpdateTheModDatabaseDidNotReturnVersion"));
         }
 
-        var latestRelease = SelectLatestRelease(releasesElement.EnumerateArray());
-        if (latestRelease.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+        var releases = OrderedReleases(releasesElement.EnumerateArray())
+            .Select(r => new ModRelease(GetString(r, "filename"), GetString(r, "modversion"),
+                GetString(r, "mainfile"), FormatDate(GetString(r, "created")))
+            {
+                IsInstalledVersion = CompareVersions(GetString(r, "modversion"), mod.Version) == 0,
+                Changelog = NormalizeChangelog(GetString(r, "changelog")),
+                GameVersions = ReadGameVersions(r)
+            }).ToArray();
+        if (releases.Length == 0)
             throw new InvalidOperationException(ServiceMessages.Get("ModUpdateTheModDatabaseDidNotReturnAny"));
 
-        var latestVersion = GetString(latestRelease, "modversion");
-        var homepage = BuildHomepage(modElement);
-        var downloadUrl = GetString(latestRelease, "mainfile");
-        var releaseDate = FormatDate(GetString(latestRelease, "created"));
-        var changelog = NormalizeChangelog(GetString(latestRelease, "changelog"));
-
+        var latest = releases[0];
         return new ModUpdateCheckResult
         {
             ModId = mod.ModId,
             CurrentVersion = mod.Version,
-            LatestVersion = latestVersion,
-            IsUpdateAvailable = CompareVersions(mod.Version, latestVersion) < 0,
-            ReleaseDate = releaseDate,
-            Changelog = changelog,
-            HomepageUrl = homepage,
-            DownloadUrl = downloadUrl,
-            Releases = releasesElement.EnumerateArray()
-                .Where(r => r.ValueKind == JsonValueKind.Object && GetString(r, "modversion").Length > 0)
-                .OrderByDescending(r => GetString(r, "modversion"), Comparer<string>.Create(CompareVersions))
-                .ThenByDescending(r => ParseDate(GetString(r, "created")))
-                .Select(r => new ModRelease(GetString(r, "filename"), GetString(r, "modversion"),
-                    GetString(r, "mainfile"), FormatDate(GetString(r, "created")))
-                {
-                    IsInstalledVersion = CompareVersions(GetString(r, "modversion"), mod.Version) == 0,
-                    Changelog = NormalizeChangelog(GetString(r, "changelog")),
-                    GameVersions = ReadGameVersions(r)
-                }).ToArray()
+            LatestVersion = latest.Version,
+            IsUpdateAvailable = CompareVersions(mod.Version, latest.Version) < 0,
+            ReleaseDate = latest.Created,
+            Changelog = latest.Changelog,
+            HomepageUrl = BuildHomepage(modElement),
+            DownloadUrl = latest.DownloadUrl,
+            Releases = releases
         };
     }
 
@@ -104,15 +96,16 @@ public sealed class ModUpdateService : IModUpdateService
         return string.Compare(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static JsonElement SelectLatestRelease(IEnumerable<JsonElement> releases)
+    internal static JsonElement SelectLatestRelease(IEnumerable<JsonElement> releases) => OrderedReleases(releases).FirstOrDefault();
+
+    private static IEnumerable<JsonElement> OrderedReleases(IEnumerable<JsonElement> releases)
     {
         var versionComparer = Comparer<string>.Create(CompareVersions);
         return releases
             .Where(static item => item.ValueKind == JsonValueKind.Object &&
                                   GetString(item, "modversion").Length > 0)
             .OrderByDescending(static item => GetString(item, "modversion"), versionComparer)
-            .ThenByDescending(static item => ParseDate(GetString(item, "created")))
-            .FirstOrDefault();
+            .ThenByDescending(static item => ParseDate(GetString(item, "created")));
     }
 
     private static bool IsSuccessfulResponse(JsonElement root)
@@ -237,7 +230,10 @@ public sealed class ModUpdateService : IModUpdateService
 
     private static HttpClient CreateHttpClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var client = new HttpClient(new HttpClientHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All, MaxConnectionsPerServer = 6
+        }) { Timeout = TimeSpan.FromSeconds(20) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("LauncherGo/1.0");
         return client;
     }

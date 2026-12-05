@@ -116,6 +116,8 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
             QuickCommands = NormalizeQuickCommands(source.QuickCommands),
             ConsoleLogFilters = ConsoleLogFilterRuleRules.NormalizeMany(source.ConsoleLogFilters),
             ModUpdateChecks = NormalizeModUpdateChecks(source.ModUpdateChecks),
+            ModUpdateChecksWorkspaceRoot = source.ModUpdateChecks?.Count > 0
+                ? source.ModUpdateChecksWorkspaceRoot ?? workspaceRoot : null,
             StartWithWindows = source.StartWithWindows,
             CloseToTrayOnExit = source.CloseToTrayOnExit,
             StartHiddenOnLaunch = source.StartHiddenOnLaunch,
@@ -312,6 +314,8 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
                 CurrentVersion = entry.CurrentVersion.Trim(),
                 Status = entry.Status.Trim(),
                 Result = entry.Result,
+                HasReleaseDetails = entry.HasReleaseDetails,
+                Error = entry.Error,
                 CheckedAtUtc = entry.CheckedAtUtc
             };
         }

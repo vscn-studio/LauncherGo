@@ -155,6 +155,7 @@ public partial class LauncherMainWindow : Window
             await _startingServices;
             if (_networkIdle != null) await _networkIdle.Task;
             if (_integrationIdle != null) await _integrationIdle.Task;
+            await Task.WhenAll(_modChecks.Values.Select(checks => checks.DrainAsync()));
             if (_preserveServicesOnExit)
             {
                 var workspace = _activeWorkspace ?? _preferencesService.Load().WorkspaceRoot;
