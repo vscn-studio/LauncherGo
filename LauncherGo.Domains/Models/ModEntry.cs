@@ -1,5 +1,7 @@
 namespace LauncherGo.Domains.Models;
 
+public sealed record InstalledModInfo(string ModId, string Name, string Version, bool Enabled);
+
 /// <summary>
 ///     模组项
 /// </summary>

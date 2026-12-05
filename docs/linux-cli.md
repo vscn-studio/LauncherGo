@@ -9,7 +9,7 @@ CLI 适用于无图形界面的 x86_64 Linux 服务器。程序和 ServerHost �
 在 Debian/Ubuntu 的下载目录运行以下命令。
 
 ```sh
-sudo apt install ./launchergo-cli_3.0.1~pre.2_amd64.deb
+sudo apt install ./launchergo-cli_3.0.1~pre.3_amd64.deb
 launchergo-cli --version
 ```
 
@@ -17,8 +17,8 @@ launchergo-cli --version
 
 ```sh
 mkdir -p "$HOME/.local/opt" "$HOME/.local/bin" "$HOME/.config/systemd/user"
-tar -xzf LauncherGo-cli-3.0.1-pre.2-linux-x64.tar.gz -C "$HOME/.local/opt"
-dir="$HOME/.local/opt/LauncherGo-cli-3.0.1-pre.2-linux-x64"
+tar -xzf LauncherGo-cli-3.0.1-pre.3-linux-x64.tar.gz -C "$HOME/.local/opt"
+dir="$HOME/.local/opt/LauncherGo-cli-3.0.1-pre.3-linux-x64"
 ln -sfn "$dir/launchergo-cli" "$HOME/.local/bin/launchergo-cli"
 sed 's|^ExecStart=.*|ExecStart="%h/.local/bin/launchergo-cli" serve|' \
     "$dir/launchergo-cli.service" > "$HOME/.config/systemd/user/launchergo-cli.service"
@@ -66,11 +66,22 @@ launchergo-cli instance stop survival
 - `systemctl --user restart launchergo-cli` 会重启管理器并接管原有游戏和 FRP 进程。单独停止管理器也会保留这些进程，计划任务与进程内扩展会暂停。需要完整关服时，先对相应实例执行 `instance stop`，对网络服务执行 `frp stop`、`easytier stop` 等命令，再执行 `systemctl --user disable --now launchergo-cli`。
 - 更新 Debian 包后执行 `systemctl --user daemon-reload` 和 `systemctl --user restart launchergo-cli`。便携版先解压到新版本目录，更新 `~/.local/bin/launchergo-cli` 的符号链接，再重启用户服务。工作区可继续使用。
 
-在 x86_64 Linux 上从源码打包，运行 `bash scripts/package-linux.sh 3.0.1-pre.2 "" cli`。两个附件输出到 `artifacts/linux-cli/`。
+在 x86_64 Linux 上从源码打包，运行 `bash scripts/package-linux.sh 3.0.1-pre.3 "" cli`。两个附件输出到 `artifacts/linux-cli/`。
+
+## 作为远程主机
+
+启动 systemd 用户服务后，运行以下命令开启 Agent 并查看配对密钥。将 `192.168.1.10` 换成本机可供控制端访问的 IP。
+
+```sh
+launchergo-cli agent start 192.168.1.10 18766 manage
+launchergo-cli agent key
+```
+
+在桌面启动器进入「实例 → 添加远程连接」，输入 `https://192.168.1.10:18766` 和配对密钥。将 `manage` 换成 `readonly` 可限制为查看状态、日志和模组。运行 `agent status` 查看状态，`agent rotate` 更换密钥，`agent stop` 关闭监听并取消随管理器启动。更改监听设置前先停止 Agent。
 
 ## English
 
-The Linux x64 CLI runs on headless glibc servers. Install the x64 .NET 11 and ASP.NET Core 11 runtimes using APT, Snap or paru. Add the .NET 11 SDK to build source extensions. Install the Debian package with `sudo apt install ./launchergo-cli_3.0.1~pre.2_amd64.deb`, or follow the portable installation commands above. The archive includes the user unit. [Runtime installation](./linux-packaging.md#install-net-11)
+The Linux x64 CLI runs on headless glibc servers. Install the x64 .NET 11 and ASP.NET Core 11 runtimes using APT, Snap or paru. Add the .NET 11 SDK to build source extensions. Install the Debian package with `sudo apt install ./launchergo-cli_3.0.1~pre.3_amd64.deb`, or follow the portable installation commands above. The archive includes the user unit. [Runtime installation](./linux-packaging.md#install-net-11)
 
 Run `systemctl --user daemon-reload` and `systemctl --user enable --now launchergo-cli` as the account that owns the workspace. Enable lingering with `sudo loginctl enable-linger "$(id -un)"` for boot and logout persistence. Inspect the service with `launchergo-cli service status` and `journalctl --user -u launchergo-cli`. Run `launchergo-cli serve` to manage it in the foreground.
 
@@ -79,3 +90,5 @@ The CLI defaults to the desktop workspace for the same account. For a separate w
 Use the instance commands above or run `launchergo-cli --help` for the full list. The game follows its own runtime configuration. If that file is missing, choose an installed runtime at the terminal, pass `--runtime VERSION` before the command, or configure `LAUNCHERGO_GAME_RUNTIME` in the unit’s environment file. An online backup submits the game’s backup command. An offline backup returns the resulting path.
 
 Restarting the unit preserves running game and FRP processes. Stopping the manager suspends schedules and in-process extensions. To stop the game and tunnels too, stop them from the CLI before stopping the unit. After upgrading the package, run `systemctl --user daemon-reload` and `systemctl --user restart launchergo-cli`.
+
+To pair a desktop client, run `launchergo-cli agent start 192.168.1.10 18766 manage` with the host's listening IP, then `launchergo-cli agent key`. Enter the HTTPS address and key under **Instances → Add remote connection**. Use `readonly` to share status, logs and mods only. The agent resumes when the manager restarts. Use `agent rotate` to revoke the old key or `agent stop` to disable the listener.

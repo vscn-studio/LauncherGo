@@ -33,7 +33,7 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 
 ## 下载与安装
 
-[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1-pre.2 预发布说明](./docs/releases/v3.0.1-pre.2.zh-CN.md)
+[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1-pre.3 预发布说明](./docs/releases/v3.0.1-pre.3.zh-CN.md)
 
 - **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
 - **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 完整解压后运行 `LauncherGo.App.exe`。启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11，缺少运行时时会弹出安装提示。
@@ -85,6 +85,12 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 2. 选择「采集健康报告」查看 TPS、Tick 耗时、CPU、内存、GC、区块、实体和网络的变化。总览、Tick 健康状况、性能时间线和异常时刻可以配合定位卡顿发生的时间。
 3. 要查哪个线程、函数或模组占用采样时间，设置 1–300 秒后点击「性能采样」，在「性能分析器」展开调用树，在「模组分析」查看采样归属和已加载模组。
 4. 报告保存在实例的 `Logs/lithosprobe-*.json.gz`。服务器停机后仍可选择历史报告，或用「打开报告文件」查看其他机器导出的 JSON 或 GZip 文件。桥接集成了 imtsubaki（tsu）的 LithosProbe。[模组说明及署名](./LauncherGo.Services/EmbeddedMods/serverbridge/README.txt)
+
+### 远程管理另一台主机
+
+1. 在运行服务器的电脑打开「网络服务 → 远程控制」，选择监听 IP、端口及是否允许管理，开启 LauncherGo Agent。复制页面显示的 HTTPS 地址和配对密钥。
+2. 在控制端的「实例」页点击「创建实例」左侧的「添加远程连接」。填入地址和密钥，点击「连接」。已保存的主机可在实例标题旁切换。两台电脑需要能通过局域网、VPN 或已配置的端口转发访问该端口。
+3. 只读连接可查看该工作区的实例状态、模组和最近 100 条日志。开启管理权限后可以使用主机已安装的原版服务端创建实例、启停或重启实例，以及发送游戏控制台指令。主机重置配对密钥后，控制端需编辑连接并填入新密钥。[无桌面 Linux 主机](./docs/linux-cli.md)
 
 ### 扩展库
 
@@ -203,7 +209,7 @@ bash scripts/package-linux.sh
 安装 PowerShell 7、.NET 11 SDK 和 Inno Setup 6 后，从仓库根目录运行。安装包和便携 ZIP 分别输出到 `artifacts/installer/` 和 `artifacts/portable/`。[Windows 打包](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.1-pre.2
+./scripts/package-windows.ps1 -Version 3.0.1-pre.3
 ```
 
 ## 许可证与声明

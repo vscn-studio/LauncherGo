@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <Version>3.0.2</Version>
+    <Version>3.0.3</Version>
     <AssemblyName>LauncherGo.QQBotExtension</AssemblyName>
     <RootNamespace>LauncherGo.QQBot</RootNamespace>
     <Nullable>enable</Nullable>

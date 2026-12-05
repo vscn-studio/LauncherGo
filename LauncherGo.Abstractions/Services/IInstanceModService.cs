@@ -14,6 +14,9 @@ public interface IInstanceModService
         InstanceProfile profile,
         CancellationToken cancellationToken = default);
 
+    async Task<IReadOnlyList<InstalledModInfo>> GetInventoryAsync(InstanceProfile profile, CancellationToken token = default) =>
+        (await GetModsAsync(profile, token)).Select(m => new InstalledModInfo(m.ModId, m.Name, m.Version, !m.IsDisabled)).ToArray();
+
     Task<ModEntry> ImportModZipAsync(
         InstanceProfile profile,
         string zipPath,

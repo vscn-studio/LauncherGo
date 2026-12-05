@@ -131,6 +131,7 @@ public partial class LauncherMainWindow
 
     private void OnShowCreateInstance(object? sender, RoutedEventArgs e)
     {
+        if (_selectedRemote is { } connection) { OpenRemoteCreate(connection); return; }
         CloseInstanceDrawers();
         RefreshVersions();
         InstanceDirectoryTextBox.Clear();
@@ -170,7 +171,10 @@ public partial class LauncherMainWindow
             ResizeProfilesTable(ProfilesScrollViewer.Viewport.Width);
     }
 
-    private void OnProfileSearch(object? sender, TextChangedEventArgs e) => RenderProfileRows();
+    private void OnProfileSearch(object? sender, TextChangedEventArgs e)
+    {
+        if (_selectedRemote != null) RenderRemoteInstances(); else RenderProfileRows();
+    }
 
     private void OnProfileColumnDragDelta(object? sender, VectorEventArgs e)
     {
@@ -1005,7 +1009,10 @@ public partial class LauncherMainWindow
     {
         if (IntegrationsPage.IsEffectivelyVisible) _refreshIntegration?.Invoke();
         if (TroubleshootPage.IsEffectivelyVisible) UpdateTroubleshootingActions();
-        if (NetworkPage.IsEffectivelyVisible && !_easySelected) _paintNetworkStatus?.Invoke();
+        if (NetworkPage.IsEffectivelyVisible && _networkTab == NetworkTab.Frp) _paintNetworkStatus?.Invoke();
+        if (RemoteInstancesPanel.IsEffectivelyVisible && !AdministrationDrawer.IsVisible && _remoteLoad == null &&
+            !_remoteWriting && DateTime.UtcNow >= _nextRemoteRead && _selectedRemote is { } remote)
+            _ = RefreshRemoteAsync(remote);
         var runningServers = _serverProcessService.GetCurrentStatuses().Where(status => status.IsRunning).ToArray();
         var running = runningServers.Length;
         var runningById = runningServers.Where(s => s.ProfileId != null).ToDictionary(s => s.ProfileId!, StringComparer.OrdinalIgnoreCase);

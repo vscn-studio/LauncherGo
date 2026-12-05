@@ -25,6 +25,7 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IAutomationService, AutomationService>();
         services.AddSingleton<IPlayerReviewService, PlayerReviewService>();
         services.AddSingleton<IMcpService, McpService>();
+        services.AddSingleton<IRemoteControlService, RemoteControlService>();
         services.AddSingleton<IInstanceHookService, InstanceHookService>();
         services.AddSingleton<IServerAuthService, ServerAuthService>();
         services.AddSingleton<IServerTransport, LocalServerTransport>();

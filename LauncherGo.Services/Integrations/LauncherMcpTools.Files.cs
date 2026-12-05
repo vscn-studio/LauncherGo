@@ -109,10 +109,22 @@ internal sealed partial class LauncherMcpTools
         return new { status = "completed", path = await Saves.BackupActiveSaveAsync(p, token) };
     }
 
-    [LauncherTool("list_mods", "查看已安装模组、依赖和问题"), Description("List installed mods, versions, enablement, dependency issues and package names.")]
-    public async Task<object> ListMods(string instanceId, CancellationToken token) =>
-        (await Mods.GetModsAsync(Instance(instanceId), token)).Select(m => new { m.ModId, m.Name, m.Version, enabled = !m.IsDisabled,
-            m.Side, m.SizeBytes, m.Dependencies, m.DependencyIssues, fileName = Path.GetFileName(m.FilePath) }).ToArray();
+    [LauncherTool("list_mods", "查看已安装模组、依赖和问题"), Description("List installed mods. Use compact=true for a fast inventory of names, IDs, versions and enabled state, with total and nextOffset. Use compact=false for dependencies, issues, sizes and filenames. Search matches name or ID.")]
+    public async Task<object> ListMods(string instanceId, CancellationToken token, bool compact = false, int offset = 0, int? limit = null, string? search = null)
+    {
+        var profile = Instance(instanceId);
+        if (offset < 0) throw new McpException("offset must be non-negative.");
+        if (compact)
+        {
+            var mods = (await Mods.GetInventoryAsync(profile, token)).Where(m => Matches(m.Name, search) || Matches(m.ModId, search)).ToArray();
+            int count = Limit(limit ?? 50);
+            var rows = mods.Skip(offset).Take(count).ToArray();
+            return new { total = mods.Length, offset, nextOffset = offset < mods.Length - rows.Length ? (int?)(offset + rows.Length) : null, mods = rows };
+        }
+        return (await Mods.GetModsAsync(profile, token)).Where(m => Matches(m.Name, search) || Matches(m.ModId, search)).Skip(offset)
+            .Take(limit.HasValue ? Limit(limit.Value) : int.MaxValue).Select(m => new { m.ModId, m.Name, m.Version, enabled = !m.IsDisabled,
+                m.Side, m.SizeBytes, m.Dependencies, m.DependencyIssues, fileName = Path.GetFileName(m.FilePath) }).ToArray();
+    }
 
     private async Task<ModEntry> Mod(InstanceProfile p, string modId, string? version, string? fileName, CancellationToken token)
     {
@@ -131,11 +143,45 @@ internal sealed partial class LauncherMcpTools
     }
 
     [LauncherTool("check_mod_updates", "检查模组更新和可用版本", External = true), Description("Query the official mod database for updates and release versions for one installed mod.")]
-    public async Task<object> CheckMod(string instanceId, string modId, CancellationToken token, string? version = null)
+    public async Task<object> CheckMod(string instanceId, string modId, CancellationToken token, string? version = null, bool summary = false)
     {
-        var check = await Service<IModUpdateService>().CheckAsync(await Mod(Instance(instanceId), modId, version, null, token), token);
+        var matches = (await Mods.GetInventoryAsync(Instance(instanceId), token)).Where(m => m.ModId.Equals(modId, StringComparison.OrdinalIgnoreCase) &&
+            (version == null || m.Version == version)).DistinctBy(m => m.Version).ToArray();
+        if (matches is not [var mod]) throw new McpException(ServiceMessages.Get("McpToolsSelectOneInstalledModByModIdVersion"));
+        var check = await CheckInventoryMod(mod, summary, token);
+        if (summary) return new { check.ModId, check.CurrentVersion, check.LatestVersion, check.IsUpdateAvailable };
         return new { check.ModId, check.CurrentVersion, check.LatestVersion, check.IsUpdateAvailable, latestChangelog = check.Changelog,
             releases = check.Releases.Select(r => new { r.Version, r.FileName, r.Created }).ToArray() };
+    }
+
+    private Task<ModUpdateCheckResult> CheckInventoryMod(InstalledModInfo mod, bool summary, CancellationToken token)
+    {
+        var entry = new ModEntry { ModId = mod.ModId, Name = mod.Name, Version = mod.Version, Side = "", FilePath = "", Status = "" };
+        var updates = Service<IModUpdateService>();
+        return summary ? updates.CheckLatestAsync(entry, token) : updates.CheckAsync(entry, token);
+    }
+
+    [LauncherTool("check_mod_updates_batch", "批量检查实例模组更新", External = true),
+     Description("Check a page of installed mod versions against ModDB in parallel. Use this for general update questions. Returns versions, updates, individual errors and nextOffset. Use get_mod_changelog for author notes.")]
+    public async Task<object> CheckMods(string instanceId, CancellationToken token, int offset = 0, int limit = 20)
+    {
+        if (offset < 0 || limit is < 1 or > 40) throw new McpException("offset must be non-negative and limit must be 1–40.");
+        var mods = (await Mods.GetInventoryAsync(Instance(instanceId), token))
+            .DistinctBy(m => (m.ModId.ToUpperInvariant(), m.Version, File: m.ModId.Length == 0 ? m.Name : null)).ToArray();
+        var page = mods.Skip(offset).Take(limit).ToArray();
+        var results = new object[page.Length];
+        await Parallel.ForEachAsync(Enumerable.Range(0, page.Length), new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 4 }, async (i, ct) =>
+        {
+            var m = page[i];
+            try
+            {
+                var check = await CheckInventoryMod(m, true, ct);
+                results[i] = new { m.ModId, currentVersion = m.Version, check.LatestVersion, check.IsUpdateAvailable };
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            { results[i] = new { m.ModId, m.Name, currentVersion = m.Version, error = ex.Message }; }
+        });
+        return new { total = mods.Length, offset, nextOffset = offset < mods.Length - page.Length ? (int?)(offset + page.Length) : null, results };
     }
 
     [LauncherTool("update_mod", "安装官方模组更新或切换发布版本", Management = true, Destructive = true, External = true), Description("Replace an installed mod with an official release. Omit targetVersion to install the latest version.")]

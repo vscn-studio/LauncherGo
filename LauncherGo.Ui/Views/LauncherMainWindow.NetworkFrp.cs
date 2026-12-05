@@ -83,7 +83,7 @@ public partial class LauncherMainWindow
                     return Task.CompletedTask;
                 }, saved);
                 await editor.ShowDialog(this);
-                if (editor.WasSaved && NetworkPage.IsVisible && !_easySelected) ShowNetworkPane();
+                if (editor.WasSaved && NetworkPage.IsVisible && _networkTab == NetworkTab.Frp) ShowNetworkPane();
             });
             var restart = NetworkButton(LucideIconKind.RotateCw, L("重启", "Restart") + " · " + profile.Name, async () =>
             {

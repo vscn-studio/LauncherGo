@@ -16,9 +16,13 @@ public sealed class ModUpdateService : IModUpdateService
 {
     private static readonly HttpClient SharedHttpClient = CreateHttpClient();
 
-    public async Task<ModUpdateCheckResult> CheckAsync(
-        ModEntry mod,
-        CancellationToken cancellationToken = default)
+    public Task<ModUpdateCheckResult> CheckAsync(ModEntry mod, CancellationToken cancellationToken = default) =>
+        CheckInstalledAsync(mod, false, cancellationToken);
+
+    public Task<ModUpdateCheckResult> CheckLatestAsync(ModEntry mod, CancellationToken token = default) =>
+        CheckInstalledAsync(mod, true, token);
+
+    private static async Task<ModUpdateCheckResult> CheckInstalledAsync(ModEntry mod, bool latestOnly, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(mod);
         if (string.IsNullOrWhiteSpace(mod.ModId))
@@ -30,7 +34,7 @@ public sealed class ModUpdateService : IModUpdateService
         }
 
         using var document = await GetDocumentAsync(mod.ModId, cancellationToken).ConfigureAwait(false);
-        return ParseResponse(mod, document.RootElement);
+        return ParseResponse(mod, document.RootElement, latestOnly);
     }
 
     public async Task<IReadOnlyList<ModRelease>> GetReleasesAsync(string modId, CancellationToken token = default)
@@ -49,7 +53,7 @@ public sealed class ModUpdateService : IModUpdateService
         return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    private static ModRelease[] ReadReleases(JsonElement root, string? installedVersion, out JsonElement modElement)
+    private static ModRelease[] ReadReleases(JsonElement root, string? installedVersion, out JsonElement modElement, bool latestOnly = false)
     {
         if (!IsSuccessfulResponse(root) || !root.TryGetProperty("mod", out modElement) ||
             modElement.ValueKind != JsonValueKind.Object)
@@ -63,13 +67,14 @@ public sealed class ModUpdateService : IModUpdateService
             throw new InvalidOperationException(ServiceMessages.Get("ModUpdateTheModDatabaseDidNotReturnVersion"));
         }
 
-        var releases = OrderedReleases(releasesElement.EnumerateArray())
+        var ordered = OrderedReleases(releasesElement.EnumerateArray());
+        var releases = (latestOnly ? ordered.Take(1) : ordered)
             .Select(r => new ModRelease(GetString(r, "filename"), GetString(r, "modversion"),
                 GetString(r, "mainfile"), FormatDate(GetString(r, "created")))
             {
                 IsInstalledVersion = installedVersion != null && CompareVersions(GetString(r, "modversion"), installedVersion) == 0,
-                Changelog = NormalizeChangelog(GetString(r, "changelog")),
-                GameVersions = ReadGameVersions(r)
+                Changelog = latestOnly ? string.Empty : NormalizeChangelog(GetString(r, "changelog")),
+                GameVersions = latestOnly ? [] : ReadGameVersions(r)
             }).ToArray();
         if (releases.Length == 0)
             throw new InvalidOperationException(ServiceMessages.Get("ModUpdateTheModDatabaseDidNotReturnAny"));
@@ -77,9 +82,9 @@ public sealed class ModUpdateService : IModUpdateService
         return releases;
     }
 
-    internal static ModUpdateCheckResult ParseResponse(ModEntry mod, JsonElement root)
+    internal static ModUpdateCheckResult ParseResponse(ModEntry mod, JsonElement root, bool latestOnly = false)
     {
-        var releases = ReadReleases(root, mod.Version, out var modElement);
+        var releases = ReadReleases(root, mod.Version, out var modElement, latestOnly);
         var latest = releases[0];
         return new ModUpdateCheckResult
         {

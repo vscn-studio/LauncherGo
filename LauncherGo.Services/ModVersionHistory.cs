@@ -18,17 +18,6 @@ internal sealed class ModVersionHistory : IModVersionHistory
         catch { connection.Dispose(); throw; }
     }
 
-    internal static ModVersionItem[] ReadCurrent(string dataPath, CancellationToken token)
-    {
-        string mods = WorkspacePathHelper.GetProfileModsPath(dataPath);
-        try
-        {
-            return InstanceModService.ReadInstalledVersions(mods, token)
-                .OrderBy(m => m.Key, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Version, StringComparer.Ordinal).ToArray();
-        }
-        catch (DirectoryNotFoundException) when (!Directory.Exists(mods)) { return []; }
-    }
-
     internal static void TryRecordLaunch(string dataPath, DateTimeOffset started, CancellationToken token)
     {
         try { RecordLaunch(dataPath, started, token); }
@@ -58,7 +47,7 @@ internal sealed class ModVersionHistory : IModVersionHistory
     // Filename, display name, timestamps and enablement do not change a declared version.
     internal static void RecordLaunch(string dataPath, DateTimeOffset started, CancellationToken token)
     {
-        var items = ReadCurrent(dataPath, token);
+        var items = InstanceModService.ReadInstalledVersions(dataPath, token);
         var identity = JsonSerializer.SerializeToUtf8Bytes(items.Select(m => new[] { m.Key.ToUpperInvariant(), m.Version }));
         var hash = Convert.ToHexString(SHA256.HashData(identity));
         string path = DatabasePath(dataPath);
@@ -118,7 +107,7 @@ internal sealed class ModVersionHistory : IModVersionHistory
     public IReadOnlyList<ModVersionItem> Read(InstanceProfile profile, long id, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (id == 0) return ReadCurrent(profile.DirectoryPath, token);
+        if (id == 0) return InstanceModService.ReadInstalledVersions(profile.DirectoryPath, token);
         string path = DatabasePath(profile.DirectoryPath);
         if (id > 0 && File.Exists(path))
         {

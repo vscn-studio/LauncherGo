@@ -41,10 +41,65 @@ public sealed class IntegrationServiceTests : IDisposable
 
     private sealed class ReleaseCatalog : IModUpdateService
     {
-        public Task<ModUpdateCheckResult> CheckAsync(ModEntry mod, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public int Calls;
+        public int Peak;
+        private int _running;
+        public async Task<ModUpdateCheckResult> CheckAsync(ModEntry mod, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Calls);
+            int current = Interlocked.Increment(ref _running);
+            lock (this) Peak = Math.Max(Peak, current);
+            try
+            {
+                await Task.Delay(25, cancellationToken);
+                if (mod.ModId == "missing") throw new HttpRequestException("Release unavailable");
+                return new() { ModId = mod.ModId, CurrentVersion = mod.Version, LatestVersion = "2.0", IsUpdateAvailable = true };
+            }
+            finally { Interlocked.Decrement(ref _running); }
+        }
         public Task<IReadOnlyList<ModRelease>> GetReleasesAsync(string modId, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<ModRelease>>(new[] { "3.0", "2.0", "1.1", "1.0" }.Select(v =>
                 new ModRelease(v + ".zip", v, "", "") { Changelog = v == "1.0" ? "" : "Notes-" + v, GameVersions = ["1.22.7"] }).ToArray());
+    }
+
+    [Fact]
+    public async Task BotPagesTheInstalledInventoryAndCoalescesReadOnlyUpdateRequests()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var ct = timeout.Token;
+        var catalog = new ReleaseCatalog();
+        foreach (var id in Enumerable.Range(0, 60).Select(i => "mod" + i.ToString("00")).Prepend("missing"))
+        {
+            var folder = _workspace.CreateSubdirectory("Mods/" + id);
+            File.WriteAllText(Path.Combine(folder.FullName,"modinfo.json"), $$"""{"modid":"{{id}}","version":"1.0"}""");
+        }
+        var settings = LocalMcpSettings();
+        using var services = new ServiceCollection().AddSingleton(_profiles)
+            .AddSingleton<IInstanceModService>(new InstanceModService(new InstanceServerConfigService()))
+            .AddSingleton<IModUpdateService>(catalog).BuildServiceProvider();
+        await using var server = new McpService(services);
+        await server.StartAsync(settings, ct);
+        await using var session = await RobotMcpSession.ConnectAsync(settings, () => _profiles.GetProfiles().ToArray(), ct);
+        var first = JsonNode.Parse((await session.CallAsync("list_mods", "{}", ct)).Text)!;
+        Assert.Equal(61, (int)first["total"]!);
+        Assert.Equal(50, (int)first["nextOffset"]!);
+        Assert.Equal(50, first["mods"]!.AsArray().Count);
+        var next = JsonNode.Parse((await session.CallAsync("list_mods", """{"offset":50}""", ct)).Text)!;
+        Assert.Equal(11, next["mods"]!.AsArray().Count);
+        var batched = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => session.CallAsync("check_mod_updates_batch", """{"limit":8}""", ct)));
+        Assert.Equal(8, catalog.Calls);
+        Assert.InRange(catalog.Peak, 2, 4);
+        var page = JsonNode.Parse(batched[0].Text)!;
+        Assert.Equal(8, (int)page["nextOffset"]!);
+        Assert.Contains("Release unavailable", batched[0].Text);
+        Assert.Equal(7, page["results"]!.AsArray().Count(x => (bool?)x!["isUpdateAvailable"] == true));
+        Assert.Equal(batched[0], batched[1]);
+        Assert.True((await session.CallAsync("check_mod_updates_batch", """{"instanceId":"other","limit":8}""", ct)).IsError);
+
+        using var locked = new FileStream(Path.Combine(_workspace.FullName, "Mods", "in-progress.zip"), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        var duringUpdate = JsonNode.Parse((await session.CallAsync("list_mods", """{"limit":100}""", ct)).Text)!;
+        Assert.Equal(62, (int)duringUpdate["total"]!);
+        Assert.Contains(duringUpdate["mods"]!.AsArray(), m => (string?)m!["name"] == "in-progress.zip" && (string?)m["version"] == "unknown");
     }
 
     [Fact]
@@ -142,8 +197,10 @@ public sealed class IntegrationServiceTests : IDisposable
         Assert.False(service.IsRunning);
     }
 
-    [Fact]
-    public async Task InstanceBotsConnectSeparatelyAndAiQueriesOnlyItsInstance()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InstanceBotsConnectSeparatelyAndAiQueriesOnlyItsInstance(bool interruptModSummary)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var token = deadline.Token;
@@ -152,6 +209,8 @@ public sealed class IntegrationServiceTests : IDisposable
         ((ServerAdministrationTests.ScheduleProxy)_profiles).Profiles = [first, second];
         foreach (var profile in new[] { first, second })
         {
+            var mod = Directory.CreateDirectory(Path.Combine(profile.DirectoryPath, "Mods", "kit"));
+            File.WriteAllText(Path.Combine(mod.FullName, "modinfo.json"), $$"""{"modid":"kit","name":"kit-{{profile.Id}}","version":"1.0"}""");
             var logs = Directory.CreateDirectory(Path.Combine(profile.DirectoryPath, "Logs"));
             File.WriteAllText(Path.Combine(logs.FullName, "server-main.log"),
                 $"5.12.2026 10:00:00 [Error] example-{profile.Id}\n5.12.2026 10:01:00 [Notification] ignore-this-info\n");
@@ -183,7 +242,7 @@ public sealed class IntegrationServiceTests : IDisposable
                 return;
             }
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
-            var prompt = instance == first.Id ? "/ai Show recent errors" : "/help";
+            var prompt = instance == first.Id ? interruptModSummary ? "/ai Show my mods" : "/ai Show recent errors" : "/help";
             var qqId = instance == first.Id ? 101L : 102L;
             var message = new JsonObject { ["post_type"] = "message", ["message_type"] = "private", ["raw_message"] = prompt, ["user_id"] = qqId };
             await socket.SendAsync(Encoding.UTF8.GetBytes(message.ToJsonString()), WebSocketMessageType.Text, true, token);
@@ -205,15 +264,41 @@ public sealed class IntegrationServiceTests : IDisposable
             Assert.Contains("fromId", definitions["compare_mod_snapshots"]["parameters"]!["properties"]!.AsObject());
             Assert.Contains("list_mod_snapshots", definitions.Keys);
             Assert.Contains("get_mod_changelog", definitions.Keys);
+            Assert.Contains("check_mod_updates_batch", definitions.Keys);
+            Assert.DoesNotContain(definitions["list_mods"]["parameters"]!["required"]!.AsArray(), item => (string?)item == "instanceId");
             Assert.DoesNotContain("start_instance", definitions.Keys);
             Assert.DoesNotContain("read_player_logs", definitions.Keys);
-            var outputs = call["messages"]!.AsArray().Where(m => (string?)m!["role"] == "tool").Select(m => (string)m!["content"]!).ToArray();
+            var messages = call["messages"]!.AsArray();
+            var toolCalls = messages.SelectMany(m => m!["tool_calls"] as JsonArray ?? []).ToArray();
+            var callIds = toolCalls.Select(c => (string)c!["id"]!).ToArray();
+            Assert.Equal(callIds.Length, callIds.Distinct().Count());
+            Assert.All(toolCalls, c => Assert.Equal("function", (string?)c!["type"]));
+            Assert.All(toolCalls, c => Assert.NotNull(c!["function"]!["arguments"]!.GetValue<string>()));
+            var toolReplies = messages.Where(m => (string?)m!["role"] == "tool").ToArray();
+            Assert.Equal(callIds, toolReplies.Select(m => (string)m!["tool_call_id"]!));
+            var outputs = toolReplies.Select(m => (string)m!["content"]!).ToArray();
             if (outputs.Length == 0)
                 return Results.Text("""
                     {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"list","type":"function","function":{"name":"list_instances","arguments":"{}"}}]}}]}
                     """, "application/json");
             Assert.Contains(first.Name, outputs[0]);
             Assert.DoesNotContain(second.Name, outputs[0]);
+            if (interruptModSummary)
+            {
+                if (outputs.Length == 1)
+                    return Results.Text("""
+                        {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"list","function":{"name":"list_mods","arguments":{}}}]}}]}
+                        """, "application/json");
+                Assert.Contains("kit-a", outputs[1]);
+                Assert.Contains("total", outputs[1]);
+                Assert.DoesNotContain("kit-b", outputs[1]);
+                if (outputs.Length == 2)
+                    return Results.Text("""
+                        {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"list","type":"function","function":{"name":"check_mod_updates","arguments":"{\"modId\":\"missing\"}"}}]}}]}
+                        """, "application/json");
+                Assert.Contains("Tool error", outputs[2]);
+                return Results.StatusCode(503);
+            }
             if (outputs.Length == 1)
                 return Results.Text("""
                     {"choices":[{"message":{"role":"assistant","tool_calls":[
@@ -261,7 +346,14 @@ public sealed class IntegrationServiceTests : IDisposable
             Assert.Equal("send_private_msg", result[first.Id].Action);
             var segment = Assert.Single(result[first.Id].Message.AsArray());
             Assert.Equal("text", (string?)segment!["type"]);
-            Assert.Equal(aiReply, (string?)segment["data"]!["text"]);
+            var answer = (string?)segment["data"]!["text"];
+            if (interruptModSummary)
+            {
+                Assert.Contains("kit-a · 1.0", answer);
+                Assert.DoesNotContain("kit-b", answer);
+                Assert.Contains("HTTP 503", answer);
+            }
+            else Assert.Equal(aiReply, answer);
             var help = result[second.Id].Message.GetValue<string>();
             Assert.Contains("/help", help);
             Assert.DoesNotContain("/ai", help);
@@ -292,12 +384,13 @@ public sealed class IntegrationServiceTests : IDisposable
         if (management) Assert.Equal(("a", "/time"), Assert.Single(Runtime.Commands));
         else
         {
-            Assert.Contains("unavailable", result);
+            Assert.True(result.IsError);
+            Assert.Contains("unavailable", result.Text);
             Assert.Empty(Runtime.Commands);
         }
         scope = [];
-        Assert.Contains("unavailable", await session.CallAsync("read_player_logs", """{"uid":"other"}""", timeout.Token));
-        Assert.Contains("not available", await session.CallAsync("read_logs", """{"instanceId":"launcher"}""", timeout.Token));
+        Assert.Contains("unavailable", (await session.CallAsync("read_player_logs", """{"uid":"other"}""", timeout.Token)).Text);
+        Assert.Contains("not available", (await session.CallAsync("read_logs", """{"instanceId":"launcher"}""", timeout.Token)).Text);
     }
 
     [Fact]
@@ -316,10 +409,10 @@ public sealed class IntegrationServiceTests : IDisposable
         await server.StartAsync(settings, timeout.Token);
         InstanceProfile[]? scope = null;
         await using var session = await RobotMcpSession.ConnectAsync(settings, () => scope, timeout.Token);
-        Assert.Contains("uid-workspace", await session.CallAsync("list_players", "{}", timeout.Token));
+        Assert.Contains("uid-workspace", (await session.CallAsync("list_players", "{}", timeout.Token)).Text);
         scope = [profile];
         var result = await session.CallAsync("list_players", "{}", timeout.Token);
-        var row = Assert.Single(JsonNode.Parse(result)!.AsArray())!;
+        var row = Assert.Single(JsonNode.Parse(result.Text)!.AsArray())!;
         Assert.Equal("uid-local", (string?)row["uid"]);
         Assert.True((bool)row["banned"]!);
     }

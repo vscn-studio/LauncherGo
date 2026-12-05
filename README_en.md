@@ -33,7 +33,7 @@ The dot beside each instance name shows its state. The chart button in its actio
 
 ## Download and Install
 
-[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1-pre.2 preview notes](./docs/releases/v3.0.1-pre.2.en-US.md)
+[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1-pre.3 preview notes](./docs/releases/v3.0.1-pre.3.en-US.md)
 
 - **Online installer** `LauncherGo-Setup-<version>-win-x64.exe` checks for the .NET 11 and ASP.NET Core 11 runtimes and installs them when needed.
 - **Portable package** `LauncherGo-portable-<version>-win-x64.zip` uses the system x64 .NET 11 and ASP.NET Core 11 runtimes for both the launcher and ServerHost. Extract the whole archive and run `LauncherGo.App.exe`. If a runtime is missing, a dialog links to its download.
@@ -85,6 +85,12 @@ The **Players online**, **Average TPS** and **Memory** cards show the last two m
 2. Choose **Collect health report** to inspect TPS, tick times, CPU, memory, GC, chunks, entities and traffic. Use **Overview**, **Tick health**, **Timeline** and **Worst moments** to find when a slowdown occurred.
 3. To see which threads, methods and mods appeared in samples, set a duration of 1–300 seconds and choose **Run profiler**. Expand stacks in **Profiler** and inspect attributed samples and loaded mods in **Mods**.
 4. Reports are saved under the instance's `Logs/lithosprobe-*.json.gz`. Saved reports remain available after shutdown. **Open report file** also reads JSON and GZip reports from another machine. Server Bridge incorporates LithosProbe by imtsubaki (tsu). [Mod notes and attribution](./LauncherGo.Services/EmbeddedMods/serverbridge/README.txt)
+
+### Remote hosts
+
+On the server computer, open **Network services → Remote control**, select the listening address, port and access mode, then enable **LauncherGo Agent**. On the other computer, open **Instances → Add remote connection** and enter the HTTPS address and pairing key from the host. Select a saved host beside the Instances heading.
+
+Read-only connections can inspect instance status, mods and the latest 100 log entries. Management access also supports creating a vanilla instance from a version installed on the host, starting, stopping or restarting instances, and sending game console commands. Both computers need a route to the listening port. Rotating the host's pairing key revokes the previous key. [Headless Linux setup](./docs/linux-cli.md#english)
 
 ### Extension library
 
@@ -201,7 +207,7 @@ bash scripts/package-linux.sh
 Run this command from the repository root with PowerShell 7, the .NET 11 SDK and Inno Setup 6. The installer and portable ZIP are written to `artifacts/installer/` and `artifacts/portable/`. [Windows packaging](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.1-pre.2
+./scripts/package-windows.ps1 -Version 3.0.1-pre.3
 ```
 
 ## License and Notices

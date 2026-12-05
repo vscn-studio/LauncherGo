@@ -73,6 +73,9 @@ public sealed class ModUpdateServiceTests
         var mod = new ModEntry { Name = "Example", ModId = "example", Version = "1.0.0", Side = "Server", FilePath = "old.zip", Status = "Valid" };
 
         var result = ModUpdateService.ParseResponse(mod, document.RootElement);
+        var summary = ModUpdateService.ParseResponse(mod, document.RootElement, latestOnly: true);
+        Assert.Equal(result.LatestVersion, summary.LatestVersion);
+        Assert.Empty(Assert.Single(summary.Releases).Changelog);
 
         Assert.True(result.IsUpdateAvailable);
         Assert.Equal("2.0.0", result.LatestVersion);

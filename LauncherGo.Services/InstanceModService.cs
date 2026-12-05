@@ -120,9 +120,38 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
     private static IEnumerable<ModEntry> ReadInstalledMods(string root, HashSet<string> disabled, string configs, CancellationToken token) =>
         InstalledPackages(root, token).Select(item => ReadMod(item.FullName, item is DirectoryInfo, disabled, configs));
 
-    internal static IEnumerable<ModVersionItem> ReadInstalledVersions(string root, CancellationToken token) =>
-        InstalledPackages(root, token).Select(item => ReadManifest(item.FullName, item is DirectoryInfo, (node, _) => ReadIdentity(node))
-            ?? new ModVersionItem("", item.Name, "unknown"));
+    internal static ModVersionItem[] ReadInstalledVersions(string dataPath, CancellationToken token, bool tolerateUnavailable = false)
+    {
+        var root = WorkspacePathHelper.GetProfileModsPath(dataPath);
+        ModVersionItem ReadPackage(FileSystemInfo item)
+        {
+            try
+            {
+                var identity = ReadManifest(item.FullName, item is DirectoryInfo, (node, _) => ReadIdentity(node));
+                if (identity != null) return identity;
+            }
+            catch (Exception ex) when (tolerateUnavailable && ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // A package can be locked during an update. A live listing can still return the other mods.
+            }
+            return new("", item.Name, "unknown");
+        }
+
+        try
+        {
+            return InstalledPackages(root, token).Select(ReadPackage)
+                .OrderBy(m => m.Key, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Version, StringComparer.Ordinal).ToArray();
+        }
+        catch (DirectoryNotFoundException) when (!Directory.Exists(root)) { return []; }
+    }
+
+    public async Task<IReadOnlyList<InstalledModInfo>> GetInventoryAsync(InstanceProfile profile, CancellationToken token = default)
+    {
+        var disabled = await LoadDisabledModSetAsync(profile, token);
+        return ReadInstalledVersions(profile.DirectoryPath, token, tolerateUnavailable: true).Select(m => new InstalledModInfo(m.ModId, m.Name, m.Version,
+            !disabled.Contains(m.ModId.Length == 0 ? Path.GetFileNameWithoutExtension(m.Name) : m.ModId) &&
+            !disabled.Contains($"{m.ModId}@{m.Version}"))).ToArray();
+    }
 
     private static (long? Size, DateTimeOffset? Added, DateTimeOffset? Updated) ReadInstallStats(
         string path, CancellationToken cancellationToken)
