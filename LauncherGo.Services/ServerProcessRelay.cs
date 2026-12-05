@@ -180,6 +180,7 @@ public static class ServerProcessRelay
 
                 try
                 {
+                    ModVersionHistory.TryRecordLaunch(options.DataPath, state.StartedAtUtc, relayCts.Token);
                     using var accessCts = CancellationTokenSource.CreateLinkedTokenSource(relayCts.Token);
                     var access = options.PlayerReviewPath is { Length: > 0 } path
                         ? Players.RelayPlayerAccess.WatchAsync(path, options.DataPath, currentProcessStartedAt.Value.LocalDateTime,

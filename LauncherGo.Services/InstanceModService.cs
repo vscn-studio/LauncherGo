@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
+using LauncherGo.PluginSdk.Hosting;
 
 namespace LauncherGo.Services;
 
@@ -104,20 +105,24 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         return normalized;
     }
 
-    private static IEnumerable<ModEntry> ReadInstalledMods(string root, HashSet<string> disabled, string configs,
-        CancellationToken token)
+    private static IEnumerable<FileSystemInfo> InstalledPackages(string root, CancellationToken token)
     {
-        foreach (var path in Directory.EnumerateFileSystemEntries(root))
+        foreach (var item in new DirectoryInfo(root).EnumerateFileSystemInfos())
         {
             token.ThrowIfCancellationRequested();
-            var name = Path.GetFileName(path);
+            var name = item.Name;
             if (name.StartsWith(".launchergoupdate-", StringComparison.OrdinalIgnoreCase) ||
                 name.Contains(".launchergobak-", StringComparison.OrdinalIgnoreCase)) continue;
-            if (Directory.Exists(path)) yield return ReadModFromDirectory(path, disabled, configs);
-            else if (Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase))
-                yield return ReadModFromZip(path, disabled, configs);
+            if (item is DirectoryInfo || item.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)) yield return item;
         }
     }
+
+    private static IEnumerable<ModEntry> ReadInstalledMods(string root, HashSet<string> disabled, string configs, CancellationToken token) =>
+        InstalledPackages(root, token).Select(item => ReadMod(item.FullName, item is DirectoryInfo, disabled, configs));
+
+    internal static IEnumerable<ModVersionItem> ReadInstalledVersions(string root, CancellationToken token) =>
+        InstalledPackages(root, token).Select(item => ReadManifest(item.FullName, item is DirectoryInfo, (node, _) => ReadIdentity(node))
+            ?? new ModVersionItem("", item.Name, "unknown"));
 
     private static (long? Size, DateTimeOffset? Added, DateTimeOffset? Updated) ReadInstallStats(
         string path, CancellationToken cancellationToken)
@@ -176,14 +181,38 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         string? expectedVersion,
         IProgress<DownloadProgress>? transfer)
     {
-        ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(installedMod);
         if (!Uri.TryCreate(downloadUrl?.Trim(), UriKind.Absolute, out var downloadUri) ||
             downloadUri.Scheme is not ("http" or "https"))
         {
             throw new InvalidOperationException(ServiceMessages.Get("InstanceModInvalidModDownloadURL"));
         }
+        return await ReplaceModAsync(profile, installedMod, async target =>
+        {
+            using var response = await UpdateHttpClient.GetAsync(downloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            await Downloads.HttpDownloadStream.CopyAsync(response.Content, target, cancellationToken, transfer);
+        }, expectedVersion, cancellationToken, transfer);
+    }
 
+    public Task<ModEntry> ReplaceModFromZipAsync(InstanceProfile profile, ModEntry installedMod, string zipPath,
+        string expectedVersion, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedVersion);
+        if (!File.Exists(zipPath)) throw new FileNotFoundException(ServiceMessages.Get("InstanceModModZIPFileNotFound"), zipPath);
+        if (!Path.GetExtension(zipPath).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceModSelectAModInZIPFormat"));
+        return ReplaceModAsync(profile, installedMod, async target =>
+        {
+            await using var source = File.OpenRead(zipPath);
+            await source.CopyToAsync(target, cancellationToken);
+        }, expectedVersion, cancellationToken);
+    }
+
+    private async Task<ModEntry> ReplaceModAsync(InstanceProfile profile, ModEntry installedMod, Func<Stream, Task> copyPackage,
+        string? expectedVersion, CancellationToken cancellationToken, IProgress<DownloadProgress>? transfer = null)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(installedMod);
         var modsPath = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
         Directory.CreateDirectory(modsPath);
         var modsRoot = EnsureDirectoryPrefix(modsPath);
@@ -195,22 +224,17 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         }
 
         var modConfigPath = Path.Combine(WorkspacePathHelper.ResolveProfileDataPath(profile.DirectoryPath), "ModConfig");
-        var disabledSet = await LoadDisabledModSetAsync(profile, cancellationToken);
         var tempPath = Path.Combine(modsPath, $".launchergoupdate-{Guid.NewGuid():N}.zip");
         var extractedPath = Path.Combine(Path.GetDirectoryName(modsPath)!, $".launchergoupdate-{Guid.NewGuid():N}");
         var backupPath = existingPath + $".launchergobak-{Guid.NewGuid():N}";
 
         try
         {
-            using var response = await UpdateHttpClient.GetAsync(downloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
             await using (var target = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                await Downloads.HttpDownloadStream.CopyAsync(response.Content, target, cancellationToken, transfer);
-            }
+                await copyPackage(target);
             transfer?.Report(DownloadProgress.Preparing);
 
-            var downloadedMod = ReadModFromZip(tempPath, disabledSet, modConfigPath);
+            var downloadedMod = ReadModFromZip(tempPath, [], modConfigPath);
             if (downloadedMod.Status.Equals("InvalidMetadata", StringComparison.OrdinalIgnoreCase) ||
                 !downloadedMod.ModId.Equals(installedMod.ModId, StringComparison.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(downloadedMod.Version) ||
@@ -218,11 +242,16 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
             {
                 throw new InvalidOperationException(ServiceMessages.Get("InstanceModTheDownloadedPackageDoesNotMatchThe"));
             }
-            if (expectedVersion != null && !downloadedMod.Version.TrimStart('v', 'V')
-                .Equals(expectedVersion.Trim().TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase))
+            if (expectedVersion != null && !ModRelease.SameVersion(downloadedMod.Version, expectedVersion))
                 throw new InvalidDataException(ServiceMessages.Format("InstanceModTheDownloadedModVersionIsTheSelected", downloadedMod.Version, expectedVersion));
 
+            using var guard = await BackgroundHostFiles.AcquireControlAsync(Path.Combine(Path.GetDirectoryName(modsPath)!, ".launchergo-mods"), cancellationToken);
             var updateDirectory = Directory.Exists(existingPath);
+            var disabledSet = await LoadDisabledModSetAsync(profile, cancellationToken);
+            var current = ReadMod(existingPath, updateDirectory, disabledSet, modConfigPath);
+            if (!current.ModId.Equals(installedMod.ModId, StringComparison.OrdinalIgnoreCase) ||
+                !current.Version.Equals(installedMod.Version, StringComparison.Ordinal))
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceModChangedBeforeReplace"));
             string? extractedModRoot = null;
             if (updateDirectory)
             {
@@ -237,7 +266,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
                 else
                     File.Move(tempPath, existingPath);
                 await WriteEnabledStateAsync(profile, downloadedMod.ModId, downloadedMod.Version,
-                    !installedMod.IsDisabled, installedMod.Version, cancellationToken);
+                    !current.IsDisabled, current.Version, cancellationToken);
             }
             catch
             {
@@ -257,7 +286,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
                 IconAssetPath = updateDirectory ? ReadModFromDirectory(existingPath, disabledSet, modConfigPath).IconAssetPath : downloadedMod.IconAssetPath,
                 ConfigPath = downloadedMod.ConfigPath,
                 Status = downloadedMod.Status,
-                IsDisabled = installedMod.IsDisabled,
+                IsDisabled = current.IsDisabled,
                 Dependencies = downloadedMod.Dependencies,
                 DependencyIssues = downloadedMod.DependencyIssues,
                 IsDuplicate = downloadedMod.IsDuplicate,
@@ -461,72 +490,75 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         return deleted;
     }
 
-    private static ModEntry ReadModFromZip(string zipPath, HashSet<string> disabledSet, string modConfigPath)
+    private static T? ReadManifest<T>(string path, bool directory, Func<JsonObject, Func<string, string?>, T?> read) where T : class
     {
+        // Vintage Story accepts comments and trailing commas in modinfo.json.
+        T? Parse(string json, Func<string, string?> findIcon) =>
+            JsonNode.Parse(json, documentOptions: ModInfoJsonOptions) is JsonObject node ? read(node, findIcon) : null;
         try
         {
-            using var archive = ZipFile.OpenRead(zipPath);
+            if (directory)
+            {
+                string json;
+                try { json = File.ReadAllText(Path.Combine(path, "modinfo.json")); }
+                catch (FileNotFoundException) { return null; }
+                return Parse(json, asset => File.Exists(Path.Combine(path, asset)) ? asset : null);
+            }
+            using var archive = ZipFile.OpenRead(path);
             var modInfo = archive.Entries.Where(entry => entry.Name.Equals("modinfo.json", StringComparison.OrdinalIgnoreCase))
                 .MinBy(entry => entry.FullName.Length);
-            if (modInfo is null)
-                return BuildFallbackEntry(zipPath, "InvalidMetadata", disabledSet, modConfigPath);
-
+            if (modInfo is null) return null;
             using var stream = modInfo.Open();
             using var reader = new StreamReader(stream);
-            var json = reader.ReadToEnd();
             var prefix = modInfo.FullName[..^modInfo.Name.Length];
-            return BuildEntryFromModInfo(json, zipPath, disabledSet, modConfigPath, path => archive.Entries
-                .FirstOrDefault(e => e.FullName.Equals(prefix + path, StringComparison.OrdinalIgnoreCase))?.FullName);
+            return Parse(reader.ReadToEnd(), asset => archive.Entries
+                .FirstOrDefault(e => e.FullName.Equals(prefix + asset, StringComparison.OrdinalIgnoreCase))?.FullName);
         }
-        catch
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or ArgumentException)
         {
-            return BuildFallbackEntry(zipPath, "InvalidMetadata", disabledSet, modConfigPath);
+            return null;
         }
     }
 
-    private static ModEntry ReadModFromDirectory(string directoryPath, HashSet<string> disabledSet, string modConfigPath)
+    private static ModVersionItem? ReadIdentity(JsonObject node)
+    {
+        var id = ReadMetadataString(GetMetadataProperty(node, "modid"));
+        if (string.IsNullOrWhiteSpace(id)) return null;
+        var name = ReadMetadataString(GetMetadataProperty(node, "name"));
+        var version = ReadMetadataString(GetMetadataProperty(node, "version")) ?? "unknown";
+        return new(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim(), version);
+    }
+
+    private static ModEntry ReadModFromDirectory(string path, HashSet<string> disabled, string configs) => ReadMod(path, true, disabled, configs);
+    private static ModEntry ReadModFromZip(string path, HashSet<string> disabled, string configs) => ReadMod(path, false, disabled, configs);
+
+    private static ModEntry ReadMod(string path, bool directory, HashSet<string> disabled, string configs)
     {
         try
         {
-            var modInfoPath = Path.Combine(directoryPath, "modinfo.json");
-            if (!File.Exists(modInfoPath))
-                return BuildFallbackEntry(directoryPath, "InvalidMetadata", disabledSet, modConfigPath);
-
-            var json = File.ReadAllText(modInfoPath);
-            return BuildEntryFromModInfo(json, directoryPath, disabledSet, modConfigPath,
-                path => File.Exists(Path.Combine(directoryPath, path)) ? path : null);
+            var entry = ReadManifest(path, directory, (node, findIcon) => BuildEntryFromModInfo(node, path, disabled, configs, findIcon));
+            if (entry != null) return entry;
         }
-        catch
-        {
-            return BuildFallbackEntry(directoryPath, "InvalidMetadata", disabledSet, modConfigPath);
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { }
+        return BuildFallbackEntry(path, "InvalidMetadata", disabled, configs);
     }
 
-    private static ModEntry BuildEntryFromModInfo(
-        string modInfoJson,
+    private static ModEntry? BuildEntryFromModInfo(
+        JsonObject node,
         string filePath,
         HashSet<string> disabledSet,
         string modConfigPath, Func<string, string?> findIcon)
     {
-        // Vintage Story mods in the wild commonly contain a trailing comma or
-        // comments. Be permissive for modinfo.json only; launcher-owned config
-        // files continue to use their normal strict parsing rules.
-        var node = JsonNode.Parse(modInfoJson, nodeOptions: null, documentOptions: ModInfoJsonOptions) as JsonObject;
-        if (node is null)
-            return BuildFallbackEntry(filePath, "InvalidMetadata", disabledSet, modConfigPath);
-
-        var modId = ReadMetadataString(GetMetadataProperty(node, "modid"));
-        if (string.IsNullOrWhiteSpace(modId))
-            return BuildFallbackEntry(filePath, "InvalidMetadata", disabledSet, modConfigPath);
-        var name = ReadMetadataString(GetMetadataProperty(node, "name"));
-        var version = ReadMetadataString(GetMetadataProperty(node, "version")) ?? "unknown";
+        var identity = ReadIdentity(node);
+        if (identity is null) return null;
+        var (modId, name, version) = identity;
         var side = ReadMetadataString(GetMetadataProperty(node, "side"));
         var dependencies = ReadDependencies(GetMetadataProperty(node, "dependencies"));
         var disabled = disabledSet.Contains(modId) || disabledSet.Contains($"{modId}@{version}");
 
         return new ModEntry
         {
-            Name = string.IsNullOrWhiteSpace(name) ? modId : name.Trim(),
+            Name = name,
             MetadataJson = node.ToJsonString(new JsonSerializerOptions { WriteIndented = true,
                 Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }),
             ModId = modId,
@@ -742,6 +774,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
 
     private static string ResolveModConfigPath(string modConfigPath, string modId)
     {
+        if (string.IsNullOrEmpty(modConfigPath)) return "-";
         try
         {
             var fullModConfigPath = Path.GetFullPath(modConfigPath);

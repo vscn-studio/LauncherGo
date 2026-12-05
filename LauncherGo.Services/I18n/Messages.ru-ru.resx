@@ -300,6 +300,9 @@
   <data name="InstanceModTheModIsMissingAValidModid" xml:space="preserve">
     <value>Мод отсутствует действительный модид.</value>
   </data>
+  <data name="InstanceModChangedBeforeReplace" xml:space="preserve">
+    <value>Установленный мод изменился. Обновите список модов и выберите версию ещё раз.</value>
+  </data>
   <data name="InstanceModThePreviousModFileIsMissingOr" xml:space="preserve">
     <value>Предыдущий файл мода отсутствует или его путь недействителен.</value>
   </data>

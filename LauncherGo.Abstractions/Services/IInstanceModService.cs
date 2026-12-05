@@ -30,6 +30,9 @@ public interface IInstanceModService
         CancellationToken cancellationToken, string? expectedVersion, IProgress<DownloadProgress>? transfer) =>
         UpdateModAsync(profile, installedMod, downloadUrl, cancellationToken, expectedVersion);
 
+    Task<ModEntry> ReplaceModFromZipAsync(InstanceProfile profile, ModEntry installedMod, string zipPath,
+        string expectedVersion, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     /// <summary>
     ///     导入一个或多个 Mod ZIP 文件或模组文件夹。
     /// </summary>

@@ -39,6 +39,14 @@ public sealed class IntegrationServiceTests : IDisposable
 
     public void Dispose() => _workspace.Delete(true);
 
+    private sealed class ReleaseCatalog : IModUpdateService
+    {
+        public Task<ModUpdateCheckResult> CheckAsync(ModEntry mod, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<ModRelease>> GetReleasesAsync(string modId, CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<ModRelease>>(new[] { "3.0", "2.0", "1.1", "1.0" }.Select(v =>
+                new ModRelease(v + ".zip", v, "", "") { Changelog = v == "1.0" ? "" : "Notes-" + v, GameVersions = ["1.22.7"] }).ToArray());
+    }
+
     [Fact]
     public async Task McpNegotiatesWithDiscourseAndSdkClientsAndStopsListening()
     {
@@ -47,10 +55,17 @@ public sealed class IntegrationServiceTests : IDisposable
         using var port = new TcpListener(IPAddress.Loopback, 0);
         port.Start();
         var settings = new McpSettings { Token = Guid.NewGuid().ToString("N"), Port = ((IPEndPoint)port.LocalEndpoint).Port };
+        var fixture = _workspace.CreateSubdirectory("Mods/fixture");
+        var manifest = Path.Combine(fixture.FullName, "modinfo.json");
+        File.WriteAllText(manifest, """{"modid":"fixture","version":"1.0"}""");
+        ModVersionHistory.RecordLaunch(_workspace.FullName, DateTimeOffset.UtcNow, ct);
+        File.WriteAllText(manifest, """{"modid":"fixture","version":"v2.0"}""");
         using var services = new ServiceCollection()
             .AddSingleton(_profiles)
             .AddSingleton(_servers)
             .AddSingleton<IInstanceModService>(new InstanceModService(new InstanceServerConfigService()))
+            .AddSingleton<IModVersionHistory, ModVersionHistory>()
+            .AddSingleton<IModUpdateService>(new ReleaseCatalog())
             .BuildServiceProvider();
         await using var service = new McpService(services);
         await Assert.ThrowsAsync<IOException>(() => service.StartAsync(settings, ct));
@@ -79,6 +94,9 @@ public sealed class IntegrationServiceTests : IDisposable
             Assert.Contains("instance_status", toolNames);
             Assert.Contains("list_instances", toolNames);
             Assert.Contains("list_mods", toolNames);
+            Assert.Contains("list_mod_snapshots", toolNames);
+            Assert.Contains("compare_mod_snapshots", toolNames);
+            Assert.Contains("get_mod_changelog", toolNames);
             var instances = await client.CallToolAsync("list_instances", cancellationToken: ct);
             Assert.Contains("Vintage test", Assert.IsType<TextContentBlock>(Assert.Single(instances.Content)).Text);
             var status = await client.CallToolAsync("instance_status", new Dictionary<string,object?> { ["instanceId"] = "a" }, cancellationToken: ct);
@@ -87,6 +105,35 @@ public sealed class IntegrationServiceTests : IDisposable
             Assert.True(missing.IsError);
             var mods = await client.CallToolAsync("list_mods", new Dictionary<string,object?> { ["instanceId"] = "a" }, cancellationToken: ct);
             Assert.NotEqual(true, mods.IsError);
+            async Task<string> ReadTool(string name, Dictionary<string,object?> args)
+            {
+                args["instanceId"] = "a";
+                var result = await client.CallToolAsync(name, args, cancellationToken: ct);
+                Assert.NotEqual(true, result.IsError);
+                return string.Join(" ", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+            }
+            Assert.Contains("startedAtUtc", await ReadTool("list_mod_snapshots", []), StringComparison.OrdinalIgnoreCase);
+            var diff = await ReadTool("compare_mod_snapshots", new() { ["fromId"] = 1 });
+            Assert.Contains("changed", diff);
+            Assert.Contains("1.0", diff);
+            Assert.Contains("v2.0", diff);
+            var args = new Dictionary<string,object?> { ["modId"] = "fixture", ["fromVersion"] = "1.0", ["version"] = "v2.0" };
+            var notes = await ReadTool("get_mod_changelog", args);
+            Assert.Contains("Notes-1.1", notes);
+            Assert.Contains("Notes-2.0", notes);
+            Assert.Contains("1.22.7", notes);
+            Assert.DoesNotContain("Notes-3.0", notes);
+            Assert.DoesNotContain("1.0.zip", notes);
+            fixture.Delete(true);
+            Assert.True((await client.CallToolAsync("get_mod_changelog", args, cancellationToken: ct)).IsError);
+            args["snapshotId"] = 1;
+            args["fromVersion"] = "v2.0";
+            args["version"] = "1.0";
+            var older = await ReadTool("get_mod_changelog", args);
+            Assert.Contains("1.0.zip", older);
+            Assert.DoesNotContain("Notes-", older);
+            args["version"] = "1.0.5";
+            Assert.True((await client.CallToolAsync("get_mod_changelog", args, cancellationToken: ct)).IsError);
         }
         Assert.Contains(service.GetLog(), s => s.Contains("instance_status"));
         Assert.DoesNotContain(service.GetLog(), s => s.Contains(settings.Token));
@@ -155,6 +202,9 @@ public sealed class IntegrationServiceTests : IDisposable
             Assert.Equal("test-model", (string?)call!["model"]);
             var definitions = call["tools"]!.AsArray().Select(t => t!["function"]!).ToDictionary(f => (string)f["name"]!);
             Assert.Contains("level", definitions["read_logs"]["parameters"]!["properties"]!.AsObject());
+            Assert.Contains("fromId", definitions["compare_mod_snapshots"]["parameters"]!["properties"]!.AsObject());
+            Assert.Contains("list_mod_snapshots", definitions.Keys);
+            Assert.Contains("get_mod_changelog", definitions.Keys);
             Assert.DoesNotContain("start_instance", definitions.Keys);
             Assert.DoesNotContain("read_player_logs", definitions.Keys);
             var outputs = call["messages"]!.AsArray().Where(m => (string?)m!["role"] == "tool").Select(m => (string)m!["content"]!).ToArray();

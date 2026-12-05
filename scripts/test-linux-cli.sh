@@ -120,7 +120,7 @@ python3 - "$LAUNCHERGO_WORKSPACE/.launchergo-cli/preferences.json" <<'PY'
 import json, socket, sys
 with socket.socket() as sock, open(sys.argv[1], "w") as prefs:
     sock.bind(("127.0.0.1", 0))
-    json.dump({"Mcp": {"Port": sock.getsockname()[1]}}, prefs)
+    json.dump({"Mcp": {"Port": sock.getsockname()[1]}, "AutoRestartServerAfterCrash": True}, prefs)
 PY
 start_manager
 expect_code 1 "$cli" serve
@@ -185,9 +185,30 @@ for i in 1 2 3 4; do "$cli" service status >"$root/client$i" & clients+=("$!"); 
 for client in "${clients[@]}"; do wait "$client"; done
 "$cli" instance command "$game" /after-restart
 wait_log /after-restart
+write_mod_version() {
+    python3 - "$directory/Mods/fixture.zip" "$1" <<'PY'
+import json, os, sys, zipfile
+path, version = sys.argv[1:]
+with zipfile.ZipFile(path + ".tmp", "w") as archive:
+    archive.writestr("modinfo.json", json.dumps({"modid": "clitest", "version": version}))
+os.replace(path + ".tmp", path)
+PY
+}
+# The manager reattached to the original game. Only the game restarting creates a new interval.
+write_mod_version 1.1.0
+"$cli" instance command "$game" /fixture-crash
+for ((i=0; i<80; i++)); do
+    restarted=$(game_pid) || true
+    [[ -z $restarted || $restarted == "$pid" ]] || break
+    sleep .2
+done
+test -n "$restarted" && test "$restarted" != "$pid"
+"$cli" instance command "$game" /after-crash
+wait_log /after-crash
 "$cli" instance autostart survival off
 "$cli" instance stop "$game"
 "$cli" instance status "$game" | grep -F $'\tstopped\t'
+write_mod_version 1.0.0
 rm -- "$LAUNCHERGO_WORKSPACE/servers/installed/1.22.7/VintagestoryServer.runtimeconfig.json"
 expect_code 1 "$cli" instance start "$game" </dev/null
 grep -Fq -- '--runtime VERSION' "$root/reply"
@@ -196,7 +217,15 @@ test -n "$runtime"
 printf '%s\n' "$runtime" | script -qec "launchergo-cli instance start $game" /dev/null > "$root/interactive"
 grep -Fq 'Version or number' "$root/interactive"
 "$cli" instance stop "$game"
+python3 - "$directory/.launchergo/mod-history.sqlite3" <<'PY'
+import json, sqlite3, sys
+with sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True) as db:
+    rows = db.execute("SELECT mods FROM periods JOIN manifests USING(hash) ORDER BY periods.id")
+    versions = [next(m["Version"] for m in json.loads(mods) if m["ModId"] == "clitest") for mods, in rows]
+    assert versions == ["1.0.0", "1.1.0", "1.0.0"], versions
+    assert db.execute("SELECT count(*) FROM manifests").fetchone() == (2,)
+PY
 game=
 stop_manager
 expect_code 3 "$cli" service status
-echo "PASS Linux CLI ($mode): runtime selection, IPC, mods, backups, relay and tunnel handoff"
+echo "PASS Linux CLI ($mode): runtime selection, IPC, mod history on crash restart, backups, relay and tunnel handoff"

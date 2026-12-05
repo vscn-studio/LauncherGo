@@ -23,6 +23,15 @@ public partial class LauncherMainWindow
         public bool OpeningEditor { get; set; }
         public SaveEditorView? Editor { get; set; }
         public IReadOnlyList<ModEntry> Mods { get; set; } = [];
+        public bool ComparingMods { get; set; }
+        public bool SettingModTimes { get; set; }
+        public long? FromPeriod { get; set; }
+        public long ToPeriod { get; set; }
+        public int ComparisonRequest { get; set; }
+        public IReadOnlyList<ModVersionPeriod> ModPeriods { get; set; } = [];
+        public IReadOnlyList<ModVersionDifference> ModDifferences { get; set; } = [];
+        // Historical inventories contain name, ID and version. Keep disk-only columns available in the column menu.
+        public DetailLayout ModComparisonLayout { get; } = new() { Hidden = { 4, 5, 6, 7, 8, 9 } };
         public InstanceModChecks? ModChecks { get; set; }
         public Action<ModUpdateCheckCacheEntry?>? ModCheckChanged { get; set; }
         public Dictionary<(string Id, string Version), List<Action<ModUpdateCheckCacheEntry?>>> ModRows { get; } = [];
@@ -45,14 +54,20 @@ public partial class LauncherMainWindow
     {
         LeaveInstancePage();
         var page = _instancePage = new InstancePage(profile, section);
-        if (section == InstanceSection.Mods) AttachModChecks(page);
+        if (section == InstanceSection.Mods)
+        {
+            AttachModChecks(page);
+            SetModTimeChoices(page);
+        }
         InstanceContentTitle.Text = profile.Name;
         UpdateInstancePageLabels(page);
         InstancesPage.IsVisible = false;
         InstanceContentPage.IsVisible = true;
         InstanceConfigPage.IsVisible = section == InstanceSection.Configuration;
         InstanceFilesPage.IsVisible = !InstanceConfigPage.IsVisible;
-        ImportModsButton.IsVisible = CheckModVersionsButton.IsVisible = section == InstanceSection.Mods;
+        ModCompareButton.IsVisible = section == InstanceSection.Mods;
+        ModCompareButton.Classes.Set("active", false);
+        ModCompareBar.IsVisible = false;
         UpdateModCheckButton(page);
         ImportSaveButton.IsVisible = section == InstanceSection.Saves;
         if (section == InstanceSection.Configuration && !_sidebarCollapsed)
@@ -150,15 +165,22 @@ public partial class LauncherMainWindow
             await gate.WaitAsync(token);
             try
             {
+                if (_instancePage != page || request != page.ReadNumber) return;
                 if (page.Section == InstanceSection.Mods)
                 {
+                    if (page.ComparingMods && page.ToPeriod != 0)
+                    {
+                        await ReadModComparison(page, refreshTimes: true);
+                        return;
+                    }
                     var checks = page.ModChecks!.LoadAsync();
                     var mods = await Task.Run(() => _mods.GetModsAsync(page.Profile, token), token);
                     await checks;
                     if (_instancePage != page || request != page.ReadNumber) return;
                     page.Mods = mods;
                     page.SelectedFiles.IntersectWith(mods.Select(m => m.FilePath));
-                    RenderMods(page);
+                    if (page.ComparingMods) await ReadModComparison(page, refreshTimes: true);
+                    else RenderMods(page);
                 }
                 else if (page.Section == InstanceSection.Saves)
                 {

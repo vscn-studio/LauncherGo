@@ -39,6 +39,7 @@ public partial class LauncherMainWindow : Window
             ServiceLocator.GetRequiredService<IInstanceSaveService>(),
             ServiceLocator.GetRequiredService<ILauncherUpdateService>(),
             ServiceLocator.GetRequiredService<IInstanceModService>(),
+            ServiceLocator.GetRequiredService<IModVersionHistory>(),
             ServiceLocator.GetRequiredService<IModUpdateService>(),
             ServiceLocator.GetRequiredService<IAutomationSettingsService>(),
             ServiceLocator.GetRequiredService<IAutomationService>(),
@@ -59,12 +60,13 @@ public partial class LauncherMainWindow : Window
         IServerProcessService serverProcessService,
         ILogTailService logTailService, IServerPackageService packages,
         IInstanceSaveService saves, ILauncherUpdateService updates,
-        IInstanceModService mods, IModUpdateService modUpdates,
+        IInstanceModService mods, IModVersionHistory modHistory, IModUpdateService modUpdates,
         IAutomationSettingsService automationSettings, IAutomationService automation,
         IAutomationHistory automationHistory, IPlayerReviewService playerReview,
         IFrpService frp, IEasyTierService easyTier, IMcpService mcp, IInstanceHookService hooks, IExtensionManager extensions)
     {
         _preferencesService = preferencesService;
+        _modHistory = modHistory;
         _profileService = profileService;
         _configService = configService;
         _serverProcessService = serverProcessService;

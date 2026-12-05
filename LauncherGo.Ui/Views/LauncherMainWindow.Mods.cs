@@ -46,18 +46,17 @@ public partial class LauncherMainWindow
     {
         page.ModRows.Clear();
         var selection = new TableSelection(page.SelectedFiles, L("选择全部模组", "Select all mods"));
-        var table = CreateDetailTable(page.TableLayout, (selection.Header, 40), (L("名称", "Name"), 160), (L("模组 ID", "Mod ID"), 124),
-            (L("版本", "Version"), 110), (L("添加于", "Added"), 138), (L("更新于", "Updated"), 138),
+        var layout = page.ComparingMods ? page.ModComparisonLayout : page.TableLayout;
+        var table = CreateDetailTable(layout, page.ComparingMods ? 3 : -1, (selection.Header, 40), (L("名称", "Name"), 160), (L("模组 ID", "Mod ID"), 124),
+            (L("版本", "Version"), page.ComparingMods ? 174 : 110), (L("添加于", "Added"), 138), (L("更新于", "Updated"), 138),
             (L("大小", "Size"), 82), (L("端", "Side"), 86), (L("依赖", "Dependencies"), 132),
             (L("问题", "Issues"), 148), (L("操作", "Actions"), 178));
         var query = InstanceFileSearch.Text?.Trim() ?? "";
-        foreach (var mod in page.Mods.Where(m => m.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                                              || m.ModId.Contains(query, StringComparison.OrdinalIgnoreCase)))
+        bool Matches(string name, string id) => name.Contains(query, StringComparison.OrdinalIgnoreCase) || id.Contains(query, StringComparison.OrdinalIgnoreCase);
+        if (page.ComparingMods)
+            AddModComparisonRows(page, table, selection, Matches);
+        else foreach (var mod in page.Mods.Where(m => Matches(m.Name, m.ModId)))
         {
-            bool hasId = !string.IsNullOrEmpty(mod.ModId);
-            var edit = DetailButton(LucideIconKind.Pencil, L("编辑模组", "Edit mod"), () => OpenModDetails(page, mod));
-            var delete = DeleteButton(L("删除模组", "Delete mod"), mod.Name + Environment.NewLine + mod.FilePath, () => ChangeInstancePage(page,
-                () => _mods.DeleteModsAsync(page.Profile, [mod])));
             var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"), () => OpenModUpdate(page, mod));
             var version = CreateProfileText(mod.Version);
             version.Tag = mod.Version;
@@ -70,25 +69,34 @@ public partial class LauncherMainWindow
             if (!page.ModRows.TryGetValue(key, out var rows)) page.ModRows[key] = rows = [];
             rows.Add(ShowCheck);
             ShowCheck(page.ModChecks!.Find(mod));
-            var enabled = DetailSwitch(!mod.IsDisabled, L("启用模组", "Enable mod"));
-            enabled.IsEnabled = hasId;
-            enabled.Click += async (_, _) => await RunAction(L("切换模组", "Toggle mod") + " · " + mod.Name,
-                () => ChangeInstancePage(page, () => _mods.SetModEnabledAsync(page.Profile, mod.ModId, mod.Version, enabled.IsChecked == true)), enabled);
-            var name = CopyCell(CreateProfileText(mod.Name), L("复制模组名称", "Copy mod name"));
-            var id = CopyCell(CreateProfileText(mod.ModId), L("复制模组 ID", "Copy mod ID"));
-            var issues = CreateProfileText(ModIssues(mod));
-            bool hasIssues = mod.Status == "InvalidMetadata" || mod.DependencyIssues.Count > 0;
-            issues.Classes.Set("modIssue", hasIssues);
-            var problemCell = hasIssues ? (Control)CopyCell(issues, L("复制问题", "Copy issues")) : issues;
-            AddDetailRow(table, selection.Add(mod.FilePath, mod.Name), name, id, version, mod.AddedAt, mod.UpdatedAt,
-                mod.SizeBytes, ModSide(mod), mod.DependenciesText, problemCell,
-                Actions(edit, delete, update, enabled));
+            AddInstalledModRow(page, table, selection, mod, version, update);
         }
         selection.UpdateHeader();
         if (table.RowDefinitions.Count == 1)
-            AddTableMessage(table, query.Length == 0 ? L("暂无模组", "No installed mods") : L("没有匹配的模组", "No matching mods"));
+            AddTableMessage(table, page.ComparingMods && page.ModPeriods.Count == 0
+                ? L("首次开服后可对比模组版本。", "Start the instance once to compare mod versions.")
+                : query.Length == 0 ? L("暂无模组", "No installed mods") : L("没有匹配的模组", "No matching mods"));
         InstanceFilesTableHost.Content = table;
         UpdateModCheckButton(page);
+    }
+
+    private void AddInstalledModRow(InstancePage page, Grid table, TableSelection selection, ModEntry mod, Control version, Button update)
+    {
+        var edit = DetailButton(LucideIconKind.Pencil, L("编辑模组", "Edit mod"), () => OpenModDetails(page, mod));
+        var delete = DeleteButton(L("删除模组", "Delete mod"), mod.Name + Environment.NewLine + mod.FilePath, () => ChangeInstancePage(page,
+            () => _mods.DeleteModsAsync(page.Profile, [mod])));
+        var enabled = DetailSwitch(!mod.IsDisabled, L("启用模组", "Enable mod"));
+        enabled.IsEnabled = mod.ModId.Length > 0;
+        enabled.Click += async (_, _) => await RunAction(L("切换模组", "Toggle mod") + " · " + mod.Name,
+            () => ChangeInstancePage(page, () => _mods.SetModEnabledAsync(page.Profile, mod.ModId, mod.Version, enabled.IsChecked == true)), enabled);
+        var name = CopyCell(CreateProfileText(mod.Name), L("复制模组名称", "Copy mod name"));
+        var id = CopyCell(CreateProfileText(mod.ModId), L("复制模组 ID", "Copy mod ID"));
+        var issues = CreateProfileText(ModIssues(mod));
+        bool hasIssues = mod.Status == "InvalidMetadata" || mod.DependencyIssues.Count > 0;
+        issues.Classes.Set("modIssue", hasIssues);
+        var problemCell = hasIssues ? (Control)CopyCell(issues, L("复制问题", "Copy issues")) : issues;
+        AddDetailRow(table, selection.Add(mod.FilePath, mod.Name), name, id, version, mod.AddedAt, mod.UpdatedAt,
+            mod.SizeBytes, ModSide(mod), mod.DependenciesText, problemCell, Actions(edit, delete, update, enabled));
     }
 
     private string ModSide(ModEntry mod) => mod.Side switch
@@ -148,6 +156,13 @@ public partial class LauncherMainWindow
     private void UpdateModCheckButton(InstancePage page)
     {
         var checks = page.ModChecks;
+        bool showCurrent = checks != null && (!page.ComparingMods || page.ToPeriod == 0);
+        ImportModsButton.IsVisible = CheckModVersionsButton.IsVisible = showCurrent;
+        if (!showCurrent)
+        {
+            ModCheckProgress.IsVisible = ModCheckStatus.IsVisible = false;
+            return;
+        }
         bool running = checks?.IsChecking == true;
         var label = running ? L("取消检查", "Cancel check") : L("检查模组更新", "Check mod updates");
         Avalonia.Automation.AutomationProperties.SetName(CheckModVersionsButton, label);

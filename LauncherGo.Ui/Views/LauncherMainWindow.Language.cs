@@ -59,6 +59,9 @@ public partial class LauncherMainWindow
         Resources["ShellImportModZip"] = _localization.Resolve("ZIP 文件", "ZIP files");
         Resources["ShellImportModFolder"] = _localization.Resolve("模组文件夹", "Mod folders");
         Resources["ShellCheckVersions"] = _localization.Resolve("检查版本", "Check versions");
+        Resources["ShellCompareMods"] = L("对比开服模组版本", "Compare mod versions at startup");
+        Resources["ShellModCompareFrom"] = L("起始开服时间", "Compare from startup");
+        Resources["ShellModCompareTo"] = L("目标开服时间或当前清单", "Compare to startup or current mods");
         Resources["ShellModReleases"] = _localization.Resolve("版本列表", "Releases");
         Resources["ShellModConfigs"] = _localization.Resolve("配置文件", "Configuration files");
         Resources["ShellTroubleshooting"] = _localization.Resolve("故障排查", "Troubleshooting");
@@ -230,6 +233,7 @@ public partial class LauncherMainWindow
         if (_instancePage is { } page)
         {
             UpdateInstancePageLabels(page);
+            if (page.ComparingMods) SetModTimeChoices(page);
             page.Editor?.ApplyLanguage();
             if (page.Section != InstanceSection.Configuration)
             {

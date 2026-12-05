@@ -60,7 +60,10 @@ public partial class LauncherMainWindow
 
     private Grid CreateDetailTable(params (object Header, double Width)[] columns) => CreateDetailTable(null, columns);
 
-    private Grid CreateDetailTable(DetailLayout? layout, params (object Header, double Width)[] columns)
+    private Grid CreateDetailTable(DetailLayout? layout, params (object Header, double Width)[] columns) =>
+        CreateDetailTable(layout, -1, columns);
+
+    private Grid CreateDetailTable(DetailLayout? layout, int fullWidthColumn, params (object Header, double Width)[] columns)
     {
         var table = layout == null ? new TableGrid() : new DetailGrid(layout);
         table.VerticalAlignment = VerticalAlignment.Top;
@@ -75,7 +78,7 @@ public partial class LauncherMainWindow
             var widths = new double[columns.Length];
             foreach (int i in visible)
             {
-                var minimum = i == visible[^1] ? columns[i].Width : columns[i].Header is CheckBox
+                var minimum = i == visible[^1] || i == fullWidthColumn ? columns[i].Width : columns[i].Header is CheckBox
                     ? 40d : Math.Max(MinProfileColumnWidth, Math.Min(92, columns[i].Width));
                 widths[i] = Math.Max(minimum, layout.ManualWidths?[i] ?? minimum);
             }

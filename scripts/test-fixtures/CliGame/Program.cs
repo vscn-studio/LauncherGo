@@ -12,5 +12,6 @@ Log($"Started {Environment.ProcessId}");
 while (Console.ReadLine() is { } line)
 {
     Log(line);
+    if (line == "/fixture-crash") { Environment.ExitCode = 1; break; }
     if (line.TrimStart('/') is "stop") break;
 }

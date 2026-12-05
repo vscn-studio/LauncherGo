@@ -300,6 +300,9 @@
   <data name="InstanceModTheModIsMissingAValidModid" xml:space="preserve">
     <value>El mod falta un modid válido.</value>
   </data>
+  <data name="InstanceModChangedBeforeReplace" xml:space="preserve">
+    <value>El mod instalado ha cambiado. Actualiza la lista de mods y vuelve a seleccionar la versión.</value>
+  </data>
   <data name="InstanceModThePreviousModFileIsMissingOr" xml:space="preserve">
     <value>El archivo mod anterior está desaparecido o su ruta es inválida.</value>
   </data>

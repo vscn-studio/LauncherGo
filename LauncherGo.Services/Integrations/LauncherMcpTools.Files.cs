@@ -134,7 +134,7 @@ internal sealed partial class LauncherMcpTools
     public async Task<object> CheckMod(string instanceId, string modId, CancellationToken token, string? version = null)
     {
         var check = await Service<IModUpdateService>().CheckAsync(await Mod(Instance(instanceId), modId, version, null, token), token);
-        return new { check.ModId, check.CurrentVersion, check.LatestVersion, check.IsUpdateAvailable,
+        return new { check.ModId, check.CurrentVersion, check.LatestVersion, check.IsUpdateAvailable, latestChangelog = check.Changelog,
             releases = check.Releases.Select(r => new { r.Version, r.FileName, r.Created }).ToArray() };
     }
 

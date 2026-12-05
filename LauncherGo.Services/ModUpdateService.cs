@@ -29,18 +29,29 @@ public sealed class ModUpdateService : IModUpdateService
             throw new InvalidOperationException(ServiceMessages.Get("ModUpdateInvalidInstalledModVersion"));
         }
 
-        var url = $"https://mods.vintagestory.at/api/mod/{Uri.EscapeDataString(mod.ModId.Trim())}";
+        using var document = await GetDocumentAsync(mod.ModId, cancellationToken).ConfigureAwait(false);
+        return ParseResponse(mod, document.RootElement);
+    }
+
+    public async Task<IReadOnlyList<ModRelease>> GetReleasesAsync(string modId, CancellationToken token = default)
+    {
+        using var document = await GetDocumentAsync(modId, token).ConfigureAwait(false);
+        return ReadReleases(document.RootElement, null, out _);
+    }
+
+    private static async Task<JsonDocument> GetDocumentAsync(string modId, CancellationToken cancellationToken)
+    {
+        var url = $"https://mods.vintagestory.at/api/mod/{Uri.EscapeDataString(modId.Trim())}";
         using var response = await SharedHttpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-        return ParseResponse(mod, document.RootElement);
+        return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    internal static ModUpdateCheckResult ParseResponse(ModEntry mod, JsonElement root)
+    private static ModRelease[] ReadReleases(JsonElement root, string? installedVersion, out JsonElement modElement)
     {
-        if (!IsSuccessfulResponse(root) || !root.TryGetProperty("mod", out var modElement) ||
+        if (!IsSuccessfulResponse(root) || !root.TryGetProperty("mod", out modElement) ||
             modElement.ValueKind != JsonValueKind.Object)
         {
             throw new InvalidOperationException(ServiceMessages.Get("ModUpdateTheModDatabaseDidNotReturnValid"));
@@ -56,13 +67,19 @@ public sealed class ModUpdateService : IModUpdateService
             .Select(r => new ModRelease(GetString(r, "filename"), GetString(r, "modversion"),
                 GetString(r, "mainfile"), FormatDate(GetString(r, "created")))
             {
-                IsInstalledVersion = CompareVersions(GetString(r, "modversion"), mod.Version) == 0,
+                IsInstalledVersion = installedVersion != null && CompareVersions(GetString(r, "modversion"), installedVersion) == 0,
                 Changelog = NormalizeChangelog(GetString(r, "changelog")),
                 GameVersions = ReadGameVersions(r)
             }).ToArray();
         if (releases.Length == 0)
             throw new InvalidOperationException(ServiceMessages.Get("ModUpdateTheModDatabaseDidNotReturnAny"));
 
+        return releases;
+    }
+
+    internal static ModUpdateCheckResult ParseResponse(ModEntry mod, JsonElement root)
+    {
+        var releases = ReadReleases(root, mod.Version, out var modElement);
         var latest = releases[0];
         return new ModUpdateCheckResult
         {

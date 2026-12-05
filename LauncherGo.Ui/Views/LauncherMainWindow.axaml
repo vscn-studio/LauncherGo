@@ -326,6 +326,8 @@
         <Style Selector="Grid#ProfilesTable > ContentControl.leading"><Setter Property="BorderThickness" Value="1" /></Style>
         <Style Selector="Grid#ProfilesTable > Border.instanceRow.leading"><Setter Property="BorderThickness" Value="1,0,1,1" /></Style>
         <Style Selector="Run.modUpdate"><Setter Property="Foreground" Value="{DynamicResource SemiColorSuccess}" /><Setter Property="FontWeight" Value="Bold" /></Style>
+        <Style Selector="TextBlock.modUpdate"><Setter Property="Foreground" Value="{DynamicResource SemiColorSuccess}" /><Setter Property="FontWeight" Value="Bold" /></Style>
+        <Style Selector="Button#ModCompareButton.active"><Setter Property="Background" Value="{DynamicResource ActionSelected}" /></Style>
         <Style Selector="TextBlock.modIssue"><Setter Property="Foreground" Value="{DynamicResource SemiColorDanger}" /></Style>
         <Style Selector="Grid.profileHeader TextBlock"><Setter Property="FontSize" Value="13" /></Style>
         <Style Selector="Border.instanceRow TextBlock, Grid.profileHeader ContentControl > DockPanel > TextBlock, Grid.profileHeader ContentControl > TextBlock"><Setter Property="controls:TableTextTip.Enabled" Value="True" /></Style>
@@ -613,8 +615,14 @@
                                             </Button>
                                             <Button x:Name="CheckModVersionsButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellCheckVersions}" Click="OnCheckModVersions"><LucideIcon x:Name="ModCheckIcon" Kind="ListChecks" Size="16" /></Button>
                                             <Button x:Name="ImportSaveButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellImportSave}" Click="OnImportSave"><LucideIcon Kind="Import" Size="16" /></Button>
+                                            <Button x:Name="ModCompareButton" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellCompareMods}" Click="OnToggleModComparison"><LucideIcon Kind="GitCompare" Size="16" /></Button>
                                             <Button Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnRefreshInstancePage"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
                                         </StackPanel>
+                                    </Grid>
+                                    <Grid x:Name="ModCompareBar" IsVisible="False" ColumnDefinitions="*,Auto,*" ColumnSpacing="10">
+                                        <ComboBox x:Name="ModCompareFrom" AutomationProperties.Name="{DynamicResource ShellModCompareFrom}" HorizontalAlignment="Stretch" SelectionChanged="OnModComparisonChanged" />
+                                        <LucideIcon Grid.Column="1" Kind="ArrowRight" Size="16" VerticalAlignment="Center" />
+                                        <ComboBox x:Name="ModCompareTo" Grid.Column="2" AutomationProperties.Name="{DynamicResource ShellModCompareTo}" HorizontalAlignment="Stretch" SelectionChanged="OnModComparisonChanged" />
                                     </Grid>
                                     <TextBlock x:Name="ModCheckStatus" IsVisible="False" FontSize="12" TextTrimming="CharacterEllipsis"
                                                ToolTip.Tip="{Binding #ModCheckStatus.Text}" />

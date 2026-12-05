@@ -10,4 +10,7 @@ public interface IModUpdateService
     Task<ModUpdateCheckResult> CheckAsync(
         ModEntry mod,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ModRelease>> GetReleasesAsync(string modId, CancellationToken token = default) =>
+        throw new NotSupportedException();
 }
