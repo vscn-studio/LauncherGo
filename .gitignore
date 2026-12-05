@@ -8,6 +8,7 @@
 /artifacts/installer/
 /artifacts/portable/
 /artifacts/linux/
+/artifacts/linux-cli/
 /artifacts/release-notes.md
 
 # IDE state
