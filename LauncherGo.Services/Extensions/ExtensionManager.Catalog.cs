@@ -71,15 +71,18 @@ public sealed partial class ExtensionManager
     private static async Task<T> FetchCatalogFileAsync<T>(HttpClient client, string repository, string branch, string path,
         Func<Stream, T> read, CancellationToken token)
     {
-        try { return await Read(GitHubFile(repository, branch, path, cdn: true)).ConfigureAwait(false); }
+        // A CDN can still return a successful response for an older revision of a moving branch.
+        try { return await Read(GitHubFile(repository, branch, path, cdn: false)).ConfigureAwait(false); }
         catch (Exception ex) when (!token.IsCancellationRequested && IsCatalogReadError(ex))
         {
-            return await Read(GitHubFile(repository, branch, path, cdn: false)).ConfigureAwait(false);
+            return await Read(GitHubFile(repository, branch, path, cdn: true)).ConfigureAwait(false);
         }
 
         async Task<T> Read(Uri url)
         {
-            using var response = await client.GetAsync(url, token).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.CacheControl = new() { NoCache = true };
+            using var response = await client.SendAsync(request, token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             using var content = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
             return read(content);

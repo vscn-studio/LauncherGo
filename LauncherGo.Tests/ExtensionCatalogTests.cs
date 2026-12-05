@@ -10,6 +10,56 @@ namespace LauncherGo.Tests;
 public sealed class ExtensionCatalogTests
 {
     [Fact]
+    public async Task OnlineCatalogUsesFreshOriginBeforeASuccessfulStaleCdnResponse()
+    {
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var requested = new List<Uri>();
+        using var http = new HttpClient(new Handler(uri =>
+        {
+            requested.Add(uri);
+            bool origin = uri.Host == "raw.githubusercontent.com";
+            if (uri.AbsolutePath.EndsWith("/catalog.json"))
+                return JsonSerializer.Serialize(new
+                {
+                    repository = "https://github.com/vscn-studio/LauncherGo", branch = "3.0.0",
+                    extensions = new[] { new { id = origin ? "qqbot" : "servermap", directory = "plugins/" + (origin ? "lanchergo-qqbot" : "lanchergo-servermap") } }
+                });
+            return JsonSerializer.Serialize(new { id = origin ? "qqbot" : "servermap", name = "Test", version = origin ? "3.0.1" : "3.0.0" });
+        }));
+        var result = await new ExtensionManager(services).GetOnlineCatalogAsync(http, CancellationToken.None);
+        Assert.False(result.IsPartial);
+        var entry = Assert.Single(result.Entries);
+        Assert.Equal("qqbot", entry.Id);
+        Assert.Equal("3.0.1", entry.Version);
+        Assert.Equal(2, requested.Count);
+        Assert.All(requested, uri => Assert.Equal("raw.githubusercontent.com", uri.Host));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnavailableOrInvalidOriginFallsBackToTheCdn(bool invalidJson)
+    {
+        const string catalog = """
+            {"repository":"https://github.com/vscn-studio/LauncherGo","branch":"3.0.0",
+             "extensions":[{"id":"qqbot","directory":"plugins/lanchergo-qqbot"}]}
+            """;
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var requested = new List<Uri>();
+        using var http = new HttpClient(new Handler(uri =>
+        {
+            requested.Add(uri);
+            if (uri.Host == "raw.githubusercontent.com") return invalidJson ? "invalid JSON" : null;
+            return uri.AbsolutePath.EndsWith("/catalog.json") ? catalog : """{"id":"qqbot","name":"QQ Bot","version":"3.0.1"}""";
+        }));
+        var result = await new ExtensionManager(services).GetOnlineCatalogAsync(http, CancellationToken.None);
+        Assert.False(result.IsPartial);
+        Assert.Equal("3.0.1", Assert.Single(result.Entries).Version);
+        Assert.Equal(new[] { "raw.githubusercontent.com", "cdn.jsdelivr.net", "raw.githubusercontent.com", "cdn.jsdelivr.net" },
+            requested.Select(uri => uri.Host));
+    }
+
+    [Fact]
     public async Task MissingOnlineIndexUsesFiveBundledLocationsAndFreshRemoteMetadata()
     {
         using var services = new ServiceCollection().BuildServiceProvider();
@@ -119,6 +169,8 @@ public sealed class ExtensionCatalogTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (request.RequestUri!.Host is "raw.githubusercontent.com" or "cdn.jsdelivr.net")
+                Assert.True(request.Headers.CacheControl?.NoCache);
             string? json = content(request.RequestUri!);
             return Task.FromResult(json == null ? new HttpResponseMessage(HttpStatusCode.NotFound) :
                 new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });

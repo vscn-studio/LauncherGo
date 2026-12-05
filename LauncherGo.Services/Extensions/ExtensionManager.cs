@@ -18,6 +18,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
     public const string ManifestFileName = "manifest.json";
     private const string LegacyManifestFileName = "launchergo-extension.json";
     private const string PublishDirectoryName = ".launchergo-publish";
+    private const string PackageDirectoryPrefix = ".package-";
     private const string WorkspaceMarker = ".workspace-layout";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
     private static readonly Regex IdPattern = new("^[a-z0-9][a-z0-9.-]{1,63}$", RegexOptions.CultureInvariant);
@@ -98,8 +99,9 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         foreach (var directory in Directory.EnumerateDirectories(root))
         {
             var id = Path.GetFileName(directory);
+            if (!IsExtensionId(id)) continue;
             string? manifestPath = FindManifestPath(directory);
-            if (!IsExtensionId(id) || manifestPath is null) continue;
+            if (manifestPath is null) continue;
             try
             {
                 var manifest = ReadManifest(manifestPath);
@@ -154,8 +156,7 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         string? checkout = null;
         try
         {
-            Directory.CreateDirectory(Root);
-            staging = Path.Combine(Root, ".staging-" + Guid.NewGuid().ToString("N"));
+            string packageDirectory = CreateStagedPackage(out staging);
             var arguments = new List<string> { "clone", "--no-local", "--depth", "1" };
             if (OperatingSystem.IsWindows()) arguments.AddRange(["--config", "core.longpaths=true"]);
             if (directory.Length > 0)
@@ -170,17 +171,17 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             }
             arguments.Add("--");
             arguments.Add(repository.Trim());
-            arguments.Add(checkout ?? staging);
+            arguments.Add(checkout ?? packageDirectory);
             Uri.TryCreate(repository, UriKind.Absolute, out var remote);
             await RunProcessAsync("git", arguments, Root, cancellationToken, expectedId == null ? null : remote).ConfigureAwait(false);
             if (checkout != null)
             {
                 await RunProcessAsync("git", ["--literal-pathspecs", "restore", "--source=HEAD", "--worktree", "--", directory], checkout, cancellationToken).ConfigureAwait(false);
                 var package = ResolveInside(checkout, directory);
-                CopyDirectory(package, staging, cancellationToken, skipBuildOutputs: !string.IsNullOrWhiteSpace(ReadManifest(PackageManifestPath(package)).ProjectFile));
+                CopyDirectory(package, packageDirectory, cancellationToken, skipBuildOutputs: !string.IsNullOrWhiteSpace(ReadManifest(PackageManifestPath(package)).ProjectFile));
             }
             string source = expectedId == null ? repository.Trim() : $"{repository} @ {branch}" + (directory.Length == 0 ? "" : $" · {directory}");
-            await InstallStagedAsync(staging, source, cancellationToken, expectedId).ConfigureAwait(false);
+            await InstallStagedAsync(staging, packageDirectory, source, cancellationToken, expectedId).ConfigureAwait(false);
             staging = null;
         }
         finally
@@ -200,11 +201,10 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         string? staging = null;
         try
         {
-            Directory.CreateDirectory(Root);
-            staging = Path.Combine(Root, ".staging-" + Guid.NewGuid().ToString("N"));
+            string packageDirectory = CreateStagedPackage(out staging);
             bool buildFromSource = !string.IsNullOrWhiteSpace(manifest.ProjectFile);
-            CopyDirectory(source, staging, cancellationToken, skipBuildOutputs: buildFromSource);
-            await InstallStagedAsync(staging, source, cancellationToken).ConfigureAwait(false);
+            CopyDirectory(source, packageDirectory, cancellationToken, skipBuildOutputs: buildFromSource);
+            await InstallStagedAsync(staging, packageDirectory, source, cancellationToken).ConfigureAwait(false);
             staging = null;
         }
         finally
@@ -288,9 +288,18 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         finally { _gate.Release(); }
     }
 
-    private async Task InstallStagedAsync(string staging, string source, CancellationToken cancellationToken, string? expectedId = null)
+    private string CreateStagedPackage(out string staging)
     {
-        string manifestPath = PackageManifestPath(staging);
+        // A collectible context can keep assemblies at their old absolute paths alive after uninstall.
+        // Move this whole tree into place so each installation keeps its own paths, including dependencies.
+        string installationId = Guid.NewGuid().ToString("N");
+        staging = Path.Combine(Root, ".staging-" + installationId);
+        return Directory.CreateDirectory(Path.Combine(staging, PackageDirectoryPrefix + installationId)).FullName;
+    }
+
+    private async Task InstallStagedAsync(string staging, string packageDirectory, string source, CancellationToken cancellationToken, string? expectedId = null)
+    {
+        string manifestPath = PackageManifestPath(packageDirectory);
         var manifest = ReadManifest(manifestPath);
         EnsureInstallable(manifest.Id);
         if (expectedId != null && !string.Equals(expectedId, manifest.Id, StringComparison.Ordinal))
@@ -298,16 +307,16 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         string destination = PluginPath(manifest.Id);
         if (FindManifestPath(destination) is not null || _running.ContainsKey(manifest.Id))
             throw new InvalidOperationException(ServiceMessages.Format("ExtensionManagerExtensionAlreadyInstalled", manifest.Id));
-        string assemblyRoot = staging;
+        string assemblyRoot = packageDirectory;
         if (!string.IsNullOrWhiteSpace(manifest.ProjectFile))
         {
-            string project = ResolveInside(staging, manifest.ProjectFile);
+            string project = ResolveInside(packageDirectory, manifest.ProjectFile);
             if (!File.Exists(project)) throw new FileNotFoundException(ServiceMessages.Get("ExtensionManagerExtensionProjectFileNotFound"), project);
-            assemblyRoot = Path.Combine(staging, PublishDirectoryName);
+            assemblyRoot = Path.Combine(packageDirectory, PublishDirectoryName);
             string feed = Path.Combine(Root, "packages");
             EnsureSdkPackages(feed);
             // Some SDK versions treat a second --source URL as a relative Windows path.
-            string config = Path.Combine(staging, $".restore-{Guid.NewGuid():N}.config");
+            string config = Path.Combine(staging, ".restore.config");
             try
             {
                 new XDocument(new XElement("configuration", new XElement("packageSources",
@@ -316,17 +325,17 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
                     new XElement("add", new XAttribute("key", "nuget.org"), new XAttribute("value", "https://api.nuget.org/v3/index.json")))))
                     .Save(config);
                 await RunProcessAsync("dotnet", ["restore", project, "-p:Configuration=Release", "--configfile", config],
-                    staging, cancellationToken).ConfigureAwait(false);
+                    packageDirectory, cancellationToken).ConfigureAwait(false);
             }
             finally { File.Delete(config); }
             await RunProcessAsync("dotnet", ["publish", project, "--no-restore", "--configuration", "Release", "--output", assemblyRoot],
-                staging, cancellationToken).ConfigureAwait(false);
+                packageDirectory, cancellationToken).ConfigureAwait(false);
             File.Copy(manifestPath, Path.Combine(assemblyRoot, ManifestFileName), overwrite: true);
         }
         string assemblyPath = ResolveInside(assemblyRoot, manifest.EntryAssembly);
         if (!File.Exists(assemblyPath)) throw new FileNotFoundException(ServiceMessages.Get("ExtensionManagerExtensionEntryAssemblyNotFound"), assemblyPath);
 
-        string gitDirectory = Path.Combine(staging, ".git");
+        string gitDirectory = Path.Combine(packageDirectory, ".git");
         if (Directory.Exists(gitDirectory)) DeleteCopiedDirectory(gitDirectory);
         if (Directory.Exists(destination))
         {
@@ -345,14 +354,13 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
     {
         EnsureInstallable(id);
         if (_running.ContainsKey(id)) return;
-        string pluginPath = PluginPath(id);
-        string manifestPath = FindManifestPath(pluginPath) ?? Path.Combine(pluginPath, ManifestFileName);
+        string manifestPath = FindManifestPath(PluginPath(id), out string packageDirectory) ?? Path.Combine(packageDirectory, ManifestFileName);
         var manifest = ReadManifest(manifestPath);
         if (!string.Equals(manifest.Id, id, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(ServiceMessages.Get("ExtensionManagerTheExtensionDirectoryNameDoesNotMatch"));
 
         bool precompiled = string.IsNullOrWhiteSpace(manifest.ProjectFile);
-        string assemblyRoot = precompiled ? pluginPath : Path.Combine(pluginPath, PublishDirectoryName);
+        string assemblyRoot = precompiled ? packageDirectory : Path.Combine(packageDirectory, PublishDirectoryName);
         string assemblyPath = ResolveInside(assemblyRoot, manifest.EntryAssembly);
         if (precompiled && !File.Exists(assemblyPath))
             assemblyPath = ResolveInside(Path.GetDirectoryName(manifestPath)!, manifest.EntryAssembly);
@@ -451,12 +459,24 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
         return File.Exists(legacy) ? legacy : manifest;
     }
 
-    private static string? FindManifestPath(string directory)
+    private static string? FindManifestPath(string directory) => FindManifestPath(directory, out _);
+
+    private static string? FindManifestPath(string directory, out string packageDirectory)
     {
+        packageDirectory = directory;
+        if (!Directory.Exists(directory)) return null;
         string rootManifest = PackageManifestPath(directory);
         if (File.Exists(rootManifest)) return rootManifest;
         string publishedManifest = PackageManifestPath(Path.Combine(directory, PublishDirectoryName));
-        return File.Exists(publishedManifest) ? publishedManifest : null;
+        if (File.Exists(publishedManifest)) return publishedManifest;
+        foreach (string package in Directory.EnumerateDirectories(directory, PackageDirectoryPrefix + "*"))
+        {
+            string manifest = PackageManifestPath(package);
+            if (!File.Exists(manifest)) continue;
+            packageDirectory = package;
+            return manifest;
+        }
+        return null;
     }
 
     private static void EnsureSdkPackages(string feed)

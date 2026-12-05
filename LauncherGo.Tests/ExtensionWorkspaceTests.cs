@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json;
 using Avalonia.Controls;
 using LauncherGo.PluginSdk;
@@ -72,9 +74,10 @@ public sealed class ExtensionWorkspaceTests : IDisposable
     }
 
     [Fact]
-    public async Task CatalogInstallCopiesOnlyTheRequestedGitDirectoryAndChecksItsId()
+    public async Task GitAndCatalogInstallKeepTheirPackageFilesAndCheckTheCatalogId()
     {
         string repository = Directory.CreateDirectory(Path.Combine(_temp.FullName, "repository")).FullName;
+        WriteExtension(repository);
         string package = Path.Combine(repository, "plugins", "chosen");
         WriteExtension(package);
         WriteExtension(Path.Combine(repository, "plugins", "other"));
@@ -96,11 +99,19 @@ public sealed class ExtensionWorkspaceTests : IDisposable
         await manager.InstallFromCatalogAsync(entry);
         var installed = Assert.Single(manager.GetInstalled());
         Assert.False(installed.Enabled);
-        Assert.Equal(Path.Combine(manager.InstallDirectory, Id, "assets", "icon.png"), installed.Icon?.LocalPath);
-        Assert.False(Directory.Exists(Path.Combine(manager.InstallDirectory, Id, "plugins")));
-        Assert.False(Directory.Exists(Path.Combine(manager.InstallDirectory, Id, ".git")));
+        string installedPackage = Directory.GetDirectories(Path.Combine(manager.InstallDirectory, Id), ".package-*").Single();
+        Assert.Equal(Path.Combine(installedPackage, "assets", "icon.png"), installed.Icon?.LocalPath);
+        Assert.False(Directory.Exists(Path.Combine(installedPackage, "plugins")));
+        Assert.False(Directory.Exists(Path.Combine(installedPackage, ".git")));
         Assert.Empty(Directory.GetDirectories(manager.InstallDirectory, ".checkout-*"));
         Assert.Empty(Directory.GetDirectories(manager.InstallDirectory, ".staging-*"));
+        await manager.SetEnabledAsync(Id, true);
+        Assert.True(Assert.Single(manager.GetInstalled()).IsRunning);
+        await manager.RemoveAsync(Id);
+        await manager.InstallFromGitAsync(repository, "release");
+        installedPackage = Directory.GetDirectories(Path.Combine(manager.InstallDirectory, Id), ".package-*").Single();
+        Assert.True(File.Exists(Path.Combine(installedPackage, "manifest.json")));
+        Assert.False(Directory.Exists(Path.Combine(installedPackage, ".git")));
         await manager.SetEnabledAsync(Id, true);
         Assert.True(Assert.Single(manager.GetInstalled()).IsRunning);
         await manager.RemoveAsync(Id);
@@ -156,6 +167,61 @@ public sealed class ExtensionWorkspaceTests : IDisposable
         Assert.True(File.Exists(Path.Combine(manager.InstallDirectory, "data", Id, "started")));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("root")]
+    [InlineData("publish")]
+    public async Task ReinstallKeepsNewAssemblyAndResourcesSeparateFromARetainedOldRuntime(string? legacyLayout)
+    {
+        string workspace = Path.Combine(_temp.FullName, "active");
+        string source = Path.Combine(_temp.FullName, "source");
+        WriteExtension(source);
+        if (legacyLayout != null)
+        {
+            string legacy = Path.Combine(workspace, "extensions", Id);
+            if (legacyLayout == "publish") legacy = Path.Combine(legacy, ".launchergo-publish");
+            WriteExtension(legacy, projectFile: legacyLayout == "publish" ? "OldExtension.csproj" : null);
+        }
+        var manager = Manager();
+        await manager.OpenWorkspaceAsync(workspace);
+        if (legacyLayout == null) await manager.InstallFromDirectoryAsync(source);
+        try
+        {
+            await manager.SetEnabledAsync(Id, true);
+            string data = Path.Combine(manager.InstallDirectory, "data", Id);
+            string oldPath = File.ReadAllText(Path.Combine(data, "started"));
+            Assembly oldAssembly = AssemblyLoadContext.All.SelectMany(context => context.Assemblies)
+                .Single(assembly => assembly.Location == oldPath);
+            Assert.True(AssemblyLoadContext.GetLoadContext(oldAssembly)!.IsCollectible);
+            await manager.RemoveAsync(Id);
+
+            // A deferred uninstall directory must stay outside installed extension discovery.
+            string pending = Path.Combine(manager.InstallDirectory, ".pending-delete-" + Id + "-" + Guid.NewGuid().ToString("N"));
+            WriteExtension(pending);
+            Assert.Empty(manager.GetInstalled());
+            var manifest = Path.Combine(source, "manifest.json");
+            var metadata = JsonSerializer.Deserialize<ExtensionManifest>(File.ReadAllText(manifest))!;
+            File.WriteAllText(manifest, JsonSerializer.Serialize(metadata with { Version = "2.0" }));
+            File.WriteAllText(Path.Combine(source, "bin", "content.txt"), "new resources");
+            await manager.InstallFromDirectoryAsync(source);
+            await manager.SetEnabledAsync(Id, true);
+            string newPath = File.ReadAllText(Path.Combine(data, "started"));
+            Assert.NotEqual(oldPath, newPath);
+            Assert.Equal("new resources", File.ReadAllText(Path.Combine(data, "content")));
+            Assert.Equal("2.0", Assert.Single(manager.GetInstalled()).Version);
+            await manager.RestartAsync(Id);
+            Assert.Equal(newPath, File.ReadAllText(Path.Combine(data, "started")));
+            await manager.ShutdownAsync();
+            await manager.OpenWorkspaceAsync(workspace);
+            Assert.Equal(newPath, File.ReadAllText(Path.Combine(data, "started")));
+            Assert.False(Directory.Exists(pending));
+            Assert.True(Assert.Single(manager.GetInstalled()).IsRunning);
+            GC.KeepAlive(oldAssembly);
+            oldAssembly = null!;
+        }
+        finally { await manager.ShutdownAsync(); }
+    }
+
     [Fact]
     public async Task LegacyCopyPreservesStateAndDataAndRunsOnlyOnce()
     {
@@ -190,12 +256,16 @@ public sealed class ExtensionWorkspaceTests : IDisposable
         var manifest = new ExtensionManifest { Id = Id, Name = "Workspace test", Version = "1.0",
             EntryAssembly = "bin/" + Path.GetFileName(assembly.Location), EntryType = typeof(WorkspaceExtension).FullName, ProjectFile = projectFile };
         File.Copy(assembly.Location, Path.Combine(directory, manifest.EntryAssembly));
+        File.WriteAllText(Path.Combine(directory, "bin", "content.txt"), "original resources");
         File.WriteAllText(Path.Combine(directory, manifestName), JsonSerializer.Serialize(manifest));
     }
 
     public void Dispose()
     {
         _services.Dispose();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
         string git = Path.Combine(_temp.FullName, "repository", ".git");
         if (OperatingSystem.IsWindows() && Directory.Exists(git))
             foreach (var file in new DirectoryInfo(git).EnumerateFiles("*", SearchOption.AllDirectories))
@@ -206,8 +276,13 @@ public sealed class ExtensionWorkspaceTests : IDisposable
     public sealed class WorkspaceExtension : ILauncherGoExtension
     {
         public IReadOnlyList<LauncherGoExtensionPage> GetPages() => [new("test", "Test")];
-        public Task StartAsync(ILauncherGoExtensionApi api, CancellationToken token) =>
-            File.WriteAllTextAsync(Path.Combine(api.DataDirectory, "started"), "", token);
+        public async Task StartAsync(ILauncherGoExtensionApi api, CancellationToken token)
+        {
+            string assembly = typeof(WorkspaceExtension).Assembly.Location;
+            await File.WriteAllTextAsync(Path.Combine(api.DataDirectory, "started"), assembly, token);
+            string content = await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(assembly)!, "content.txt"), token);
+            await File.WriteAllTextAsync(Path.Combine(api.DataDirectory, "content"), content, token);
+        }
         public Task StopAsync(CancellationToken token) => Task.CompletedTask;
         public Control CreatePage(string pageId, ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui) =>
             new StackPanel();
