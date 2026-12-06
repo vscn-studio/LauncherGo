@@ -104,7 +104,7 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 | 官方扩展 | 用途 |
 | --- | --- |
 | ServerAuth | 管理实例认证模组、玩家认证、Discourse 和 OAuth2/OIDC。 |
-| QQ Bot | 按实例配置 OneBot WebSocket、群组和 AI。`/ai` 可通过 MCP 查日志、管理实例和存档，工具按管理员权限和群绑定提供。 |
+| QQ Bot | 按实例配置 OneBot WebSocket、群组和 AI。3.0.3 的 `/ai` 可通过 MCP 查询日志、管理实例和存档、对比开服模组版本，并总结作者更新日志。可用工具取决于管理员权限和群绑定。 |
 | Server Map | 部署地图模组，管理每个实例的网页地图、渲染进度和缓存。 |
 | TCP Gateway | 管理多后端路由、健康检查、玩家转移和维护疏散。 |
 
