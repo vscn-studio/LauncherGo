@@ -18,7 +18,7 @@ internal sealed partial class LauncherMcpTools
     };
     private IInstanceServerConfigService Config => Service<IInstanceServerConfigService>();
 
-    internal static JsonObject Fields<T>(T settings) => JsonSerializer.SerializeToNode(settings, SettingsJson)!.AsObject();
+    private static JsonObject Fields<T>(T settings) => JsonSerializer.SerializeToNode(settings, SettingsJson)!.AsObject();
 
     private static T Merge<T>(T original, JsonObject? changes, params string[] excluded)
     {

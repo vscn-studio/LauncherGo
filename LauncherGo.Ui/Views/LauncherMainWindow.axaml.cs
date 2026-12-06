@@ -48,7 +48,6 @@ public partial class LauncherMainWindow : Window
             ServiceLocator.GetRequiredService<IFrpService>(),
             ServiceLocator.GetRequiredService<IEasyTierService>(),
             ServiceLocator.GetRequiredService<IMcpService>(),
-            ServiceLocator.GetRequiredService<IRemoteControlService>(),
             ServiceLocator.GetRequiredService<IInstanceHookService>(),
             ServiceLocator.GetRequiredService<IExtensionManager>())
     {
@@ -64,7 +63,7 @@ public partial class LauncherMainWindow : Window
         IInstanceModService mods, IModVersionHistory modHistory, IModUpdateService modUpdates,
         IAutomationSettingsService automationSettings, IAutomationService automation,
         IAutomationHistory automationHistory, IPlayerReviewService playerReview,
-        IFrpService frp, IEasyTierService easyTier, IMcpService mcp, IRemoteControlService remote, IInstanceHookService hooks, IExtensionManager extensions)
+        IFrpService frp, IEasyTierService easyTier, IMcpService mcp, IInstanceHookService hooks, IExtensionManager extensions)
     {
         _preferencesService = preferencesService;
         _modHistory = modHistory;
@@ -82,7 +81,6 @@ public partial class LauncherMainWindow : Window
         _automationHistory = automationHistory;
         _playerReview = playerReview;
         _mcp = mcp;
-        _remote = remote;
         _hooks = hooks;
         _extensions = extensions;
         _frp = frp;
@@ -173,7 +171,6 @@ public partial class LauncherMainWindow : Window
                     _startedEasyTier ? _easyTier.StopAsync(NetworkStopTimeout) : Task.CompletedTask));
                 await _extensions.ShutdownAsync();
             }
-            await _remote.StopAsync();
         }
         catch (Exception ex)
         {
@@ -194,7 +191,6 @@ public partial class LauncherMainWindow : Window
     {
         var preferences = _preferencesService.Load();
         _activeWorkspace = preferences.WorkspaceRoot;
-        SetRemoteHosts(null);
         LauncherRestartState? restart = null;
         try { restart = LauncherRestartState.Take(_activeWorkspace); }
         catch (Exception ex) { Report(L("读取重启状态失败", "Could not read restart state"), ex.Message, true); }
@@ -230,7 +226,6 @@ public partial class LauncherMainWindow : Window
 
     private async Task StartLauncherServicesAsync(LauncherPreferences preferences, LauncherRestartState? restart)
     {
-        await RunAction("LauncherGo Agent", () => _remote.ResumeAsync(preferences.WorkspaceRoot, _networkLifetime.Token));
         await InitializeIntegrationsAsync(preferences, restart);
         if (_networkClosed) return;
         await RunExtensionAction(L("启动扩展", "Start extensions"), () => restart == null

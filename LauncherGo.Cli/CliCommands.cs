@@ -116,9 +116,6 @@ internal sealed class CliCommands(IServiceProvider services, string workspace, b
                     if (a[1] == "start") await StartMcpAsync(services, token);
                     if (a[1] == "stop") await mcp.StopAsync(token);
                     text = mcp.IsRunning ? "running" : "stopped"; break;
-                case ["agent", _, ..]:
-                    RequireService();
-                    text = await AgentCommand(a, token); break;
                 case ["frp", "list"]:
                     var frp = Get<IFrpService>();
                     text = Lines(frp.GetProfiles().Select(p => $"{p.Id}\t{p.Name}\t{(frp.GetCurrentStatus(p.Id).IsRunning ? "running" : "stopped")}")); break;
@@ -151,29 +148,6 @@ internal sealed class CliCommands(IServiceProvider services, string workspace, b
     private void RequireService()
     {
         if (!serving) throw new InvalidOperationException("Start launchergo-cli serve or the launchergo-cli systemd unit for this workspace.");
-    }
-
-    private async Task<string> AgentCommand(string[] args, CancellationToken token)
-    {
-        var agent = Get<IRemoteControlService>();
-        var settings = agent.Settings(workspace);
-        switch (args)
-        {
-            case ["agent", "key" or "rotate"]: return await agent.PairingKeyAsync(workspace, args[1] == "rotate", token);
-            case ["agent", "start", var ip, var port, .. var access] when access is [] or ["readonly"] or ["manage"] or ["hosting"]:
-                if (!int.TryParse(port, out int number)) throw new ArgumentException("Invalid agent port.");
-                settings = settings with { ListenAddress = ip, Port = number,
-                    AllowManagement = access.Length == 0 ? settings.AllowManagement : access[0] != "readonly",
-                    AllowHosting = access.Length == 0 ? settings.AllowHosting : access[0] == "hosting" };
-                await agent.ConfigureAsync(workspace, settings with { Enabled = true }, token); break;
-            case ["agent", "start"]:
-                await agent.ConfigureAsync(workspace, settings with { Enabled = true }, token); break;
-            case ["agent", "stop"]:
-                await agent.ConfigureAsync(workspace, settings with { Enabled = false }, token); break;
-            case ["agent", "status"]: break;
-            default: throw new ArgumentException("Unknown agent command. See --help.");
-        }
-        return $"{(agent.IsRunning ? "running" : "stopped")}\t{settings.ListenAddress}\t{settings.Port}\t{(settings.AllowHosting ? "hosting" : settings.AllowManagement ? "manage" : "readonly")}";
     }
 
     private Task ReloadSchedules(CancellationToken token) => serving ? Get<IAutomationService>().ReloadAsync(token) : Task.CompletedTask;

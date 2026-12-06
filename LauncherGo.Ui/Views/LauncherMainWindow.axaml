@@ -447,26 +447,21 @@
                     </Grid>
                     <Grid Grid.Column="1" Margin="24,18">
                         <Grid x:Name="InstancesPage" RowDefinitions="Auto,Auto,*" RowSpacing="12">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Classes="heading" Text="{DynamicResource ShellInstances}" VerticalAlignment="Center" />
-                                <ComboBox x:Name="RemoteHostPicker" MinWidth="148" MaxWidth="300" IsVisible="False"
-                                          AutomationProperties.Name="{DynamicResource ShellInstanceHost}" SelectionChanged="OnRemoteHostSelected" />
-                            </StackPanel>
+                            <TextBlock Classes="heading" Text="{DynamicResource ShellInstances}" />
                             <Grid Grid.Row="1" ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="4*" MaxWidth="200" /><ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <controls:SearchTextBox x:Name="ProfileSearch" AutomationProperties.Name="{DynamicResource ShellSearchInstances}" PlaceholderText="{DynamicResource ShellSearchInstances}" TextChanged="OnProfileSearch" />
                                 <Button x:Name="ProfileColumnsButton" Grid.Column="1" Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellColumns}">
                                     <LucideIcon Kind="Columns3" Size="16" />
                                 </Button>
-                                <Button x:Name="AddRemoteConnectionButton" Grid.Column="3" Content="{DynamicResource ShellAddRemote}" Click="OnAddRemoteConnection" />
-                                <Border Grid.Column="4" VerticalAlignment="Center" Background="{DynamicResource PrimaryFill}" CornerRadius="{DynamicResource ButtonCornerRadius}" BoxShadow="0 2 6 0 #402955D1">
-                                    <Button x:Name="InstancesCreateButton" Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
+                                <Border Grid.Column="3" VerticalAlignment="Center" Background="{DynamicResource PrimaryFill}" CornerRadius="{DynamicResource ButtonCornerRadius}" BoxShadow="0 2 6 0 #402955D1">
+                                    <Button Theme="{StaticResource PrimaryActionButton}" Content="{DynamicResource ShellCreateInstance}" Click="OnShowCreateInstance" />
                                 </Border>
                             </Grid>
-                            <Grid x:Name="LocalInstancesPanel" Grid.Row="2" RowDefinitions="Auto,*">
+                            <Grid Grid.Row="2" RowDefinitions="Auto,*">
                               <UniformGrid x:Name="InstanceOverview" Columns="5" ColumnSpacing="8" RowSpacing="6" Margin="0,0,0,10" SizeChanged="OnOverviewSizeChanged">
                                 <Border Classes="overviewCard"><StackPanel Spacing="3" VerticalAlignment="Center"><TextBlock Text="{DynamicResource InstanceOverviewCount}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="InstanceCountValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
                                 <Border Classes="overviewCard">
@@ -587,10 +582,9 @@
                                     </ContentControl>
                                 </controls:TableGrid>
                               </ScrollViewer>
-                              <TextBlock x:Name="ProfileListMessage" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Left"
-                                       Margin="8,40,0,0" Opacity="0.72" IsVisible="False" />
                             </Grid>
-                            <ContentControl x:Name="RemoteInstancesPanel" Grid.Row="2" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                            <TextBlock x:Name="ProfileListMessage" Grid.Row="2" VerticalAlignment="Top" HorizontalAlignment="Left"
+                                       Margin="8,40,0,0" Opacity="0.72" IsVisible="False" />
                             <ListBox x:Name="ProfilesListBox" IsVisible="False" SelectionChanged="OnProfileSelectionChanged" />
                         </Grid>
                         <Grid x:Name="InstanceContentPage" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="12">
@@ -735,9 +729,6 @@
                                 </Button>
                                 <Button x:Name="EasyTierNav" Classes="nav settingsNav" Click="OnNetworkTab">
                                     <StackPanel Orientation="Horizontal" Spacing="10"><LucideIcon Kind="Network" Size="17"/><TextBlock Text="EasyTier"/></StackPanel>
-                                </Button>
-                                <Button x:Name="RemoteControlNav" Classes="nav settingsNav" Click="OnNetworkTab">
-                                    <StackPanel Orientation="Horizontal" Spacing="10"><LucideIcon Kind="Monitor" Size="17"/><TextBlock Text="{DynamicResource ShellRemoteControl}"/></StackPanel>
                                 </Button>
                             </StackPanel>
                             <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="10">

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
@@ -16,18 +14,14 @@ public class AutomationSettingsService : IAutomationSettingsService
         WriteIndented = true
     };
 
-    private readonly string? _workspaceRoot;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
-    public AutomationSettingsService() { }
-    internal AutomationSettingsService(string workspaceRoot) => _workspaceRoot = workspaceRoot;
 
-    private string WorkspaceRoot => _workspaceRoot ?? WorkspacePathHelper.WorkspaceRoot;
-    private string LegacySettingsPath => Path.Combine(WorkspaceRoot, "automation-settings.json");
-    private string SettingsRoot => Path.Combine(WorkspaceRoot, "automation");
+    private static string LegacySettingsPath => Path.Combine(WorkspacePathHelper.WorkspaceRoot, "automation-settings.json");
+    private static string SettingsRoot => Path.Combine(WorkspacePathHelper.WorkspaceRoot, "automation");
 
     public async Task<AutomationSettings> LoadAsync(CancellationToken cancellationToken = default)
     {
-        WorkspacePathHelper.EnsureWorkspace(WorkspaceRoot);
+        WorkspacePathHelper.EnsureWorkspace();
         if (!File.Exists(LegacySettingsPath))
             return BuildDefaults();
 
@@ -43,54 +37,27 @@ public class AutomationSettingsService : IAutomationSettingsService
         }
     }
 
-    public async Task<AutomationSettings> LoadAsync(InstanceProfile profile, CancellationToken cancellationToken = default) =>
-        (await ReadProfileAsync(profile, cancellationToken)).Settings;
-
-    private async Task<(AutomationSettings Settings, string? Source)> ReadProfileAsync(InstanceProfile profile, CancellationToken token)
+    public async Task<AutomationSettings> LoadAsync(InstanceProfile profile, CancellationToken cancellationToken = default)
     {
         var settingsPath = GetSettingsPath(profile);
         var inherited = !File.Exists(settingsPath);
         var path = inherited ? LegacySettingsPath : settingsPath;
-        string? source = null;
         AutomationSettings? settings = null;
         if (File.Exists(path))
         {
             try
             {
-                source = await File.ReadAllTextAsync(path, token);
+                var source = await File.ReadAllTextAsync(path, cancellationToken);
                 settings = JsonSerializer.Deserialize<AutomationSettings>(source, JsonOptions);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
             if (inherited && !string.IsNullOrWhiteSpace(settings?.TargetProfileId) &&
                 !profile.Id.Equals(settings.TargetProfileId, StringComparison.OrdinalIgnoreCase))
-                (settings, source) = (null, null);
+                settings = null;
         }
         settings ??= BuildDefaults();
         settings.TargetProfileId = profile.Id;
-        return (Normalize(settings), source);
-    }
-
-    internal async Task<RemoteRevision<AutomationSettings>> LoadRevisionAsync(InstanceProfile profile, CancellationToken token)
-    {
-        var (settings, source) = await ReadProfileAsync(profile, token);
-        // Normalizing an unsaved or legacy schedule can generate IDs and dates on each read.
-        var revision = source == null ? "default" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)));
-        return new(revision, settings);
-    }
-
-    internal async Task<bool> TryEditAsync(InstanceProfile profile, string revision, Func<AutomationSettings, AutomationSettings> edit, CancellationToken token)
-    {
-        await _writeGate.WaitAsync(token);
-        try
-        {
-            var current = await LoadRevisionAsync(profile, token);
-            if (revision != current.Revision) return false;
-            var next = edit(current.Value);
-            next.TargetProfileId = profile.Id;
-            await WriteSettingsAsync(GetSettingsPath(profile), next, token);
-            return true;
-        }
-        finally { _writeGate.Release(); }
+        return Normalize(settings);
     }
 
     public async Task<IReadOnlyList<AutomationSettings>> LoadAllAsync(
@@ -108,7 +75,7 @@ public class AutomationSettingsService : IAutomationSettingsService
 
     public async Task SaveAsync(AutomationSettings settings, CancellationToken cancellationToken = default)
     {
-        WorkspacePathHelper.EnsureWorkspace(WorkspaceRoot);
+        WorkspacePathHelper.EnsureWorkspace();
         await SaveSettingsAsync(LegacySettingsPath, settings, cancellationToken);
     }
 
@@ -139,7 +106,7 @@ public class AutomationSettingsService : IAutomationSettingsService
 
     public string GetSettingsPath(InstanceProfile profile)
     {
-        WorkspacePathHelper.EnsureWorkspace(WorkspaceRoot);
+        WorkspacePathHelper.EnsureWorkspace();
         Directory.CreateDirectory(SettingsRoot);
         var id = string.IsNullOrWhiteSpace(profile.Id) ? "default" : profile.Id.Trim();
         foreach (var invalid in Path.GetInvalidFileNameChars())

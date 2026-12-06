@@ -19,14 +19,12 @@ public static class ServiceCollectionExtension
         services.AddSingleton<IInstanceServerConfigService, InstanceServerConfigService>();
         services.AddSingleton<ILogTailService, LogTailService>();
         services.AddTransient<ILogBrowserSession, LogBrowserSession>();
-        services.AddSingleton<AutomationSettingsService>();
-        services.AddSingleton<IAutomationSettingsService>(p => p.GetRequiredService<AutomationSettingsService>());
+        services.AddSingleton<IAutomationSettingsService, AutomationSettingsService>();
         services.AddSingleton<IAutomationHistory, AutomationHistory>();
         services.AddSingleton<IAutomationLifecycleService, AutomationLifecycleService>();
         services.AddSingleton<IAutomationService, AutomationService>();
         services.AddSingleton<IPlayerReviewService, PlayerReviewService>();
         services.AddSingleton<IMcpService, McpService>();
-        services.AddSingleton<IRemoteControlService, RemoteControlService>();
         services.AddSingleton<IInstanceHookService, InstanceHookService>();
         services.AddSingleton<IServerAuthService, ServerAuthService>();
         services.AddSingleton<IServerTransport, LocalServerTransport>();

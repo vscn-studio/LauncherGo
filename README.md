@@ -33,13 +33,13 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 
 ## 下载与安装
 
-[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1-pre.3 预发布说明](./docs/releases/v3.0.1-pre.3.zh-CN.md)
+[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1-pre.4 预发布说明](./docs/releases/v3.0.1-pre.4.zh-CN.md)
 
 - **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
 - **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 完整解压后运行 `LauncherGo.App.exe`。启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11，缺少运行时时会弹出安装提示。
 
 - **Linux x64 命令行版**提供独立的 Debian 包和便携包，可在 SSH 中管理实例、模组、日志和备份，使用 systemd 用户服务运行计划任务与扩展。[安装 CLI 和 systemd 服务](./docs/linux-cli.md)
-- **Linux 桌面版**提供 `launchergo_<版本>_amd64.deb` 和 `LauncherGo-portable-<版本>-linux-x64.tar.gz`，可分别下载。两个包共用系统 x64 .NET 11 和 ASP.NET Core 11。在 Debian/Ubuntu 中运行 `sudo apt install ./launchergo_3.0.0_amd64.deb`，从应用菜单或终端运行 `launchergo`。便携版解压后运行目录内的 `./LauncherGo.App`。[Linux 安装、更新与打包](./docs/linux-packaging.md)
+- **Linux 桌面版**提供 `launchergo_<版本>_amd64.deb` 和 `LauncherGo-portable-<版本>-linux-x64.tar.gz`，可分别下载。两个包共用系统 x64 .NET 11 和 ASP.NET Core 11。在 Debian/Ubuntu 中运行 `sudo apt install ./launchergo_3.0.1~pre.4_amd64.deb`，从应用菜单或终端运行 `launchergo`。便携版解压后运行目录内的 `./LauncherGo.App`。[Linux 安装、更新与打包](./docs/linux-packaging.md)
 - **Linux 运行时**可通过 APT、Snap 或 paru 安装。Snap 用户执行 `sudo snap install aspnetcore-runtime-110` 后即可使用 `.deb` 或便携版。Arch Linux 用户执行 `paru -S aspnet-runtime-bin` 后使用便携版。[运行时与可选 SDK 安装步骤](./docs/linux-packaging.md#安装-net-11-运行时)
 
 > [!WARNING]
@@ -85,17 +85,6 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 2. 选择「采集健康报告」查看 TPS、Tick 耗时、CPU、内存、GC、区块、实体和网络的变化。总览、Tick 健康状况、性能时间线和异常时刻可以配合定位卡顿发生的时间。
 3. 要查哪个线程、函数或模组占用采样时间，设置 1–300 秒后点击「性能采样」，在「性能分析器」展开调用树，在「模组分析」查看采样归属和已加载模组。
 4. 报告保存在实例的 `Logs/lithosprobe-*.json.gz`。服务器停机后仍可选择历史报告，或用「打开报告文件」查看其他机器导出的 JSON 或 GZip 文件。桥接集成了 imtsubaki（tsu）的 LithosProbe。[模组说明及署名](./LauncherGo.Services/EmbeddedMods/serverbridge/README.txt)
-
-### 远程管理另一台主机
-
-1. 在运行服务器的电脑打开「网络服务 → 远程控制」，选择监听 IP、端口和连接权限，开启 LauncherGo Agent。复制主机显示的 HTTPS 地址和配对密钥。
-2. 在控制端的「实例」页点击「创建实例」左侧的「添加远程连接」。填入地址和密钥，点击「连接」。已保存的主机可在实例标题旁切换。两台电脑需要能通过局域网、VPN 或已配置的端口转发访问该端口。
-3. 「测试连接」显示主机名、平台、权限和实例数。「只读」可以查看实例、模组和最近 100 条日志。「实例管理」还可以创建、启停、重启实例和发送游戏指令。
-4. 选择「完全托管」后，可以下载或上传适用于主机的原版服务端包，管理服务器和世界设置、模组 ZIP 及发布版本、存档与备份。实例设置支持改名、停服后切换主机已安装的原版或 Stratum 构建，以及移除实例登记。移除登记会保留主机上的文件和存档。
-5. 在「实例设置和计划任务」中设置随主机启动和定时任务。任务按主机时间执行，生命周期脚本在主机上配置。运行中备份由游戏执行，停服后可以将备份恢复为独立存档，也可以把备份下载到控制端。
-6. 实例列表上方的 FRP、EasyTier 和扩展按钮管理当前远程主机。FRP 支持导入和编辑配置、设置自启、启停隧道，并从 TOML 连接表复制本地服务和公网地址。EasyTier 支持配置房间与节点、查看房间码、启停服务，以及从主机导入组件。扩展可从主机扩展库安装、更新、启停、重启、卸载和查看日志。扩展自带的图形设置页在主机桌面打开。
-
-升级已有连接时，两端先更新 LauncherGo，在主机停止 Agent，选择「完全托管」再开启，然后在控制端「编辑连接」中粘贴新的托管密钥。旧密钥保留原权限。重置密钥会撤销旧密钥。[Linux CLI 和 systemd 设置](./docs/linux-cli.md)
 
 ### 扩展库
 
@@ -214,7 +203,7 @@ bash scripts/package-linux.sh
 安装 PowerShell 7、.NET 11 SDK 和 Inno Setup 6 后，从仓库根目录运行。安装包和便携 ZIP 分别输出到 `artifacts/installer/` 和 `artifacts/portable/`。[Windows 打包](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.1-pre.3
+./scripts/package-windows.ps1 -Version 3.0.1-pre.4
 ```
 
 ## 许可证与声明

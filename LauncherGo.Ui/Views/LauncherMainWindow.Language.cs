@@ -10,9 +10,6 @@ public partial class LauncherMainWindow
 
     private void ApplyLanguage()
     {
-        Resources["ShellInstanceHost"] = L("实例主机", "Instance host");
-        Resources["ShellAddRemote"] = L("添加远程连接", "Add remote connection");
-        Resources["ShellRemoteControl"] = L("远程控制", "Remote control");
         Resources["ShellAppearance"] = L("外观", "Appearance");
         Resources["ShellSearchSettings"] = L("搜索设置", "Search settings");
         Resources["ShellInstance"] = L("实例", "Instance");
@@ -233,7 +230,6 @@ public partial class LauncherMainWindow
         UpdateAdministrationLanguage();
         RenderServerPackageTable();
         RenderProfileRows();
-        if (_activeWorkspace != null) SetRemoteHosts(_selectedRemote?.Id);
         if (_instancePage is { } page)
         {
             UpdateInstancePageLabels(page);

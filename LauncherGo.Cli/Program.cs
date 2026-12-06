@@ -31,8 +31,6 @@ internal static class Program
         extensions enable|disable|restart EXT    Manage extensions in the running service
         frp list | frp start|stop PROFILE        Manage configured FRP tunnels
         mcp status|start|stop                    Control the configured local MCP server
-        agent status|key|rotate|stop             Inspect or configure the HTTPS remote-control agent
-        agent start [IP PORT [readonly|manage|hosting]]  Serve this workspace to paired LauncherGo clients
         easytier status|start|stop               Control the configured EasyTier room
         --help | --version
 

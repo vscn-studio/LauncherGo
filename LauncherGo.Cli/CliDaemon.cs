@@ -27,7 +27,6 @@ internal sealed class CliDaemon(IServiceProvider services, string workspace)
             catch (Exception ex) when (!token.IsCancellationRequested) { Console.Error.WriteLine($"{name}: {ex.Message}"); }
         }
         await Start("Instance hooks", () => Get<IInstanceHookService>().OpenWorkspaceAsync(workspace));
-        await Start("LauncherGo Agent", () => Get<IRemoteControlService>().ResumeAsync(workspace, token));
         if (_previous?.Mcp ?? prefs.Mcp.StartOnLaunch)
             await Start("MCP", () => CliCommands.StartMcpAsync(services, token));
         var extensions = Get<IExtensionManager>();
@@ -64,7 +63,6 @@ internal sealed class CliDaemon(IServiceProvider services, string workspace)
 
     public async Task DetachAsync()
     {
-        await Get<IRemoteControlService>().StopAsync();
         if (!_ready)
         {
             if (_previous != null) await _previous.SaveAsync(workspace);

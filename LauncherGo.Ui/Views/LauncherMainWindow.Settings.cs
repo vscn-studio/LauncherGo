@@ -173,9 +173,6 @@ public partial class LauncherMainWindow
                 if (switching) await _extensions.ShutdownAsync();
                 try
                 {
-                    if (switching || reset) await _remote.StopAsync();
-                    if (reset && _remote.Settings(previous.WorkspaceRoot) is { Enabled: true } agent)
-                        await _remote.ConfigureAsync(previous.WorkspaceRoot, agent with { Enabled = false }, _networkLifetime.Token);
                     if (reset && _mcp.IsRunning) await _mcp.StopAsync(_networkLifetime.Token);
                     if (OperatingSystem.IsWindows() && oldStartup != prefs.StartWithWindows) SetWindowsStartup(prefs.StartWithWindows);
                     _preferencesService.Save(prefs);
@@ -192,13 +189,10 @@ public partial class LauncherMainWindow
                         _preferencesService.Load();
                         await _extensions.InitializeAsync(_networkLifetime.Token);
                     }
-                    if (switching || reset)
-                        await RunAction("LauncherGo Agent", () => _remote.ResumeAsync(_preferencesService.Load().WorkspaceRoot, _networkLifetime.Token));
                 }
                 if (switching)
                 {
                     _activeWorkspace = prefs.WorkspaceRoot;
-                    SetRemoteHosts(null);
                     _ownedFrp.Clear();
                     _startedEasyTier = false;
                     LeaveInstancePage();

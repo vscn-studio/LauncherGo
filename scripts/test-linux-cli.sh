@@ -160,37 +160,6 @@ test -n "$pid" && kill -0 "$pid"
 "$cli" instance command "$game" /list
 wait_log /list
 
-agent_port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')
-"$cli" agent start 127.0.0.1 "$agent_port" manage | grep -F running
-(umask 077; "$cli" agent key >"$root/agent-key")
-agent_request() {
-    python3 - "$root/agent-key" "$agent_port" "$game" "$1" <<'PY'
-import hashlib, hmac, http.client, json, ssl, sys
-keyfile, port, instance, operation = sys.argv[1:]
-prefix, fingerprint, token = open(keyfile).read().strip().split(".")
-context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-context.check_hostname = False
-context.verify_mode = ssl.CERT_NONE
-conn = http.client.HTTPSConnection("127.0.0.1", int(port), context=context, timeout=15)
-conn.connect()
-assert prefix == "LG1" and hmac.compare_digest(hashlib.sha256(conn.sock.getpeercert(binary_form=True)).hexdigest().upper(), fingerprint)
-headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
-if operation == "command":
-    conn.request("POST", "/agent/v1/instances/" + instance + "/action", json.dumps({"action":"command","command":"/from-agent"}), headers)
-else:
-    conn.request("GET", "/agent/v1/host", headers=headers)
-response = conn.getresponse()
-assert response.status == 200, response.status
-data = json.load(response)
-if operation == "host":
-    assert data["protocol"] == 1 and any(p["id"] == instance and p["running"] for p in data["instances"])
-conn.close()
-PY
-}
-agent_request host
-agent_request command
-wait_log /from-agent
-
 # Use a stand-in for frpc so state and process identity can be tested without a public tunnel.
 tunnel=$(cat /proc/sys/kernel/random/uuid)
 printf '[{"id":"%s","name":"test","executablePath":"/usr/bin/sleep","arguments":"300"}]' "$tunnel" > "$LAUNCHERGO_WORKSPACE/.runtime/frp/profiles.json"
@@ -203,8 +172,6 @@ expect_code 3 "$cli" service status
 test "$(game_pid)" = "$pid"
 start_manager
 test "$(game_pid)" = "$pid" && kill -0 "$frp_pid"
-agent_request host
-"$cli" agent stop | grep -F stopped
 test "$("$cli" mcp status)" = running
 "$cli" mcp stop
 "$cli" frp list | grep -F $'test\trunning'

@@ -24,8 +24,7 @@ public partial class LauncherMainWindow
     {
         var profiles = _frp.GetProfiles();
         var connections = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        void RefreshConnections() => connections.Content = EditTable(FrpConnectionsTable(FrpConnectionProfiles(_frp.GetProfiles())
-            .Select(p => ReadFrpConnections(p, () => File.ReadAllText(_frp.ResolvePath(p.ConfigPath))))), 0);
+        void RefreshConnections() => connections.Content = EditTable(FrpConnectionsTable(_frp.GetProfiles()), 0);
         var add = NetworkButton(LucideIconKind.Plus, L("新建启动配置", "New launch profile"), () =>
         {
             int n = 1;
@@ -84,7 +83,7 @@ public partial class LauncherMainWindow
                     return Task.CompletedTask;
                 }, saved);
                 await editor.ShowDialog(this);
-                if (editor.WasSaved && NetworkPage.IsVisible && _networkTab == NetworkTab.Frp) ShowNetworkPane();
+                if (editor.WasSaved && NetworkPage.IsVisible && !_easySelected) ShowNetworkPane();
             });
             var restart = NetworkButton(LucideIconKind.RotateCw, L("重启", "Restart") + " · " + profile.Name, async () =>
             {
@@ -118,37 +117,33 @@ public partial class LauncherMainWindow
         _paintNetworkStatus = () => { foreach (var update in paint) update(); };
     }
 
-    private static IEnumerable<FrpProfile> FrpConnectionProfiles(IEnumerable<FrpProfile> profiles) =>
-        profiles.Where(p => !Path.GetFileNameWithoutExtension(p.ExecutablePath.Replace('\\', '/')).Equals("frps", StringComparison.OrdinalIgnoreCase)
-            && Path.GetExtension(p.ConfigPath).Equals(".toml", StringComparison.OrdinalIgnoreCase));
-
-    private sealed record FrpConnections(string Profile, FrpClientDocument? Document, string? Error = null);
-
-    private static FrpConnections ReadFrpConnections(FrpProfile profile, Func<string> read)
-    {
-        try { return new(profile.Name, new FrpClientDocument(read())); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
-        { return new(profile.Name, null, ex.Message); }
-    }
-
-    private Grid FrpConnectionsTable(IEnumerable<FrpConnections> configurations)
+    private Grid FrpConnectionsTable(IReadOnlyList<FrpProfile> profiles)
     {
         var table = CreateDetailTable((L("名称", "Name"), 180), (L("协议", "Protocol"), 80),
             (L("本地服务", "Local service"), 210), (L("公网连接", "Public connection"), 240));
-        foreach (var (profile, doc, error) in configurations)
+        foreach (var profile in profiles)
         {
-            if (error != null) AddTableMessage(table, profile + " · " + error);
-            if (doc == null || doc.IsServerConfig) continue;
-            foreach (var mapping in doc.Mappings.Where(mapping => mapping.Enabled))
+            if (Path.GetFileNameWithoutExtension(profile.ExecutablePath.Replace('\\', '/')).Equals("frps", StringComparison.OrdinalIgnoreCase)
+                || !Path.GetExtension(profile.ConfigPath).Equals(".toml", StringComparison.OrdinalIgnoreCase)) continue;
+            try
             {
-                var name = CreateProfileText(mapping.Name);
-                ToolTip.SetTip(name, profile);
-                var local = mapping.LocalService;
-                var remote = string.Join(Environment.NewLine, mapping.PublicConnections(doc.Server));
-                Control publicCell = remote.Length > 0 ? CopyCell(CreateProfileText(remote), L("复制公网连接", "Copy public connection"))
-                    : LabeledText(mapping.PortMapping && mapping.RemotePort == 0 ? L("服务端分配", "Server-assigned") : "—");
-                AddDetailRow(table, name, mapping.Type.ToUpperInvariant(), local.Length > 0
-                    ? CopyCell(CreateProfileText(local), L("复制本地服务", "Copy local service")) : LabeledText("—"), publicCell);
+                var doc = new FrpClientDocument(File.ReadAllText(_frp.ResolvePath(profile.ConfigPath)));
+                if (doc.IsServerConfig) continue;
+                foreach (var mapping in doc.Mappings.Where(mapping => mapping.Enabled))
+                {
+                    var name = CreateProfileText(mapping.Name);
+                    ToolTip.SetTip(name, profile.Name);
+                    var local = mapping.LocalService;
+                    var remote = string.Join(Environment.NewLine, mapping.PublicConnections(doc.Server));
+                    Control publicCell = remote.Length > 0 ? CopyCell(CreateProfileText(remote), L("复制公网连接", "Copy public connection"))
+                        : LabeledText(mapping.PortMapping && mapping.RemotePort == 0 ? L("服务端分配", "Server-assigned") : "—");
+                    AddDetailRow(table, name, mapping.Type.ToUpperInvariant(), local.Length > 0
+                        ? CopyCell(CreateProfileText(local), L("复制本地服务", "Copy local service")) : LabeledText("—"), publicCell);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
+            {
+                AddTableMessage(table, profile.Name + " · " + ex.Message);
             }
         }
         if (table.RowDefinitions.Count == 1) AddTableMessage(table, L("配置文件中暂无连接信息", "No connections in the configuration files"));

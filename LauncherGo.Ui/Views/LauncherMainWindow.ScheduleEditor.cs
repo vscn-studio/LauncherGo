@@ -58,12 +58,12 @@ public partial class LauncherMainWindow
         }
     }
 
-    private async Task OpenScheduleEditorAsync(InstanceProfile profile, RemoteConnection? connection = null)
+    private async Task OpenScheduleEditorAsync(InstanceProfile profile)
     {
         var host = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"),
             RowDefinitions = new RowDefinitions("Auto,Auto,*"), ColumnSpacing = 14, RowSpacing = 8 };
         var apply = new Button { Content = L("应用", "Apply"), IsEnabled = false };
-        OpenAdministrationDrawer((connection == null ? "" : connection.Name + " / ") + L("配置计划任务", "Edit scheduled tasks") + " · " + profile.Name, host, apply);
+        OpenAdministrationDrawer(L("配置计划任务", "Edit scheduled tasks") + " · " + profile.Name, host, apply);
         _restoreScheduleSidebar = !_sidebarCollapsed;
         SetSidebarCollapsed(true);
         _previousAdministrationWidth = AdministrationDrawer.DrawerWidth;
@@ -71,9 +71,7 @@ public partial class LauncherMainWindow
         var generation = _drawerGeneration;
         try
         {
-            var remote = connection == null ? null : _remote.Hosting(connection);
-            var snapshot = remote == null ? null : await remote.ScheduleAsync(profile.Id, _networkLifetime.Token);
-            var draft = snapshot?.Value ?? await _automationSettings.LoadAsync(profile);
+            var draft = await _automationSettings.LoadAsync(profile);
             if (generation != _drawerGeneration) return;
             var search = new SearchTextBox { Name = "ScheduleSearch", PlaceholderText = L("搜索配置项", "Search settings") };
             var navigationColumn = host.ColumnDefinitions[0];
@@ -150,7 +148,7 @@ public partial class LauncherMainWindow
                 button.Click += (_, _) => { selected = section; Filter(); };
                 return section;
             }
-            BuildScheduleSections(draft, Section, RulesChanged, UpdateApply, remote == null);
+            BuildScheduleSections(draft, Section, RulesChanged, UpdateApply);
             baseline = JsonSerializer.Serialize(draft);
             ObserveFormEditors(host, UpdateApply);
             selected = sections[0];
@@ -169,22 +167,14 @@ public partial class LauncherMainWindow
                 {
                     ValidateSchedules(draft);
                     // Keep the editable draft intact if writing the settings fails.
-                    var edited = JsonSerializer.Serialize(draft);
-                    var settings = JsonSerializer.Deserialize<AutomationSettings>(edited)!;
+                    var snapshot = JsonSerializer.Serialize(draft);
+                    var settings = JsonSerializer.Deserialize<AutomationSettings>(snapshot)!;
                     settings.TimeWindows.Clear();
-                    if (remote != null)
-                    {
-                        if (_selectedRemote != connection || generation != _drawerGeneration) return;
-                        await remote.SaveScheduleAsync(profile.Id, snapshot! with { Value = settings }, _networkLifetime.Token);
-                    }
-                    else
-                    {
-                        await _automationSettings.SaveAsync(profile, settings);
-                        await _automation.ReloadAsync();
-                    }
-                    baseline = edited;
+                    await _automationSettings.SaveAsync(profile, settings);
+                    baseline = snapshot;
+                    await _automation.ReloadAsync();
                     if (generation == _drawerGeneration) CloseAdministrationDrawer();
-                    if (remote == null) await RefreshAdministrationAsync();
+                    await RefreshAdministrationAsync();
                 });
                 saving = false;
                 if (generation == _drawerGeneration) AdministrationDrawerCancel.IsEnabled = true;

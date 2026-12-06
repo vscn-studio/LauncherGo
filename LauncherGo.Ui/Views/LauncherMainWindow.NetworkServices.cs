@@ -19,9 +19,7 @@ public partial class LauncherMainWindow
 {
     private readonly IFrpService _frp;
     private readonly IEasyTierService _easyTier;
-    private enum NetworkTab { Frp, EasyTier, Remote }
-    private NetworkTab _networkTab;
-    private bool _restoreNetworkSidebar, _networkBusy, _networkClosed, _startedEasyTier;
+    private bool _restoreNetworkSidebar, _easySelected, _networkBusy, _networkClosed, _startedEasyTier;
     private readonly HashSet<Guid> _ownedFrp = [];
     private readonly CancellationTokenSource _networkLifetime = new();
     private TaskCompletionSource? _networkIdle;
@@ -52,10 +50,9 @@ public partial class LauncherMainWindow
 
     private void OnNetworkTab(object? sender, RoutedEventArgs e)
     {
-        var tab = sender == EasyTierNav ? NetworkTab.EasyTier : sender == RemoteControlNav ? NetworkTab.Remote : NetworkTab.Frp;
-        if (_networkBusy || _networkTab == tab) return;
+        if (_networkBusy || _easySelected == (sender == EasyTierNav)) return;
         FlushNetworkEdits();
-        _networkTab = tab;
+        _easySelected = sender == EasyTierNav;
         ShowNetworkPane();
     }
 
@@ -63,15 +60,13 @@ public partial class LauncherMainWindow
     {
         FlushNetworkEdits();
         _paintNetworkStatus = null;
-        FrpNav.Classes.Set("active", _networkTab == NetworkTab.Frp);
-        EasyTierNav.Classes.Set("active", _networkTab == NetworkTab.EasyTier);
-        RemoteControlNav.Classes.Set("active", _networkTab == NetworkTab.Remote);
-        NetworkTitle.Text = _networkTab switch { NetworkTab.EasyTier => "EasyTier", NetworkTab.Remote => L("远程控制", "Remote control"), _ => "FRP" };
+        FrpNav.Classes.Set("active", !_easySelected);
+        EasyTierNav.Classes.Set("active", _easySelected);
+        NetworkTitle.Text = _easySelected ? "EasyTier" : "FRP";
         var content = new StackPanel { Spacing = 12 };
         try
         {
-            if (_networkTab == NetworkTab.Remote) BuildRemoteAgentPane(content);
-            else if (_networkTab == NetworkTab.EasyTier) BuildEasyPane(content);
+            if (_easySelected) BuildEasyPane(content);
             else BuildFrpPane(content);
         }
         catch (Exception ex) { content.Children.Add(new SelectableTextBlock { Text = ex.Message, TextWrapping = TextWrapping.Wrap }); }
@@ -81,7 +76,7 @@ public partial class LauncherMainWindow
 
     private void OnEasyTierStatus(object? sender, EasyTierRuntimeStatus status) => Dispatcher.UIThread.Post(() =>
     {
-        if (!_networkClosed && NetworkPage.IsVisible && _networkTab == NetworkTab.EasyTier) _paintNetworkStatus?.Invoke();
+        if (!_networkClosed && NetworkPage.IsVisible && _easySelected) _paintNetworkStatus?.Invoke();
     });
 
     private async Task NetworkAction(Func<Task> action, string? name = null, bool propagateErrors = false)
@@ -90,7 +85,7 @@ public partial class LauncherMainWindow
         FlushNetworkEdits();
         _networkBusy = true;
         _networkIdle = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        WorkspaceBrowse.IsEnabled = NetworkBody.IsEnabled = FrpNav.IsEnabled = EasyTierNav.IsEnabled = RemoteControlNav.IsEnabled = false;
+        WorkspaceBrowse.IsEnabled = NetworkBody.IsEnabled = FrpNav.IsEnabled = EasyTierNav.IsEnabled = false;
         try { await action(); }
         catch (OperationCanceledException) when (_networkClosed) { }
         catch (Exception ex) when (!propagateErrors) { Report(name ?? NetworkTitle.Text ?? "FRP", ex.Message, isError: true); }
@@ -99,7 +94,7 @@ public partial class LauncherMainWindow
             _networkBusy = false;
             _networkIdle.SetResult();
             _networkIdle = null;
-            WorkspaceBrowse.IsEnabled = NetworkBody.IsEnabled = FrpNav.IsEnabled = EasyTierNav.IsEnabled = RemoteControlNav.IsEnabled = true;
+            WorkspaceBrowse.IsEnabled = NetworkBody.IsEnabled = FrpNav.IsEnabled = EasyTierNav.IsEnabled = true;
             _paintNetworkStatus?.Invoke();
         }
     }
