@@ -22,6 +22,8 @@
 
 ## 简介
 
+[项目主页与使用文档](https://vscn-studio.github.io/LauncherGo/) · [版本记录](https://vscn-studio.github.io/LauncherGo/releases/)
+
 LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本、多个独立实例、存档、模组、日志和计划任务。官方发布包面向 Windows x64 和 Linux x64，同一版本的实例可以共用服务端程序和保持各自的数据目录。
 
 <picture>
@@ -132,9 +134,12 @@ Windows 默认工作区为 `%LOCALAPPDATA%\LauncherGo`，Linux 默认为 `~/.loc
 | `LauncherGo.PluginSdk` | 扩展清单、生命周期和宿主 API |
 | `LauncherGo.Abstractions` / `LauncherGo.Domains` | 服务接口、领域模型和数据结构 |
 | `LauncherGo.Tests` | 自动化测试 |
+| `docs` | GitHub Pages 网站与 Markdown 文档，VitePress 配置位于 `docs/.vitepress/` |
 | `installer` / `packaging` / `scripts` / `.github/workflows` | Windows 与 Linux 打包和自动化发布 |
 
 ## 开发
+
+文档网站使用 Node.js 24。在仓库根目录执行 `npm ci --prefix docs` 安装依赖，再执行 `npm --prefix docs run dev` 本地预览。执行 `npm --prefix docs run build` 生成静态网站到 `docs/.vitepress/dist/`。推送到 `3.0.0` 分支的文档变更会由 GitHub Actions 部署到 Pages。
 
 开发需要 .NET 11 SDK。官方打包目标为 Windows x64 和 Linux x64。以下 PowerShell 命令均从仓库根目录执行。
 

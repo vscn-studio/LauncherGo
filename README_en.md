@@ -22,6 +22,8 @@
 
 ## Overview
 
+[Project website and documentation](https://vscn-studio.github.io/LauncherGo/) · [Release notes in Chinese and English](https://vscn-studio.github.io/LauncherGo/releases/)
+
 LauncherGo 3.0 helps Vintage Story server administrators manage server versions, multiple independent instances, saves, mods, logs, and scheduled tasks. Official releases target Windows x64 and Linux x64. Instances using the same server version can share its server files while keeping separate data directories.
 
 <picture>
@@ -130,9 +132,12 @@ The game uses the installed x64 .NET frameworks and roll-forward policy declared
 | `LauncherGo.PluginSdk` | Extension manifest, lifecycle, and host APIs |
 | `LauncherGo.Abstractions` / `LauncherGo.Domains` | Service contracts, domain models, and data structures |
 | `LauncherGo.Tests` | Automated tests |
+| `docs` | GitHub Pages site and Markdown guides, with VitePress configuration in `docs/.vitepress/` |
 | `installer` / `packaging` / `scripts` / `.github/workflows` | Windows and Linux packaging and release automation |
 
 ## Development
+
+The documentation site uses Node.js 24. From the repository root, run `npm ci --prefix docs` to install dependencies and `npm --prefix docs run dev` to preview it locally. Run `npm --prefix docs run build` to generate the static site in `docs/.vitepress/dist/`. GitHub Actions deploys documentation changes pushed to `3.0.0` to Pages.
 
 Development requires the .NET 11 SDK. Official packaging targets are Windows x64 and Linux x64. Run the following PowerShell commands from the repository root.
 

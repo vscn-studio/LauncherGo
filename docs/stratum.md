@@ -11,7 +11,7 @@
 | 模拟和网络 | 原版实体、方块、事件监听、区块生成和发送调度 | 加入实体激活距离、区域并行、掉落物合并、寻路队列、分段地形生成、区块优先级、发送预算与背压、存盘平滑。按生成的配置提供布尔、数值和结构化参数编辑。效果随世界和模组组合变化。 |
 | 游戏与运维 | 原版世界、存档、控制台、模组和玩家权限 | 新增家、传送申请、礼包、隐身、职业变更审批、分组友伤与合作战斗、公告、自动备份、登录保护、审核与反作弊。参数和访问规则适合可视化；需玩家身份、选中实体或手持物品的交互仍在游戏内执行。 |
 | 命令 | 原版指令、日志与调试命令 | /stratum 提供 health、doctor、queues、chunks、entities、timings、preflight、reload 等子命令。pregen 按区块坐标执行区域预生成，可暂停、恢复、排队或停止。通过现有实例控制台发送，查看服务端回执。 |
-| 性能和日志 | 原版日志和 LauncherGo Server Bridge 健康、采样报告 | 另有每秒一条 JSON 的 stratum-metrics-<pid> 本地命名管道，报告 Tick、在线玩家、队列、世界、网络、GC、线程和防护状态。仅在实例监控页面订阅。专属审计写入 Logs/stratum-audit.log。 |
+| 性能和日志 | 原版日志和 LauncherGo Server Bridge 健康、采样报告 | 另有每秒一条 JSON 的 `stratum-metrics-<pid>` 本地命名管道，报告 Tick、在线玩家、队列、世界、网络、GC、线程和防护状态。仅在实例监控页面订阅。专属审计写入 Logs/stratum-audit.log。 |
 | 兼容与替换 | 角色配置内嵌、原版运行调度与交互规则 | 当前 Stratum 声明 vanilla-compatible，通常允许原版客户端连接。原版角色保存路径、模拟调度和部分权限/隐私行为被修改。开启功能可改变 PvP、背包可见性、生成和实体行为。未从上述源码确认整组原版命令或存档格式被移除。二进制补丁可能改变依赖内部实现的模组行为。 |
 
 维护参考包括引导入口、存储布局、角色迁移、命令注册和指标协议。[入口](https://github.com/StratumServer/Stratum/blob/c5ffd31/StratumServer/Program.cs) · [配置](https://github.com/StratumServer/Stratum/blob/c5ffd31/sources/VintagestoryLib/Vintagestory.Server/StratumRuntime.cs) · [角色](https://github.com/StratumServer/Stratum/blob/c5ffd31/patches/VintagestoryLib/Vintagestory.Server/ServerSystemLoadConfig.cs.patch) · [命令](https://github.com/StratumServer/Stratum/tree/c5ffd31/docs/commands) · [指标协议](https://github.com/StratumServer/Stratum/blob/c5ffd31/sources/VintagestoryLib/Vintagestory.Server/StratumMetricsPublisher.cs)

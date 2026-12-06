@@ -11,6 +11,11 @@
 /artifacts/linux-cli/
 /artifacts/release-notes.md
 
+# VitePress dependencies and generated site
+/docs/node_modules/
+/docs/.vitepress/cache/
+/docs/.vitepress/dist/
+
 # IDE state
 .vs/
 .vscode/

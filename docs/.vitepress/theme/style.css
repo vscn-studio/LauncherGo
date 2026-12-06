@@ -1,0 +1,64 @@
+:root {
+  --vp-c-brand-1: #496721;
+  --vp-c-brand-2: #45621f;
+  --vp-c-brand-3: #527326;
+  --vp-c-brand-soft: rgb(107 142 35 / 12%);
+  --vp-c-bg-soft: #f5f6f1;
+  --vp-font-family-base: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.dark {
+  --vp-c-brand-1: #bdd893;
+  --vp-c-brand-2: #a7cb77;
+  --vp-c-brand-3: #506f29;
+  --vp-c-brand-soft: rgb(175 203 134 / 14%);
+  --vp-c-bg-soft: #242922;
+}
+
+.VPHome .VPHero .container {
+  align-items: center;
+  gap: 36px;
+}
+
+.VPHome .VPHero .image {
+  order: 3;
+  width: 100%;
+  max-width: 640px;
+  margin: 0;
+}
+
+.VPHome .VPHero .image-container {
+  width: 100%;
+  height: auto;
+  transform: none;
+}
+
+.VPHome .VPHero .image-bg,
+html:not(.dark) .launcher-screen.dark-only,
+.dark .launcher-screen.light-only {
+  display: none;
+}
+
+.launcher-screen {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgb(34 44 24 / 14%);
+}
+
+.launcher-screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (min-width: 960px) {
+  .VPHome .VPHero .main {
+    flex: 0 1 43%;
+  }
+
+  .VPHome .VPHero .image {
+    flex: 1;
+  }
+}
