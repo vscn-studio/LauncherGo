@@ -61,6 +61,7 @@
                     <SolidColorBrush x:Key="ComboBoxPopupBorderBrush">#45484F</SolidColorBrush>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+            <FontFamily x:Key="LauncherUiFont">avares://LauncherGo.Ui/Assets/Fonts#Inter, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN</FontFamily>
             <SolidColorBrush x:Key="LauncherToolTipSurface" Color="#D9363940" />
             <x:Double x:Key="LauncherBodySize">14</x:Double>
             <x:Double x:Key="LauncherToolTipSize">14</x:Double>
@@ -73,7 +74,9 @@
                 <Setter Property="Padding" Value="8,5" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="FontFamily" Value="{StaticResource LauncherUiFont}" />
                 <Setter Property="FontSize" Value="{DynamicResource LauncherToolTipSize}" />
+                <Setter Property="FontWeight" Value="Normal" />
                 <Setter Property="Opacity" Value="0" />
                 <Setter Property="Template">
                     <ControlTemplate>
@@ -84,10 +87,19 @@
                             <Border Background="{TemplateBinding Background}"
                                     CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
                                 <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                    <ContentPresenter Content="{TemplateBinding Content}"
-                                                      ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                      MaxWidth="280" TextBlock.Foreground="{TemplateBinding Foreground}"
-                                                      TextBlock.FontSize="{TemplateBinding FontSize}" TextBlock.TextWrapping="Wrap" />
+                                    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                      MaxWidth="280" Foreground="{TemplateBinding Foreground}"
+                                                      FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}"
+                                                      FontWeight="{TemplateBinding FontWeight}" LineHeight="NaN" TextWrapping="Wrap"
+                                                      MaxLines="0" TextTrimming="None">
+                                        <ContentPresenter.DataTemplates>
+                                            <!-- Text in a popup can still match styles scoped to the owner's table or drawer. -->
+                                            <DataTemplate DataType="{x:Type x:String}" x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontFamily="{CompiledBinding $parent[ToolTip].FontFamily}"
+                                                           FontSize="{CompiledBinding $parent[ToolTip].FontSize}" />
+                                            </DataTemplate>
+                                        </ContentPresenter.DataTemplates>
+                                    </ContentPresenter>
                                 </ScrollViewer>
                             </Border>
                         </DockPanel>
@@ -95,7 +107,6 @@
                 </Setter>
                 <Style Selector="^:open"><Setter Property="Opacity" Value="1" /></Style>
             </ControlTheme>
-            <FontFamily x:Key="LauncherUiFont">avares://LauncherGo.Ui/Assets/Fonts#Inter, avares://LauncherGo.Ui/Assets/Fonts#Source Han Sans CN</FontFamily>
             <CornerRadius x:Key="ToastCornerRadius">4</CornerRadius>
             <StaticResource x:Key="ButtonCornerRadius" ResourceKey="ToastCornerRadius" />
             <SolidColorBrush x:Key="TextBoxDefaultBackground">Transparent</SolidColorBrush>
@@ -121,6 +132,7 @@
             <Setter Property="TextElement.FontSize" Value="{DynamicResource LauncherBodySize}" />
         </Style>
         <Style Selector="ToolTip :is(TextBlock)">
+            <Setter Property="FontFamily" Value="{StaticResource LauncherUiFont}" />
             <Setter Property="FontSize" Value="{DynamicResource LauncherToolTipSize}" />
         </Style>
         <Style Selector=":is(Window):not(.strongFocus) :is(Control)">

@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
@@ -23,6 +24,7 @@
     <ProjectReference Include="..\plugins\lanchergo-qqbot\src\QQBotExtension.csproj" />
     <ProjectReference Include="..\plugins\lanchergo-serverauth\src\ServerAuthExtension.csproj" />
     <ProjectReference Include="..\plugins\lanchergo-servermap\src\ServerMapExtension.csproj" />
+    <ProjectReference Include="..\LauncherGo.App\LauncherGo.App.csproj" />
     <ProjectReference Include="..\LauncherGo.Services\LauncherGo.Services.csproj" />
     <ProjectReference Include="..\LauncherGo.Ui\LauncherGo.Ui.csproj" />
   </ItemGroup>
