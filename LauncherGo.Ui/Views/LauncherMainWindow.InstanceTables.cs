@@ -37,6 +37,7 @@ public partial class LauncherMainWindow
     private sealed class DetailGrid(DetailLayout layout) : TableGrid
     {
         public List<Border[]> Rows { get; } = [];
+        public Func<Border[], bool>? PrioritizeRow { get; set; }
         public bool ColumnVisible(int index) => !layout.Hidden.Contains(index);
         public Func<IEnumerable<TableColumnOption>> ColumnOptions { get; set; } = null!;
         public Action<IReadOnlyList<int>, bool> SetColumns { get; set; } = null!;
@@ -49,6 +50,7 @@ public partial class LauncherMainWindow
                 object? Key(Border[] row) => row[layout.SortColumn].Tag;
                 sorted = layout.Descending ? Rows.OrderByDescending(Key) : Rows.OrderBy(Key);
             }
+            else if (PrioritizeRow != null) sorted = Rows.OrderByDescending(PrioritizeRow);
             int rowNumber = 1;
             foreach (var row in sorted)
             {

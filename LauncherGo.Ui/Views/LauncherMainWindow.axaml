@@ -43,6 +43,33 @@
                 <SolidColorBrush x:Key="ToastPressed">#4B4C52</SolidColorBrush>
             </ResourceDictionary>
         </ResourceDictionary.ThemeDictionaries>
+        <DataTemplate x:Key="ModCheckNotificationContent">
+            <Grid ColumnDefinitions="20,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="5">
+                <LucideIcon Kind="ListChecks" Size="18" VerticalAlignment="Center" Foreground="{DynamicResource SemiColorPrimary}" />
+                <TextBlock Grid.Column="1" Text="{ReflectionBinding Title}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="2" Theme="{StaticResource FlatStatusActionButton}" Content="{DynamicResource ShellCancel}"
+                        IsEnabled="{ReflectionBinding CanCancel}" Click="OnCancelModCheck" />
+                <Button Grid.Column="3" Classes="toastClose dismissModCheck" Theme="{StaticResource RoundStatusIconButton}"
+                        Width="28" Height="28" CornerRadius="14" AutomationProperties.Name="{DynamicResource ShellDismissNotification}" Click="OnDismissModCheckToast">
+                    <LucideIcon Kind="X" Size="15" />
+                </Button>
+                <ProgressBar Grid.Row="1" Grid.ColumnSpan="4" Height="5" Minimum="0" Maximum="{ReflectionBinding Total}" Value="{ReflectionBinding Completed}"
+                             AutomationProperties.Name="{ReflectionBinding Title}" AutomationProperties.ItemStatus="{ReflectionBinding Counts}" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="4" Text="{ReflectionBinding Counts}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="3" Grid.ColumnSpan="4" Text="{ReflectionBinding Activity}" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource NotificationMutedBrush}" ToolTip.Tip="{ReflectionBinding Activity}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="ModTimeChoiceItem">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{ReflectionBinding Label}" />
+                <TextBlock Text="{ReflectionBinding EndLabel}" IsVisible="{ReflectionBinding EndLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="{DynamicResource NotificationMutedBrush}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="ModTimeSelection">
+            <TextBlock Text="{ReflectionBinding Label}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
         <ControlTheme x:Key="TroubleshootingRow" TargetType="HeaderedContentControl">
             <Setter Property="Template">
                 <ControlTemplate>
@@ -223,6 +250,15 @@
         <Style Selector="Button.nav:pointerover"><Setter Property="Background" Value="{DynamicResource ActionHover}" /></Style>
         <Style Selector="Button.toastClose:pointerover"><Setter Property="Background" Value="{DynamicResource ToastHover}" /></Style>
         <Style Selector="Button.toastClose:pressed"><Setter Property="Background" Value="{DynamicResource ToastPressed}" /></Style>
+        <Style Selector="ItemsControl#ModCheckItems Button.dismissModCheck"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="Border.toastSurface">
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ToastCornerRadius}" />
+            <Setter Property="Background" Value="{DynamicResource ToastSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ToastBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BoxShadow" Value="0 4 16 0 #28000000" />
+        </Style>
         <Style Selector="Window:not(.reducedMotion) LucideIcon.spinning">
             <Style.Animations>
                 <Animation IterationCount="Infinite" Duration="0:0:0.85">
@@ -298,12 +334,15 @@
         <Style Selector="Border.instanceRow ComboBox">
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
-        <Style Selector="Border.instanceRow ComboBox /template/ Popup#PART_Popup">
+        <Style Selector="Border.instanceRow ComboBox /template/ Popup#PART_Popup, Grid#ModCompareBar ComboBox /template/ Popup#PART_Popup">
             <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
             <Setter Property="VerticalOffset" Value="4" />
         </Style>
-        <Style Selector="Border.instanceRow ComboBox /template/ Border#PopupBorder">
+        <Style Selector="Border.instanceRow ComboBox /template/ Border#PopupBorder, Grid#ModCompareBar ComboBox /template/ Border#PopupBorder">
             <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="Grid#ModCompareBar ComboBox:dropdownopen /template/ Border#PopupBorder">
+            <Setter Property="MinWidth" Value="{ReflectionBinding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}" />
         </Style>
         <Style Selector="Border.instanceRow NumericUpDown">
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -619,15 +658,20 @@
                                             <Button Theme="{StaticResource RoundStatusIconButton}" AutomationProperties.Name="{DynamicResource ShellRefresh}" Click="OnRefreshInstancePage"><LucideIcon Kind="RefreshCw" Size="16" /></Button>
                                         </StackPanel>
                                     </Grid>
-                                    <Grid x:Name="ModCompareBar" IsVisible="False" ColumnDefinitions="*,Auto,*" ColumnSpacing="10">
-                                        <ComboBox x:Name="ModCompareFrom" AutomationProperties.Name="{DynamicResource ShellModCompareFrom}" HorizontalAlignment="Stretch" SelectionChanged="OnModComparisonChanged" />
-                                        <LucideIcon Grid.Column="1" Kind="ArrowRight" Size="16" VerticalAlignment="Center" />
-                                        <ComboBox x:Name="ModCompareTo" Grid.Column="2" AutomationProperties.Name="{DynamicResource ShellModCompareTo}" HorizontalAlignment="Stretch" SelectionChanged="OnModComparisonChanged" />
+                                    <Grid x:Name="ModCompareBar" IsVisible="False" HorizontalAlignment="Left" Width="{Binding #InstanceFilesPage.Bounds.Width}"
+                                          MaxWidth="580" ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="3">
+                                        <TextBlock Text="{DynamicResource ShellModFromInventory}" Foreground="{DynamicResource NotificationMutedBrush}" />
+                                        <TextBlock Grid.Column="2" Text="{DynamicResource ShellModToInventory}" Foreground="{DynamicResource NotificationMutedBrush}" />
+                                        <ComboBox x:Name="ModCompareFrom" Grid.Row="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                  AutomationProperties.Name="{DynamicResource ShellModCompareFrom}" PlaceholderText="{DynamicResource ShellChooseModInventory}"
+                                                  ItemTemplate="{StaticResource ModTimeChoiceItem}" SelectionBoxItemTemplate="{StaticResource ModTimeSelection}"
+                                                  ToolTip.Tip="{ReflectionBinding #ModCompareFrom.SelectedItem.Description}" SelectionChanged="OnModComparisonChanged" />
+                                        <LucideIcon Grid.Row="1" Grid.Column="1" Kind="ArrowRight" Size="16" VerticalAlignment="Center" />
+                                        <ComboBox x:Name="ModCompareTo" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                  AutomationProperties.Name="{DynamicResource ShellModCompareTo}" ItemTemplate="{StaticResource ModTimeChoiceItem}"
+                                                  SelectionBoxItemTemplate="{StaticResource ModTimeSelection}" ToolTip.Tip="{ReflectionBinding #ModCompareTo.SelectedItem.Description}"
+                                                  SelectionChanged="OnModComparisonChanged" />
                                     </Grid>
-                                    <TextBlock x:Name="ModCheckStatus" IsVisible="False" FontSize="12" TextTrimming="CharacterEllipsis"
-                                               ToolTip.Tip="{Binding #ModCheckStatus.Text}" />
-                                    <ProgressBar x:Name="ModCheckProgress" IsVisible="False" Height="4" Minimum="0"
-                                                 AutomationProperties.Name="{DynamicResource ShellCheckVersions}" AutomationProperties.ItemStatus="{Binding #ModCheckStatus.Text}"/>
                                 </StackPanel>
                                 <ScrollViewer x:Name="InstanceFilesScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto"><ContentControl x:Name="InstanceFilesTableHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" /></ScrollViewer>
                             </Grid>
@@ -1034,6 +1078,15 @@
                     </Grid>
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                       <StackPanel>
+                        <ItemsControl x:Name="ModCheckItems">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,8" Padding="12" CornerRadius="8" Background="{DynamicResource NotificationCardBrush}">
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ModCheckNotificationContent}" HorizontalContentAlignment="Stretch" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <ItemsControl x:Name="DownloadItems">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -1212,8 +1265,12 @@
                 </Grid>
             </controls:RightDrawer>
         </Grid>
-        <Border x:Name="ToastCard" Grid.Row="1" Width="380" Margin="16" Padding="16,14" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                IsVisible="False" ZIndex="20" CornerRadius="{DynamicResource ToastCornerRadius}" Background="{DynamicResource ToastSurface}" BorderBrush="{DynamicResource ToastBorder}" BorderThickness="1" BoxShadow="0 4 16 0 #28000000">
+        <StackPanel Grid.Row="1" Width="380" Margin="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Spacing="8" ZIndex="20"
+                    IsVisible="{Binding !#NotificationPanel.IsVisible}">
+          <Border x:Name="ModCheckToast" Classes="toastSurface" IsVisible="False">
+              <ContentControl x:Name="ModCheckToastContent" ContentTemplate="{StaticResource ModCheckNotificationContent}" HorizontalContentAlignment="Stretch" />
+          </Border>
+          <Border x:Name="ToastCard" Classes="toastSurface" IsVisible="False">
             <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="5">
                 <LucideIcon x:Name="ToastIcon" Grid.RowSpan="2" Kind="Info" Size="20" VerticalAlignment="Top" />
                 <TextBlock x:Name="ToastTitle" Grid.Column="1" Foreground="{DynamicResource NotificationTextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -1223,7 +1280,8 @@
                 </Button>
                 <TextBlock AutomationProperties.LiveSetting="Polite" x:Name="ToastMessage" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Foreground="{DynamicResource NotificationTextBrush}" TextWrapping="Wrap" MaxHeight="66" />
             </Grid>
-        </Border>
+          </Border>
+        </StackPanel>
         <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="Transparent" BorderThickness="0">
             <Grid>
                 <Grid.ColumnDefinitions>

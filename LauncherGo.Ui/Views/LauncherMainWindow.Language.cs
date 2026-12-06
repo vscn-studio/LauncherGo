@@ -62,6 +62,9 @@ public partial class LauncherMainWindow
         Resources["ShellCompareMods"] = L("对比开服模组版本", "Compare mod versions at startup");
         Resources["ShellModCompareFrom"] = L("起始开服时间", "Compare from startup");
         Resources["ShellModCompareTo"] = L("目标开服时间或当前清单", "Compare to startup or current mods");
+        Resources["ShellModFromInventory"] = L("起始清单", "From inventory");
+        Resources["ShellModToInventory"] = L("目标清单", "To inventory");
+        Resources["ShellChooseModInventory"] = L("选择开服记录", "Choose a startup");
         Resources["ShellModReleases"] = _localization.Resolve("版本列表", "Releases");
         Resources["ShellModConfigs"] = _localization.Resolve("配置文件", "Configuration files");
         Resources["ShellTroubleshooting"] = _localization.Resolve("故障排查", "Troubleshooting");
@@ -221,6 +224,7 @@ public partial class LauncherMainWindow
         }
         if (!Equals(change.NewCulture, _localization.CurrentCulture)) return;
         ApplyLanguage();
+        foreach (var notification in _modCheckNotifications) notification.Refresh();
         if (_metricDetails is { } details)
         {
             AdministrationDrawerTitle.Text = MetricTitle(details.Metric);

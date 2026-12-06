@@ -33,17 +33,17 @@ The dot beside each instance name shows its state. The chart button in its actio
 
 ## Download and Install
 
-[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1-pre.4 preview notes](./docs/releases/v3.0.1-pre.4.en-US.md)
+[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.1 release notes](./docs/releases/v3.0.1.en-US.md)
 
 - **Online installer** `LauncherGo-Setup-<version>-win-x64.exe` checks for the .NET 11 and ASP.NET Core 11 runtimes and installs them when needed.
 - **Portable package** `LauncherGo-portable-<version>-win-x64.zip` uses the system x64 .NET 11 and ASP.NET Core 11 runtimes for both the launcher and ServerHost. Extract the whole archive and run `LauncherGo.App.exe`. If a runtime is missing, a dialog links to its download.
 
 - **Linux x64 CLI** ships separately as a Debian package and a portable archive. Manage instances, mods, logs and backups over SSH, and run schedules and extensions with the systemd user service. [CLI installation and service management](./docs/linux-cli.md#english)
-- **Linux desktop** ships as `launchergo_<version>_amd64.deb` and `LauncherGo-portable-<version>-linux-x64.tar.gz`. Download either format. Both use the system x64 .NET 11 and ASP.NET Core 11 runtimes. On Debian or Ubuntu, run `sudo apt install ./launchergo_3.0.1~pre.4_amd64.deb`, then launch `launchergo` or open the application menu. For the portable build, extract the archive and run `./LauncherGo.App` inside it. [Linux packaging](./docs/linux-packaging.md#english)
+- **Linux desktop** ships as `launchergo_<version>_amd64.deb` and `LauncherGo-portable-<version>-linux-x64.tar.gz`. Download either format. Both use the system x64 .NET 11 and ASP.NET Core 11 runtimes. On Debian or Ubuntu, run `sudo apt install ./launchergo_3.0.1_amd64.deb`, then launch `launchergo` or open the application menu. For the portable build, extract the archive and run `./LauncherGo.App` inside it. [Linux packaging](./docs/linux-packaging.md#english)
 - **Linux runtimes** can be installed through APT, Snap or paru. Run `sudo snap install aspnetcore-runtime-110` to use the Snap runtime with either LauncherGo package. On Arch Linux, run `paru -S aspnet-runtime-bin` and use the portable build. [Runtime and optional SDK installation](./docs/linux-packaging.md#install-net-11)
 
 > [!WARNING]
-> Before upgrading from 2.x, stop your services and back up the workspace, external instance directories and launcher preferences. For a 2.x small-package installation, download the full 3.0.0 installer or portable archive. [Upgrade and rollback steps](#upgrade-2x)
+> Before upgrading from 2.x, stop your services and back up the workspace, external instance directories and launcher preferences. For a 2.x small-package installation, download the full 3.0.1 installer or portable archive. [Upgrade and rollback steps](#upgrade-2x)
 
 ### Create your first server
 
@@ -112,7 +112,7 @@ The game uses the installed x64 .NET frameworks and roll-forward policy declared
 ## Upgrade from 2.x or roll back
 
 1. **Stop 2.x and back up.** Record the workspace, server versions and instance data paths. Temporarily turn off automatic server, bot and network startup. Gracefully stop each server and wait for its world to save. Stop map and gateway workers, then quit the launcher in the system tray. Back up the entire workspace, external instance directories, custom databases and `%LOCALAPPDATA%\LauncherGo\launcher-preferences.json`. Keep these backups private because they can contain credentials.
-2. **Install 3.0.0.** Extract the portable release into a new program directory. On first launch, verify the workspace in Settings and check the instance versions, paths, saves and ports. Run only one launcher version against a given data directory at a time.
+2. **Install 3.0.1.** Extract the portable release into a new program directory. On first launch, verify the workspace in Settings and check the instance versions, paths, saves and ports. Run only one launcher version against a given data directory at a time.
 3. **Review migrated settings.** On detecting 2.x preferences, LauncherGo saves the original beside them as `launcher-preferences.json.v2.bak`. Profile IDs, default profiles and common settings carry over. Bot and gateway settings are imported into `extensions/data/qqbot/settings.json` and `extensions/data/gateway/settings.json`. Existing extension settings take precedence. QQ bindings use the original database. FRP imports the old launch profiles on first use. Install and enable the relevant extensions for QQ, gateway, maps or authentication. Review any integrations that relied on a legacy Open API listener or its automatic startup.
 4. **Start one instance first.** Bridge preflight recognizes both Command Bridge and Server Bridge from 2.x and identifies instances requiring installation, repair or re-enabling. Superseded copies go to the instance's `Backups/serverbridge/`. Confirm that the world finishes loading, collect a health report and check players, mods, maps and bot connections. Test third-party mods that use older Harmony or other native patches with .NET 11 on a copy of the world before restoring automation.
 5. **To roll back**, stop 3.x and its services gracefully, keep a copy of any new data you wish to retain, then restore the workspace, external instance files and launcher preferences from the same pre-upgrade backup. Start the original 2.x launcher and server version. The preferences backup by itself covers only launcher settings.
@@ -201,7 +201,7 @@ bash scripts/package-linux.sh
 Run this command from the repository root with PowerShell 7, the .NET 11 SDK and Inno Setup 6. The installer and portable ZIP are written to `artifacts/installer/` and `artifacts/portable/`. [Windows packaging](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.1-pre.4
+./scripts/package-windows.ps1 -Version 3.0.1
 ```
 
 ## License and Notices

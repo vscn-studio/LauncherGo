@@ -101,6 +101,7 @@ public partial class LauncherMainWindow : Window
         ProfilesTable.AddHandler(PointerPressedEvent, OnProfileTablePointerPressed, RoutingStrategies.Tunnel);
         ProfilesListBox.ItemsSource = _profiles;
         NotificationItems.ItemsSource = _notifications;
+        ModCheckItems.ItemsSource = _modCheckNotifications;
         InitializeDownloads();
         _serverProcessService.ProfileOutputReceived += OnServerOutput;
         _serverProcessService.StatusChanged += OnServerStatusChanged;

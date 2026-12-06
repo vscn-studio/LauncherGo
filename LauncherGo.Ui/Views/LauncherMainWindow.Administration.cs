@@ -16,7 +16,8 @@ public partial class LauncherMainWindow
     private readonly IAutomationService _automation;
     private readonly IAutomationHistory _automationHistory;
     private readonly IPlayerReviewService _playerReview;
-    private readonly DetailLayout _scheduleLayout = new(), _playerLayout = new();
+    private readonly DetailLayout _scheduleLayout = new() { Hidden = { 1, 2 } }; // Instance ID and directory
+    private readonly DetailLayout _playerLayout = new() { Hidden = { 1 } };      // Created
     private bool _showPlayers;
     private readonly DispatcherTimer _administrationTimer = new() { Interval = TimeSpan.FromSeconds(15) };
     private CancellationTokenSource? _administrationRead;

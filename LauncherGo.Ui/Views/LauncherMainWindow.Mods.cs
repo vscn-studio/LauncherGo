@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;
@@ -46,30 +47,44 @@ public partial class LauncherMainWindow
     {
         page.ModRows.Clear();
         var selection = new TableSelection(page.SelectedFiles, L("选择全部模组", "Select all mods"));
-        var layout = page.ComparingMods ? page.ModComparisonLayout : page.TableLayout;
-        var table = CreateDetailTable(layout, page.ComparingMods ? 3 : -1, (selection.Header, 40), (L("名称", "Name"), 160), (L("模组 ID", "Mod ID"), 124),
-            (L("版本", "Version"), page.ComparingMods ? 174 : 110), (L("添加于", "Added"), 138), (L("更新于", "Updated"), 138),
+        var layout = page.ComparingMods ? _modComparisonLayout : page.TableLayout;
+        var table = (DetailGrid)CreateDetailTable(layout, 3, (selection.Header, 40), (L("名称", "Name"), 180), (L("模组 ID", "Mod ID"), 124),
+            (L("版本", "Version"), page.ComparingMods ? 174 : 152), (L("添加于", "Added"), 138), (L("更新于", "Updated"), 138),
             (L("大小", "Size"), 82), (L("端", "Side"), 86), (L("依赖", "Dependencies"), 132),
             (L("问题", "Issues"), 148), (L("操作", "Actions"), 178));
         var query = InstanceFileSearch.Text?.Trim() ?? "";
         bool Matches(string name, string id) => name.Contains(query, StringComparison.OrdinalIgnoreCase) || id.Contains(query, StringComparison.OrdinalIgnoreCase);
         if (page.ComparingMods)
             AddModComparisonRows(page, table, selection, Matches);
-        else foreach (var mod in page.Mods.Where(m => Matches(m.Name, m.ModId)))
+        else
         {
-            var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"), () => OpenModUpdate(page, mod));
-            var version = CreateProfileText(mod.Version);
-            version.Tag = mod.Version;
-            void ShowCheck(ModUpdateCheckCacheEntry? entry)
+            table.PrioritizeRow = cells => cells[1].Child!.Classes.Contains("modUpdateAvailable");
+            foreach (var mod in page.Mods.Where(m => Matches(m.Name, m.ModId)))
             {
-                PaintModVersion(version, mod, entry);
-                update.IsEnabled = entry?.Result?.IsUpdateAvailable == true;
+                var update = DetailButton(LucideIconKind.Download, L("更新模组", "Update mod"), () => OpenModUpdate(page, mod));
+                var version = CreateProfileText(mod.Version);
+                version.Tag = mod.Version;
+                var name = AddInstalledModRow(page, table, selection, mod, version, update);
+                WrapPanel? badge = null;
+                void ShowCheck(ModUpdateCheckCacheEntry? entry)
+                {
+                    PaintModVersion(version, mod, entry);
+                    bool available = entry?.Result?.IsUpdateAvailable == true;
+                    update.IsEnabled = available;
+                    name.Classes.Set("modUpdateAvailable", available);
+                    if (available && badge == null)
+                    {
+                        badge = Tags([(L("可更新", "Update available"), 0)]);
+                        DockPanel.SetDock(badge, Dock.Bottom);
+                        name.Children.Insert(0, badge);
+                    }
+                    if (badge != null) badge.IsVisible = available;
+                }
+                var key = InstanceModChecks.Key(mod.ModId, mod.Version);
+                if (!page.ModRows.TryGetValue(key, out var rows)) page.ModRows[key] = rows = [];
+                rows.Add(ShowCheck);
+                ShowCheck(page.ModChecks!.Find(mod));
             }
-            var key = InstanceModChecks.Key(mod.ModId, mod.Version);
-            if (!page.ModRows.TryGetValue(key, out var rows)) page.ModRows[key] = rows = [];
-            rows.Add(ShowCheck);
-            ShowCheck(page.ModChecks!.Find(mod));
-            AddInstalledModRow(page, table, selection, mod, version, update);
         }
         selection.UpdateHeader();
         if (table.RowDefinitions.Count == 1)
@@ -80,7 +95,7 @@ public partial class LauncherMainWindow
         UpdateModCheckButton(page);
     }
 
-    private void AddInstalledModRow(InstancePage page, Grid table, TableSelection selection, ModEntry mod, Control version, Button update)
+    private DockPanel AddInstalledModRow(InstancePage page, Grid table, TableSelection selection, ModEntry mod, Control version, Button update)
     {
         var edit = DetailButton(LucideIconKind.Pencil, L("编辑模组", "Edit mod"), () => OpenModDetails(page, mod));
         var delete = DeleteButton(L("删除模组", "Delete mod"), mod.Name + Environment.NewLine + mod.FilePath, () => ChangeInstancePage(page,
@@ -97,6 +112,7 @@ public partial class LauncherMainWindow
         var problemCell = hasIssues ? (Control)CopyCell(issues, L("复制问题", "Copy issues")) : issues;
         AddDetailRow(table, selection.Add(mod.FilePath, mod.Name), name, id, version, mod.AddedAt, mod.UpdatedAt,
             mod.SizeBytes, ModSide(mod), mod.DependenciesText, problemCell, Actions(edit, delete, update, enabled));
+        return name;
     }
 
     private string ModSide(ModEntry mod) => mod.Side switch
@@ -113,8 +129,6 @@ public partial class LauncherMainWindow
         text.Text = mod.Version;
         if (entry == null) return;
         bool failed = entry.Status == "Failed";
-        ToolTip.SetTip(text, string.Join(Environment.NewLine, new[] {
-            entry.CheckedAtUtc.ToLocalTime().ToString("g"), entry.Error }.Where(s => !string.IsNullOrEmpty(s))));
         if (entry.Result is { IsUpdateAvailable: true } result)
         {
             text.Text = null;
@@ -124,6 +138,8 @@ public partial class LauncherMainWindow
         }
         else text.Text += failed ? L("（检查失败）", " (check failed)") :
             string.IsNullOrWhiteSpace(entry.Result?.LatestVersion) ? L("（暂无版本数据）", " (no release data)") : L("（最新）", " (current)");
+        ToolTip.SetTip(text, string.Join(Environment.NewLine, new[] {
+            text.Text ?? text.Inlines!.Text, entry.CheckedAtUtc.ToLocalTime().ToString("g"), entry.Error }.Where(s => !string.IsNullOrEmpty(s))));
     }
 
     private void AttachModChecks(InstancePage page)
@@ -140,6 +156,8 @@ public partial class LauncherMainWindow
             if (_instancePage != page) return;
             if (entry != null && page.ModRows.TryGetValue(InstanceModChecks.Key(entry.ModId, entry.CurrentVersion), out var rows))
                 foreach (var paint in rows) paint(entry);
+            if (entry == null && !checks.IsChecking && !page.ComparingMods && InstanceFilesTableHost.Content is DetailGrid table)
+                table.SortRows();
             UpdateModCheckButton(page);
         };
         checks.Changed += page.ModCheckChanged;
@@ -150,7 +168,7 @@ public partial class LauncherMainWindow
         if (_instancePage is not { ModChecks: { } checks } page) return;
         if (checks.IsChecking) { checks.Cancel(); return; }
         await RunAction(L("检查模组版本", "Check mod versions") + " · " + page.Profile.Name,
-            () => checks.StartAsync(page.Mods), checks);
+            () => RunModCheckWithNotification(page.Profile.Name, checks, page.Mods), checks);
     }
 
     private void UpdateModCheckButton(InstancePage page)
@@ -158,32 +176,16 @@ public partial class LauncherMainWindow
         var checks = page.ModChecks;
         bool showCurrent = checks != null && (!page.ComparingMods || page.ToPeriod == 0);
         ImportModsButton.IsVisible = CheckModVersionsButton.IsVisible = showCurrent;
-        if (!showCurrent)
-        {
-            ModCheckProgress.IsVisible = ModCheckStatus.IsVisible = false;
-            return;
-        }
-        bool running = checks?.IsChecking == true;
+        if (!showCurrent || checks == null) return;
+        bool running = checks.IsChecking;
         var label = running ? L("取消检查", "Cancel check") : L("检查模组更新", "Check mod updates");
-        Avalonia.Automation.AutomationProperties.SetName(CheckModVersionsButton, label);
-        ToolTip.SetTip(CheckModVersionsButton, label);
+        AutomationProperties.SetName(CheckModVersionsButton, label);
         ModCheckIcon.Kind = running ? LucideIconKind.X : LucideIconKind.ListChecks;
-        CheckModVersionsButton.IsEnabled = running ? !checks!.CancelRequested && checks.Completed < checks.Total : page.Mods.Any(InstanceModChecks.CanCheck);
-        ModCheckProgress.IsVisible = running;
-        ModCheckStatus.IsVisible = checks != null;
-        if (checks == null) return;
+        CheckModVersionsButton.IsEnabled = running ? !checks.CancelRequested && checks.Completed < checks.Total : page.Mods.Any(InstanceModChecks.CanCheck);
         if (running)
         {
-            ModCheckProgress.Maximum = Math.Max(1, checks.Total);
-            ModCheckProgress.Value = checks.Completed;
-            string action = checks.CancelRequested ? L("正在取消", "Cancelling") : checks.Completed == checks.Total
-                ? L("正在保存", "Saving") : L("正在检查", "Checking");
-            ModCheckStatus.Text = string.Format(L("{0} {1}/{2} · 可更新 {3} · 失败 {4}", "{0} {1}/{2} · {3} updates · {4} failed"),
-                action, checks.Completed, checks.Total, checks.Available, checks.Failed);
-            if (checks.WaitingFor.Length > 0 && !checks.CancelRequested)
-                ModCheckStatus.Text += " · " + string.Format(L("等待 {0}", "Waiting for {0}"), string.Join(", ", checks.WaitingFor));
-            if (checks.LastMod.Length > 0)
-                ModCheckStatus.Text += " · " + string.Format(L("最近完成 {0}", "Last completed {0}"), checks.LastMod);
+            ToolTip.SetTip(CheckModVersionsButton, label);
+            AutomationProperties.SetHelpText(CheckModVersionsButton, null);
             return;
         }
         var eligible = page.Mods.Where(InstanceModChecks.CanCheck).ToArray();
@@ -198,8 +200,9 @@ public partial class LauncherMainWindow
             known.Count(e => e.Result?.IsUpdateAvailable == true), known.Count(e => e.Status == "Failed")));
         if (skipped > 0) summary.Add(string.Format(L("{0} 个缺少 ID 或版本", "{0} missing an ID or version"), skipped));
         if (checks.StorageError != null) summary.Add(L("无法读写检查记录", "Cannot access saved checks") + " · " + checks.StorageError);
-        ModCheckStatus.Text = string.Join(" · ", summary);
-        ModCheckStatus.IsVisible = summary.Count > 0;
+        var details = string.Join(Environment.NewLine, summary);
+        ToolTip.SetTip(CheckModVersionsButton, summary.Count == 0 ? label : label + Environment.NewLine + details);
+        AutomationProperties.SetHelpText(CheckModVersionsButton, details);
     }
 
     private async Task OpenModDetails(InstancePage page, ModEntry mod)
@@ -224,7 +227,7 @@ public partial class LauncherMainWindow
         ModFolderButton.Tag = Directory.Exists(mod.FilePath) ? mod.FilePath : Path.GetDirectoryName(mod.FilePath);
         var releases = CreateDetailTable(new DetailLayout(), (L("名称", "Name"), 224), (L("模组 ID", "Mod ID"), 140),
             (L("版本号", "Version"), 145), (L("操作", "Actions"), 78));
-        var fileLayout = new DetailLayout();
+        var fileLayout = new DetailLayout { Hidden = { 1 } };
         ModConfigTableHost.Content = null;
         async Task LoadFiles()
         {

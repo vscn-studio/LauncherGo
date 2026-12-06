@@ -12,8 +12,9 @@ namespace LauncherGo.Ui.Views;
 public partial class LauncherMainWindow
 {
     private readonly IModVersionHistory _modHistory;
-    private sealed record ModTimeChoice(long Id, string Label)
+    private sealed record ModTimeChoice(long Id, string Label, string? EndLabel = null)
     {
+        public string Description => EndLabel == null ? Label : Label + Environment.NewLine + EndLabel;
         public override string ToString() => Label;
     }
 
@@ -34,8 +35,8 @@ public partial class LauncherMainWindow
     private void SetModTimeChoices(InstancePage page)
     {
         string Time(DateTimeOffset time) => time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
-        var choices = page.ModPeriods.Select(p => new ModTimeChoice(p.Id, p.UntilUtc is { } end
-            ? $"{Time(p.StartedAtUtc)} – {Time(end)}" : $"{Time(p.StartedAtUtc)} {L("起", "onward")}")).ToArray();
+        var choices = page.ModPeriods.Select(p => new ModTimeChoice(p.Id, Time(p.StartedAtUtc), p.UntilUtc is { } end
+            ? string.Format(L("至 {0}", "Until {0}"), Time(end)) : L("至今", "Onward"))).ToArray();
         var current = new ModTimeChoice(0, L("当前（磁盘清单）", "Current (on disk)"));
         page.SettingModTimes = true;
         try

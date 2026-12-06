@@ -9,7 +9,16 @@ public partial class LauncherMainWindow
 {
     private enum InstanceSection { Mods, Saves, Configuration }
 
-    private sealed class InstancePage(InstanceProfile profile, InstanceSection section)
+    private readonly Dictionary<InstanceSection, DetailLayout> _instanceTableLayouts = new()
+    {
+        [InstanceSection.Mods] = new() { Hidden = { 4, 5, 6, 8 } }, // Added, updated, size, dependencies
+        [InstanceSection.Saves] = new() { Hidden = { 3 } },         // Created
+        [InstanceSection.Configuration] = new() { Hidden = { 1 } } // Created
+    };
+    // Historical inventories contain name, ID and version. Disk-only columns remain available in the column menu.
+    private readonly DetailLayout _modComparisonLayout = new() { Hidden = { 4, 5, 6, 7, 8, 9 } };
+
+    private sealed class InstancePage(InstanceProfile profile, InstanceSection section, DetailLayout tableLayout)
     {
         public InstanceProfile Profile { get; } = profile;
         public InstanceSection Section { get; } = section;
@@ -30,13 +39,11 @@ public partial class LauncherMainWindow
         public int ComparisonRequest { get; set; }
         public IReadOnlyList<ModVersionPeriod> ModPeriods { get; set; } = [];
         public IReadOnlyList<ModVersionDifference> ModDifferences { get; set; } = [];
-        // Historical inventories contain name, ID and version. Keep disk-only columns available in the column menu.
-        public DetailLayout ModComparisonLayout { get; } = new() { Hidden = { 4, 5, 6, 7, 8, 9 } };
         public InstanceModChecks? ModChecks { get; set; }
         public Action<ModUpdateCheckCacheEntry?>? ModCheckChanged { get; set; }
         public Dictionary<(string Id, string Version), List<Action<ModUpdateCheckCacheEntry?>>> ModRows { get; } = [];
         public IReadOnlyList<SaveFileEntry> Saves { get; set; } = [];
-        public DetailLayout TableLayout { get; } = new();
+        public DetailLayout TableLayout { get; } = tableLayout;
         public HashSet<string> SelectedFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -53,7 +60,7 @@ public partial class LauncherMainWindow
     private async Task OpenInstancePage(InstanceProfile profile, InstanceSection section)
     {
         LeaveInstancePage();
-        var page = _instancePage = new InstancePage(profile, section);
+        var page = _instancePage = new InstancePage(profile, section, _instanceTableLayouts[section]);
         if (section == InstanceSection.Mods)
         {
             AttachModChecks(page);
