@@ -42,7 +42,10 @@ public partial class LauncherMainWindow
             if (displayed.SequenceEqual(files)) return;
             displayed = files;
             var selected = ((tabs.SelectedItem as TabItem)?.Tag as ExtensionCatalogFile)?.Path;
-            var items = files.Select(file =>
+            var preferredReadme = L("README.md", "README_en.md");
+            var orderedFiles = files.OrderByDescending(file =>
+                string.Equals(Path.GetFileName(file.Path), preferredReadme, StringComparison.OrdinalIgnoreCase));
+            var items = orderedFiles.Select(file =>
             {
                 var tab = new TabItem { Header = Path.GetFileName(file.Path), Tag = file, Content = CreateExtensionDocumentView(file) };
                 ToolTip.SetTip(tab, file.Path);

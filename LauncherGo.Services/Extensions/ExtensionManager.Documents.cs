@@ -7,7 +7,7 @@ namespace LauncherGo.Services.Extensions;
 public sealed partial class ExtensionManager
 {
     private static readonly Regex DocumentName = new(
-        @"^(?:README|(?:LICEN[CS]E|COPYING|COPYRIGHT|NOTICE|THIRD[-_]PARTY[-_]NOTICES?)(?:-[a-z0-9_-]+)?)(?:\.(?:md|txt|markdown))?$",
+        @"^(?:README(?:_en)?|(?:LICEN[CS]E|COPYING|COPYRIGHT|NOTICE|THIRD[-_]PARTY[-_]NOTICES?)(?:-[a-z0-9_-]+)?)(?:\.(?:md|txt|markdown))?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static IEnumerable<string> DocumentPaths(string directory, IEnumerable<string> names) =>

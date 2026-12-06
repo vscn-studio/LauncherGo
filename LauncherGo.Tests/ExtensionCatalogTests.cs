@@ -126,6 +126,7 @@ public sealed class ExtensionCatalogTests
         {
             var files = manager.GetBundledCatalogFiles(entry);
             Assert.Equal(entry.Directory + "/README.md", files.First().Path);
+            Assert.Contains(files, file => file.Path == entry.Directory + "/README_en.md");
             Assert.All(files, file =>
             {
                 Assert.StartsWith(entry.Directory + "/", file.Path);
@@ -138,6 +139,7 @@ public sealed class ExtensionCatalogTests
     [Theory]
     [InlineData("pkg/module", new[] { "README.md" }, new[] { "README.md" })]
     [InlineData("pkg/module", new[] { "LICENSE.txt", "README.md" }, new[] { "README.md", "LICENSE.txt" })]
+    [InlineData("pkg/module", new[] { "LICENSE", "README_en.md", "README_notes.md", "README.md" }, new[] { "README.md", "README_en.md", "LICENSE" })]
     [InlineData("pkg/module", new[] { "manifest.json" }, new string[0])]
     [InlineData("", new[] { "COPYING", "README.md" }, new[] { "README.md", "COPYING" })]
     [InlineData("pkg/module", new[] { "README.md", "NOTICE" }, new[] { "README.md" }, "NOTICE")]

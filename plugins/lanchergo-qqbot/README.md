@@ -1,5 +1,7 @@
 # LauncherGo QQ 机器人扩展
 
+**简体中文** | [English](README_en.md)
+
 在“扩展 → 扩展库”安装并启用本扩展。打开“QQ 机器人 → 机器人设置”，填写 OneBot 11 正向 WebSocket 地址和 Access Token，在“实例联动”中选择游戏实例、群号和该实例管理员，再启动机器人。
 
 3.0.2 会在停止连接时结束正在处理的指令并关闭旧 WebSocket。移除实例会关闭该实例的专属连接。配合支持更新交接的 LauncherGo，启动器重启后会用已保存的 Access Token 恢复之前运行的连接，包括手动启动的连接。
