@@ -41,7 +41,7 @@ public sealed class FrpService : IFrpService
             if (current == updated) return null;
             if (current != expected) throw new IOException(ServiceMessages.Get("FrpAnotherProgramChangedTheFileReopenThe"));
             return updated;
-        });
+        }, ConfigFilePermissions.Preserve);
     }
 
     private static string StateDirectory(FrpProfileStore store, Guid id) => store.Resolve(Path.Combine("processes", id.ToString("N")));
@@ -93,6 +93,8 @@ public sealed class FrpService : IFrpService
         var profile = store.Read().FirstOrDefault(p => p.Id == id) ?? throw new InvalidOperationException(ServiceMessages.Get("FrpThisStartupConfigurationHasBeenRemoved"));
         token.ThrowIfCancellationRequested();
         var launch = LaunchInfo(store, profile);
+        if (store.ClientTomlForLaunch(profile, launch) is { } configPath)
+            FrpClientStatusPort.EnsureEnabled(configPath);
         var executable = launch.FileName;
         using var process = Process.Start(BackgroundProcessLauncher.Prepare(launch)) ?? throw new IOException(ServiceMessages.Get("FrpCouldNotStartFRP"));
         try

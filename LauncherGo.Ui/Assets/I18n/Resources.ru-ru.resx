@@ -6207,4 +6207,29 @@
   <data name="WorkspaceResetApply" xml:space="preserve"><value>Сбросить и применить</value></data>
   <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Укажите абсолютный путь к рабочей области.</value></data>
   <data name="WorkspaceResetDone" xml:space="preserve"><value>Настройки лаунчера сброшены.</value></data>
+  <data name="FrpConnectionStopped" xml:space="preserve"><value>Клиент FRP остановлен</value></data>
+  <data name="FrpConnectionChecking" xml:space="preserve"><value>Проверка соединения</value></data>
+  <data name="FrpConnectionRegistered" xml:space="preserve"><value>Подключено · Прокси зарегистрирован клиентом frpc</value></data>
+  <data name="FrpConnectionWaiting" xml:space="preserve"><value>Ожидание регистрации прокси</value></data>
+  <data name="FrpConnectionClosed" xml:space="preserve"><value>Прокси закрыт</value></data>
+  <data name="FrpConnectionStartError" xml:space="preserve"><value>Не удалось запустить прокси</value></data>
+  <data name="FrpConnectionHealthCheckFailed" xml:space="preserve"><value>Проверка работоспособности прокси завершилась ошибкой</value></data>
+  <data name="FrpConnectionNotReported" xml:space="preserve"><value>frpc ещё не сообщил об этом прокси</value></data>
+  <data name="FrpConnectionPublicReachable" xml:space="preserve"><value>Публичный TCP-порт доступен</value></data>
+  <data name="FrpConnectionPublicUnreachable" xml:space="preserve"><value>Публичный TCP-порт недоступен</value></data>
+  <data name="FrpConnectionServerReachable" xml:space="preserve"><value>Порт сервера FRP доступен · Состояние прокси не подтверждено</value></data>
+  <data name="FrpConnectionServerUnreachable" xml:space="preserve"><value>Порт сервера FRP недоступен</value></data>
+  <data name="FrpConnectionApiUnavailable" xml:space="preserve"><value>Не удалось получить состояние через API frpc</value></data>
+  <data name="FrpConnectionUnknown" xml:space="preserve"><value>Состояние прокси неизвестно</value></data>
+  <data name="FrpConnectionServerAddress" xml:space="preserve"><value>Сервер FRP · {0}</value></data>
+  <data name="FrpConnectionLocalAddress" xml:space="preserve"><value>Локальная служба · {0}</value></data>
+  <data name="FrpConnectionApiAddress" xml:space="preserve"><value>API состояния · {0}</value></data>
+  <data name="FrpConnectionPublicAddress" xml:space="preserve"><value>Публичное подключение · {0}</value></data>
+  <data name="FrpConnectionEnableApi" xml:space="preserve"><value>Если файл TOML доступен для записи и frpc использует адрес обратной петли, перезапуск через LauncherGo автоматически включит webServer.port.</value></data>
+  <data name="FrpConnectionLastChecked" xml:space="preserve"><value>Последняя проверка · {0:T}</value></data>
+  <data name="MetricsPlayerNamesAvailable" xml:space="preserve"><value>Доступны имена игроков: {0} из {1}</value></data>
+  <data name="FrpLatencyServerValue" xml:space="preserve"><value>{0} · сервер</value></data>
+  <data name="FrpLatencyPublicTcp" xml:space="preserve"><value>TCP-подключение к публичному адресу {0} · {1}</value></data>
+  <data name="FrpLatencyServerTcp" xml:space="preserve"><value>TCP-подключение к серверу FRP {0} · {1}</value></data>
+  <data name="FrpLatencyServerIcmp" xml:space="preserve"><value>Время отклика сервера FRP {0} по ICMP · {1}</value></data>
 </root>

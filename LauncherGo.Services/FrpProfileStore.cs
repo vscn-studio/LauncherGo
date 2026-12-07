@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LauncherGo.PluginSdk.Hosting;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -62,6 +63,18 @@ internal sealed class FrpProfileStore(string root, Func<LauncherPreferences> loa
     });
 
     public string Resolve(string path) => Path.GetFullPath(path, root);
+
+    public string? ClientTomlForLaunch(FrpProfile profile, ProcessStartInfo launch)
+    {
+        if (!Path.GetFileNameWithoutExtension(launch.FileName).Equals("frpc", StringComparison.OrdinalIgnoreCase)
+            || !Path.GetExtension(profile.ConfigPath).Equals(".toml", StringComparison.OrdinalIgnoreCase)) return null;
+        var flag = ConfigArgument.Matches(launch.Arguments).LastOrDefault();
+        if (flag == null) return null;
+        var selected = Resolve(profile.ConfigPath);
+        var argument = Path.GetFullPath(flag.Groups["path"].Value, launch.WorkingDirectory);
+        return string.Equals(selected, argument, OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? selected : null;
+    }
 
     private void Change(Action<List<FrpProfile>> action)
     {

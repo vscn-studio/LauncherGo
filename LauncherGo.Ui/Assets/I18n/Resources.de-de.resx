@@ -6207,4 +6207,29 @@ Verfügbare Punkte: {0}</value>
   <data name="WorkspaceResetApply" xml:space="preserve"><value>Zurücksetzen und anwenden</value></data>
   <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Geben Sie einen absoluten Pfad für den Arbeitsbereich ein.</value></data>
   <data name="WorkspaceResetDone" xml:space="preserve"><value>Launcher-Einstellungen zurückgesetzt.</value></data>
+  <data name="FrpConnectionStopped" xml:space="preserve"><value>FRP-Client gestoppt</value></data>
+  <data name="FrpConnectionChecking" xml:space="preserve"><value>Verbindung wird geprüft</value></data>
+  <data name="FrpConnectionRegistered" xml:space="preserve"><value>Verbunden · Proxy von frpc registriert</value></data>
+  <data name="FrpConnectionWaiting" xml:space="preserve"><value>Warten auf Proxy-Registrierung</value></data>
+  <data name="FrpConnectionClosed" xml:space="preserve"><value>Proxy geschlossen</value></data>
+  <data name="FrpConnectionStartError" xml:space="preserve"><value>Proxy konnte nicht gestartet werden</value></data>
+  <data name="FrpConnectionHealthCheckFailed" xml:space="preserve"><value>Integritätsprüfung des Proxys fehlgeschlagen</value></data>
+  <data name="FrpConnectionNotReported" xml:space="preserve"><value>frpc hat diesen Proxy noch nicht gemeldet</value></data>
+  <data name="FrpConnectionPublicReachable" xml:space="preserve"><value>Öffentlicher TCP-Port erreichbar</value></data>
+  <data name="FrpConnectionPublicUnreachable" xml:space="preserve"><value>Öffentlicher TCP-Port nicht erreichbar</value></data>
+  <data name="FrpConnectionServerReachable" xml:space="preserve"><value>FRP-Serverport erreichbar · Proxy unbestätigt</value></data>
+  <data name="FrpConnectionServerUnreachable" xml:space="preserve"><value>FRP-Serverport nicht erreichbar</value></data>
+  <data name="FrpConnectionApiUnavailable" xml:space="preserve"><value>frpc-Status-API konnte nicht abgefragt werden</value></data>
+  <data name="FrpConnectionUnknown" xml:space="preserve"><value>Proxy-Status unbekannt</value></data>
+  <data name="FrpConnectionServerAddress" xml:space="preserve"><value>FRP-Server · {0}</value></data>
+  <data name="FrpConnectionLocalAddress" xml:space="preserve"><value>Lokaler Dienst · {0}</value></data>
+  <data name="FrpConnectionApiAddress" xml:space="preserve"><value>Status-API · {0}</value></data>
+  <data name="FrpConnectionPublicAddress" xml:space="preserve"><value>Öffentliche Verbindung · {0}</value></data>
+  <data name="FrpConnectionEnableApi" xml:space="preserve"><value>Wenn frpc eine beschreibbare TOML-Konfiguration und eine Loopback-Adresse verwendet, aktiviert ein Neustart über LauncherGo automatisch webServer.port.</value></data>
+  <data name="FrpConnectionLastChecked" xml:space="preserve"><value>Zuletzt geprüft · {0:T}</value></data>
+  <data name="MetricsPlayerNamesAvailable" xml:space="preserve"><value>Verfügbare Spielernamen: {0} von {1}</value></data>
+  <data name="FrpLatencyServerValue" xml:space="preserve"><value>{0} · Server</value></data>
+  <data name="FrpLatencyPublicTcp" xml:space="preserve"><value>TCP-Verbindung zum öffentlichen Endpunkt {0} · {1}</value></data>
+  <data name="FrpLatencyServerTcp" xml:space="preserve"><value>TCP-Verbindung zum FRP-Server {0} · {1}</value></data>
+  <data name="FrpLatencyServerIcmp" xml:space="preserve"><value>ICMP-Laufzeit zum FRP-Server {0} und zurück · {1}</value></data>
 </root>

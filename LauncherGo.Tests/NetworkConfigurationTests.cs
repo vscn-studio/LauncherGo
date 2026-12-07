@@ -140,6 +140,23 @@ public class NetworkConfigurationTests
         Assert.Equal(Config, doc.Render());
     }
 
+    [Theory]
+    [InlineData("tcp", "frp.example.test", ":54321", "frp.example.test:54321")]
+    [InlineData("udp", "frp.example.test", "other.example.test:40001", "other.example.test:40001")]
+    [InlineData("tcp", "2001:db8::1", "2001:db8::1:38000", "[2001:db8::1]:38000")]
+    [InlineData("udp", "::1", "[::1]:38000", "[::1]:38000")]
+    [InlineData("http", "relay.test", "site.test:8080,other.test:8080", "http://site.test:8080\nhttp://other.test:8080")]
+    [InlineData("https", "relay.test", "site.test,site.test", "https://site.test")]
+    [InlineData("tcp", "relay.test", "relay.test", "")]
+    [InlineData("tcp", "::1", "::1", "")]
+    [InlineData("udp", "relay.test", ":0", "")]
+    public void RunningMappingsUseTheReportedPublicAddress(string type, string server, string reported, string expected)
+    {
+        var mapping = new FrpMapping { Type = type, RemotePort = 0 };
+        Assert.Equal(expected, string.Join('\n', mapping.PublicConnections(server, reported)));
+        Assert.Equal(0, mapping.RemotePort);
+    }
+
     [Fact]
     public async Task EasyTierReadsOldPeersAndOnlyStartsEnabledEntries()
     {

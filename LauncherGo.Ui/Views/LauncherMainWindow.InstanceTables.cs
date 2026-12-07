@@ -304,9 +304,11 @@ public partial class LauncherMainWindow
     private Button DeleteButton(string title, string target, Func<Task> action) =>
         ConfirmedButton(LucideIconKind.Trash, title, target, L("删除", "Delete"), action, destructive: true);
 
-    private DockPanel CopyCell(TextBlock text, string label)
+    private DockPanel CopyCell(TextBlock text, string label) => CopyCell(text, label, out _);
+
+    private DockPanel CopyCell(TextBlock text, string label, out Button copy)
     {
-        var copy = TableIconButton(LucideIconKind.Copy, label);
+        copy = TableIconButton(LucideIconKind.Copy, label);
         copy.Tag = text.Text;
         copy.Click += OnCopyValue;
         return CreateTextWithButton(text, copy);

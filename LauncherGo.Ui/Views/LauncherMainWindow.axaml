@@ -504,14 +504,16 @@
                               <UniformGrid x:Name="InstanceOverview" Columns="5" ColumnSpacing="8" RowSpacing="6" Margin="0,0,0,10" SizeChanged="OnOverviewSizeChanged">
                                 <Border Classes="overviewCard"><StackPanel Spacing="3" VerticalAlignment="Center"><TextBlock Text="{DynamicResource InstanceOverviewCount}" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="InstanceCountValue" FontSize="18" FontWeight="SemiBold" /></StackPanel></Border>
                                 <Border Classes="overviewCard">
-                                    <Grid ColumnDefinitions="2*,*" ColumnSpacing="4">
-                                        <StackPanel Spacing="3" VerticalAlignment="Center">
-                                            <TextBlock Text="{DynamicResource InstanceOverviewPlayers}" TextWrapping="Wrap" />
-                                            <TextBlock x:Name="OnlinePlayersValue" FontSize="18" FontWeight="SemiBold" />
-                                        </StackPanel>
-                                        <Button x:Name="PlayersTrendButton" Grid.Column="1" Tag="Players" Click="OnOverviewMetric"
-                                                Theme="{StaticResource MetricTrendButton}" AutomationProperties.Name="{DynamicResource InstanceOverviewPlayers}" />
-                                    </Grid>
+                                    <Button x:Name="PlayersTrendButton" Tag="Players" Click="OnOverviewMetric"
+                                            Theme="{StaticResource MetricTrendButton}" AutomationProperties.Name="{DynamicResource InstanceOverviewPlayers}">
+                                        <Grid ColumnDefinitions="2*,*" ColumnSpacing="4">
+                                            <StackPanel Spacing="3" VerticalAlignment="Center">
+                                                <TextBlock Text="{DynamicResource InstanceOverviewPlayers}" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="OnlinePlayersValue" FontSize="18" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                            <ContentControl x:Name="PlayersSpark" Grid.Column="1" IsHitTestVisible="False" HorizontalContentAlignment="Stretch" />
+                                        </Grid>
+                                    </Button>
                                 </Border>
                                 <Border Classes="overviewCard">
                                     <Grid ColumnDefinitions="2*,*" ColumnSpacing="4">

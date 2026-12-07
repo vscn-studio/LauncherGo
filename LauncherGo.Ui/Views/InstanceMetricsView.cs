@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -5,6 +6,7 @@ using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using LauncherGo.Abstractions.Services.I18n;
+using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Controls;
 
 namespace LauncherGo.Ui.Views;
@@ -16,6 +18,12 @@ internal sealed class InstanceMetricsView : UserControl
     private readonly ILocalizationService _language;
     private readonly DataGrid _usageTable = Table();
     private readonly TextBlock _tableHeading = new();
+    private readonly Func<IReadOnlyList<ServerOnlinePlayerInfo>> _getPlayers;
+    private readonly ObservableCollection<OnlinePlayerRow> _playerRows = [];
+    private readonly DataGrid? _playersTable;
+    private readonly TextBlock? _rosterMessage;
+    private readonly TabItem? _playersTab;
+    private readonly TabItem? _instancesTab;
     private readonly TextBlock? _launcherDetails;
     private readonly TextBlock _notice = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _period = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
@@ -23,16 +31,35 @@ internal sealed class InstanceMetricsView : UserControl
     private MetricTimelineChart? _chart;
 
     internal InstanceMetricsView(OverviewMetric metric, InstanceMetricHistory history,
-        ILocalizationService language, string title)
+        ILocalizationService language, string title, Func<IReadOnlyList<ServerOnlinePlayerInfo>> getPlayers)
     {
-        Metric = metric; _history = history; _language = language;
+        Metric = metric; _history = history; _language = language; _getPlayers = getPlayers;
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,2*,Auto,Auto,3*"), RowSpacing = 8 };
         void Add(Control control, int row) { Grid.SetRow(control, row); layout.Children.Add(control); }
         Add(_period, 0); Add(_chartHost, 1); Add(_notice, 2);
         _chartHost.MinHeight = 90;
         Styles.Add(new Semi.Avalonia.DataGrid.DataGridSemiTheme());
-        Add(_tableHeading, 3);
-        Add(_usageTable, 4);
+        if (metric == OverviewMetric.Players)
+        {
+            _playersTable = Table();
+            _playersTable.ItemsSource = _playerRows;
+            _rosterMessage = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            var roster = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 4 };
+            Grid.SetRow(_playersTable, 1);
+            roster.Children.Add(_rosterMessage);
+            roster.Children.Add(_playersTable);
+            _playersTab = new TabItem { Content = roster };
+            _instancesTab = new TabItem { Content = _usageTable };
+            var tabs = new TabControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
+                Items = { _playersTab, _instancesTab }, SelectedIndex = 0 };
+            Grid.SetRowSpan(tabs, 2);
+            Add(tabs, 3);
+        }
+        else
+        {
+            Add(_tableHeading, 3);
+            Add(_usageTable, 4);
+        }
         if (metric == OverviewMetric.Memory)
         {
             layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
@@ -88,6 +115,16 @@ internal sealed class InstanceMetricsView : UserControl
             {
                 Column(_usageTable, title, nameof(InstanceMetricReading.Players));
                 Column(_usageTable, T("MetricsPeakPlayers"), nameof(InstanceMetricReading.PeakPlayers));
+                _playersTab!.Header = title;
+                _instancesTab!.Header = _tableHeading.Text;
+                var roster = _playersTable!;
+                AutomationProperties.SetName(roster, title);
+                roster.Columns.Clear();
+                Column(roster, T("AuthPlayersHeaderName"), nameof(OnlinePlayerRow.Name));
+                Column(roster, T("QqbotLatency") + " (ms)", nameof(OnlinePlayerRow.Ping));
+                Column(roster, T("InstanceMenuTitle"), nameof(OnlinePlayerRow.Instance));
+                Column(roster, T("ModHeaderStatus"), nameof(OnlinePlayerRow.State));
+                Column(roster, T("QqbotJoined"), nameof(OnlinePlayerRow.Joined));
             }
             else
             {
@@ -120,10 +157,34 @@ internal sealed class InstanceMetricsView : UserControl
             _launcherDetails.Text = sample == null ? null : $"LauncherGo · {_language["MetricsPrivateMemory"]} {sample.PrivateMiB:N1} MiB · {_language["ReportaxamlManagedHeap"]} {sample.ManagedMiB:N1} MiB";
         }
         else _usageTable.ItemsSource = sample?.Instances;
+        if (_playersTable != null) ShowPlayers(sample);
         _notice.Text = sample == null ? _language["MetricsWaiting"]
             : Metric == OverviewMetric.Memory && sample.TotalWorkingSetMiB == null ? _language["MetricsMemoryPending"]
             : Metric == OverviewMetric.Tps && sample.Reporting == 0 ? _language["MetricsNoTps"]
             : Metric == OverviewMetric.Players && sample.Running == 0 ? _language["MetricsNoServers"] : null;
         _notice.IsVisible = _notice.Text != null;
+    }
+
+    private sealed record OnlinePlayerRow(string Name, int? Ping, string Instance, string? State, string? Joined);
+
+    private void ShowPlayers(InstanceMetricSample? sample)
+    {
+        var players = _getPlayers();
+        // GetOnlinePlayers sorts by instance and name. Keep the collection so refreshing ping preserves the scroll position.
+        for (int i = 0; i < players.Count; i++)
+        {
+            var player = players[i];
+            var row = new OnlinePlayerRow(player.PlayerName, player.PingMilliseconds,
+                player.ProfileName, string.IsNullOrWhiteSpace(player.ConnectionState) ? null : player.ConnectionState,
+                player.JoinedAtUtc?.ToLocalTime().ToString("g", _language.CurrentCulture));
+            if (i >= _playerRows.Count) _playerRows.Add(row);
+            else if (row != _playerRows[i]) _playerRows[i] = row;
+        }
+        while (_playerRows.Count > players.Count) _playerRows.RemoveAt(_playerRows.Count - 1);
+        _playersTable!.IsVisible = players.Count > 0;
+        var message = _rosterMessage!;
+        message.Text = sample?.Players > players.Count ? _language.Format("MetricsPlayerNamesAvailable", players.Count, sample.Players)
+            : players.Count == 0 && sample?.Running > 0 ? _language["ServermapNoPlayersOnline"] : null;
+        message.IsVisible = message.Text != null;
     }
 }

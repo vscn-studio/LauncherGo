@@ -22,15 +22,15 @@ public partial class LauncherMainWindow
 
     private void InitializeInstanceMetrics()
     {
-        void Spark(OverviewMetric metric, Button button, string resource)
+        void Spark(OverviewMetric metric, ContentControl host, string resource)
         {
             var series = new ReportMetric(metric.ToString(), "", "", Colors.Gray);
             var spark = new MetricTimelineChart(_metricHistory.Series, [series], 0, 0, false, compact: true, maxGap: 15_000, sampleCount: 0);
             spark.Bind(MetricTimelineChart.ForegroundProperty, new DynamicResourceExtension(resource));
-            button.Content = spark;
+            host.Content = spark;
             _sparks.Add(spark);
         }
-        Spark(OverviewMetric.Players, PlayersTrendButton, "PageTabGreen");
+        Spark(OverviewMetric.Players, PlayersSpark, "PageTabGreen");
         Spark(OverviewMetric.Tps, TpsTrendButton, "PageTabBlue");
         Spark(OverviewMetric.Memory, MemoryTrendButton, "PageTabViolet");
     }
@@ -108,7 +108,7 @@ public partial class LauncherMainWindow
     private void OnOverviewMetric(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string key } || !Enum.TryParse<OverviewMetric>(key, out var metric)) return;
-        var details = new InstanceMetricsView(metric, _metricHistory, _localization, MetricTitle(metric));
+        var details = new InstanceMetricsView(metric, _metricHistory, _localization, MetricTitle(metric), _serverProcessService.GetOnlinePlayers);
         OpenAdministrationDrawer(MetricTitle(metric), details);
         _metricDetails = details;
         _restoreMetricSidebar = !_sidebarCollapsed;
