@@ -1,11 +1,7 @@
 using System.Collections.Concurrent;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using System.Text;
 
 namespace LauncherGo.Services;
-
-internal enum ConfigFilePermissions { Default, Preserve, OwnerOnly }
 
 internal static class ServerConfigFileIO
 {
@@ -32,7 +28,7 @@ internal static class ServerConfigFileIO
         RunExclusive(normalizedPath, () => WriteAllTextAtomicCore(normalizedPath, content));
     }
 
-    public static void UpdateTextFile(string path, Func<string, string?> updater, ConfigFilePermissions permissions = ConfigFilePermissions.Default)
+    public static void UpdateTextFile(string path, Func<string, string?> updater)
     {
         ArgumentNullException.ThrowIfNull(updater);
 
@@ -49,7 +45,7 @@ internal static class ServerConfigFileIO
                 return;
             }
 
-            WriteAllTextAtomicCore(normalizedPath, updatedContent, permissions);
+            WriteAllTextAtomicCore(normalizedPath, updatedContent);
         });
     }
 
@@ -107,7 +103,7 @@ internal static class ServerConfigFileIO
         }
     }
 
-    private static void WriteAllTextAtomicCore(string path, string content, ConfigFilePermissions permissions = ConfigFilePermissions.Default)
+    private static void WriteAllTextAtomicCore(string path, string content)
     {
         var directory = Path.GetDirectoryName(path)
                         ?? throw new InvalidOperationException(ServiceMessages.Format("ServerConfigFileIOInvalidConfigurationPath", path));
@@ -116,38 +112,15 @@ internal static class ServerConfigFileIO
         var tempPath = BuildTempPath(path);
         try
         {
-            if (permissions == ConfigFilePermissions.Default) File.WriteAllText(tempPath, content, Utf8NoBom);
-            else
-            {
-                using var writer = new StreamWriter(CreatePrivateFile(tempPath), Utf8NoBom);
-                writer.Write(content);
-                if (permissions == ConfigFilePermissions.Preserve && !OperatingSystem.IsWindows() && File.Exists(path))
-                    File.SetUnixFileMode(tempPath, File.GetUnixFileMode(path));
-            }
+            File.WriteAllText(tempPath, content, Utf8NoBom);
             BackupExistingServerConfig(path);
-            // Windows File.Replace inherits the destination ACL. A newly generated secret needs the private file's ACL.
-            if (permissions == ConfigFilePermissions.OwnerOnly) File.Move(tempPath, path, overwrite: true);
-            else ReplaceTempFile(tempPath, path);
+            ReplaceTempFile(tempPath, path);
         }
         catch
         {
             TryDelete(tempPath);
             throw;
         }
-    }
-
-    private static FileStream CreatePrivateFile(string path)
-    {
-        if (!OperatingSystem.IsWindows())
-            return new FileStream(path, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write,
-                Share = FileShare.None, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite });
-        using var identity = WindowsIdentity.GetCurrent();
-        var user = identity.User ?? throw new UnauthorizedAccessException();
-        var acl = new FileSecurity();
-        acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        acl.SetOwner(user);
-        acl.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.FullControl, AccessControlType.Allow));
-        return new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.FullControl, FileShare.None, 4096, FileOptions.None, acl);
     }
 
     private static void ReplaceTempFile(string tempPath, string destinationPath)

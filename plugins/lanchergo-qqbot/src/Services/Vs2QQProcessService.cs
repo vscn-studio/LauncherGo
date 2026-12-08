@@ -146,6 +146,13 @@ internal sealed partial class Vs2QQProcessService
 
             _runtime = runtime;
             var lease = ownership;
+            var newsScheduler = CreateModDbDailyNewsScheduler(runtime);
+            runtime.NewsScheduler = newsScheduler;
+            if (normalized.ModDbNews.Enabled)
+            {
+                var news = normalized.ModDbNews;
+                runtime.NewsTask = Task.Run(() => RunModDbNewsAsync(newsScheduler, news, runToken), CancellationToken.None);
+            }
             _runTask = Task.Run(() => RunRuntimeAsync(runtime, runToken, lease), CancellationToken.None);
             ownership = null;
 
@@ -241,6 +248,12 @@ internal sealed partial class Vs2QQProcessService
         {
             _runCts!.Cancel();
             try { await Task.WhenAll(runtime.BridgeConnectionTasks).ConfigureAwait(false); } catch { }
+            if (runtime.NewsTask is { } newsTask)
+            {
+                try { await newsTask.ConfigureAwait(false); }
+                catch (OperationCanceledException) when (_runCts!.IsCancellationRequested) { }
+                catch (Exception ex) { EmitOutput("[warn] ModDB daily publisher stopped. " + ex.Message); }
+            }
             foreach (var subscription in runtime.BridgeSubscriptions)
             {
                 try { await subscription.DisposeAsync().ConfigureAwait(false); } catch { }
@@ -370,6 +383,9 @@ internal sealed partial class Vs2QQProcessService
                 return;
             case "/ai":
                 await HandleAiCommandAsync(runtime, eventPayload, args, cancellationToken);
+                return;
+            case "/moddb":
+                await HandleModDbCommandAsync(runtime, eventPayload, args, cancellationToken);
                 return;
             case "/modslist":
                 await HandleModsListCommandAsync(runtime, eventPayload, args, cancellationToken);

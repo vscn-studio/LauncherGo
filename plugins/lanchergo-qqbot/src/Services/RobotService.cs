@@ -248,6 +248,14 @@ internal sealed class RobotService : IAsyncDisposable
         {
             Enabled = settings.Enabled,
             Ai = settings.Ai ?? new(),
+            ModDbNews = settings.ModDbNews is { } news ? new RobotModDbNewsSettings
+            {
+                Enabled = news.Enabled,
+                GroupId = news.GroupId,
+                PublishTime = news.PublishTime,
+                UseAi = news.UseAi,
+                AiPrompt = news.AiPrompt
+            } : new(),
             AutoStart = settings.AutoStart,
             OneBotWsUrl = wsUrl,
             AccessToken = settings.AccessToken?.Trim() ?? string.Empty,

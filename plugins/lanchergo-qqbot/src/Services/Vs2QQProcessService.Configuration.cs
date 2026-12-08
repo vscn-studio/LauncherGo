@@ -55,6 +55,16 @@ internal sealed partial class Vs2QQProcessService
         var normalizedProfileBindings = NormalizeProfileBindings(settings.ProfileBindings);
         var normalizedCustomCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands);
         var normalizedTeleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints);
+        var originalNews = settings.ModDbNews ?? new RobotModDbNewsSettings();
+        var normalizedNews = new RobotModDbNewsSettings
+        {
+            Enabled = originalNews.Enabled,
+            GroupId = originalNews.GroupId,
+            PublishTime = originalNews.PublishTime?.Trim() ?? "09:00",
+            UseAi = originalNews.UseAi,
+            AiPrompt = string.IsNullOrWhiteSpace(originalNews.AiPrompt)
+                ? RobotModDbNewsSettings.DefaultAiPrompt : originalNews.AiPrompt.Trim()
+        };
         foreach (var groupId in normalizedProfileBindings
                      .Select(static binding => ParsePositiveInt64(binding.GroupId))
                      .Where(static id => id > 0))
@@ -75,9 +85,33 @@ internal sealed partial class Vs2QQProcessService
             }
         }
 
+        if (normalizedNews.Enabled)
+        {
+            if (normalizedNews.GroupId <= 0 || !normalizedBoundGroupIds.Contains(normalizedNews.GroupId))
+                return OperationResult<RobotSettings>.Failed(L("每日 ModDB 推送群必须是已绑定的群。", "Choose a QQ group already linked to this bot."));
+            if (!TimeOnly.TryParseExact(normalizedNews.PublishTime, "HH:mm", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var publishTime))
+                return OperationResult<RobotSettings>.Failed(L("每日推送时间请使用 24 小时制 HH:mm。", "Enter the daily publish time in 24-hour HH:mm format."));
+            normalizedNews.PublishTime = publishTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+            if (_profileId != null && !normalizedProfileBindings.Any(binding =>
+                    binding.ProfileId.Equals(_profileId, StringComparison.OrdinalIgnoreCase) &&
+                    ParsePositiveInt64(binding.GroupId) == normalizedNews.GroupId))
+                return OperationResult<RobotSettings>.Failed(L("此实例机器人只能向绑定到该实例的群推送。", "This instance bot can only publish to one of its linked QQ groups."));
+        }
+        if (normalizedNews.UseAi)
+        {
+            if (normalizedNews.AiPrompt.Length > 4000)
+                return OperationResult<RobotSettings>.Failed(L("AI 推送提示词不能超过 4000 个字符。", "The AI news prompt cannot exceed 4,000 characters."));
+            if (settings.Ai is not { Enabled: true })
+                return OperationResult<RobotSettings>.Failed(L("使用 AI 推送前，请先启用 AI 并配置 Chat Completions。", "Enable and configure AI before using it for ModDB news."));
+            try { _ = GetAiEndpoint(settings.Ai); }
+            catch (InvalidDataException ex) { return OperationResult<RobotSettings>.Failed(ex.Message); }
+        }
+
         return OperationResult<RobotSettings>.Success(new RobotSettings
         {
-            Ai = settings.Ai,
+            Ai = settings.Ai ?? new(),
+            ModDbNews = normalizedNews,
             OneBotWsUrl = wsUrl,
             AccessToken = string.IsNullOrWhiteSpace(settings.AccessToken) ? null : settings.AccessToken.Trim(),
             BoundGroupIds = normalizedBoundGroupIds,
@@ -177,6 +211,8 @@ internal sealed partial class Vs2QQProcessService
 
         public ConcurrentBag<ServerBridgeSubscription> BridgeSubscriptions { get; } = [];
         public List<Task> BridgeConnectionTasks { get; } = [];
+        public ModDbDailyNewsScheduler? NewsScheduler { get; set; }
+        public Task? NewsTask { get; set; }
 
         public string GetPrimaryProfileIdForGroup(long groupId)
         {

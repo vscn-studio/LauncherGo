@@ -299,6 +299,7 @@ internal sealed partial class Vs2QQProcessService
         List<(string Command, string Description)> commands =
         [
             ("/help", L("显示指令帮助", "Show command help")),
+            ("/moddb", L("管理员在绑定群推送最新 10 个 ModDB 模组", "Post the latest 10 ModDB mods in a linked group (admins)")),
             ("/send <command>", L("发送服务端指令（管理员）", "Send a server command (admins)")),
             ("/modslist txt|pdf|md|xlsx|csv", L("导出绑定实例的模组清单（管理员）", "Export the linked instance's mod list (admins)")),
             ("/modfile", L("发送通用模组包（群聊管理员）", "Send universal mods (group admins)")),

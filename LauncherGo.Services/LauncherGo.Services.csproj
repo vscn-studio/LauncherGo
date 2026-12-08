@@ -26,7 +26,6 @@
     <PackageReference Include="protobuf-net" Version="3.2.56" />
     <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <PackageReference Include="System.Management" Version="11.0.0" />
-    <PackageReference Include="Tomlyn" Version="2.11.1" />
     <PackageReference Include="ZstdSharp.Port" Version="0.8.6" />
   </ItemGroup>
   <PropertyGroup>

@@ -7,6 +7,7 @@ Install and enable the extension in **Extensions → Extension library**. Open *
 - In a linked group, send `/bind <player name>` and confirm the request in game. Linked players can use `/myinfo` in a private chat and `/tp` in the group. Configure destinations under **Teleport points**.
 - Members can query server status and online players. Administrators can start and stop servers, send commands, manage passwords, export mod lists, and package and upload files to the group. Access depends on the group, administrator and instance links.
 - Relay messages between QQ and game chat in both directions. Player joins, departures, deaths and server notifications each have their own switch. Custom commands can reply with text or images. **Command help** and the bot's `/help` show the same built-in commands.
+- Under **Bot settings → ModDB news**, choose a linked QQ group and local publish time to enable daily posts. Admins can also use `/moddb` in a linked group to post the latest 10 mods. Enable AI and edit its prompt to filter mod types and write Chinese summaries. Each batch posts at most one mod per author. Posts use plain text, a cover image when available and a regular URL. Mods without a cover show `【无封面】` without an image.
 
 Since version 3.0.2, stopping a connection ends its active commands and closes the old WebSocket. Removing an instance closes its dedicated connection. On launcher versions that support restart recovery, the bot reuses the saved access token to restore previously running connections, including connections started manually.
 

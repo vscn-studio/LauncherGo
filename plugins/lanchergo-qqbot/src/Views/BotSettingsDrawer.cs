@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using System.Globalization;
 using LauncherGo.PluginSdk;
 using LauncherGo.QQBot.Configuration;
 using LauncherGo.QQBot.Services;
@@ -47,7 +48,7 @@ internal static class BotSettingsDrawer
         var points = draft.TeleportPoints.ToList();
         var pointEditor = EditableRows(ui, L("传送点", "Teleport points"), points, [(L("名称", "Name"),110),("X",96),("Y",96),("Z",96)], p =>
             [Input(p.Name, v => p.Name = v.Trim()), Coordinate(p.X,v => p.X = v), Coordinate(p.Y,v => p.Y = v), Coordinate(p.Z,v => p.Z = v)], () => new());
-        var assistant = draft.Ai;
+        var assistant = draft.Ai ?? new RobotAiSettings();
         var aiForm = Fields(
             (L("兼容 Chat Completions 的地址", "Chat Completions base URL"), Input(assistant.BaseUrl, value => assistant.BaseUrl = value)),
             (L("模型", "Model"), Input(assistant.Model, value => assistant.Model = value.Trim())),
@@ -55,8 +56,35 @@ internal static class BotSettingsDrawer
             (L("系统提示词", "System prompt"), Input(assistant.Instructions, value => assistant.Instructions = value)));
         aiForm.Children.Add(Check(L("允许管理员使用 /ai", "Allow admins to use /ai"), assistant.Enabled, value => assistant.Enabled = value));
         aiForm.Children.Add(Check(L("允许 /ai 调用 LauncherGo MCP 工具", "Allow /ai to use LauncherGo MCP tools"), assistant.UseMcp, value => assistant.UseMcp = value));
+        var news = draft.ModDbNews ?? new RobotModDbNewsSettings();
+        var linkedGroups = draft.BoundGroupIds.Concat(draft.ProfileBindings.Select(b => PositiveId(b.GroupId)
+            ? long.Parse(b.GroupId, CultureInfo.InvariantCulture) : 0)).Where(id => id > 0).Distinct().Order().ToArray();
+        var aiPrompt = new TextBox
+        {
+            Text = news.AiPrompt,
+            AcceptsReturn = true,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            MinHeight = 96,
+            PlaceholderText = L("模组类型筛选、排除条件和简介要求", "Mod types, exclusions and summary rules")
+        };
+        aiPrompt.TextChanged += (_, _) => news.AiPrompt = aiPrompt.Text ?? "";
+        var dailyNewsForm = Fields(
+            (L("发布到群", "Publish to group"), Choice(
+                new[] { (L("选择群", "Choose a group"), 0L) }.Concat(linkedGroups.Select(id => (id.ToString(CultureInfo.InvariantCulture), id))),
+                news.GroupId, value => news.GroupId = value)),
+            (L("发布时间（本机时间）", "Publish time (local)"), Input(news.PublishTime, value => news.PublishTime = value.Trim())),
+            (L("AI 筛选提示词", "AI selection prompt"), aiPrompt));
+        dailyNewsForm.Children.Add(Check(L("启用每日 ModDB 最新发布推送", "Enable daily ModDB release posts"), news.Enabled, value => news.Enabled = value));
+        dailyNewsForm.Children.Add(Check(L("启用 AI 筛选和中文简介", "Use AI to filter mods and write Chinese summaries"), news.UseAi, value => news.UseAi = value));
+        dailyNewsForm.Children.Add(new TextBlock
+        {
+            Text = L("管理员可在已绑定群使用 /moddb 手动推送最新 10 个模组。消息使用纯文本、封面图片和普通链接。没有封面时显示【无封面】。AI 处理需要先启用 AI。",
+                "Admins can use /moddb in a linked group to post the latest 10 mods. Messages use plain text, a cover image and a regular URL. Mods without a cover show 【无封面】. Enable AI to use AI filtering."),
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+        });
         ui.OpenForm(L("机器人设置", "Bot settings"), IconTabs((L("连接", "Connection"), "Plug", general), (L("实例联动", "Instance links"), "Link", bindingEditor),
-            (L("指令", "Command"), "Terminal", commandEditor), (L("传送点", "Teleport points"), "MapPin", pointEditor), ("AI", "Sparkles", aiForm)), async () =>
+            (L("指令", "Command"), "Terminal", commandEditor), (L("传送点", "Teleport points"), "MapPin", pointEditor),
+            (L("ModDB 推送", "ModDB news"), "Newspaper", dailyNewsForm), ("AI", "Sparkles", aiForm)), async () =>
         {
             if (!Uri.TryCreate(draft.OneBotWsUrl, UriKind.Absolute, out var address) || address.Scheme is not ("ws" or "wss"))
                 throw new InvalidDataException(L("请输入 ws:// 或 wss:// 的 OneBot 地址。", "Enter a OneBot address starting with ws:// or wss://."));
@@ -69,9 +97,24 @@ internal static class BotSettingsDrawer
             if (RobotCustomCommandRules.NormalizeMany(commands).Count != commands.Count) throw new InvalidDataException(L("自定义指令为空、重复或与内置指令冲突。", "Custom commands must be unique and must not overlap with built-in commands."));
             if (RobotTeleportPointRules.NormalizeMany(points).Count != points.Count) throw new InvalidDataException(L("传送点名称重复或坐标无效。", "Teleport point names must be unique and coordinates must be valid."));
             if (assistant.Enabled) _ = Vs2QQProcessService.GetAiEndpoint(assistant);
+            if (news.Enabled)
+            {
+                if (!linkedGroups.Contains(news.GroupId)) throw new InvalidDataException(L("每日推送群必须在此机器人已绑定的群中。", "Choose a group linked to this bot."));
+                if (!TimeOnly.TryParseExact(news.PublishTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var publishTime))
+                    throw new InvalidDataException(L("每日推送时间请使用 24 小时制 HH:mm。", "Enter the daily publish time in 24-hour HH:mm format."));
+                news.PublishTime = publishTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+            }
+            if (news.UseAi)
+            {
+                if (news.AiPrompt.Length > 4000) throw new InvalidDataException(L("AI 推送提示词不能超过 4000 个字符。", "The AI news prompt cannot exceed 4,000 characters."));
+                if (!assistant.Enabled) throw new InvalidDataException(L("使用 AI 推送前请先启用 AI。", "Enable AI before using AI for ModDB news."));
+                _ = Vs2QQProcessService.GetAiEndpoint(assistant);
+            }
             draft.ProfileBindings = bindings;
             draft.CustomCommands = commands;
             draft.TeleportPoints = points;
+            draft.Ai = assistant;
+            draft.ModDbNews = news;
             await bot.ApplySettingsAsync(draft, wasEnabled);
             await refresh();
         }, L("保存", "Save"));

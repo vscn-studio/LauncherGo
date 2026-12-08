@@ -35,7 +35,7 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 
 ## 下载与安装
 
-[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.2-pre.1 预发布说明](./docs/releases/v3.0.2-pre.1.zh-CN.md) · [3.0.1 正式版更新说明](./docs/releases/v3.0.1.zh-CN.md)
+[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.2-pre.2 预发布说明](./docs/releases/v3.0.2-pre.2.zh-CN.md) · [3.0.1 正式版更新说明](./docs/releases/v3.0.1.zh-CN.md)
 
 - **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
 - **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 完整解压后运行 `LauncherGo.App.exe`。启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11，缺少运行时时会弹出安装提示。
@@ -95,7 +95,7 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 | 官方扩展 | 用途 |
 | --- | --- |
 | ServerAuth | 管理实例认证模组、玩家认证、Discourse 和 OAuth2/OIDC。 |
-| QQ Bot | 按实例配置 OneBot WebSocket、群组和 AI。3.0.3 的 `/ai` 可通过 MCP 查询日志、管理实例和存档、对比开服模组版本，并总结作者更新日志。可用工具取决于管理员权限和群绑定。 |
+| QQ Bot | 按实例配置 OneBot WebSocket、群组和 AI。3.0.4 支持 ModDB 每日推送、管理员 `/moddb` 手动推送和可配置的 AI 筛选提示词；3.0.3 的 `/ai` 可通过 MCP 查询日志、管理实例和存档、对比开服模组版本，并总结作者更新日志。可用工具取决于管理员权限和群绑定。 |
 | Server Map | 部署地图模组，管理每个实例的网页地图、渲染进度和缓存。 |
 | TCP Gateway | 管理多后端路由、健康检查、玩家转移和维护疏散。 |
 
@@ -208,7 +208,7 @@ bash scripts/package-linux.sh
 安装 PowerShell 7、.NET 11 SDK 和 Inno Setup 6 后，从仓库根目录运行。安装包和便携 ZIP 分别输出到 `artifacts/installer/` 和 `artifacts/portable/`。[Windows 打包](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.2-pre.1
+./scripts/package-windows.ps1 -Version 3.0.2-pre.2
 ```
 
 ## 许可证与声明

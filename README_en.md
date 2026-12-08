@@ -35,7 +35,7 @@ The dot beside each instance name shows its state. The chart button in its actio
 
 ## Download and Install
 
-[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.2-pre.1 preview notes](./docs/releases/v3.0.2-pre.1.en-US.md) · [3.0.1 release notes](./docs/releases/v3.0.1.en-US.md)
+[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.2-pre.2 preview notes](./docs/releases/v3.0.2-pre.2.en-US.md) · [3.0.1 release notes](./docs/releases/v3.0.1.en-US.md)
 
 - **Online installer** `LauncherGo-Setup-<version>-win-x64.exe` checks for the .NET 11 and ASP.NET Core 11 runtimes and installs them when needed.
 - **Portable package** `LauncherGo-portable-<version>-win-x64.zip` uses the system x64 .NET 11 and ASP.NET Core 11 runtimes for both the launcher and ServerHost. Extract the whole archive and run `LauncherGo.App.exe`. If a runtime is missing, a dialog links to its download.
@@ -95,7 +95,7 @@ Open **Extensions → Extension library → Available** to install from the onli
 | Official extension | What it provides |
 | --- | --- |
 | ServerAuth | Authentication mod deployment, player authentication, Discourse and OAuth2/OIDC. |
-| QQ Bot | Per-instance OneBot connections, groups and AI. In extension 3.0.3, `/ai` can search logs, manage instances and saves, compare mod versions between launches, and summarize mod authors' release notes through MCP. Available tools depend on administrator permissions and group bindings. |
+| QQ Bot | Per-instance OneBot connections, groups and AI. Extension 3.0.4 adds daily ModDB posts, admin `/moddb` posts and a configurable AI selection prompt. In 3.0.3, `/ai` can search logs, manage instances and saves, compare mod versions between launches, and summarize mod authors' release notes through MCP. Available tools depend on administrator permissions and group bindings. |
 | Server Map | Per-instance web maps, map mod deployment, rendering progress and cache management. |
 | TCP Gateway | Multi-backend routing, health checks, player transfers and maintenance draining. |
 
@@ -206,7 +206,7 @@ bash scripts/package-linux.sh
 Run this command from the repository root with PowerShell 7, the .NET 11 SDK and Inno Setup 6. The installer and portable ZIP are written to `artifacts/installer/` and `artifacts/portable/`. [Windows packaging](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.2-pre.1
+./scripts/package-windows.ps1 -Version 3.0.2-pre.2
 ```
 
 ## License and Notices

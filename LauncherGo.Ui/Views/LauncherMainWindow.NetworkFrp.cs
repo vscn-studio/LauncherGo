@@ -3,12 +3,9 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
-using Avalonia.Media;
 using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Configuration;
-using LauncherGo.Ui.Services;
 using Lucide.Avalonia;
-using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
 namespace LauncherGo.Ui.Views;
 
@@ -27,13 +24,7 @@ public partial class LauncherMainWindow
     {
         var profiles = _frp.GetProfiles();
         var connections = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        var connectionUpdates = new Dictionary<Guid, Action<FrpProfile, FrpRuntimeStatus>>();
-        void RefreshConnections()
-        {
-            connectionUpdates.Clear();
-            connections.Content = EditTable(FrpConnectionsTable(_frp.GetProfiles(), connectionUpdates), 0);
-            _paintNetworkStatus?.Invoke();
-        }
+        void RefreshConnections() => connections.Content = EditTable(FrpConnectionsTable(_frp.GetProfiles()), 0);
         var add = NetworkButton(LucideIconKind.Plus, L("新建启动配置", "New launch profile"), () =>
         {
             int n = 1;
@@ -64,12 +55,7 @@ public partial class LauncherMainWindow
                 _frp.UpdateProfile(profile, next);
                 profile = next;
             }
-            var name = NetworkText(L("配置名称", "Profile name"), profile.Name, v =>
-            {
-                if (profile.Name == v) return;
-                Update(profile with { Name = v });
-                RefreshConnections();
-            });
+            var name = NetworkText(L("配置名称", "Profile name"), profile.Name, v => Update(profile with { Name = v }));
             var file = CreateProfileText(profile.ConfigPath);
             var status = LabeledText("");
             var auto = DetailSwitch(profile.AutoStart, L("随启动器启动", "Start with launcher") + " · " + profile.Name);
@@ -121,7 +107,6 @@ public partial class LauncherMainWindow
                 showRunning(state.IsRunning);
                 restart.IsEnabled = state.IsRunning;
                 status.Text = state.IsRunning ? L("运行中", "Running") + " · " + state.ProcessId : L("已停止", "Stopped");
-                connectionUpdates.GetValueOrDefault(profile.Id)?.Invoke(profile, state);
             });
         }
         if (profiles.Count == 0) AddTableMessage(table, L("暂无 FRP 启动配置", "No FRP launch profiles"));
@@ -132,10 +117,10 @@ public partial class LauncherMainWindow
         _paintNetworkStatus = () => { foreach (var update in paint) update(); };
     }
 
-    private Grid FrpConnectionsTable(IReadOnlyList<FrpProfile> profiles, Dictionary<Guid, Action<FrpProfile, FrpRuntimeStatus>> updates)
+    private Grid FrpConnectionsTable(IReadOnlyList<FrpProfile> profiles)
     {
         var table = CreateDetailTable((L("名称", "Name"), 180), (L("协议", "Protocol"), 80),
-            (L("本地服务", "Local service"), 210), (L("公网连接", "Public connection"), 240), (_localization["QqbotLatency"], 140));
+            (L("本地服务", "Local service"), 210), (L("公网连接", "Public connection"), 240));
         foreach (var profile in profiles)
         {
             if (Path.GetFileNameWithoutExtension(profile.ExecutablePath.Replace('\\', '/')).Equals("frps", StringComparison.OrdinalIgnoreCase)
@@ -144,21 +129,17 @@ public partial class LauncherMainWindow
             {
                 var doc = new FrpClientDocument(File.ReadAllText(_frp.ResolvePath(profile.ConfigPath)));
                 if (doc.IsServerConfig) continue;
-                var rows = new List<FrpConnectionRow>();
                 foreach (var mapping in doc.Mappings.Where(mapping => mapping.Enabled))
                 {
                     var name = CreateProfileText(mapping.Name);
                     ToolTip.SetTip(name, profile.Name);
-                    var nameCell = NameWithStatusDot(name, out var dot);
                     var local = mapping.LocalService;
-                    var address = CreateProfileText("");
-                    var latency = CreateProfileText("—");
-                    var publicCell = CopyCell(address, L("复制公网连接", "Copy public connection"), out var copy);
-                    rows.Add(new(mapping, dot, address, copy, latency));
-                    AddDetailRow(table, nameCell, mapping.Type.ToUpperInvariant(), local.Length > 0
-                        ? CopyCell(CreateProfileText(local), L("复制本地服务", "Copy local service")) : LabeledText("—"), publicCell, latency);
+                    var remote = string.Join(Environment.NewLine, mapping.PublicConnections(doc.Server));
+                    Control publicCell = remote.Length > 0 ? CopyCell(CreateProfileText(remote), L("复制公网连接", "Copy public connection"))
+                        : LabeledText(mapping.PortMapping && mapping.RemotePort == 0 ? L("服务端分配", "Server-assigned") : "—");
+                    AddDetailRow(table, name, mapping.Type.ToUpperInvariant(), local.Length > 0
+                        ? CopyCell(CreateProfileText(local), L("复制本地服务", "Copy local service")) : LabeledText("—"), publicCell);
                 }
-                if (rows.Count > 0) updates[profile.Id] = MonitorFrpConnections(table, doc, rows);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
             {
@@ -167,140 +148,6 @@ public partial class LauncherMainWindow
         }
         if (table.RowDefinitions.Count == 1) AddTableMessage(table, L("配置文件中暂无连接信息", "No connections in the configuration files"));
         return table;
-    }
-
-    private sealed record FrpConnectionRow(FrpMapping Mapping, Ellipse Dot, TextBlock Address, Button Copy, TextBlock Latency);
-
-    private Action<FrpProfile, FrpRuntimeStatus> MonitorFrpConnections(Grid table, FrpClientDocument doc, List<FrpConnectionRow> rows)
-    {
-        var mappings = rows.Select(row => row.Mapping).ToArray();
-        CancellationTokenSource? pending = null;
-        FrpConnectionProbe? probe = null;
-        (bool Running, int? Pid, DateTimeOffset? Started)? process = null;
-        long nextCheck = 0;
-        table.DetachedFromVisualTree += (_, _) => pending?.Cancel();
-
-        async Task Check(FrpProfile profile, CancellationTokenSource request)
-        {
-            try
-            {
-                if (probe == null)
-                {
-                    var source = await File.ReadAllTextAsync(_frp.ResolvePath(profile.ConfigPath), request.Token);
-                    request.Token.ThrowIfCancellationRequested();
-                    if (source != doc.Source) doc = new FrpClientDocument(source);
-                    probe = new FrpConnectionProbe(doc);
-                }
-                var readings = await probe.CheckAsync(mappings, request.Token);
-                if (request.IsCancellationRequested) return;
-                var checkedAt = DateTimeOffset.Now;
-                for (int i = 0; i < rows.Count; i++)
-                    PaintFrpConnection(rows[i], profile, doc, readings[i], checkedAt);
-            }
-            catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
-            {
-                if (request.IsCancellationRequested) return;
-                var unavailable = new FrpConnectionReading(FrpConnectionState.ApiUnavailable, Detail: ex.Message);
-                foreach (var row in rows) PaintFrpConnection(row, profile, doc, unavailable, DateTimeOffset.Now);
-            }
-            finally
-            {
-                if (pending == request)
-                {
-                    pending = null;
-                    nextCheck = Environment.TickCount64 + 10_000;
-                }
-                request.Dispose();
-            }
-        }
-
-        return (profile, runtime) =>
-        {
-            var identity = (runtime.IsRunning, runtime.ProcessId, runtime.StartedAtUtc);
-            if (process != identity)
-            {
-                process = identity;
-                var previous = pending;
-                pending = null;
-                previous?.Cancel();
-                probe = null;
-                nextCheck = 0;
-                var initial = new FrpConnectionReading(runtime.IsRunning ? FrpConnectionState.Checking : FrpConnectionState.Stopped);
-                foreach (var row in rows) PaintFrpConnection(row, profile, doc, initial, null);
-            }
-            if (!runtime.IsRunning || pending != null || Environment.TickCount64 < nextCheck || _networkClosed) return;
-            pending = CancellationTokenSource.CreateLinkedTokenSource(_networkLifetime.Token);
-            _ = Check(profile, pending);
-        };
-    }
-
-    private void PaintFrpConnection(FrpConnectionRow row, FrpProfile profile, FrpClientDocument doc,
-        FrpConnectionReading reading, DateTimeOffset? checkedAt)
-    {
-        var (mapping, dot, address, copy, latency) = row;
-        var reported = reading.State == FrpConnectionState.Running ? reading.Address : null;
-        var remote = string.Join(Environment.NewLine, mapping.PublicConnections(doc.Server, reported));
-        copy.IsVisible = remote.Length > 0;
-        copy.Tag = copy.IsVisible ? remote : null;
-        address.Text = copy.IsVisible ? remote : mapping.PortMapping && mapping.RemotePort == 0 ? L("服务端分配", "Server-assigned") : "—";
-        var (color, labelKey) = reading.State switch
-        {
-            FrpConnectionState.Stopped => (Brushes.Gray, "FrpConnectionStopped"),
-            FrpConnectionState.Checking => (Brushes.DodgerBlue, "FrpConnectionChecking"),
-            FrpConnectionState.Running => (Brushes.SeaGreen, "FrpConnectionRegistered"),
-            FrpConnectionState.Waiting => (Brushes.DodgerBlue, "FrpConnectionWaiting"),
-            FrpConnectionState.Closed => (Brushes.Gray, "FrpConnectionClosed"),
-            FrpConnectionState.StartError => (Brushes.IndianRed, "FrpConnectionStartError"),
-            FrpConnectionState.HealthCheckFailed => (Brushes.IndianRed, "FrpConnectionHealthCheckFailed"),
-            FrpConnectionState.NotReported => (Brushes.DarkOrange, "FrpConnectionNotReported"),
-            FrpConnectionState.PublicReachable => (Brushes.SeaGreen, "FrpConnectionPublicReachable"),
-            FrpConnectionState.PublicUnreachable => (Brushes.IndianRed, "FrpConnectionPublicUnreachable"),
-            FrpConnectionState.ServerReachable => (Brushes.DodgerBlue, "FrpConnectionServerReachable"),
-            FrpConnectionState.ServerUnreachable => (Brushes.IndianRed, "FrpConnectionServerUnreachable"),
-            FrpConnectionState.ApiUnavailable => (Brushes.DarkOrange, "FrpConnectionApiUnavailable"),
-            _ => (Brushes.DarkOrange, "FrpConnectionUnknown")
-        };
-        var lines = new List<string> { _localization[labelKey], $"{profile.Name} · {mapping.Name} · {mapping.Type.ToUpperInvariant()}",
-            _localization.Format("FrpConnectionServerAddress", FrpMapping.Endpoint(doc.Server, doc.Port)) };
-        if (mapping.LocalService.Length > 0) lines.Add(_localization.Format("FrpConnectionLocalAddress", mapping.LocalService));
-        if (remote.Length > 0) lines.Add(_localization.Format("FrpConnectionPublicAddress", remote));
-        if (reading.State == FrpConnectionState.ApiUnavailable && reading.Address != null)
-            lines.Add(_localization.Format("FrpConnectionApiAddress", reading.Address));
-        var latencyTip = _localization[labelKey];
-        latency.Text = "—";
-        if (reading.Latency is { } measurement)
-        {
-            string value = measurement.Duration is { } elapsed ? elapsed.TotalMilliseconds < 1 ? "<1 ms"
-                : elapsed.TotalMilliseconds.ToString("N0", _localization.CurrentCulture) + " ms" : "—";
-            latency.Text = measurement.Target == FrpLatencyTarget.PublicTcp || measurement.Duration == null
-                ? value : _localization.Format("FrpLatencyServerValue", value);
-            var targetKey = measurement.Target switch
-            {
-                FrpLatencyTarget.PublicTcp => "FrpLatencyPublicTcp",
-                FrpLatencyTarget.ServerTcp => "FrpLatencyServerTcp",
-                _ => "FrpLatencyServerIcmp"
-            };
-            latencyTip = _localization.Format(targetKey, measurement.Endpoint, value);
-            lines.Add(latencyTip);
-            if (measurement.Error is { } error)
-            {
-                latencyTip += Environment.NewLine + error;
-                if (error != reading.Detail) lines.Add(error);
-            }
-        }
-        ToolTip.SetTip(latency, latencyTip);
-        AutomationProperties.SetName(latency, latencyTip);
-        if (!string.IsNullOrEmpty(reading.Detail)) lines.Add(reading.Detail);
-        if (reading.State is FrpConnectionState.PublicReachable or FrpConnectionState.PublicUnreachable
-            or FrpConnectionState.ServerReachable or FrpConnectionState.ServerUnreachable ||
-            reading is { State: FrpConnectionState.Unknown, Detail: null })
-            lines.Add(_localization["FrpConnectionEnableApi"]);
-        if (checkedAt.HasValue) lines.Add(_localization.Format("FrpConnectionLastChecked", checkedAt.Value));
-        var tip = string.Join(Environment.NewLine, lines);
-        dot.Fill = color;
-        ToolTip.SetTip(dot, tip);
-        AutomationProperties.SetName(dot, tip);
     }
 
     private void OpenFrpSettings(Func<FrpProfile> current, Action<FrpProfile> save, TextBlock file, Button edit, Action refreshConnections)

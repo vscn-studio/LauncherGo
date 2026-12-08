@@ -859,5 +859,4 @@
   <data name="GameRuntimeNoVersions" xml:space="preserve"><value>Brak zainstalowanego środowiska x64 .NET dla tego serwera.</value></data>
   <data name="GameRuntimeSelectInLauncher" xml:space="preserve"><value>Brakuje pliku runtimeconfig.json dla {0}. Otwórz program uruchamiający i wybierz wersję .NET.</value></data>
   <data name="GameRuntimeSelectionCancelled" xml:space="preserve"><value>Anulowano wybór środowiska uruchomieniowego gry.</value></data>
-  <data name="FrpAdminPasswordRequired" xml:space="preserve"><value>Przed uruchomieniem frpc ustaw webServer.password lub użyj zapisywalnej konfiguracji z adresem pętli zwrotnej w webServer.addr, aby LauncherGo mógł wygenerować hasło.</value></data>
 </root>

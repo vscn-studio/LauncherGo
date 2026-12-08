@@ -1,12 +1,7 @@
-using System.Globalization;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using LauncherGo.PluginSdk.Hosting;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 using LauncherGo.Services;
-using Tomlyn;
-using Tomlyn.Model;
 using Xunit;
 
 namespace LauncherGo.Tests;
@@ -85,136 +80,6 @@ public sealed class FrpProfileTests : IDisposable
         Assert.True(profile.AutoStart);
         Assert.Contains("serverPort = 7000", File.ReadAllText(Service.ResolvePath(profile.ConfigPath)));
         Assert.Equal(Service.ResolvePath("frpc.exe"), FrpService.LaunchInfo(new FrpProfileStore(Root, () => _legacy), profile).FileName);
-    }
-
-    [Theory]
-    [InlineData("# 客户端\r\nserverPort = 7000\r\n", "webServer.port = PORT\r\nwebServer.addr = \"127.0.0.1\"\r\nwebServer.user = \"launchergo\"\r\nwebServer.password = \"SECRET\"\r\n# 客户端\r\nserverPort = 7000\r\n")]
-    [InlineData("webServer.user='status'\n", "webServer.port = PORT\nwebServer.addr = \"127.0.0.1\"\nwebServer.password = \"SECRET\"\nwebServer.user='status'\n")]
-    [InlineData("[webServer] # local\nuser='status'\n", "[webServer] # local\nport = PORT\naddr = \"127.0.0.1\"\npassword = \"SECRET\"\nuser='status'\n")]
-    [InlineData("webServer={ password = 'p' }\n", "webServer={ port = PORT, addr = \"127.0.0.1\", user = \"launchergo\", password = 'p' }\n")]
-    [InlineData("webServer={}\n", "webServer={ port = PORT, addr = \"127.0.0.1\", user = \"launchergo\", password = \"SECRET\" }\n")]
-    [InlineData("# 🌐\n'webServer'.\"port\" = 0x00 # local\n", "webServer.addr = \"127.0.0.1\"\nwebServer.user = \"launchergo\"\nwebServer.password = \"SECRET\"\n# 🌐\n'webServer'.\"port\" = PORT # local\n")]
-    [InlineData("[\"webServer\"]\r\n  'port' = 0 # local\r\n", "[\"webServer\"]\r\naddr = \"127.0.0.1\"\r\nuser = \"launchergo\"\r\npassword = \"SECRET\"\r\n  'port' = PORT # local\r\n")]
-    [InlineData("webServer={ user='u', port=0, password='p' }\n", "webServer={ addr = \"127.0.0.1\", user='u', port=PORT, password='p' }\n")]
-    [InlineData("[webServer.tls]\ncertFile='tls/client.crt'\n", "webServer.port = PORT\nwebServer.addr = \"127.0.0.1\"\nwebServer.user = \"launchergo\"\nwebServer.password = \"SECRET\"\n[webServer.tls]\ncertFile='tls/client.crt'\n")]
-    public void OneStatusPortIsPersistedForAllMappings(string settings, string expected)
-    {
-        var newline = settings.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var mappings = string.Join(newline, "[[proxies]]", "name='one'", "type='tcp'", "[[proxies]]", "name='two'", "type='udp'");
-        var path = WriteFile("external", "game.toml", settings + mappings);
-        FrpClientStatusPort.EnsureEnabled(path);
-        var prepared = File.ReadAllText(path);
-        var web = WebSettings(prepared);
-        var port = Assert.IsType<long>(web["port"]);
-        Assert.InRange(port, 1L, 65535L);
-        var redacted = prepared;
-        if (expected.Contains("SECRET", StringComparison.Ordinal))
-        {
-            var password = Assert.IsType<string>(web["password"]);
-            Assert.True(password.Length == 64 && password.All(Uri.IsHexDigit));
-            redacted = prepared.Replace(password, "SECRET");
-        }
-        Assert.Equal(expected.Replace("PORT", port.ToString(CultureInfo.InvariantCulture)) + mappings, redacted);
-        var lastWrite = File.GetLastWriteTimeUtc(path);
-        FrpClientStatusPort.EnsureEnabled(path);
-        Assert.True(prepared == File.ReadAllText(path));
-        Assert.Equal(lastWrite, File.GetLastWriteTimeUtc(path));
-    }
-
-    [Theory]
-    [InlineData("webServer.port = 7400 # manual\nwebServer.password='configured'")]
-    [InlineData("webServer={ port=7400, addr='192.0.2.3', user='u', password='configured' }")]
-    [InlineData("[webServer]\naddr='0.0.0.0'\nport=0")]
-    [InlineData("webServer={ addr='192.0.2.3' }")]
-    [InlineData("webServer.addr='{{ .Envs.ADMIN_ADDR }}'")]
-    [InlineData("webServer.port={{ .Envs.ADMIN_PORT }}")]
-    [InlineData("webServer.password='{{ .Envs.ADMIN_PASSWORD }}'")]
-    [InlineData("webServer.pprofEnable=true")]
-    [InlineData("bindPort = 7000")]
-    [InlineData("[common]\nserver_port=7000")]
-    public void ExistingPortsExternalListenersAndNonClientTomlArePreserved(string source)
-    {
-        var path = WriteFile("external", "game.toml", source);
-        FrpClientStatusPort.EnsureEnabled(path);
-        Assert.Equal(source, File.ReadAllText(path));
-    }
-
-    [Fact]
-    public void ExistingLocalPortReceivesPrivateCredentialsThatSurviveEditorSaves()
-    {
-        const string source = "[webServer]\naddr='localhost'\nport=7400\nuser='existing'\npassword=''";
-        string? previousPassword = null;
-        foreach (var name in new[] { "alpha.toml", "beta.toml" })
-        {
-            var path = WriteFile("external", name, source);
-            FrpClientStatusPort.EnsureEnabled(path);
-            var prepared = File.ReadAllText(path);
-            var web = WebSettings(prepared);
-            Assert.Equal(7400L, web["port"]);
-            Assert.Equal("127.0.0.1", web["addr"]);
-            Assert.Equal("existing", web["user"]);
-            var password = Assert.IsType<string>(web["password"]);
-            Assert.True(password.Length == 64 && password != previousPassword);
-            previousPassword = password;
-            AssertPrivateConfig(path);
-            Service.UpdateConfigFile(path, prepared, prepared + "\n# saved");
-            Assert.True(password == (string)WebSettings(File.ReadAllText(path))["password"]);
-            AssertPrivateConfig(path);
-        }
-    }
-
-    [Fact]
-    public void ReadOnlyActiveListenerRequiresAnExistingPassword()
-    {
-        string path = WriteFile("external", "readonly.toml", "webServer.port=7400");
-        var attributes = File.GetAttributes(path);
-        File.SetAttributes(path, attributes | FileAttributes.ReadOnly);
-        try { Assert.Throws<InvalidOperationException>(() => FrpClientStatusPort.EnsureEnabled(path)); }
-        finally { File.SetAttributes(path, attributes); }
-        Assert.Equal("webServer.port=7400", File.ReadAllText(path));
-    }
-
-    [Fact]
-    public void ExposedListenerCannotStartWithAnEmptyPassword()
-    {
-        const string source = "webServer={ port=7400, addr='0.0.0.0', user='admin', password='' }";
-        var path = WriteFile("external", "exposed.toml", source);
-        Assert.Throws<InvalidOperationException>(() => FrpClientStatusPort.EnsureEnabled(path));
-        Assert.Equal(source, File.ReadAllText(path));
-    }
-
-    private static TomlTable WebSettings(string content) =>
-        Assert.IsType<TomlTable>(TomlSerializer.Deserialize<TomlTable>(content)!["webServer"]);
-
-    private static void AssertPrivateConfig(string path)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            var acl = new FileInfo(path).GetAccessControl();
-            Assert.True(acl.AreAccessRulesProtected);
-            var rule = Assert.Single(acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>());
-            Assert.Equal(identity.User, rule.IdentityReference);
-            Assert.Equal(AccessControlType.Allow, rule.AccessControlType);
-        }
-        else Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
-    }
-
-    [Theory]
-    [InlineData("frpc", "game.toml", "-c \"{config}\"", true)]
-    [InlineData("frpc.exe", "game.toml", "--config=game.toml", true)]
-    [InlineData("frpc", "game.toml", "-c \"{config}\" --config=other.toml", false)]
-    [InlineData("frpc", "game.toml", "--version", false)]
-    [InlineData("frpc", "game.ini", "-c \"{config}\"", false)]
-    [InlineData("frps", "game.toml", "-c \"{config}\"", false)]
-    [InlineData("custom.exe", "game.toml", "-c \"{config}\"", false)]
-    public void OnlyTheClientTomlUsedByTheLaunchIsPrepared(string program, string name, string arguments, bool expected)
-    {
-        var store = new FrpProfileStore(Root, () => _legacy);
-        var file = WriteFile("with spaces", name, "");
-        var profile = new FrpProfile { ExecutablePath = WriteFile("bin", program, ""), ConfigPath = file, Arguments = arguments };
-        var info = FrpService.LaunchInfo(store, profile);
-        Assert.Equal(expected ? file : null, store.ClientTomlForLaunch(profile, info));
     }
 
     [Fact]

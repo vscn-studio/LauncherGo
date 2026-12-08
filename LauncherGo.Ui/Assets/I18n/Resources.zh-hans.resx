@@ -6206,29 +6206,5 @@
   <data name="WorkspaceResetApply" xml:space="preserve"><value>重置并应用</value></data>
   <data name="WorkspacePathAbsolute" xml:space="preserve"><value>请输入工作区的完整目录路径。</value></data>
   <data name="WorkspaceResetDone" xml:space="preserve"><value>启动器设置已重置。</value></data>
-  <data name="FrpConnectionStopped" xml:space="preserve"><value>FRP 客户端已停止</value></data>
-  <data name="FrpConnectionChecking" xml:space="preserve"><value>正在检查连接</value></data>
-  <data name="FrpConnectionRegistered" xml:space="preserve"><value>已连接 · frpc 已注册此映射</value></data>
-  <data name="FrpConnectionWaiting" xml:space="preserve"><value>等待注册映射</value></data>
-  <data name="FrpConnectionClosed" xml:space="preserve"><value>映射已关闭</value></data>
-  <data name="FrpConnectionStartError" xml:space="preserve"><value>映射启动失败</value></data>
-  <data name="FrpConnectionHealthCheckFailed" xml:space="preserve"><value>映射健康检查失败</value></data>
-  <data name="FrpConnectionNotReported" xml:space="preserve"><value>frpc 尚未报告此映射</value></data>
-  <data name="FrpConnectionPublicReachable" xml:space="preserve"><value>公网 TCP 端口可达</value></data>
-  <data name="FrpConnectionPublicUnreachable" xml:space="preserve"><value>公网 TCP 端口不可达</value></data>
-  <data name="FrpConnectionServerReachable" xml:space="preserve"><value>FRP 服务端端口可达 · 映射待确认</value></data>
-  <data name="FrpConnectionServerUnreachable" xml:space="preserve"><value>FRP 服务端端口不可达</value></data>
-  <data name="FrpConnectionApiUnavailable" xml:space="preserve"><value>无法读取 frpc 状态接口</value></data>
-  <data name="FrpConnectionUnknown" xml:space="preserve"><value>映射状态未知</value></data>
-  <data name="FrpConnectionServerAddress" xml:space="preserve"><value>FRP 服务端 · {0}</value></data>
-  <data name="FrpConnectionLocalAddress" xml:space="preserve"><value>本地服务 · {0}</value></data>
-  <data name="FrpConnectionApiAddress" xml:space="preserve"><value>状态接口 · {0}</value></data>
-  <data name="FrpConnectionPublicAddress" xml:space="preserve"><value>公网连接 · {0}</value></data>
-  <data name="FrpConnectionEnableApi" xml:space="preserve"><value>管理接口使用本机回环地址且 TOML 配置可写时，从启动器重启 frpc 即可自动启用 webServer.port。</value></data>
-  <data name="FrpConnectionLastChecked" xml:space="preserve"><value>上次检查 · {0:T}</value></data>
   <data name="MetricsPlayerNamesAvailable" xml:space="preserve"><value>已获取 {0} / {1} 位在线玩家的名单</value></data>
-  <data name="FrpLatencyServerValue" xml:space="preserve"><value>{0} · 服务端</value></data>
-  <data name="FrpLatencyPublicTcp" xml:space="preserve"><value>到公网入口 {0} 的 TCP 连接耗时 · {1}</value></data>
-  <data name="FrpLatencyServerTcp" xml:space="preserve"><value>到 FRP 服务端 {0} 的 TCP 连接耗时 · {1}</value></data>
-  <data name="FrpLatencyServerIcmp" xml:space="preserve"><value>到 FRP 服务端 {0} 的 ICMP 往返延迟 · {1}</value></data>
 </root>

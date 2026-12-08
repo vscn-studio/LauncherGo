@@ -17,30 +17,14 @@ internal sealed class FrpMapping
     public IReadOnlyList<string> CustomDomains { get; init; } = [];
     public string LocalService => UsesPlugin || LocalPort == 0 ? "" : Endpoint(LocalHost, LocalPort);
 
-    public IReadOnlyList<string> PublicConnections(string server, string? reported = null)
+    public IReadOnlyList<string> PublicConnections(string server) => Type switch
     {
-        if (PortMapping)
-        {
-            // frpc normally joins serverAddr and ":port". Some clients only report the latter.
-            if (!string.IsNullOrWhiteSpace(reported) && reported != server)
-            {
-                var colon = reported.LastIndexOf(':');
-                if (colon >= 0 && ushort.TryParse(reported.AsSpan(colon + 1), out var port) && port > 0)
-                {
-                    var host = colon == 0 ? server : reported[..colon];
-                    if (!string.IsNullOrWhiteSpace(host)) return [Endpoint(host, port)];
-                }
-            }
-            return RemotePort > 0 && !string.IsNullOrWhiteSpace(server) ? [Endpoint(server, RemotePort)] : [];
-        }
-        if (Type is not ("http" or "https" or "tcpmux")) return [];
-        IReadOnlyList<string> addresses = string.IsNullOrWhiteSpace(reported) ? CustomDomains
-            : reported.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return addresses.Distinct(StringComparer.OrdinalIgnoreCase).Select(address => Type == "tcpmux"
-            || address.StartsWith($"{Type}://", StringComparison.OrdinalIgnoreCase) ? address : $"{Type}://{address}").ToArray();
-    }
+        "tcp" or "udp" when RemotePort > 0 && !string.IsNullOrWhiteSpace(server) => [Endpoint(server, RemotePort)],
+        "http" or "https" => CustomDomains.Select(domain => $"{Type}://{domain}").ToArray(),
+        _ => []
+    };
 
-    internal static string Endpoint(string host, int port) => host.Contains(':') && !host.StartsWith('[')
+    private static string Endpoint(string host, int port) => host.Contains(':') && !host.StartsWith('[')
         ? $"[{host}]:{port}" : $"{host}:{port}";
 }
 

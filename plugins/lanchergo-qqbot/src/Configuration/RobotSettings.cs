@@ -8,6 +8,7 @@ public sealed record RobotSettings
     public bool Enabled { get; set; } = true;
     public bool AutoStart { get; set; }
     public RobotAiSettings Ai { get; set; } = new();
+    public RobotModDbNewsSettings ModDbNews { get; set; } = new();
     public string OneBotWsUrl { get; set; } = "ws://127.0.0.1:3001/";
 
     public string? AccessToken { get; set; }
@@ -54,4 +55,15 @@ public sealed record RobotAiSettings
     public string ApiKey { get; set; } = "";
     public string Instructions { get; set; } = "";
     public bool UseMcp { get; set; }
+}
+
+public sealed record RobotModDbNewsSettings
+{
+    public const string DefaultAiPrompt = "优先推送有明确玩法或实用功能的模组，排除纯测试、已废弃和重复内容。同一作者每批最多选择一个模组。只根据 ModDB 提供的信息编写中文简介。";
+
+    public bool Enabled { get; set; }
+    public long GroupId { get; set; }
+    public string PublishTime { get; set; } = "09:00";
+    public bool UseAi { get; set; }
+    public string AiPrompt { get; set; } = DefaultAiPrompt;
 }

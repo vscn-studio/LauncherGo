@@ -71,6 +71,15 @@ internal sealed class RobotCommandScope
         return groupId > 0 && _boundGroupIds.Contains(groupId);
     }
 
+    public bool CanPublishToGroup(long userId, long groupId)
+    {
+        if (!IsAdmin(userId) || !IsGroupBound(groupId)) return false;
+        var profileIds = GetProfileIdsForGroup(groupId);
+        return profileIds.Count == 0
+            ? _superUsers.Contains(userId)
+            : profileIds.Any(profileId => CanControlProfile(userId, profileId));
+    }
+
     // Null represents workspace access, including tools which cannot target just one instance.
     public InstanceProfile[]? GetMcpProfiles(long userId, long groupId, IReadOnlyList<InstanceProfile> profiles, Func<string, bool> acceptsProfile)
     {

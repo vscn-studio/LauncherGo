@@ -17,7 +17,6 @@ using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 using LauncherGo.Ui.Controls;
-using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
 namespace LauncherGo.Ui.Views;
 
@@ -361,7 +360,12 @@ public partial class LauncherMainWindow
             select.Click += OnProfileRowSelectionChanged;
             AddProfileCell(select, profile, 0, rowIndex);
 
-            var instanceName = NameWithStatusDot(CopyCell(CreateProfileText(profile.Name), (string)Resources["ShellCopyInstanceName"]!), out var dot);
+            var dot = new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var instanceName = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(dot, Dock.Left);
+            dot.Margin = new Thickness(0, 0, 7, 0);
+            instanceName.Children.Add(dot);
+            instanceName.Children.Add(CopyCell(CreateProfileText(profile.Name), (string)Resources["ShellCopyInstanceName"]!));
             AddProfileCell(instanceName, profile, 1, rowIndex);
             AddProfileCell(_profilePorts.TryGetValue(profile.Id, out var port) ? port?.ToString() ?? "—" : "…", profile, 2, rowIndex);
             AddProfileCell(CopyCell(CreateProfileText(profile.Id), (string)Resources["ShellCopyInstanceId"]!), profile, 3, rowIndex);
@@ -419,13 +423,6 @@ public partial class LauncherMainWindow
             _ = RefreshProfilePorts();
             _ = UpdateProfileSizesAsync(_profiles.ToArray());
         }
-    }
-
-    private static DockPanel NameWithStatusDot(Control name, out Ellipse dot)
-    {
-        dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
-        DockPanel.SetDock(dot, Dock.Left);
-        return new DockPanel { Children = { dot, name } };
     }
 
     private static TextBlock CreateProfileText(string value, double opacity = 1) => new()

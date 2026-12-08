@@ -859,5 +859,4 @@
   <data name="GameRuntimeNoVersions" xml:space="preserve"><value>没有可用于此服务端的 x64 .NET 运行时。</value></data>
   <data name="GameRuntimeSelectInLauncher" xml:space="preserve"><value>{0} 缺少 runtimeconfig.json。请在启动器中选择 .NET 版本。</value></data>
   <data name="GameRuntimeSelectionCancelled" xml:space="preserve"><value>已取消选择游戏运行时。</value></data>
-  <data name="FrpAdminPasswordRequired" xml:space="preserve"><value>请设置 webServer.password 后再启动 frpc，或将 webServer.addr 设为回环地址并允许启动器写入配置以生成密码。</value></data>
 </root>

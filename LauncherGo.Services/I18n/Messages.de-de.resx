@@ -859,5 +859,4 @@
   <data name="GameRuntimeNoVersions" xml:space="preserve"><value>Für diesen Server ist keine x64-.NET-Laufzeit installiert.</value></data>
   <data name="GameRuntimeSelectInLauncher" xml:space="preserve"><value>Die runtimeconfig.json für {0} fehlt. Öffnen Sie den Launcher und wählen Sie eine .NET-Version.</value></data>
   <data name="GameRuntimeSelectionCancelled" xml:space="preserve"><value>Die Auswahl der Spiellaufzeit wurde abgebrochen.</value></data>
-  <data name="FrpAdminPasswordRequired" xml:space="preserve"><value>Legen Sie vor dem Start von frpc webServer.password fest, oder verwenden Sie eine beschreibbare Konfiguration mit einer Loopback-Adresse für webServer.addr, damit LauncherGo ein Passwort erzeugen kann.</value></data>
 </root>
