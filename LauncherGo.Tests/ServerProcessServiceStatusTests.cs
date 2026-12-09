@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using LauncherGo.Services;
@@ -7,6 +9,22 @@ namespace LauncherGo.Tests;
 
 public sealed class ServerProcessServiceStatusTests
 {
+    [Fact]
+    public void MemorySamplingRefreshesTheTrackedProcessWorkingSet()
+    {
+        using var process = Process.GetCurrentProcess();
+        var before = process.WorkingSet64;
+        const int size = 64 * 1024 * 1024;
+        var allocation = Marshal.AllocHGlobal(size);
+        try
+        {
+            for (int offset = 0; offset < size; offset += 4096) Marshal.WriteByte(allocation, offset, 1);
+            Assert.Equal(before, process.WorkingSet64);
+            Assert.True(SingleServerProcessController.TryGetWorkingSet64(process) > before + size / 2);
+        }
+        finally { Marshal.FreeHGlobal(allocation); }
+    }
+
     [Fact]
     public void GetCurrentStatus_OnlyReadsCache()
     {

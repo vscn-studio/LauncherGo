@@ -2099,10 +2099,11 @@ internal sealed partial class SingleServerProcessController
         }
     }
 
-    private static long TryGetWorkingSet64(Process process)
+    internal static long TryGetWorkingSet64(Process process)
     {
         try
         {
+            process.Refresh();
             return process.WorkingSet64;
         }
         catch

@@ -859,4 +859,7 @@
   <data name="GameRuntimeNoVersions" xml:space="preserve"><value>Нет установленной среды x64 .NET для запуска этого сервера.</value></data>
   <data name="GameRuntimeSelectInLauncher" xml:space="preserve"><value>Отсутствует runtimeconfig.json для {0}. Откройте лаунчер и выберите версию .NET.</value></data>
   <data name="GameRuntimeSelectionCancelled" xml:space="preserve"><value>Выбор игровой среды выполнения отменён.</value></data>
+  <data name="InstanceHookInvalidCondition" xml:space="preserve"><value>Выберите допустимое поле и способ сравнения условия и введите значение.</value></data>
+  <data name="InstanceModInvalidPackageFileName" xml:space="preserve"><value>У выпуска должно быть допустимое имя ZIP-файла.</value></data>
+  <data name="InstanceModAlreadyInstalled" xml:space="preserve"><value>Уже установлена другая версия или несколько копий этого мода. Выберите установленный мод, чтобы изменить его версию.</value></data>
 </root>

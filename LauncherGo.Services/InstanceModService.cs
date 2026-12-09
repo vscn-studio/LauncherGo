@@ -202,25 +202,81 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         CancellationToken cancellationToken = default, string? expectedVersion = null) =>
         UpdateModAsync(profile, installedMod, downloadUrl, cancellationToken, expectedVersion, null);
 
-    public async Task<ModEntry> UpdateModAsync(
+    public Task<ModEntry> UpdateModAsync(
         InstanceProfile profile,
         ModEntry installedMod,
         string downloadUrl,
         CancellationToken cancellationToken,
         string? expectedVersion,
         IProgress<DownloadProgress>? transfer)
+        => ReplaceModAsync(profile, installedMod,
+            target => DownloadModPackageAsync(downloadUrl, target, cancellationToken, transfer),
+            expectedVersion, cancellationToken, transfer);
+
+    private static async Task DownloadModPackageAsync(string downloadUrl, Stream target,
+        CancellationToken cancellationToken, IProgress<DownloadProgress>? transfer = null)
     {
         if (!Uri.TryCreate(downloadUrl?.Trim(), UriKind.Absolute, out var downloadUri) ||
             downloadUri.Scheme is not ("http" or "https"))
         {
             throw new InvalidOperationException(ServiceMessages.Get("InstanceModInvalidModDownloadURL"));
         }
-        return await ReplaceModAsync(profile, installedMod, async target =>
+        using var response = await UpdateHttpClient.GetAsync(downloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        await Downloads.HttpDownloadStream.CopyAsync(response.Content, target, cancellationToken, transfer);
+    }
+
+    public async Task<ModEntry> InstallModAsync(InstanceProfile profile, string modId, ModRelease release,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentException.ThrowIfNullOrWhiteSpace(modId);
+        ArgumentNullException.ThrowIfNull(release);
+        ArgumentException.ThrowIfNullOrWhiteSpace(release.Version);
+        var fileName = release.FileName;
+        if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            fileName.Contains('/') || fileName.Contains('\\') || !fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+            fileName.StartsWith(".launchergoupdate-", StringComparison.OrdinalIgnoreCase) || fileName.Contains(".launchergobak-", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(ServiceMessages.Get("InstanceModInvalidPackageFileName"));
+
+        var modsPath = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
+        Directory.CreateDirectory(modsPath);
+        var modConfigPath = Path.Combine(WorkspacePathHelper.ResolveProfileDataPath(profile.DirectoryPath), "ModConfig");
+        var temporary = Path.Combine(modsPath, $".launchergoupdate-{Guid.NewGuid():N}.zip");
+        try
         {
-            using var response = await UpdateHttpClient.GetAsync(downloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
-            await Downloads.HttpDownloadStream.CopyAsync(response.Content, target, cancellationToken, transfer);
-        }, expectedVersion, cancellationToken, transfer);
+            await using (var target = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                await DownloadModPackageAsync(release.DownloadUrl, target, cancellationToken);
+            var downloaded = ReadModFromZip(temporary, [], modConfigPath);
+            ValidateDownloadedMod(downloaded, modId.Trim(), release.Version);
+
+            using var guard = await BackgroundHostFiles.AcquireControlAsync(
+                Path.Combine(Path.GetDirectoryName(modsPath)!, ".launchergo-mods"), cancellationToken);
+            var disabled = await LoadDisabledModSetAsync(profile, cancellationToken);
+            var installed = ReadInstalledMods(modsPath, disabled, modConfigPath, cancellationToken)
+                .Where(m => m.ModId.Equals(downloaded.ModId, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (installed is [var existing] && ModRelease.SameVersion(existing.Version, downloaded.Version)) return existing;
+            if (installed.Length > 0)
+                throw new InvalidOperationException(ServiceMessages.Get("InstanceModAlreadyInstalled"));
+
+            var destination = Path.Combine(modsPath, fileName);
+            if (File.Exists(destination) || Directory.Exists(destination))
+                throw new InvalidOperationException(ServiceMessages.Format("InstanceModAnotherModIsUsingTheTargetName", fileName));
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporary, destination);
+            return ReadModFromZip(destination, disabled, modConfigPath);
+        }
+        finally { TryDeletePath(temporary); }
+    }
+
+    private static void ValidateDownloadedMod(ModEntry downloaded, string modId, string? expectedVersion)
+    {
+        if (downloaded.Status.Equals("InvalidMetadata", StringComparison.OrdinalIgnoreCase) ||
+            !downloaded.ModId.Equals(modId, StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(downloaded.Version) || downloaded.Version.Equals("unknown", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(ServiceMessages.Get("InstanceModTheDownloadedPackageDoesNotMatchThe"));
+        if (expectedVersion != null && !ModRelease.SameVersion(downloaded.Version, expectedVersion))
+            throw new InvalidDataException(ServiceMessages.Format("InstanceModTheDownloadedModVersionIsTheSelected", downloaded.Version, expectedVersion));
     }
 
     public Task<ModEntry> ReplaceModFromZipAsync(InstanceProfile profile, ModEntry installedMod, string zipPath,
@@ -264,15 +320,7 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
             transfer?.Report(DownloadProgress.Preparing);
 
             var downloadedMod = ReadModFromZip(tempPath, [], modConfigPath);
-            if (downloadedMod.Status.Equals("InvalidMetadata", StringComparison.OrdinalIgnoreCase) ||
-                !downloadedMod.ModId.Equals(installedMod.ModId, StringComparison.OrdinalIgnoreCase) ||
-                string.IsNullOrWhiteSpace(downloadedMod.Version) ||
-                downloadedMod.Version.Equals("unknown", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(ServiceMessages.Get("InstanceModTheDownloadedPackageDoesNotMatchThe"));
-            }
-            if (expectedVersion != null && !ModRelease.SameVersion(downloadedMod.Version, expectedVersion))
-                throw new InvalidDataException(ServiceMessages.Format("InstanceModTheDownloadedModVersionIsTheSelected", downloadedMod.Version, expectedVersion));
+            ValidateDownloadedMod(downloadedMod, installedMod.ModId, expectedVersion);
 
             using var guard = await BackgroundHostFiles.AcquireControlAsync(Path.Combine(Path.GetDirectoryName(modsPath)!, ".launchergo-mods"), cancellationToken);
             var updateDirectory = Directory.Exists(existingPath);

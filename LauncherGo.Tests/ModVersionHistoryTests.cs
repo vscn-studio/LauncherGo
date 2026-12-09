@@ -54,6 +54,46 @@ public sealed class ModVersionHistoryTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallingAReleaseValidatesIdentityAndVersionAndRetriesWithoutDuplicates()
+    {
+        var service = new InstanceModService(new InstanceServerConfigService());
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
+        await using var app = builder.Build();
+        var package = Package("""{"modid":"other","version":"1.0"}""");
+        app.MapGet("/package.zip", () => Results.Bytes(package));
+        await app.StartAsync();
+        var release = new ModRelease("kit.zip", "v1.0", app.Urls.Single() + "/package.zip", "");
+        Task<ModEntry> Install() => service.InstallModAsync(Profile, "kit", release);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(Install);
+        package = Package("""{"modid":"kit","version":"2.0"}""");
+        await Assert.ThrowsAsync<InvalidDataException>(Install);
+        var mods = new DirectoryInfo(Path.Combine(_root.FullName, "Mods"));
+        Assert.Empty(mods.EnumerateFileSystemInfos());
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.InstallModAsync(Profile, "kit", release with { FileName = "../escape.zip" }));
+        package = Package("""{"modid":"kit","version":"1.0"}""");
+        File.WriteAllText(Path.Combine(mods.FullName, "kit.zip"), "unrelated file");
+        await Assert.ThrowsAsync<InvalidOperationException>(Install);
+        Assert.Equal("unrelated file", File.ReadAllText(Path.Combine(mods.FullName, "kit.zip")));
+        File.Delete(Path.Combine(mods.FullName, "kit.zip"));
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Install()));
+        Assert.All(results, m => Assert.Equal(("kit", "1.0"), (m.ModId, m.Version)));
+        var installed = Assert.Single(await service.GetModsAsync(Profile));
+        Assert.Equal("kit.zip", Path.GetFileName(installed.FilePath));
+        Assert.Single(mods.EnumerateFileSystemInfos());
+        package = Package("""{"modid":"kit","version":"2.0"}""");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallModAsync(Profile, "kit", release with { Version = "2.0" }));
+        Assert.Equal("1.0", Assert.Single(await service.GetModsAsync(Profile)).Version);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.InstallModAsync(Profile, "kit", release, cancellation.Token));
+        Assert.Single(mods.EnumerateFileSystemInfos());
+    }
+
+    [Fact]
     public void MatchingStartsLeaveDatabaseUntouchedAndReturningVersionsReuseTheirManifest()
     {
         var mods = _root.CreateSubdirectory("Mods");

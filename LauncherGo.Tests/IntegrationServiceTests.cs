@@ -1,4 +1,5 @@
 using System.Net;
+using System.IO.Compression;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -60,6 +61,66 @@ public sealed class IntegrationServiceTests : IDisposable
         public Task<IReadOnlyList<ModRelease>> GetReleasesAsync(string modId, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<ModRelease>>(new[] { "3.0", "2.0", "1.1", "1.0" }.Select(v =>
                 new ModRelease(v + ".zip", v, "", "") { Changelog = v == "1.0" ? "" : "Notes-" + v, GameVersions = ["1.22.7"] }).ToArray());
+    }
+
+    private sealed class InstallReleaseCatalog(string root) : IModUpdateService
+    {
+        public Task<ModUpdateCheckResult> CheckAsync(ModEntry mod, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<ModRelease>> GetReleasesAsync(string modId, CancellationToken token) => Task.FromResult<IReadOnlyList<ModRelease>>(
+            [new("kit-1.zip", "1.0", root + "/1.0.zip", ""), new("kit-2.zip", "2.0", root + "/2.0.zip", ""),
+                new("kit-2-alt.zip", "2.0", root + "/2.0.zip", "")]);
+    }
+
+    [Fact]
+    public async Task BotInstallsAnExactUninstalledReleaseAndCanSwitchVersionsWithinItsInstanceScope()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var ct = deadline.Token;
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
+        await using var download = builder.Build();
+        download.MapGet("/{version}.zip", (string version) =>
+        {
+            using var buffer = new MemoryStream();
+            using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, true))
+            using (var writer = new StreamWriter(zip.CreateEntry("modinfo.json").Open()))
+                writer.Write($$"""{"modid":"kit","version":"{{version}}"}""");
+            return Results.Bytes(buffer.ToArray());
+        });
+        await download.StartAsync(ct);
+        await File.WriteAllTextAsync(Path.Combine(_workspace.FullName, "serverconfig.json"), "{}", ct);
+        var mods = new InstanceModService(new InstanceServerConfigService());
+        using var services = new ServiceCollection().AddSingleton(_profiles).AddSingleton<IInstanceModService>(mods)
+            .AddSingleton<IModUpdateService>(new InstallReleaseCatalog(download.Urls.Single())).BuildServiceProvider();
+        var settings = LocalMcpSettings();
+        await using var server = new McpService(services);
+        await server.StartAsync(settings, ct);
+        await using (var readOnly = await RobotMcpSession.ConnectAsync(settings, () => _profiles.GetProfiles().ToArray(), ct))
+        {
+            Assert.DoesNotContain("install_mod", readOnly.Definitions.ToJsonString());
+            Assert.Contains("kit-1.zip", (await readOnly.CallAsync("list_mod_releases", """{"modId":"kit","version":"v1.0"}""", ct)).Text);
+        }
+        await server.StopAsync(ct);
+        settings.AllowManagement = true;
+        await server.StartAsync(settings, ct);
+        await using var session = await RobotMcpSession.ConnectAsync(settings, () => _profiles.GetProfiles().ToArray(), ct);
+        Assert.False(session.IsReadOnly("install_mod"));
+        Assert.True((await session.CallAsync("install_mod", """{"instanceId":"other","modId":"kit","version":"1.0"}""", ct)).IsError);
+        Assert.True((await session.CallAsync("install_mod", """{"modId":"kit","version":"missing"}""", ct)).IsError);
+        Assert.True((await session.CallAsync("install_mod", """{"modId":"kit","version":"2.0"}""", ct)).IsError);
+        var first = await session.CallAsync("install_mod", """{"modId":"kit","version":"v1.0"}""", ct);
+        Assert.False(first.IsError, first.Text);
+        Assert.Equal("1.0", Assert.Single(await mods.GetInventoryAsync(_profiles.GetProfiles().Single(), ct)).Version);
+        var retry = await session.CallAsync("install_mod", """{"modId":"kit","version":"1.0"}""", ct);
+        Assert.False(retry.IsError, retry.Text);
+        await mods.SetModEnabledAsync(_profiles.GetProfiles().Single(), "kit", "1.0", false, ct);
+        var updated = await session.CallAsync("install_mod", """{"modId":"kit","version":"2.0","fileName":"kit-2.zip"}""", ct);
+        Assert.False(updated.IsError, updated.Text);
+        var installed = Assert.Single(await mods.GetModsAsync(_profiles.GetProfiles().Single(), ct));
+        Assert.Equal("2.0", installed.Version);
+        Assert.True(installed.IsDisabled);
+        Assert.Equal("kit-1.zip", Path.GetFileName(installed.FilePath));
     }
 
     [Fact]
@@ -551,5 +612,94 @@ public sealed class IntegrationServiceTests : IDisposable
         Assert.Contains(received, l => l.Contains("RCPT TO:<ops@example.test>", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(received, l => l.Contains("server.started"));
         Assert.Contains(received, l => l.Contains("Vintage test"));
+    }
+
+    [Theory]
+    [InlineData(InstanceHookField.Player, InstanceHookComparison.Equals, "Alice", true, "alice", true)]
+    [InlineData(InstanceHookField.Player, InstanceHookComparison.Equals, "Alice", false, "alice", false)]
+    [InlineData(InstanceHookField.Player, InstanceHookComparison.NotEquals, "Bob", true, "Alice", true)]
+    [InlineData(InstanceHookField.Player, InstanceHookComparison.NotEquals, "Alice", true, "Alice", false)]
+    [InlineData(InstanceHookField.Player, InstanceHookComparison.NotEquals, "Bob", true, null, false)]
+    [InlineData(InstanceHookField.Player, InstanceHookComparison.Contains, "LIC", true, "Alice", true)]
+    [InlineData(InstanceHookField.Player, InstanceHookComparison.StartsWith, "Al", false, "Alice", true)]
+    [InlineData(InstanceHookField.Player, InstanceHookComparison.EndsWith, "ICE", true, "Alice", true)]
+    [InlineData(InstanceHookField.Player, InstanceHookComparison.Contains, "Bob", true, "Alice", false)]
+    [InlineData(InstanceHookField.Message, InstanceHookComparison.Contains, "storm", true, "Alice", true)]
+    [InlineData(InstanceHookField.Event, InstanceHookComparison.Equals, "plugin.notice", false, "Alice", true)]
+    [InlineData(InstanceHookField.InstanceId, InstanceHookComparison.Equals, "a", false, "Alice", true)]
+    [InlineData(InstanceHookField.InstanceName, InstanceHookComparison.Equals, "Vintage test", false, "Alice", true)]
+    public async Task WebhookConditionsFilterExtensionEvents(InstanceHookField field, InstanceHookComparison comparison,
+        string value, bool ignoreCase, string? player, bool matches)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var ct = deadline.Token;
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
+        await using var receiver = builder.Build();
+        var events = Channel.CreateUnbounded<InstancePushEvent>();
+        receiver.MapPost("/", async (InstancePushEvent item) => { await events.Writer.WriteAsync(item); return Results.NoContent(); });
+        await receiver.StartAsync(ct);
+        await using var hooks = new InstanceHookService(_servers, _profiles);
+        using var notice = hooks.RegisterEvent(new("plugin.notice", "Notice", "通知"), (_, _) => Task.FromResult(true));
+        using var marker = hooks.RegisterEvent(new("plugin.marker", "Marker", "标记"), (_, _) => Task.FromResult(true));
+        await hooks.OpenWorkspaceAsync(_workspace.FullName);
+        hooks.Save(new() { Name = "Filtered", Url = receiver.Urls.Single(), Events = InstanceEventKind.None,
+            AdditionalEvents = ["plugin.notice"], Conditions = [new() { Field = field, Comparison = comparison, Value = value, IgnoreCase = ignoreCase }] });
+        hooks.Save(new() { Name = "Marker", Url = receiver.Urls.Single(), Events = InstanceEventKind.None, AdditionalEvents = ["plugin.marker"] });
+        hooks.PublishEvent("plugin.notice", "a", player, "A storm is coming");
+        hooks.PublishEvent("plugin.marker", "a");
+        if (matches)
+        {
+            var received = await events.Reader.ReadAsync(ct);
+            Assert.Equal(("plugin.notice", player), (received.Event, received.Player));
+        }
+        Assert.Equal("plugin.marker", (await events.Reader.ReadAsync(ct)).Event);
+        Assert.False(events.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task WebhookPlayerConditionsRequireEveryMatchAndPersistWithLegacyRules()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var ct = deadline.Token;
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
+        await using var receiver = builder.Build();
+        var events = Channel.CreateUnbounded<InstancePushEvent>();
+        receiver.MapPost("/", async (InstancePushEvent item) => { await events.Writer.WriteAsync(item); return Results.NoContent(); });
+        await receiver.StartAsync(ct);
+        var directory = _workspace.CreateSubdirectory("integrations");
+        await File.WriteAllTextAsync(Path.Combine(directory.FullName, "hooks.json"),
+            $$"""[{"name":"Legacy","enabled":false,"url":"{{receiver.Urls.Single()}}","events":"PlayerJoined"}]""", ct);
+        await using var hooks = new InstanceHookService(_servers, _profiles);
+        using var marker = hooks.RegisterEvent(new("plugin.marker", "Marker", "标记"), (_, _) => Task.FromResult(true));
+        await hooks.OpenWorkspaceAsync(_workspace.FullName);
+        Assert.Empty(Assert.Single(hooks.GetRules()).Conditions);
+        var rule = new InstanceHook { Name = "Only Alice", Url = receiver.Urls.Single(),
+            Events = InstanceEventKind.ServerStarted | InstanceEventKind.PlayerJoined, Conditions = [
+                new() { Field = InstanceHookField.Player, Value = "Alice", IgnoreCase = false },
+                new() { Field = InstanceHookField.InstanceName, Comparison = InstanceHookComparison.Contains, Value = "Vintage" },
+                new() { Field = InstanceHookField.Event, Value = "player.joined" }] };
+        hooks.Save(rule);
+        hooks.Save(new() { Name = "Marker", Url = receiver.Urls.Single(), Events = InstanceEventKind.None, AdditionalEvents = ["plugin.marker"] });
+        void State(params string[] players) => Runtime.Publish(new() { ProfileId = "a", IsRunning = true, OnlinePlayerNames = players });
+        State();
+        State("Bob");
+        State("alice");
+        State();
+        State("Alice");
+        hooks.PublishEvent("plugin.marker", "a");
+        var received = await events.Reader.ReadAsync(ct);
+        Assert.Equal(("player.joined", "Alice"), (received.Event, received.Player));
+        Assert.Equal("plugin.marker", (await events.Reader.ReadAsync(ct)).Event);
+        Assert.False(events.Reader.TryRead(out _));
+        await hooks.OpenWorkspaceAsync(Path.Combine(_workspace.FullName, "other"));
+        await hooks.OpenWorkspaceAsync(_workspace.FullName);
+        Assert.Equal(rule.Conditions.ToArray(), hooks.GetRules().Single(r => r.Id == rule.Id).Conditions.ToArray());
+        Assert.Throws<ArgumentException>(() => hooks.Save(rule with { Conditions = [new() { Value = "" }] }));
+        Assert.Throws<ArgumentException>(() => hooks.Save(rule with { Conditions = [new() { Field = (InstanceHookField)99, Value = "Alice" }] }));
+        Assert.Throws<ArgumentException>(() => hooks.Save(rule with { Conditions = [new() { Comparison = (InstanceHookComparison)99, Value = "Alice" }] }));
     }
 }

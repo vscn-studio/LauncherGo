@@ -20,6 +20,8 @@ public partial class LauncherMainWindow : Window
     private readonly IInstanceServerConfigService _configService;
     private readonly IServerProcessService _serverProcessService;
     private readonly ILogTailService _logTailService;
+    private readonly ConsoleLogBuffer _consoleLogs;
+    private int _statusRefreshQueued;
     private readonly ObservableCollection<InstanceProfile> _profiles = [];
     private InstanceProfile? _selectedProfile;
     private CancellationTokenSource? _selectionLoad;
@@ -71,6 +73,7 @@ public partial class LauncherMainWindow : Window
         _configService = configService;
         _serverProcessService = serverProcessService;
         _logTailService = logTailService;
+        _consoleLogs = new ConsoleLogBuffer(() => Dispatcher.UIThread.Post(FlushConsoleLogs, DispatcherPriority.Background));
         _packages = packages;
         _saves = saves;
         _updates = updates;
@@ -252,6 +255,7 @@ public partial class LauncherMainWindow : Window
         _serverProcessService.ProfileOutputReceived -= OnServerOutput;
         _selectionLoad?.Cancel();
         _logTailService.ProfileLogLineReceived -= OnProfileLogLineReceived;
+        _consoleLogs.Drain();
         _ = _logTailService.StopAsync();
     }
 
@@ -407,8 +411,17 @@ public partial class LauncherMainWindow : Window
         }
     }
 
-    private void OnServerStatusChanged(object? sender, ServerRuntimeStatus e) =>
-        Dispatcher.UIThread.Post(() => { UpdateStatus(); OnStatusTimer(this, EventArgs.Empty); });
+    private void OnServerStatusChanged(object? sender, ServerRuntimeStatus e)
+    {
+        if (Interlocked.Exchange(ref _statusRefreshQueued, 1) != 0) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            Interlocked.Exchange(ref _statusRefreshQueued, 0);
+            if (_networkClosed) return;
+            UpdateStatus();
+            OnStatusTimer(this, EventArgs.Empty);
+        }, DispatcherPriority.Background);
+    }
 
     private void UpdateStatus()
     {
@@ -421,12 +434,18 @@ public partial class LauncherMainWindow : Window
 
     private void OnProfileLogLineReceived(object? sender, ProfileLogLine e)
     {
-        if (e.ProfileId != _selectedProfile?.Id)
+        if (e.ProfileId != _selectedProfile?.Id || ConsoleLogFilterRuleRules.MatchesAny(_logFilters, e.Line))
             return;
-        Dispatcher.UIThread.Post(() => {
-            if (e.ProfileId == _selectedProfile?.Id && !ConsoleLogFilterRuleRules.MatchesAny(_logFilters, e.Line))
-                AppendLog(e.Line);
-        });
+        _consoleLogs.Enqueue(e.ProfileId, e.Line);
+    }
+
+    private void FlushConsoleLogs()
+    {
+        var pending = _consoleLogs.Drain();
+        if (_networkClosed) return;
+        var lines = pending.Where(line => line.ProfileId == _selectedProfile?.Id &&
+            !ConsoleLogFilterRuleRules.MatchesAny(_logFilters, line.Line)).Select(line => line.Line).ToArray();
+        LogViewer.AppendLines(lines);
     }
 
     private void AppendLog(string line) => LogViewer.AppendLine(line);

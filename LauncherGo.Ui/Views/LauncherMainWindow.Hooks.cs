@@ -30,6 +30,12 @@ public partial class LauncherMainWindow
         (InstanceEventKind.PlayerLeft, L("玩家离开", "Player left"))
     ];
 
+    private string[] HookConditionFieldLabels() =>
+        [L("玩家名称", "Player name"), L("消息内容", "Message"), L("事件 ID", "Event ID"), L("实例 ID", "Instance ID"), L("实例名称", "Instance name")];
+
+    private string[] HookConditionComparisonLabels() =>
+        [L("等于", "Equals"), L("不等于", "Does not equal"), L("包含", "Contains"), L("开头为", "Starts with"), L("结尾为", "Ends with")];
+
     private void BuildHookPane(StackPanel page, PushChannel channel)
     {
         if (!_integrationsReady) { page.Children.Add(LabeledText(L("正在读取…", "Loading…"))); return; }
@@ -46,7 +52,7 @@ public partial class LauncherMainWindow
         var add = AddListButton(L("添加推送规则", "Add delivery rule"), () => EditHook(new() { Channel = channel }, true));
         page.Children.Add(ListHeading(L("推送规则", "Delivery rules"), add));
         var table = CreateDetailTable((L("名称", "Name"), 115), (L("实例", "Instance"), 90), (L("事件", "Events"), 120),
-            (L("启用", "Enabled"), 60), (L("操作", "Actions"), 98));
+            (L("触发条件", "Conditions"), 140), (L("启用", "Enabled"), 60), (L("操作", "Actions"), 98));
         var rules = _hooks.GetRules().Where(r => r.Channel == channel).ToArray();
         foreach (var initial in rules)
         {
@@ -82,7 +88,10 @@ public partial class LauncherMainWindow
             string instance = rule.ProfileId.Length == 0 ? L("全部实例", "All instances") : _profiles.FirstOrDefault(p => p.Id == rule.ProfileId)?.Name ?? rule.ProfileId;
             var events = string.Join(" · ", EventChoices().Where(e => rule.Events.HasFlag(e.Kind)).Select(e => e.Label)
                 .Concat(rule.AdditionalEvents.Select(id => _hookEventTitles.GetValueOrDefault(id, id))));
-            AddDetailRow(table, CreateProfileText(rule.Name), CreateProfileText(instance), CreateProfileText(events), enabled, Actions(edit, test, delete));
+            var conditions = rule.Conditions.Count == 0 ? L("无", "None") : string.Join(" · ", rule.Conditions.Select(c =>
+                $"{HookConditionFieldLabels()[(int)c.Field]} {HookConditionComparisonLabels()[(int)c.Comparison]} {c.Value}"));
+            AddDetailRow(table, CreateProfileText(rule.Name), CreateProfileText(instance), CreateProfileText(events),
+                CreateProfileText(conditions), enabled, Actions(edit, test, delete));
         }
         if (rules.Length == 0) AddTableMessage(table, L("暂无推送规则", "No delivery rules"));
         page.Children.Add(EditTable(table, 2));
@@ -116,6 +125,9 @@ public partial class LauncherMainWindow
         var supported = new HashSet<string>(StringComparer.Ordinal);
         int refreshNumber = 0;
         editor.Children.Add(additional);
+        var conditionRows = new StackPanel { Spacing = 12 };
+        var conditionEditors = new List<Func<InstanceHookCondition>>();
+        editor.Children.Add(conditionRows);
         Func<InstanceHook> destination;
         if (rule.Channel == PushChannel.Webhook)
         {
@@ -147,7 +159,8 @@ public partial class LauncherMainWindow
         }
         InstanceHook Draft() => destination() with { Name = name.Text?.Trim() ?? "", ProfileId = ((ProfileChoice)instance.SelectedItem!).Id,
             Events = choices.Where(o => o.Check.IsChecked == true).Aggregate(InstanceEventKind.None, (flags, o) => flags | o.Kind),
-            AdditionalEvents = selected.Order(StringComparer.Ordinal).ToArray() };
+            AdditionalEvents = selected.Order(StringComparer.Ordinal).ToArray(),
+            Conditions = conditionEditors.Select(read => read()).ToArray() };
         var save = FormAction(L("保存", "Save"), async () =>
         {
             var draft = Draft();
@@ -162,7 +175,31 @@ public partial class LauncherMainWindow
             var draft = Draft();
             save.IsEnabled = !loading && !string.IsNullOrWhiteSpace(name.Text) &&
                 (draft.Events != InstanceEventKind.None || selected.Count > 0) &&
+                draft.Conditions.All(c => !string.IsNullOrWhiteSpace(c.Value)) &&
                 (!draft.Enabled || selected.IsSubsetOf(supported));
+        }
+        void AddCondition(InstanceHookCondition condition)
+        {
+            var field = new ComboBox { ItemsSource = HookConditionFieldLabels(), SelectedIndex = (int)condition.Field,
+                HorizontalAlignment = HorizontalAlignment.Stretch };
+            var comparison = new ComboBox { ItemsSource = HookConditionComparisonLabels(), SelectedIndex = (int)condition.Comparison,
+                HorizontalAlignment = HorizontalAlignment.Stretch };
+            var value = new TextBox { Text = condition.Value };
+            var ignoreCase = new CheckBox { Content = L("忽略大小写", "Ignore case"), IsChecked = condition.IgnoreCase };
+            var remove = TableIconButton(LucideIconKind.Trash, L("删除条件", "Remove condition"));
+            var row = new StackPanel { Spacing = 4 };
+            row.Children.Add(EasyFields(3, 125, Caption(L("字段", "Field"), field),
+                Caption(L("比较方式", "Comparison"), comparison), Caption(L("值", "Value"), value)));
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            actions.Children.Add(ignoreCase);
+            actions.Children.Add(remove);
+            row.Children.Add(actions);
+            InstanceHookCondition Read() => new() { Field = (InstanceHookField)field.SelectedIndex,
+                Comparison = (InstanceHookComparison)comparison.SelectedIndex, Value = value.Text ?? "", IgnoreCase = ignoreCase.IsChecked == true };
+            conditionEditors.Add(Read);
+            remove.Click += (_, _) => { conditionEditors.Remove(Read); conditionRows.Children.Remove(row); Update(); };
+            conditionRows.Children.Add(row);
+            Update();
         }
         async Task LoadEvents()
         {
@@ -199,6 +236,9 @@ public partial class LauncherMainWindow
             Update();
         }
         ObserveFormEditors(editor, Update);
+        conditionRows.Children.Add(ListHeading(L("触发条件（全部满足）", "Conditions (all must match)"),
+            AddListButton(L("添加条件", "Add condition"), () => AddCondition(new()))));
+        foreach (var condition in rule.Conditions) AddCondition(condition);
         instance.SelectionChanged += async (_, _) => await LoadEvents();
         Update();
         OpenAdministrationDrawer(creating ? L("添加推送规则", "Add delivery rule") : L("编辑推送规则", "Edit delivery rule"), content, save);

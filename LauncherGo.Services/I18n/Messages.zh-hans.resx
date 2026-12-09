@@ -859,4 +859,7 @@
   <data name="GameRuntimeNoVersions" xml:space="preserve"><value>没有可用于此服务端的 x64 .NET 运行时。</value></data>
   <data name="GameRuntimeSelectInLauncher" xml:space="preserve"><value>{0} 缺少 runtimeconfig.json。请在启动器中选择 .NET 版本。</value></data>
   <data name="GameRuntimeSelectionCancelled" xml:space="preserve"><value>已取消选择游戏运行时。</value></data>
+  <data name="InstanceHookInvalidCondition" xml:space="preserve"><value>请选择有效的条件字段、比较方式，并填写条件值。</value></data>
+  <data name="InstanceModInvalidPackageFileName" xml:space="preserve"><value>发布包必须具有有效的 ZIP 文件名。</value></data>
+  <data name="InstanceModAlreadyInstalled" xml:space="preserve"><value>该模组已安装其他版本或存在多个安装项，请选择已安装的模组切换版本。</value></data>
 </root>

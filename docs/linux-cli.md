@@ -66,7 +66,7 @@ launchergo-cli instance stop survival
 - `systemctl --user restart launchergo-cli` 会重启管理器并接管原有游戏和 FRP 进程。单独停止管理器也会保留这些进程，计划任务与进程内扩展会暂停。需要完整关服时，先对相应实例执行 `instance stop`，对网络服务执行 `frp stop`、`easytier stop` 等命令，再执行 `systemctl --user disable --now launchergo-cli`。
 - 更新 Debian 包后执行 `systemctl --user daemon-reload` 和 `systemctl --user restart launchergo-cli`。便携版先解压到新版本目录，更新 `~/.local/bin/launchergo-cli` 的符号链接，再重启用户服务。工作区可继续使用。
 
-在 x86_64 Linux 上从源码打包，运行 `bash scripts/package-linux.sh 3.0.2-pre.2 "" cli`。两个附件输出到 `artifacts/linux-cli/`。
+在 x86_64 Linux 上从源码打包，运行 `bash scripts/package-linux.sh 3.0.2-pre.3 "" cli`。两个附件输出到 `artifacts/linux-cli/`。
 
 ## English
 

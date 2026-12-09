@@ -22,6 +22,9 @@ public interface IInstanceModService
         string zipPath,
         CancellationToken cancellationToken = default);
 
+    Task<ModEntry> InstallModAsync(InstanceProfile profile, string modId, ModRelease release,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     Task<ModEntry> UpdateModAsync(
         InstanceProfile profile,
         ModEntry installedMod,

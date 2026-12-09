@@ -10,6 +10,9 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
         "server-debug.log", "server-main.log", "server-worldgen.log"];
     private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private readonly Dictionary<string, LogFileCursor> _files = new(PathComparer);
+    private int _followLatest;
+
+    public void FollowLatest() => Interlocked.Exchange(ref _followLatest, 1);
 
     public LogReadResult Read(IReadOnlyList<InstanceProfile> profiles, bool loadEarlier, CancellationToken cancellationToken) =>
         ReadFiles(profiles, loadEarlier, cancellationToken, includeLauncher: true);
@@ -19,6 +22,8 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
 
     private LogReadResult ReadFiles(IReadOnlyList<InstanceProfile> profiles, bool loadEarlier, CancellationToken cancellationToken, bool includeLauncher)
     {
+        if (Interlocked.Exchange(ref _followLatest, 0) != 0)
+            foreach (var cursor in _files.Values) cursor.FollowLatest();
         var changes = new List<LogFileChange>();
         var errors = new List<string>();
         var seen = new HashSet<string>(PathComparer);
@@ -68,11 +73,16 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
 internal sealed class LogFileCursor
 {
     internal const int HistoryPageBytes = 128 * 1024;
+    internal const int MaxLiveWindowBytes = 1024 * 1024;
     private long _start, _length = -1, _lastRecord;
+    private long? _historyEnd;
+    private bool _reloadLatest;
     private DateTime _written, _created;
     private LogFileSource? _source;
     private byte[] _anchor = [];
     public bool HasEarlier => _start > 0;
+
+    internal void FollowLatest() => _reloadLatest = true;
 
     public LogFileChange? Read(LogFileSource file, bool earlier, CancellationToken token,
         bool fromBeginning = false, Func<LogEntry, bool>? include = null)
@@ -83,19 +93,27 @@ internal sealed class LogFileCursor
             if (_length < 0) return null;
             _length = -1;
             _start = 0;
+            _historyEnd = null;
             return new(file.Path, 0, []);
         }
         var written = info.LastWriteTimeUtc;
         var created = info.CreationTimeUtc;
         bool sourceChanged = _source != file;
-        if (!sourceChanged && info.Length == _length && written == _written && created == _created && !(earlier && HasEarlier)) return null;
+        if (!_reloadLatest && !sourceChanged && info.Length == _length && written == _written && created == _created && !(earlier && HasEarlier)) return null;
 
         using var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var end = stream.Length;
-        bool reset = _length < 0 || end < _length || created != _created
-            || (end == _length && written != _written) || !AnchorMatches(stream);
+        var fileEnd = stream.Length;
+        bool reset = _reloadLatest || _length < 0 || fileEnd < _length || created != _created
+            || (fileEnd == _length && written != _written) || !AnchorMatches(stream);
+        if (reset) _historyEnd = null;
         bool paging = !reset && earlier && HasEarlier;
-        var start = reset ? (fromBeginning ? 0 : Math.Max(0, end - HistoryPageBytes)) : paging ? Math.Max(0, _start - HistoryPageBytes) : sourceChanged ? _start : _lastRecord;
+        if (paging) _historyEnd ??= fileEnd;
+        // Keep an earlier-history view stable until the reader resumes following.
+        if (_historyEnd.HasValue && !paging && !sourceChanged) return null;
+        var end = _historyEnd ?? fileEnd;
+        bool trim = !fromBeginning && !_historyEnd.HasValue && end - _start > MaxLiveWindowBytes;
+        var start = reset || trim ? (fromBeginning ? 0 : Math.Max(0, end - HistoryPageBytes))
+            : paging ? Math.Max(0, _start - HistoryPageBytes) : sourceChanged ? _start : _lastRecord;
         var entries = new List<LogEntry>();
         var lastRecord = start;
         foreach (var entry in LogFileParser.Enumerate(stream, file, start, end, token))
@@ -104,17 +122,18 @@ internal sealed class LogFileCursor
             if (include == null || include(entry)) entries.Add(entry);
         }
         // Re-read just the last event on append: its final line or stack trace may span two polls.
-        stream.Position = Math.Max(0, end - 64);
-        var anchor = new byte[end - stream.Position];
+        stream.Position = Math.Max(0, fileEnd - 64);
+        var anchor = new byte[fileEnd - stream.Position];
         stream.ReadExactly(anchor);
-        if (reset || paging) _start = start;
+        if (reset || trim || paging) _start = start;
         _lastRecord = lastRecord;
-        _length = end;
+        _length = fileEnd;
         _source = file;
         _written = written;
         _created = created;
         _anchor = anchor;
-        return new(file.Path, reset || paging || sourceChanged ? 0 : start, entries);
+        _reloadLatest = false;
+        return new(file.Path, reset || trim || paging || sourceChanged ? 0 : start, entries);
     }
 
     private bool AnchorMatches(Stream stream)

@@ -859,4 +859,7 @@
   <data name="GameRuntimeNoVersions" xml:space="preserve"><value>No hay un entorno de ejecución x64 de .NET instalado para este servidor.</value></data>
   <data name="GameRuntimeSelectInLauncher" xml:space="preserve"><value>Falta el archivo runtimeconfig.json de {0}. Abre el lanzador y elige una versión de .NET.</value></data>
   <data name="GameRuntimeSelectionCancelled" xml:space="preserve"><value>Se canceló la selección del entorno de ejecución del juego.</value></data>
+  <data name="InstanceHookInvalidCondition" xml:space="preserve"><value>Seleccione un campo y una comparación válidos e introduzca un valor.</value></data>
+  <data name="InstanceModInvalidPackageFileName" xml:space="preserve"><value>La publicación debe tener un nombre de archivo ZIP válido.</value></data>
+  <data name="InstanceModAlreadyInstalled" xml:space="preserve"><value>Ya hay otra versión o varias copias de este mod instaladas. Seleccione el mod instalado para cambiar su versión.</value></data>
 </root>

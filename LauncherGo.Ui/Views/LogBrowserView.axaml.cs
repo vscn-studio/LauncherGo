@@ -377,7 +377,12 @@ public partial class LogBrowserView : UserControl
     private void OnFollow(object? sender, RoutedEventArgs e)
     {
         SetFollow(!_follow);
-        if (_follow) ScrollToLatest();
+        if (_follow)
+        {
+            _session.FollowLatest();
+            _ = ReadAsync();
+            ScrollToLatest();
+        }
     }
 
     private void PauseFollowingForScroll()

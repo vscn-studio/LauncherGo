@@ -25,6 +25,18 @@ public sealed record InstanceHookEvent(string Id, string Title, string TitleZh)
     public bool FromServerBridge { get; init; }
 }
 
+public enum InstanceHookField { Player, Message, Event, InstanceId, InstanceName }
+
+public enum InstanceHookComparison { Equals, NotEquals, Contains, StartsWith, EndsWith }
+
+public sealed record InstanceHookCondition
+{
+    public InstanceHookField Field { get; init; }
+    public InstanceHookComparison Comparison { get; init; }
+    public string Value { get; init; } = "";
+    public bool IgnoreCase { get; init; } = true;
+}
+
 public sealed record InstanceHook
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -34,6 +46,7 @@ public sealed record InstanceHook
     public string ProfileId { get; init; } = "";
     public InstanceEventKind Events { get; init; } = InstanceEventKind.ServerStarted | InstanceEventKind.ServerStopped;
     public IReadOnlyList<string> AdditionalEvents { get; init; } = [];
+    public IReadOnlyList<InstanceHookCondition> Conditions { get; init; } = [];
     public string Url { get; init; } = "";
     public string Method { get; init; } = "POST";
     public string BearerToken { get; init; } = "";

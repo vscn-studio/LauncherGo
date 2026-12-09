@@ -1,5 +1,6 @@
 using System.Text;
 using LauncherGo.Domains.Models;
+using LauncherGo.Services;
 using LauncherGo.Services.Logging;
 using Xunit;
 
@@ -119,6 +120,66 @@ public sealed class LogBrowserTests
             Assert.Equal(initial[^1], earlier[^1]);
         }
         finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void LiveLogCacheUsesABoundedWindowWhileTheFileKeepsGrowing()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var cursor = new LogFileCursor();
+            var source = new LogFileSource(path, "A");
+            var cached = new List<LogEntry>();
+            for (int batch = 0; batch < 24; batch++)
+            {
+                File.AppendAllLines(path, Enumerable.Range(batch * 1000, 1000)
+                    .Select(i => $"26.8.2026 20:33:02 [Notification] {i:D5} {new string('x', 100)}"));
+                var change = cursor.Read(source, false, default)!;
+                cached.RemoveAll(entry => entry.Offset >= change.ReplaceFrom);
+                cached.AddRange(change.Entries);
+                Assert.InRange(cached[^1].Offset - cached[0].Offset, 0, 1024 * 1024);
+                Assert.Contains($"{batch * 1000 + 999:D5}", cached[^1].Message);
+            }
+            Assert.True(cursor.HasEarlier);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void EarlierHistoryRemainsStableUntilFollowingResumes()
+    {
+        var directory = Directory.CreateTempSubdirectory("launchergo-log-history-");
+        try
+        {
+            var profile = new InstanceProfile { Id = "a", Name = "A", DirectoryPath = directory.FullName };
+            using var tail = new LogTailService();
+            var logs = Directory.CreateDirectory(tail.GetLogDirectory(profile));
+            var path = Path.Combine(logs.FullName, "server-main.log");
+            File.WriteAllLines(path, Enumerable.Range(0, 30_000)
+                .Select(i => $"26.8.2026 20:33:02 [Notification] 实例消息 {i:D5}"));
+            var session = new LogBrowserSession(tail);
+            var initial = Assert.Single(session.ReadInstance(profile, false, default).Changes).Entries;
+            var history = session.ReadInstance(profile, true, default);
+            var earlier = Assert.Single(history.Changes).Entries;
+            Assert.True(earlier[0].Offset < initial[0].Offset);
+            File.AppendAllText(path, "26.8.2026 20:33:02 [Notification] new event\n");
+            Assert.Empty(session.ReadInstance(profile, false, default).Changes);
+            while (history.HasEarlier)
+            {
+                history = session.ReadInstance(profile, true, default);
+                earlier = Assert.Single(history.Changes).Entries;
+            }
+            Assert.Equal(30_000, earlier.Count);
+            Assert.DoesNotContain(earlier, entry => entry.Message == "new event");
+            session.FollowLatest();
+            var current = session.ReadInstance(profile, false, default);
+            var latest = Assert.Single(current.Changes);
+            Assert.Equal(0, latest.ReplaceFrom);
+            Assert.Equal("new event", latest.Entries[^1].Message);
+            Assert.True(current.HasEarlier);
+        }
+        finally { directory.Delete(true); }
     }
 
     private static IReadOnlyList<LogEntry> Parse(LogFileSource source, string text)

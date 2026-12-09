@@ -859,4 +859,7 @@
   <data name="GameRuntimeNoVersions" xml:space="preserve"><value>Für diesen Server ist keine x64-.NET-Laufzeit installiert.</value></data>
   <data name="GameRuntimeSelectInLauncher" xml:space="preserve"><value>Die runtimeconfig.json für {0} fehlt. Öffnen Sie den Launcher und wählen Sie eine .NET-Version.</value></data>
   <data name="GameRuntimeSelectionCancelled" xml:space="preserve"><value>Die Auswahl der Spiellaufzeit wurde abgebrochen.</value></data>
+  <data name="InstanceHookInvalidCondition" xml:space="preserve"><value>Wählen Sie ein gültiges Bedingungsfeld und einen Vergleich und geben Sie einen Wert ein.</value></data>
+  <data name="InstanceModInvalidPackageFileName" xml:space="preserve"><value>Die Veröffentlichung muss einen gültigen ZIP-Dateinamen haben.</value></data>
+  <data name="InstanceModAlreadyInstalled" xml:space="preserve"><value>Eine andere Version oder mehrere Kopien dieser Mod sind bereits installiert. Wählen Sie die installierte Mod, um ihre Version zu ändern.</value></data>
 </root>

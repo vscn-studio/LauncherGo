@@ -184,6 +184,42 @@ internal sealed partial class LauncherMcpTools
         return new { total = mods.Length, offset, nextOffset = offset < mods.Length - page.Length ? (int?)(offset + page.Length) : null, results };
     }
 
+    [LauncherTool("list_mod_releases", "查询官方模组的可安装版本", External = true),
+     Description("List ModDB releases for a modId, including mods not installed yet. Supply version to match an exact release, including an optional v prefix. Returns package file names and game compatibility. Use fileName to select among multiple packages of the same version.")]
+    public async Task<object> ListModReleases(string instanceId, string modId, CancellationToken token, string? version = null, int limit = 50)
+    {
+        _ = Instance(instanceId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(modId);
+        var releases = await Service<IModUpdateService>().GetReleasesAsync(modId, token);
+        return (version == null ? releases : ModRelease.ForVersion(releases, version)).Take(Limit(limit))
+            .Select(r => new { r.Version, r.FileName, r.Created, r.GameVersions }).ToArray();
+    }
+
+    [LauncherTool("install_mod", "按模组 ID 和版本号安装官方模组", Management = true, Destructive = true, External = true),
+     Description("Install an official ModDB mod by its modId and required version. If one copy is installed, switch it to this release while preserving its enabled state. Use list_mod_releases and fileName when the version has multiple packages. A running game loads changes on its next restart.")]
+    public async Task<object> InstallMod(string instanceId, string modId, string version, CancellationToken token, string? fileName = null)
+    {
+        var profile = Instance(instanceId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(modId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(version);
+        modId = modId.Trim();
+        var releases = ModRelease.ForVersion(await Service<IModUpdateService>().GetReleasesAsync(modId, token), version)
+            .Where(r => fileName == null || r.FileName.Equals(fileName, StringComparison.Ordinal)).ToArray();
+        if (releases.Length == 0) throw new McpException(ServiceMessages.Get("McpToolsUnknownRelease"));
+        if (releases is not [var release]) throw new McpException("Multiple packages match this version. Use list_mod_releases and supply fileName.");
+        var installed = (await Mods.GetModsAsync(profile, token)).Where(m => m.ModId.Equals(modId, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (installed.Length > 1) throw new McpException(ServiceMessages.Get("McpToolsSelectOneInstalledModByModIdVersion"));
+        ModEntry result;
+        if (installed is [var current])
+        {
+            var samePackage = ModRelease.SameVersion(current.Version, release.Version) &&
+                (fileName == null || Path.GetFileName(current.FilePath).Equals(fileName, StringComparison.Ordinal));
+            result = samePackage ? current : await Mods.UpdateModAsync(profile, current, release.DownloadUrl, token, release.Version);
+        }
+        else result = await Mods.InstallModAsync(profile, modId, release, token);
+        return new { result.ModId, result.Name, result.Version, fileName = Path.GetFileName(result.FilePath), enabled = !result.IsDisabled };
+    }
+
     [LauncherTool("update_mod", "安装官方模组更新或切换发布版本", Management = true, Destructive = true, External = true), Description("Replace an installed mod with an official release. Omit targetVersion to install the latest version.")]
     public async Task<string> UpdateMod(string instanceId, string modId, CancellationToken token, string? targetVersion = null, string? installedVersion = null)
     {

@@ -108,6 +108,7 @@ public sealed class InstanceHookService(IServerProcessService servers, IInstance
             var rules = File.Exists(file)
                 ? JsonSerializer.Deserialize<List<InstanceHook>>(await File.ReadAllTextAsync(file).ConfigureAwait(false), Json) ?? throw new InvalidDataException(ServiceMessages.Get("InstanceHookInvalidHookConfiguration"))
                 : [];
+            foreach (var rule in rules) ValidateConditions(rule);
             var queue = Channel.CreateBounded<Delivery>(new BoundedChannelOptions(512) { SingleReader = true });
             lock (_gate)
             {
@@ -167,6 +168,7 @@ public sealed class InstanceHookService(IServerProcessService servers, IInstance
     {
         if (string.IsNullOrWhiteSpace(rule.Name) || rule.Name.Any(char.IsControl)) throw new ArgumentException(ServiceMessages.Get("InstanceHookEnterANameForTheHookRule"));
         if (rule.Events == InstanceEventKind.None && rule.AdditionalEvents.Count == 0) throw new ArgumentException(ServiceMessages.Get("InstanceHookSelectAtLeastOneInstanceEvent"));
+        ValidateConditions(rule);
         if (rule.Channel == PushChannel.Webhook)
         {
             if (!Uri.TryCreate(rule.Url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
@@ -182,6 +184,13 @@ public sealed class InstanceHookService(IServerProcessService servers, IInstance
             recipients.Add(rule.To);
         }
         else throw new ArgumentException(ServiceMessages.Get("InstanceHookUnknownDeliveryMethod"));
+    }
+
+    private static void ValidateConditions(InstanceHook rule)
+    {
+        if (rule.Conditions == null || rule.Conditions.Any(c => c == null || !Enum.IsDefined(c.Field) ||
+            !Enum.IsDefined(c.Comparison) || string.IsNullOrWhiteSpace(c.Value)))
+            throw new ArgumentException(ServiceMessages.Get("InstanceHookInvalidCondition"));
     }
 
     private void StatusChanged(object? sender, ServerRuntimeStatus status)
@@ -223,6 +232,7 @@ public sealed class InstanceHookService(IServerProcessService servers, IInstance
             bool selected = kind == InstanceEventKind.None ? rule.AdditionalEvents.Contains(name, StringComparer.Ordinal) : rule.Events.HasFlag(kind);
             if (!rule.Enabled || !selected || rule.ProfileId.Length != 0 &&
                 !id.Equals(rule.ProfileId, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!MatchesConditions(rule, name, id, player, message)) continue;
             if (!_queue.Writer.TryWrite(new(rule, name, id, now, player, message)) && now - _lastOverflow > TimeSpan.FromMinutes(1))
             {
                 _log.Add("推送队列已满，部分事件未投递。", true);
@@ -230,6 +240,31 @@ public sealed class InstanceHookService(IServerProcessService servers, IInstance
             }
         }
     }
+
+    private bool MatchesConditions(InstanceHook rule, string eventId, string instanceId, string? player, string? message) =>
+        rule.Conditions.All(condition =>
+        {
+            var value = condition.Field switch
+            {
+                InstanceHookField.Player => player,
+                InstanceHookField.Message => message,
+                InstanceHookField.Event => eventId,
+                InstanceHookField.InstanceId => instanceId,
+                InstanceHookField.InstanceName => profiles.GetProfileById(instanceId)?.Name ?? instanceId,
+                _ => null
+            };
+            if (value == null || string.IsNullOrWhiteSpace(condition.Value)) return false;
+            var comparison = condition.IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            return condition.Comparison switch
+            {
+                InstanceHookComparison.Equals => value.Equals(condition.Value, comparison),
+                InstanceHookComparison.NotEquals => !value.Equals(condition.Value, comparison),
+                InstanceHookComparison.Contains => value.Contains(condition.Value, comparison),
+                InstanceHookComparison.StartsWith => value.StartsWith(condition.Value, comparison),
+                InstanceHookComparison.EndsWith => value.EndsWith(condition.Value, comparison),
+                _ => false
+            };
+        });
 
     private async Task WatchBridgeEventsAsync(CancellationToken token)
     {
