@@ -116,6 +116,39 @@ public sealed class QQBotAiBuildCreditsTests
         Assert.Equal("vsroofing:roof", AiBuildGenerator.NormalizeBlockCode("vsroofing:roof"));
     }
 
+    [Theory]
+    [InlineData("<10> <1.22.7> <生成一个中世纪茅厕>")]
+    [InlineData("10 1.22.7 生成一个中世纪茅厕")]
+    public void BuildprintAcceptsBracketedAndPlainArguments(string arguments)
+    {
+        Assert.True(AiBuildService.TryParseArguments(arguments, out int detail, out string version, out string prompt));
+        Assert.Equal(10, detail);
+        Assert.Equal("1.22.7", version);
+        Assert.Equal("生成一个中世纪茅厕", prompt);
+    }
+
+    [Fact]
+    public async Task StreamingChatCompletionChunksAreAssembledIntoOnePlan()
+    {
+        using var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent("""
+                data: {"model":"test-model","choices":[{"delta":{"content":"{\"name\":"}}]}
+
+                data: {"choices":[{"delta":{"content":"\"测试\",\"reply\":\"ok\",\"operations\":[]}"}}]}
+
+                data: [DONE]
+
+                """)
+        };
+        response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
+
+        var result = await AiBuildGenerator.ReadStreamingResponseAsync(response, CancellationToken.None);
+
+        Assert.Contains("测试", result.Content);
+        Assert.Equal("test-model", result.Model);
+    }
+
     private static async Task<string> ReadText(ZipArchive archive, string path) =>
         Encoding.UTF8.GetString(await ReadBytes(archive, path));
 

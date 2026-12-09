@@ -42,8 +42,8 @@ internal sealed class AiBuildGenerator
         var body = new JsonObject
         {
             ["model"] = settings.Model,
-            ["stream"] = false,
-            ["max_tokens"] = 12000,
+            ["stream"] = true,
+            ["max_tokens"] = 5000,
             ["messages"] = new JsonArray(
                 new JsonObject { ["role"] = "system", ["content"] = system },
                 new JsonObject { ["role"] = "user", ["content"] = input.ToJsonString() })
@@ -53,22 +53,62 @@ internal sealed class AiBuildGenerator
         if (!string.IsNullOrWhiteSpace(settings.ApiKey))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey.Trim());
         using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+        if ((int)response.StatusCode == 524)
+            throw new TimeoutException("AI 服务网关等待模型响应超时（HTTP 524）。请求已改为流式接收，若仍出现此错误，请检查 AI 服务商是否支持 Chat Completions 流式输出，或切换到响应更快的模型。");
         response.EnsureSuccessStatusCode();
-        using var result = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false), cancellationToken: token).ConfigureAwait(false);
-        var root = result.RootElement;
-        var content = root.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()
-            ?? throw new InvalidDataException("AI 没有返回蓝图内容。");
+        var (content, model, usage) = await ReadStreamingResponseAsync(response, token).ConfigureAwait(false);
         var json = ExtractJson(content);
         var plan = JsonDocument.Parse(json);
         try
         {
             var archive = CreateArchive(plan.RootElement, rows, version);
-            var usage = root.TryGetProperty("usage", out var u)
-                ? $"模型 {(root.TryGetProperty("model", out var m) ? m.GetString() : settings.Model)} · tokens {Number(u, "prompt_tokens")}/{Number(u, "completion_tokens")}/{Number(u, "total_tokens")}"
+            var usageText = usage.HasValue
+                ? $"模型 {model ?? settings.Model} · tokens {Number(usage.Value, "prompt_tokens")}/{Number(usage.Value, "completion_tokens")}/{Number(usage.Value, "total_tokens")}"
                 : $"模型 {settings.Model} · 服务商未返回 token 用量";
-            return (archive, usage, RequiredText(plan.RootElement, "name", 100));
+            return (archive, usageText, RequiredText(plan.RootElement, "name", 100));
         }
         finally { plan.Dispose(); }
+    }
+
+    internal static async Task<(string Content, string? Model, JsonElement? Usage)> ReadStreamingResponseAsync(
+        HttpResponseMessage response, CancellationToken token)
+    {
+        if (!string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase))
+        {
+            using var completion = await JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false), cancellationToken: token).ConfigureAwait(false);
+            var root = completion.RootElement;
+            string completionContent = root.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()
+                ?? throw new InvalidDataException("AI 没有返回蓝图内容。");
+            string? completionModel = root.TryGetProperty("model", out var modelValue) ? modelValue.GetString() : null;
+            JsonElement? completionUsage = root.TryGetProperty("usage", out var usageValue) ? usageValue.Clone() : null;
+            return (completionContent, completionModel, completionUsage);
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        var content = new StringBuilder();
+        string? model = null;
+        JsonElement? usage = null;
+        while (await reader.ReadLineAsync(token).ConfigureAwait(false) is { } line)
+        {
+            if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
+            string data = line[5..].Trim();
+            if (data == "[DONE]") break;
+            if (data.Length == 0) continue;
+            using var chunk = JsonDocument.Parse(data);
+            var root = chunk.RootElement;
+            if (root.TryGetProperty("model", out var modelValue)) model = modelValue.GetString();
+            if (root.TryGetProperty("usage", out var usageValue) && usageValue.ValueKind == JsonValueKind.Object)
+                usage = usageValue.Clone();
+            if (!root.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0) continue;
+            var delta = choices[0].TryGetProperty("delta", out var deltaValue) ? deltaValue : default;
+            if (delta.ValueKind == JsonValueKind.Object && delta.TryGetProperty("content", out var textValue) &&
+                textValue.ValueKind == JsonValueKind.String)
+                content.Append(textValue.GetString());
+        }
+        if (content.Length == 0) throw new InvalidDataException("AI 服务已结束流式响应，但没有返回蓝图内容。");
+        return (content.ToString(), model, usage);
     }
 
     internal static async Task<Dictionary<string, CatalogRow>> LoadCatalogAsync(string version, CancellationToken token)

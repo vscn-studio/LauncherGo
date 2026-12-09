@@ -315,7 +315,7 @@ internal sealed partial class Vs2QQProcessService
             ("/myinfo", L("私聊查看已绑定玩家的信息", "Show linked player information in a private chat")),
             ("/tp <point>", L("传送到配置好的位置（绑定群）", "Teleport to a configured point (linked groups)"))
         ];
-        commands.Add(("/buildprint <detail 1-10> <version> <prompt>", L("私聊生成蓝图 ZIP，每次消耗 1 积分", "Generate a blueprint ZIP by private message (1 credit)")));
+        commands.Add(("/buildprint <质量1-10> <游戏版本号> <提示词>", L("私聊生成蓝图 ZIP，每次消耗 1 积分", "Generate a blueprint ZIP by private message (1 credit)")));
         commands.Add(("/buildprint code <code>", L("私聊兑换 AI 建筑积分", "Redeem AI building credits in a private chat")));
         if (ai.Enabled)
             commands.Add(("/ai <question>", ai.UseMcp

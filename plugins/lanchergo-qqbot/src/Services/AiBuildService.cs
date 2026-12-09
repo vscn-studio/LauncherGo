@@ -50,7 +50,7 @@ internal sealed class AiBuildService(string dataDirectory)
         }
         if (!TryParseArguments(arguments, out var detail, out var version, out var prompt))
         {
-            await SendReply(oneBot, userId, "用法：/buildprint <细节程度1-10> <游戏版本号> <提示词内容>\n例如：/buildprint 8 1.22.7 建一座小型博物馆");
+            await SendReply(oneBot, userId, "用法：/buildprint <质量1-10> <游戏版本号> <提示词>\n例如：/buildprint <10> <1.22.7> <生成一个中世纪茅厕>");
             return;
         }
         if (!VersionPattern.IsMatch(version))
@@ -124,7 +124,7 @@ internal sealed class AiBuildService(string dataDirectory)
         }
     }
 
-    private static bool TryParseArguments(string value, out int detail, out string version, out string prompt)
+    internal static bool TryParseArguments(string value, out int detail, out string version, out string prompt)
     {
         detail = 0;
         version = "";
