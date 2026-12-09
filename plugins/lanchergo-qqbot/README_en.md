@@ -11,9 +11,15 @@ Install and enable the extension in **Extensions → Extension library**. Open *
 - In a group linked to one instance, send `modid@version`, for example `survivalcomplements@1.0.0`, to download that ModDB release and upload its file to the group.
 - Instance startup and ready notifications are sent to linked groups. Enable **Send all mods to linked groups after the instance starts** under **Bot settings → Connection** to create and upload the same full mod archive as `/modfileall` when the server is ready.
 
-3.0.7 adds private `/aibuild <detail 1-10> <game version> <prompt>` blueprint generation. The bot sends a ZIP containing a `.vsbp` blueprint and a directly openable local HTML preview. The preview can load shapes and textures from the user's Vintage Story assets directory. QQ accounts receive 3 initial credits, spend 1 per request, and are refunded if generation or file delivery fails. The **AI building credits** extension-page action checks balances, redeems single-use codes and lets configured bot administrators issue codes. Generation uses the configured Chat Completions model and bundled vanilla catalogs for 1.22.0–1.22.7 and 1.23.0-pre.1–pre.3.
+3.0.8 updates AI building credit management. New accounts receive no automatic credits. Administrators can add redemption codes in a multiline field and adjust balances in the user table. Users redeem with `/buildprint code <code>` in a private chat. Account balances and code usage are shown in tables. Privately send `/buildprint <detail 1-10> <game version> <prompt>` to generate a `.vsbp` and local HTML preview ZIP. Each request costs 1 credit and failures are refunded. Generation uses the configured Chat Completions model and bundled vanilla catalogs for 1.22.0–1.22.7 and 1.23.0-pre.1–pre.3.
 
 Since version 3.0.2, stopping a connection ends its active commands and closes the old WebSocket. Removing an instance closes its dedicated connection. On launcher versions that support restart recovery, the bot reuses the saved access token to restore previously running connections, including connections started manually.
+
+## Receive incoming webhooks
+
+1. Under **Bot settings → Incoming webhook**, enable **Receive HTTP POST**, enter a group linked to this connection, choose the listen IP and port, and set a shared secret. Save and start the bot. The default endpoint is `http://127.0.0.1:18765/webhook`. Use different ports for multiple connections on the same host.
+2. In Discourse admin, create a webhook with a payload URL reachable from the forum server. Select JSON, enter the same secret and choose the events to deliver. Post notifications include the event name and the title, author, excerpt and link when available. A remote forum can reach the loopback endpoint through an HTTPS reverse proxy.
+3. Other services can send `text/plain` or `application/json` with `Authorization: Bearer <secret>`, for example `{"text":"Server maintenance complete"}`. The body limit is 1 MiB. HTTP 204 confirms OneBot accepted the message, 401 indicates an invalid credential or signature, and 503 indicates delivery failed.
 
 ## Use MCP with `/ai`
 

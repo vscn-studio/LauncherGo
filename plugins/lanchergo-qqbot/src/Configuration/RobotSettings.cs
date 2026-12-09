@@ -9,6 +9,7 @@ public sealed record RobotSettings
     public bool AutoStart { get; set; }
     public RobotAiSettings Ai { get; set; } = new();
     public RobotModDbNewsSettings ModDbNews { get; set; } = new();
+    public RobotWebhookSettings Webhook { get; set; } = new();
     public string OneBotWsUrl { get; set; } = "ws://127.0.0.1:3001/";
 
     public string? AccessToken { get; set; }
@@ -47,6 +48,15 @@ public sealed record RobotSettings
 
     public IReadOnlyList<long> SuperUsers { get; set; } = [];
 
+}
+
+public sealed record RobotWebhookSettings
+{
+    public bool Enabled { get; set; }
+    public string ListenAddress { get; set; } = "127.0.0.1";
+    public int Port { get; set; } = 18765;
+    public long GroupId { get; set; }
+    public string Secret { get; set; } = "";
 }
 
 public sealed record RobotAiSettings

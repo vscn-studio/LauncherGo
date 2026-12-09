@@ -13,11 +13,21 @@ internal sealed class AiBuildService(string dataDirectory)
     private readonly AiBuildCredits _credits = new(dataDirectory);
     private readonly AiBuildGenerator _generator = new();
 
-    public int Balance(long qq) => _credits.EnsureInitialBalance(qq);
+    public int Balance(long qq) => _credits.Balance(qq);
 
     public bool Redeem(long qq, string code) => _credits.Redeem(qq, code);
 
-    public string IssueCode(long qq, int credits) => _credits.IssueCode(qq, credits);
+    public IReadOnlyList<AiBuildCredits.Account> Accounts() => _credits.Accounts();
+
+    public IReadOnlyList<AiBuildCredits.CreditCode> Codes() => _credits.Codes();
+
+    public void SetBalance(long qq, int balance) => _credits.SetBalance(qq, balance);
+
+    public void AdjustBalance(long qq, int delta) => _credits.AdjustBalance(qq, delta);
+
+    public void AddCode(string code, long admin, int credits) => _credits.AddCode(code, admin, credits);
+
+    public void AddCodes(IReadOnlyList<(string Code, int Credits)> codes, long admin) => _credits.AddCodes(codes, admin);
 
     public async Task HandleAsync(
         RobotAiSettings settings, Vs2QQProcessService.Vs2QQOneBotClient oneBot,
@@ -26,12 +36,20 @@ internal sealed class AiBuildService(string dataDirectory)
         var userId = Vs2QQProcessService.ReadPositiveId(message, "user_id");
         if (userId <= 0 || Vs2QQProcessService.ReadPositiveId(message, "group_id") > 0)
         {
-            await SendReply(oneBot, userId, "请私聊机器人使用 /aibuild。");
+            await SendReply(oneBot, userId, "请私聊机器人使用 /buildprint。");
+            return;
+        }
+        var parts = arguments.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length > 0 && parts[0].Equals("code", StringComparison.OrdinalIgnoreCase))
+        {
+            var reply = parts.Length < 2 ? "用法：/buildprint code <兑换码>" :
+                _credits.Redeem(userId, parts[1]) ? $"积分兑换成功，当前余额 {_credits.Balance(userId)}。" : "兑换码无效或已被使用。";
+            await SendReply(oneBot, userId, reply);
             return;
         }
         if (!TryParseArguments(arguments, out var detail, out var version, out var prompt))
         {
-            await SendReply(oneBot, userId, "用法：/aibuild <细节程度1-10> <游戏版本号> <提示词内容>\n例如：/aibuild 8 1.22.7 建一座小型博物馆");
+            await SendReply(oneBot, userId, "用法：/buildprint <细节程度1-10> <游戏版本号> <提示词内容>\n例如：/buildprint 8 1.22.7 建一座小型博物馆");
             return;
         }
         if (!VersionPattern.IsMatch(version))
@@ -55,11 +73,11 @@ internal sealed class AiBuildService(string dataDirectory)
             await SendReply(oneBot, userId, "OneBot 未提供消息 ID，无法安全处理积分请求，请重试。");
             return;
         }
-        int balance = _credits.EnsureInitialBalance(userId);
+        int balance = _credits.Balance(userId);
         var requestId = userId.ToString(CultureInfo.InvariantCulture) + ":" + messageId;
         if (!_credits.TryCharge(userId, requestId))
         {
-            await SendReply(oneBot, userId, balance == 0 ? "AI 建筑积分不足。请在启动器扩展页面打开「AI建筑积分」兑换积分。" : "这条指令已处理，或当前积分不足。请稍后查询余额。");
+            await SendReply(oneBot, userId, balance == 0 ? "AI 建筑积分不足。请私聊发送 /buildprint code <兑换码> 兑换积分。" : "这条指令已处理，或当前积分不足。请稍后查询余额。");
             return;
         }
 

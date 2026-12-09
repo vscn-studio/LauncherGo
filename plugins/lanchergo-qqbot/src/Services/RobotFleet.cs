@@ -34,7 +34,7 @@ internal sealed class RobotFleet : IAsyncDisposable
                 return legacy with
                 {
                     Enabled = false, AutoStart = false, AccessToken = "", DatabasePath = "",
-                    BoundGroupIds = [], SuperUsers = [], Ai = new(), ModDbNews = new(),
+                    BoundGroupIds = [], SuperUsers = [], Ai = new(), ModDbNews = new(), Webhook = new(),
                     ProfileBindings = legacy.ProfileBindings.Where(b => b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase)).ToArray()
                 };
             }, AnotherConnectionHandlesGroup, AiBuilds);

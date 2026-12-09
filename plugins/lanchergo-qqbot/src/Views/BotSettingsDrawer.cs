@@ -84,9 +84,20 @@ internal static class BotSettingsDrawer
                 "Admins can use /moddb in a linked group to post the latest 10 mods. Messages use plain text, a cover image and a regular URL. Mods without a cover show 【无封面】. Enable AI to use AI filtering."),
             TextWrapping = Avalonia.Media.TextWrapping.Wrap
         });
+        var webhook = draft.Webhook ?? new RobotWebhookSettings();
+        var webhookGroup = new TextBox { Text = webhook.GroupId > 0 ? webhook.GroupId.ToString(CultureInfo.InvariantCulture) : "" };
+        var webhookForm = Fields(
+            (L("监听 IP", "Listen IP"), Input(webhook.ListenAddress, v => webhook.ListenAddress = v.Trim())),
+            (L("端口", "Port"), Integer(webhook.Port, 1, 65535, v => webhook.Port = v)),
+            (L("目标群号（已绑定）", "Target group ID (linked)"), webhookGroup),
+            (L("共享密钥", "Shared secret"), Input(webhook.Secret, v => webhook.Secret = v, true)));
+        webhookForm.Children.Add(Check(L("接收 HTTP POST", "Receive HTTP POST"), webhook.Enabled, v => webhook.Enabled = v));
+        webhookForm.Children.Add(new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Text = L("请求路径为 /webhook。在 Discourse 的网络钩子中选择 JSON 并填写相同的密钥。其他服务可使用 Bearer 密钥发送文本或包含 text 字段的 JSON。",
+                "POST to /webhook. Select JSON and enter the same secret in Discourse. Other services can send plain text or JSON with a text field using Bearer authentication.") });
         ui.OpenForm(L("机器人设置", "Bot settings"), IconTabs((L("连接", "Connection"), "Plug", general), (L("实例联动", "Instance links"), "Link", bindingEditor),
             (L("指令", "Command"), "Terminal", commandEditor), (L("传送点", "Teleport points"), "MapPin", pointEditor),
-            (L("ModDB 推送", "ModDB news"), "Newspaper", dailyNewsForm), ("AI", "Sparkles", aiForm)), async () =>
+            (L("ModDB 推送", "ModDB news"), "Newspaper", dailyNewsForm), (L("入站 Webhook", "Incoming webhook"), "Webhook", webhookForm), ("AI", "Sparkles", aiForm)), async () =>
         {
             if (!Uri.TryCreate(draft.OneBotWsUrl, UriKind.Absolute, out var address) || address.Scheme is not ("ws" or "wss"))
                 throw new InvalidDataException(L("请输入 ws:// 或 wss:// 的 OneBot 地址。", "Enter a OneBot address starting with ws:// or wss://."));
@@ -113,6 +124,10 @@ internal static class BotSettingsDrawer
                 _ = Vs2QQProcessService.GetAiEndpoint(assistant);
             }
             draft.ProfileBindings = bindings;
+            webhook.GroupId = long.TryParse(webhookGroup.Text, out var targetId) ? targetId : 0;
+            var webhookGroups = draft.BoundGroupIds.Concat(bindings.Select(b => long.TryParse(b.GroupId, out var id) ? id : 0));
+            if (RobotWebhook.Validate(webhook, webhookGroups) is { } error) throw new InvalidDataException(error);
+            draft.Webhook = webhook;
             draft.CustomCommands = commands;
             draft.TeleportPoints = points;
             draft.Ai = assistant;

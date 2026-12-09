@@ -143,6 +143,20 @@ internal sealed partial class Vs2QQProcessService
                         if (_acceptsProfile(id)) _api.Webhooks.PublishEvent(eventId, id);
                 });
             runtime.OneBot = oneBot;
+            if (normalized.Webhook.Enabled)
+            {
+                try
+                {
+                    runtime.Webhook = await RobotWebhook.StartAsync(normalized.Webhook, (text, token) =>
+                        oneBot.SendGroupMsgAsync(normalized.Webhook.GroupId, RobotOneBotMessageBuilder.BuildTextMessage(text), token),
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    await runtime.DisposeAsync().ConfigureAwait(false);
+                    return OperationResult.Failed(L("启动入站 Webhook 失败。", "Could not start the incoming webhook.") + " " + ex.Message, ex);
+                }
+            }
             _runCts = new CancellationTokenSource();
             var runToken = _runCts.Token;
             if (_serverBridgeService is not null)
@@ -258,6 +272,11 @@ internal sealed partial class Vs2QQProcessService
         try
         {
             _runCts!.Cancel();
+            if (runtime.Webhook is { } webhook)
+            {
+                try { await webhook.StopAsync().ConfigureAwait(false); }
+                finally { await webhook.DisposeAsync().ConfigureAwait(false); }
+            }
             try { await Task.WhenAll(runtime.BridgeConnectionTasks).ConfigureAwait(false); } catch { }
             if (runtime.NewsTask is { } newsTask)
             {
@@ -410,7 +429,7 @@ internal sealed partial class Vs2QQProcessService
             case "/ai":
                 await HandleAiCommandAsync(runtime, eventPayload, args, cancellationToken);
                 return;
-            case "/aibuild":
+            case "/buildprint":
                 await _aiBuildService.HandleAsync(runtime.Settings.Ai, runtime.OneBot, eventPayload, args, cancellationToken);
                 return;
             case "/moddb":

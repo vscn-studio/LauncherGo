@@ -1,10 +1,12 @@
-using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 
 namespace LauncherGo.QQBot.Services;
 
 internal sealed class AiBuildCredits
 {
+    internal sealed record Account(long Qq, int Balance);
+    internal sealed record CreditCode(string Code, int Credits, long CreatedBy, long? RedeemedBy, DateTimeOffset? RedeemedAt);
+
     private readonly string _connectionString;
 
     public AiBuildCredits(string dataDirectory)
@@ -37,13 +39,57 @@ internal sealed class AiBuildCredits
         return result is null or DBNull ? 0 : Convert.ToInt32(result);
     }
 
-    public int EnsureInitialBalance(long qq)
+    public IReadOnlyList<Account> Accounts()
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "INSERT OR IGNORE INTO accounts(qq,balance) VALUES($qq,3); SELECT balance FROM accounts WHERE qq=$qq;";
+        command.CommandText = "SELECT qq,balance FROM accounts ORDER BY qq";
+        using var reader = command.ExecuteReader();
+        var result = new List<Account>();
+        while (reader.Read()) result.Add(new(reader.GetInt64(0), reader.GetInt32(1)));
+        return result;
+    }
+
+    public IReadOnlyList<CreditCode> Codes()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT code,credits,created_by,redeemed_by,redeemed_at FROM codes ORDER BY rowid DESC";
+        using var reader = command.ExecuteReader();
+        var result = new List<CreditCode>();
+        while (reader.Read()) result.Add(new(reader.GetString(0), reader.GetInt32(1), reader.GetInt64(2),
+            reader.IsDBNull(3) ? null : reader.GetInt64(3),
+            reader.IsDBNull(4) ? null : DateTimeOffset.Parse(reader.GetString(4))));
+        return result;
+    }
+
+    public void SetBalance(long qq, int balance)
+    {
+        if (qq <= 0 || balance is < 0 or > 1_000_000) throw new ArgumentOutOfRangeException(nameof(balance));
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO accounts(qq,balance) VALUES($qq,$balance) ON CONFLICT(qq) DO UPDATE SET balance=excluded.balance";
         command.Parameters.AddWithValue("$qq", qq);
-        return Convert.ToInt32(command.ExecuteScalar());
+        command.Parameters.AddWithValue("$balance", balance);
+        command.ExecuteNonQuery();
+    }
+
+    public void AdjustBalance(long qq, int delta)
+    {
+        if (qq <= 0 || delta == 0) throw new ArgumentOutOfRangeException(nameof(delta));
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "INSERT INTO accounts(qq,balance) VALUES($qq,0) ON CONFLICT(qq) DO NOTHING; UPDATE accounts SET balance=balance+$delta WHERE qq=$qq AND balance+$delta BETWEEN 0 AND 1000000; SELECT changes();";
+        command.Parameters.AddWithValue("$qq", qq);
+        command.Parameters.AddWithValue("$delta", delta);
+        if (Convert.ToInt32(command.ExecuteScalar()) != 1)
+        {
+            transaction.Rollback();
+            throw new InvalidOperationException("积分调整会导致余额低于 0 或超过 1,000,000。");
+        }
+        transaction.Commit();
     }
 
     public bool TryCharge(long qq, string requestId)
@@ -54,7 +100,7 @@ internal sealed class AiBuildCredits
         command.Transaction = transaction;
         command.CommandText = """
             DELETE FROM requests WHERE created_at < $expiry;
-            INSERT INTO accounts(qq,balance) VALUES($qq,3) ON CONFLICT(qq) DO NOTHING;
+            INSERT INTO accounts(qq,balance) VALUES($qq,0) ON CONFLICT(qq) DO NOTHING;
             INSERT INTO requests(message_id,qq,created_at) VALUES($request,$qq,$now);
             UPDATE accounts SET balance=balance-1 WHERE qq=$qq AND balance>0;
             SELECT changes();
@@ -90,19 +136,32 @@ internal sealed class AiBuildCredits
         command.ExecuteNonQuery();
     }
 
-    public string IssueCode(long admin, int credits)
+    public void AddCode(string code, long admin, int credits)
     {
-        if (credits is < 1 or > 1000) throw new ArgumentOutOfRangeException(nameof(credits));
-        var bytes = RandomNumberGenerator.GetBytes(10);
-        var code = "AIB-" + Convert.ToHexString(bytes);
+        AddCodes([(code, credits)], admin);
+    }
+
+    public void AddCodes(IReadOnlyList<(string Code, int Credits)> codes, long admin)
+    {
+        if (admin <= 0 || codes.Count == 0) throw new ArgumentOutOfRangeException(nameof(admin));
+        foreach (var (code, credits) in codes)
+        {
+            if (code.Length is < 4 or > 80 || code.Any(char.IsWhiteSpace)) throw new ArgumentException("兑换码长度需为 4 至 80 个字符，且不能包含空格。", nameof(codes));
+            if (credits is < 1 or > 1_000_000) throw new ArgumentOutOfRangeException(nameof(codes));
+        }
         using var connection = Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "INSERT INTO codes(code,credits,created_by) VALUES($code,$credits,$admin)";
-        command.Parameters.AddWithValue("$code", code);
-        command.Parameters.AddWithValue("$credits", credits);
-        command.Parameters.AddWithValue("$admin", admin);
-        command.ExecuteNonQuery();
-        return code;
+        using var transaction = connection.BeginTransaction();
+        foreach (var (code, credits) in codes)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "INSERT INTO codes(code,credits,created_by) VALUES($code,$credits,$admin)";
+            command.Parameters.AddWithValue("$code", code.Trim());
+            command.Parameters.AddWithValue("$credits", credits);
+            command.Parameters.AddWithValue("$admin", admin);
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
     }
 
     public bool Redeem(long qq, string code)
@@ -112,7 +171,7 @@ internal sealed class AiBuildCredits
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            INSERT INTO accounts(qq,balance) VALUES($qq,3) ON CONFLICT(qq) DO NOTHING;
+            INSERT INTO accounts(qq,balance) VALUES($qq,0) ON CONFLICT(qq) DO NOTHING;
             UPDATE codes SET redeemed_by=$qq, redeemed_at=$now WHERE code=$code AND redeemed_by IS NULL;
             SELECT credits FROM codes WHERE code=$code AND redeemed_by=$qq AND redeemed_at=$now;
             """;

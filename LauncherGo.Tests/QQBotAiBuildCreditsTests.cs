@@ -11,13 +11,13 @@ namespace LauncherGo.Tests;
 public sealed class QQBotAiBuildCreditsTests
 {
     [Fact]
-    public void InitialBalanceChargeAndRefundAreIdempotent()
+    public void AccountsStartAtZeroAndManualBalanceChangesArePersisted()
     {
         using var directory = new TemporaryDirectory();
         var credits = new AiBuildCredits(directory.Path);
 
         Assert.Equal(0, credits.Balance(12345));
-        Assert.Equal(3, credits.EnsureInitialBalance(12345));
+        credits.SetBalance(12345, 3);
         Assert.True(credits.TryCharge(12345, "12345:message-1"));
         Assert.False(credits.TryCharge(12345, "12345:message-1"));
         Assert.Equal(2, credits.Balance(12345));
@@ -25,19 +25,44 @@ public sealed class QQBotAiBuildCreditsTests
         credits.Refund(12345, "12345:message-1");
         credits.Refund(12345, "12345:message-1");
         Assert.Equal(3, credits.Balance(12345));
+        credits.AdjustBalance(12345, -2);
+        Assert.Equal(1, credits.Balance(12345));
     }
 
     [Fact]
-    public void RedemptionCodeCanBeUsedOnlyOnce()
+    public void ManuallyAddedRedemptionCodeCanBeUsedOnlyOnceAndRecordsRedeemer()
     {
         using var directory = new TemporaryDirectory();
         var credits = new AiBuildCredits(directory.Path);
-        var code = credits.IssueCode(98765, 5);
+        credits.AddCode("BUILD-2026-A", 98765, 5);
 
-        Assert.True(credits.Redeem(12345, code.ToLowerInvariant()));
-        Assert.False(credits.Redeem(54321, code));
-        Assert.Equal(8, credits.Balance(12345));
+        Assert.True(credits.Redeem(12345, "build-2026-a"));
+        Assert.False(credits.Redeem(54321, "BUILD-2026-A"));
+        Assert.Equal(5, credits.Balance(12345));
         Assert.Equal(0, credits.Balance(54321));
+        var code = Assert.Single(credits.Codes());
+        Assert.Equal("BUILD-2026-A", code.Code);
+        Assert.Equal(98765, code.CreatedBy);
+        Assert.Equal(12345, code.RedeemedBy);
+        Assert.NotNull(code.RedeemedAt);
+        var account = Assert.Single(credits.Accounts());
+        Assert.Equal(12345, account.Qq);
+        Assert.Equal(5, account.Balance);
+    }
+
+    [Fact]
+    public void NewUserDoesNotReceiveCreditsAndBulkCodeAdditionIsAtomic()
+    {
+        using var directory = new TemporaryDirectory();
+        var credits = new AiBuildCredits(directory.Path);
+        Assert.False(credits.TryCharge(12345, "12345:request"));
+        Assert.Equal(0, credits.Balance(12345));
+
+        credits.AddCode("EXISTING-1", 98765, 2);
+        Assert.Throws<SqliteException>(() => credits.AddCodes(
+            [("NEW-CODE-1", 3), ("EXISTING-1", 4)], 98765));
+        Assert.Single(credits.Codes());
+        Assert.Equal("EXISTING-1", Assert.Single(credits.Codes()).Code);
     }
 
     [Fact]

@@ -85,6 +85,9 @@ internal sealed partial class Vs2QQProcessService
             }
         }
 
+        var webhook = settings.Webhook ?? new RobotWebhookSettings();
+        if (RobotWebhook.Validate(webhook, normalizedBoundGroupIds) is { } error)
+            return OperationResult<RobotSettings>.Failed(error);
         if (normalizedNews.Enabled)
         {
             if (normalizedNews.GroupId <= 0 || !normalizedBoundGroupIds.Contains(normalizedNews.GroupId))
@@ -112,6 +115,7 @@ internal sealed partial class Vs2QQProcessService
         {
             Ai = settings.Ai ?? new(),
             ModDbNews = normalizedNews,
+            Webhook = webhook with { },
             OneBotWsUrl = wsUrl,
             AccessToken = string.IsNullOrWhiteSpace(settings.AccessToken) ? null : settings.AccessToken.Trim(),
             BoundGroupIds = normalizedBoundGroupIds,
@@ -214,6 +218,7 @@ internal sealed partial class Vs2QQProcessService
         public List<Task> BridgeConnectionTasks { get; } = [];
         public ModDbDailyNewsScheduler? NewsScheduler { get; set; }
         public Task? NewsTask { get; set; }
+        public Microsoft.AspNetCore.Builder.WebApplication? Webhook { get; set; }
 
         public string GetPrimaryProfileIdForGroup(long groupId)
         {

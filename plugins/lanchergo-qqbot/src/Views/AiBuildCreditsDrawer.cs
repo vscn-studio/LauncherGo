@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using LauncherGo.PluginSdk;
 using LauncherGo.QQBot.Services;
 using static LauncherGo.PluginSdk.ExtensionLayout;
@@ -10,54 +11,123 @@ internal static class AiBuildCreditsDrawer
 {
     public static void Open(ILauncherGoExtensionUi ui, RobotService bot, AiBuildService credits)
     {
-        var qq = Input("", _ => { });
-        var code = Input("", _ => { });
-        var amount = Integer(1, 1, 1000, _ => { });
-        var status = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-        var rows = Fields((L("QQ 号", "QQ ID"), qq), (L("积分兑换码", "Credit redemption code"), code));
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var balance = new Button { Content = L("查询积分", "Check balance") };
-        var redeem = new Button { Content = L("兑换积分", "Redeem credits") };
-        var issue = new Button { Content = L("生成兑换码", "Create redemption code") };
-        balance.Click += (_, _) => Run(() =>
+        var adminQq = Input("", _ => { });
+        var codesInput = new TextBox
         {
-            var id = ParseId(qq.Text);
-            status.Text = string.Format(L("QQ {0} 当前可用 {1} 积分。", "QQ {0} has {1} credits."), id, credits.Balance(id));
-        });
-        redeem.Click += (_, _) => Run(() =>
-        {
-            var id = ParseId(qq.Text);
-            if (!credits.Redeem(id, code.Text ?? "")) throw new InvalidDataException(L("兑换码无效或已被使用。", "This code is invalid or has already been redeemed."));
-            status.Text = string.Format(L("兑换成功。当前余额 {0} 积分。", "Credits redeemed. Balance is now {0}."), credits.Balance(id));
-        });
-        issue.Click += async (_, _) =>
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 100,
+            PlaceholderText = L("每行一个兑换码和积分，格式：兑换码 积分", "One code and credit amount per line, format: CODE CREDITS")
+        };
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var accountsTable = new ContentControl();
+        var codesTable = new ContentControl();
+
+        var refresh = new Button { Content = L("刷新表格", "Refresh tables") };
+        refresh.Click += (_, _) => RenderTables();
+        var addCodes = new Button { Content = L("添加兑换码", "Add redemption codes") };
+        addCodes.Click += async (_, _) =>
         {
             try
             {
+                var admin = ParseId(adminQq.Text);
                 var settings = await bot.LoadSettingsAsync();
-                var admin = ParseId(qq.Text);
                 bool authorized = settings.SuperUsers.Contains(admin) || settings.ProfileBindings.Any(binding => long.TryParse(binding.SuperUserId, out var id) && id == admin);
-                if (!authorized) throw new InvalidDataException(L("只有 QQ Bot 设置中的超级管理员或实例管理员可以生成兑换码。", "Only a QQ Bot super user or linked instance admin may create codes."));
-                int points = (int)(amount.Value ?? 1);
-                code.Text = credits.IssueCode(admin, points);
-                status.Text = string.Format(L("已生成 {0} 积分兑换码，请复制后发给使用者。", "Created a {0}-credit code. Copy and share it with its recipient."), points);
+                if (!authorized) throw new InvalidDataException(L("只有 QQ Bot 设置中的超级管理员或实例管理员可以添加兑换码。", "Only a QQ Bot super user or linked instance admin may add codes."));
+
+                var parsed = ParseCodes(codesInput.Text ?? "");
+                credits.AddCodes(parsed, admin);
+                status.Text = string.Format(L("已添加 {0} 个积分兑换码。", "Added {0} credit codes."), parsed.Count);
+                codesInput.Text = "";
+                RenderTables();
             }
             catch (Exception ex) { status.Text = ex.Message; }
         };
-        actions.Children.Add(balance);
-        actions.Children.Add(redeem);
-        rows.Children.Add(actions);
-        rows.Children.Add(new TextBlock { Text = L("QQ 号会在用户首次使用 /aibuild 时自动绑定账户并获得 3 个初始积分。每次成功生成消耗 1 积分，失败会退还。兑换码每码只能使用一次。", "A QQ account receives 3 initial credits on its first /aibuild request. Successful generations cost 1 credit and failed requests are refunded. Each code can be redeemed once."), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-        rows.Children.Add(Caption(L("生成兑换码所需积分", "Credits in the new code"), amount));
-        rows.Children.Add(issue);
-        rows.Children.Add(status);
-        ui.OpenDrawer(L("AI建筑积分", "AI building credits"), rows);
+
+        var form = new StackPanel { Spacing = 8 };
+        form.Children.Add(Caption(L("管理员 QQ 号", "Administrator QQ ID"), adminQq));
+        form.Children.Add(Caption(L("兑换码清单", "Redemption codes"), codesInput));
+        form.Children.Add(new TextBlock
+        {
+            Text = L("每行填写一个兑换码和积分，例如：BUILD-2026-A 10。新用户不会自动获得积分。用户私聊机器人发送 /buildprint code <兑换码> 兑换。", "Enter one code and credit amount per line, for example BUILD-2026-A 10. New users receive no automatic credits. Users redeem by privately sending /buildprint code <code>."),
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.8
+        });
+        form.Children.Add(Actions(addCodes, refresh));
+        form.Children.Add(status);
+        form.Children.Add(Heading(L("用户积分", "User credits")));
+        form.Children.Add(accountsTable);
+        form.Children.Add(Heading(L("兑换码记录", "Redemption code records")));
+        form.Children.Add(codesTable);
+
+        RenderTables();
+        ui.OpenDrawer(L("AI建筑积分", "AI building credits"), form);
+
+        void RenderTables()
+        {
+            accountsTable.Content = ui.Table(
+            [
+                (L("QQ 号", "QQ ID"), 140),
+                (L("积分", "Credits"), 105),
+                (L("调整", "Adjustment"), 210),
+                (L("操作", "Action"), 74)
+            ], credits.Accounts().Select(account =>
+            {
+                var balance = Integer(account.Balance, 0, 1_000_000, _ => { });
+                var adjustment = Integer(1, 1, 1_000_000, _ => { });
+                var minus = new Button { Content = "−" };
+                var plus = new Button { Content = "+" };
+                minus.Click += (_, _) => ApplyAdjustment(account.Qq, -(int)(adjustment.Value ?? 1));
+                plus.Click += (_, _) => ApplyAdjustment(account.Qq, (int)(adjustment.Value ?? 1));
+                var adjustButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { adjustment, minus, plus } };
+                var save = new Button { Content = L("保存", "Save") };
+                save.Click += (_, _) => Run(() => credits.SetBalance(account.Qq, (int)(balance.Value ?? 0)));
+                return (object?[])[account.Qq.ToString(), balance, adjustButtons, save];
+            }), 0, L("暂无用户积分记录", "No user credit records"));
+
+            codesTable.Content = ui.Table(
+            [
+                (L("兑换码", "Code"), 170),
+                (L("积分", "Credits"), 65),
+                (L("创建者 QQ", "Created by QQ"), 110),
+                (L("使用者 QQ", "Redeemed by QQ"), 110),
+                (L("兑换时间", "Redeemed at"), 175)
+            ], credits.Codes().Select(code => (object?[])[
+                code.Code,
+                code.Credits,
+                code.CreatedBy.ToString(),
+                code.RedeemedBy?.ToString() ?? L("未使用", "Unused"),
+                code.RedeemedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "—"
+            ]), 0, L("暂无兑换码记录", "No redemption code records"));
+        }
+
+        void ApplyAdjustment(long qq, int delta)
+        {
+            Run(() => credits.AdjustBalance(qq, delta));
+        }
 
         void Run(Action action)
         {
-            try { action(); }
+            try { action(); status.Text = L("积分已更新。", "Credits updated."); RenderTables(); }
             catch (Exception ex) { status.Text = ex.Message; }
         }
+    }
+
+    private static List<(string Code, int Credits)> ParseCodes(string text)
+    {
+        var result = new List<(string Code, int Credits)>();
+        foreach (var (line, index) in text.Split('\n').Select((line, index) => (line.Trim(), index + 1)))
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (fields.Length != 2 || !int.TryParse(fields[1], out var amount) || amount is < 1 or > 1_000_000)
+                throw new InvalidDataException(string.Format(L("第 {0} 行格式无效，请填写“兑换码 积分”。", "Line {0} is invalid. Enter CODE CREDITS."), index));
+            if (result.Any(item => item.Code.Equals(fields[0], StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException(string.Format(L("第 {0} 行兑换码重复。", "Duplicate code on line {0}."), index));
+            result.Add((fields[0], amount));
+        }
+        if (result.Count == 0) throw new InvalidDataException(L("请输入至少一个兑换码。", "Enter at least one redemption code."));
+        return result;
     }
 
     private static long ParseId(string? value) =>

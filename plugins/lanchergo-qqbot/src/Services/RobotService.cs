@@ -248,6 +248,7 @@ internal sealed class RobotService : IAsyncDisposable
         {
             Enabled = settings.Enabled,
             Ai = settings.Ai ?? new(),
+            Webhook = settings.Webhook is { } hook ? hook with { } : new(),
             ModDbNews = settings.ModDbNews is { } news ? new RobotModDbNewsSettings
             {
                 Enabled = news.Enabled,
