@@ -99,12 +99,15 @@ internal sealed class LogFileCursor
         var written = info.LastWriteTimeUtc;
         var created = info.CreationTimeUtc;
         bool sourceChanged = _source != file;
-        if (!_reloadLatest && !sourceChanged && info.Length == _length && written == _written && created == _created && !(earlier && HasEarlier)) return null;
+        bool timestampsChanged = written != _written || created != _created;
+        if (!_reloadLatest && !sourceChanged && info.Length == _length && !timestampsChanged && !(earlier && HasEarlier)) return null;
 
         using var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var fileEnd = stream.Length;
-        bool reset = _reloadLatest || _length < 0 || fileEnd < _length || created != _created
-            || (fileEnd == _length && written != _written) || !AnchorMatches(stream);
+        // Unix can report a new creation time on append. Check the previously read tail when the file grows.
+        bool reset = _reloadLatest || _length < 0 || fileEnd < _length
+            || (fileEnd == _length && timestampsChanged) || (OperatingSystem.IsWindows() && created != _created)
+            || !AnchorMatches(stream);
         if (reset) _historyEnd = null;
         bool paging = !reset && earlier && HasEarlier;
         if (paging) _historyEnd ??= fileEnd;

@@ -60,17 +60,19 @@ public sealed class LogBrowserTests
         {
             var cursor = new LogFileCursor();
             var source = new LogFileSource(path, "A");
+            const string first = "1.9.2026 00:59:59 [Event] first\n";
             const string raw = "1.9.2026 01:00:00 [Error] 错误";
-            var bytes = Encoding.UTF8.GetBytes(raw);
+            var bytes = Encoding.UTF8.GetBytes(first + raw);
             File.WriteAllBytes(path, bytes[..^1]);
-            Assert.Single(cursor.Read(source, false, default)!.Entries);
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-1));
+            Assert.Equal(2, cursor.Read(source, false, default)!.Entries.Count);
             using (var append = new FileStream(path, FileMode.Append))
             {
                 append.Write(bytes[^1..]);
                 append.Write("\nSystem.Exception: error\n   at Test.Run()\n1.9.2026 01:00:01 [Event] next\n"u8);
             }
             var change = cursor.Read(source, false, default)!;
-            Assert.Equal(0, change.ReplaceFrom);
+            Assert.Equal(Encoding.UTF8.GetByteCount(first), change.ReplaceFrom);
             Assert.Equal(2, change.Entries.Count);
             Assert.Equal(raw + "\nSystem.Exception: error\n   at Test.Run()", change.Entries[0].RawMessage);
             Assert.Null(cursor.Read(source, false, default));
