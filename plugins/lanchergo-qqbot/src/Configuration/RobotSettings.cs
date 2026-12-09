@@ -8,6 +8,7 @@ public sealed record RobotSettings
     public bool Enabled { get; set; } = true;
     public bool AutoStart { get; set; }
     public RobotAiSettings Ai { get; set; } = new();
+    public bool AiBuildEnabled { get; set; } = true;
     public RobotModDbNewsSettings ModDbNews { get; set; } = new();
     public RobotWebhookSettings Webhook { get; set; } = new();
     public string OneBotWsUrl { get; set; } = "ws://127.0.0.1:3001/";

@@ -7,12 +7,14 @@
 - QQ Bot 可接收 Discourse 签名网络钩子和带 Bearer 密钥的通用 POST，并将通知以纯文本发送到配置的 QQ 群。每个连接可在「入站 Webhook」中设置监听地址、端口、目标群和密钥。
 - 蓝图生成指令改为 `/buildprint <细节程度> <游戏版本号> <提示词>`。移除新用户自动赠送积分。管理员可在「AI建筑积分」页面以多行文本添加兑换码，并在用户表格输入并保存新余额。
 - 用户和兑换码记录以表格展示，兑换码只由启动器积分页面创建，记录显示使用者和兑换时间。用户私聊 `/buildprint code <兑换码>` 兑换。
+- AI 设置新增「启用 AI 建筑」开关，可关闭蓝图生成而保留积分兑换。
 
 ### Changed
 
 - QQ Bot can receive signed Discourse webhooks and generic POST requests with Bearer authentication. Configure the listen address, port, secret and destination QQ group under **Incoming webhook** to forward notifications as plain text.
 - Rename the blueprint command to `/buildprint <detail> <version> <prompt>`. Remove automatic credit grants. Administrators can add redemption codes in a multiline field and enter and save new balances in the user table.
 - Display account and redemption-code history in tables. Codes are created only in the launcher credits page. The code table shows redeemer and redemption time. Users redeem with `/buildprint code <code>` in a private chat.
+- Add an **Enable AI building** setting to disable blueprint generation while leaving credit redemption enabled.
 
 ## 3.0.7
 

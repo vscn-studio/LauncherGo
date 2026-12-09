@@ -114,6 +114,7 @@ internal sealed partial class Vs2QQProcessService
         return OperationResult<RobotSettings>.Success(new RobotSettings
         {
             Ai = settings.Ai ?? new(),
+            AiBuildEnabled = settings.AiBuildEnabled,
             ModDbNews = normalizedNews,
             Webhook = webhook with { },
             OneBotWsUrl = wsUrl,

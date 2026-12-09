@@ -430,7 +430,7 @@ internal sealed partial class Vs2QQProcessService
                 await HandleAiCommandAsync(runtime, eventPayload, args, cancellationToken);
                 return;
             case "/buildprint":
-                await _aiBuildService.HandleAsync(runtime.Settings.Ai, runtime.OneBot, eventPayload, args, cancellationToken);
+                await _aiBuildService.HandleAsync(runtime.Settings, runtime.OneBot, eventPayload, args, cancellationToken);
                 return;
             case "/moddb":
                 await HandleModDbCommandAsync(runtime, eventPayload, args, cancellationToken);

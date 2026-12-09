@@ -58,6 +58,7 @@ internal static class BotSettingsDrawer
             (L("系统提示词", "System prompt"), Input(assistant.Instructions, value => assistant.Instructions = value)));
         aiForm.Children.Add(Check(L("允许管理员使用 /ai", "Allow admins to use /ai"), assistant.Enabled, value => assistant.Enabled = value));
         aiForm.Children.Add(Check(L("允许 /ai 调用 LauncherGo MCP 工具", "Allow /ai to use LauncherGo MCP tools"), assistant.UseMcp, value => assistant.UseMcp = value));
+        aiForm.Children.Add(Check(L("启用 AI 建筑", "Enable AI building"), draft.AiBuildEnabled, value => draft.AiBuildEnabled = value));
         var news = draft.ModDbNews ?? new RobotModDbNewsSettings();
         long[] LinkedGroups() => SplitIds(groups.Text).Concat(bindings.Select(b => b.GroupId))
             .Select(value => long.TryParse(value, out var id) ? id : 0)

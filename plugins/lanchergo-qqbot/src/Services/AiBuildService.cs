@@ -26,7 +26,7 @@ internal sealed class AiBuildService(string dataDirectory)
     public void AddCodes(IReadOnlyList<(string Code, int Credits)> codes) => _credits.AddCodes(codes);
 
     public async Task HandleAsync(
-        RobotAiSettings settings, Vs2QQProcessService.Vs2QQOneBotClient oneBot,
+        RobotSettings settings, Vs2QQProcessService.Vs2QQOneBotClient oneBot,
         JsonObject message, string arguments, CancellationToken cancellationToken)
     {
         var userId = Vs2QQProcessService.ReadPositiveId(message, "user_id");
@@ -41,6 +41,11 @@ internal sealed class AiBuildService(string dataDirectory)
             var reply = parts.Length < 2 ? "用法：/buildprint code <兑换码>" :
                 _credits.Redeem(userId, parts[1]) ? $"积分兑换成功，当前余额 {_credits.Balance(userId)}。" : "兑换码无效或已被使用。";
             await SendReply(oneBot, userId, reply);
+            return;
+        }
+        if (!settings.AiBuildEnabled)
+        {
+            await SendReply(oneBot, userId, "AI 建筑功能已关闭，请联系机器人管理员。");
             return;
         }
         if (!TryParseArguments(arguments, out var detail, out var version, out var prompt))
@@ -58,7 +63,8 @@ internal sealed class AiBuildService(string dataDirectory)
             await SendReply(oneBot, userId, "扩展没有内置此游戏版本的原版注册表。请在扩展设置中查看当前支持的版本。");
             return;
         }
-        if (string.IsNullOrWhiteSpace(settings.BaseUrl) || string.IsNullOrWhiteSpace(settings.Model))
+        var aiSettings = settings.Ai ?? new RobotAiSettings();
+        if (string.IsNullOrWhiteSpace(aiSettings.BaseUrl) || string.IsNullOrWhiteSpace(aiSettings.Model))
         {
             await SendReply(oneBot, userId, "AI 服务尚未配置。请在 QQ Bot 扩展设置中配置 AI 地址和模型。");
             return;
@@ -89,7 +95,7 @@ internal sealed class AiBuildService(string dataDirectory)
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromMinutes(12));
             (byte[] archive, string usage, string name) result;
-            try { result = await _generator.GenerateAsync(settings, detail, version, prompt, timeout.Token).ConfigureAwait(false); }
+            try { result = await _generator.GenerateAsync(aiSettings, detail, version, prompt, timeout.Token).ConfigureAwait(false); }
             finally { GenerationGate.Release(); gateHeld = false; }
             Directory.CreateDirectory(Path.Combine(dataDirectory, "aibuild-temp"));
             tempPath = Path.Combine(dataDirectory, "aibuild-temp", Guid.NewGuid().ToString("N") + ".zip");
