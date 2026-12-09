@@ -83,7 +83,7 @@ public sealed class QQBotAiBuildCreditsTests
     {
         var catalog = await AiBuildGenerator.LoadCatalogAsync("1.22.7", CancellationToken.None);
         using var plan = JsonDocument.Parse("""
-            {"name":"万物典藏馆","reply":"A compact display room.","operations":[["game:stonebricks-granite",0,0,0,4,0,4],["game:planks-oak-ns",0,1,0,4,1,4],["game:air",2,1,4,2,1,4]]}
+            {"name":"万物典藏馆","reply":"A compact display room.","operations":[["game:stonebricks-granite",0,0,0,4,0,4],["game:planks-oak-ns",0,1,0,4,1,4],["game:game:air",2,1,4,2,1,4]]}
             """);
 
         var archiveBytes = AiBuildGenerator.CreateArchive(plan.RootElement, catalog, "1.22.7");
@@ -106,6 +106,14 @@ public sealed class QQBotAiBuildCreditsTests
         Assert.Equal(Convert.ToHexString(SHA256.HashData(schematicBytes)).ToLowerInvariant(),
             manifest.RootElement.GetProperty("schematicSha256").GetString());
         manifest.Dispose();
+    }
+
+    [Fact]
+    public void RepeatedVanillaNamespaceIsNormalizedBeforeRegistryValidation()
+    {
+        Assert.Equal("game:air", AiBuildGenerator.NormalizeBlockCode("game:game:air"));
+        Assert.Equal("game:stonebricks-granite", AiBuildGenerator.NormalizeBlockCode("game:game:stonebricks-granite"));
+        Assert.Equal("vsroofing:roof", AiBuildGenerator.NormalizeBlockCode("vsroofing:roof"));
     }
 
     private static async Task<string> ReadText(ZipArchive archive, string path) =>
