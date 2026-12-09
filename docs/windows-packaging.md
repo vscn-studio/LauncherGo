@@ -16,7 +16,7 @@ Windows x64 的安装版和便携版都使用系统的 x64 .NET 11 与 ASP.NET C
 在 Windows x64 上安装 .NET 11 SDK、PowerShell 7 与 Inno Setup 6，从仓库根目录执行以下命令。Inno Setup 安装在其他目录时，用 `-IsccPath` 指定 `ISCC.exe`。
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.2-pre.3
+./scripts/package-windows.ps1 -Version 3.0.2-pre.4
 ```
 
 安装器写入 `artifacts/installer`，便携 ZIP 写入 `artifacts/portable`。在解压目录运行 `installer/Install-DotNetRuntimes.ps1 -PayloadRoot <解压目录> -CheckOnly` 可检查系统注册的运行时，返回 0 表示满足要求。[打包工作流](../.github/workflows/windows-packages.yml)

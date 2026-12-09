@@ -1054,6 +1054,9 @@
                             <HeaderedContentControl Theme="{StaticResource TroubleshootingRow}" Header="{DynamicResource ShellDiagnosticReport}" Tag="{DynamicResource ShellDiagnosticReportHint}">
                                 <Button x:Name="ExportDiagnostics" Theme="{DynamicResource OutlineButton}" Classes="Primary" Content="{DynamicResource ShellExportReport}" Click="OnExportDiagnostics" />
                             </HeaderedContentControl>
+                            <HeaderedContentControl Theme="{StaticResource TroubleshootingRow}" Header="{DynamicResource ShellPerformanceReport}" Tag="{DynamicResource ShellPerformanceReportHint}">
+                                <Button x:Name="CollectPerformanceReport" Theme="{DynamicResource OutlineButton}" Classes="Primary" Content="{DynamicResource ShellCollectPerformanceReport}" Click="OnCollectPerformanceReport" />
+                            </HeaderedContentControl>
                             <HeaderedContentControl Theme="{StaticResource TroubleshootingRow}" Header="{DynamicResource ShellLauncherLogs}" Tag="{DynamicResource ShellLauncherLogsHint}">
                                 <Button x:Name="ShowLauncherLogs" Theme="{DynamicResource OutlineButton}" Classes="Primary" Content="{DynamicResource ShellViewLogs}" Click="OnTroubleLogs" />
                             </HeaderedContentControl>

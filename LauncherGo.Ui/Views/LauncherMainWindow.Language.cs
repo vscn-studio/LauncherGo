@@ -197,8 +197,11 @@ public partial class LauncherMainWindow
         Resources["ShellRestartServerHint"] = L("停止并重新启动所选实例。在线玩家的连接会断开。", "Stop and restart the selected instance. Connected players will be disconnected.");
         Resources["ShellRestart"] = L("重启", "Restart");
         Resources["ShellDiagnosticReport"] = L("诊断报告", "Diagnostic report");
-        Resources["ShellDiagnosticReportHint"] = L("导出运行环境、工作区状态和所选实例的检查结果。", "Export the environment, workspace status and checks for the selected instance.");
+        Resources["ShellDiagnosticReportHint"] = L("导出运行环境、工作区状态、进程占用和所选实例的检查结果。", "Export the environment, workspace status, process usage and checks for the selected instance.");
         Resources["ShellExportReport"] = L("导出报告", "Export report");
+        Resources["ShellPerformanceReport"] = L("性能诊断", "Performance diagnostics");
+        Resources["ShellPerformanceReportHint"] = L("采集启动器、.NET GC、服务端实例和主机进程的内存、CPU、线程及句柄明细，并在下方显示。", "Collect and show memory, CPU, thread and handle details for the launcher, .NET GC, server instances and host processes.");
+        Resources["ShellCollectPerformanceReport"] = L("采集性能报告", "Collect performance report");
         Resources["ShellLauncherLogs"] = L("启动器日志", "Launcher logs");
         Resources["ShellLauncherLogsHint"] = L("查看 LauncherGo 的运行记录和错误详情。", "Inspect runtime messages and errors from LauncherGo.");
         Resources["ShellRestartLauncherHint"] = L("关闭并重新打开 LauncherGo，重新加载启动器设置。", "Close and reopen LauncherGo to reload its settings.");
