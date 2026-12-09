@@ -25,7 +25,7 @@ public sealed class QQBotAiBuildCreditsTests
         credits.Refund(12345, "12345:message-1");
         credits.Refund(12345, "12345:message-1");
         Assert.Equal(3, credits.Balance(12345));
-        credits.AdjustBalance(12345, -2);
+        credits.SetBalance(12345, 1);
         Assert.Equal(1, credits.Balance(12345));
     }
 
@@ -34,7 +34,7 @@ public sealed class QQBotAiBuildCreditsTests
     {
         using var directory = new TemporaryDirectory();
         var credits = new AiBuildCredits(directory.Path);
-        credits.AddCode("BUILD-2026-A", 98765, 5);
+        credits.AddCodes([("BUILD-2026-A", 5)]);
 
         Assert.True(credits.Redeem(12345, "build-2026-a"));
         Assert.False(credits.Redeem(54321, "BUILD-2026-A"));
@@ -42,7 +42,6 @@ public sealed class QQBotAiBuildCreditsTests
         Assert.Equal(0, credits.Balance(54321));
         var code = Assert.Single(credits.Codes());
         Assert.Equal("BUILD-2026-A", code.Code);
-        Assert.Equal(98765, code.CreatedBy);
         Assert.Equal(12345, code.RedeemedBy);
         Assert.NotNull(code.RedeemedAt);
         var account = Assert.Single(credits.Accounts());
@@ -58,9 +57,9 @@ public sealed class QQBotAiBuildCreditsTests
         Assert.False(credits.TryCharge(12345, "12345:request"));
         Assert.Equal(0, credits.Balance(12345));
 
-        credits.AddCode("EXISTING-1", 98765, 2);
+        credits.AddCodes([("EXISTING-1", 2)]);
         Assert.Throws<SqliteException>(() => credits.AddCodes(
-            [("NEW-CODE-1", 3), ("EXISTING-1", 4)], 98765));
+            [("NEW-CODE-1", 3), ("EXISTING-1", 4)]));
         Assert.Single(credits.Codes());
         Assert.Equal("EXISTING-1", Assert.Single(credits.Codes()).Code);
     }

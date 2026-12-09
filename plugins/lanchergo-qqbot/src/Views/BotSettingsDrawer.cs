@@ -59,8 +59,28 @@ internal static class BotSettingsDrawer
         aiForm.Children.Add(Check(L("允许管理员使用 /ai", "Allow admins to use /ai"), assistant.Enabled, value => assistant.Enabled = value));
         aiForm.Children.Add(Check(L("允许 /ai 调用 LauncherGo MCP 工具", "Allow /ai to use LauncherGo MCP tools"), assistant.UseMcp, value => assistant.UseMcp = value));
         var news = draft.ModDbNews ?? new RobotModDbNewsSettings();
-        var linkedGroups = draft.BoundGroupIds.Concat(draft.ProfileBindings.Select(b => PositiveId(b.GroupId)
-            ? long.Parse(b.GroupId, CultureInfo.InvariantCulture) : 0)).Where(id => id > 0).Distinct().Order().ToArray();
+        long[] LinkedGroups() => SplitIds(groups.Text).Concat(bindings.Select(b => b.GroupId))
+            .Select(value => long.TryParse(value, out var id) ? id : 0)
+            .Where(id => id > 0).Distinct().Order().ToArray();
+
+        ComboBox GroupChoice(long selected, Action<long> select)
+        {
+            var ids = LinkedGroups();
+            IEnumerable<(string Label, long Value)> Options(long[] choices) =>
+                new[] { (L("选择群", "Choose a group"), 0L) }.Concat(choices.Select(id => (id.ToString(CultureInfo.InvariantCulture), id)));
+            var box = Choice(Options(ids), ids.Contains(selected) ? selected : 0L, select);
+            box.DropDownOpened += (_, _) =>
+            {
+                var updated = LinkedGroups();
+                if (ids.SequenceEqual(updated)) return;
+                var previous = (box.SelectedItem as ComboBoxItem)?.Tag;
+                ids = updated;
+                var items = Options(ids).Select(item => new ComboBoxItem { Content = item.Label, Tag = item.Value }).ToArray();
+                box.ItemsSource = items;
+                box.SelectedItem = items.FirstOrDefault(item => Equals(item.Tag, previous)) ?? items[0];
+            };
+            return box;
+        }
         var aiPrompt = new TextBox
         {
             Text = news.AiPrompt,
@@ -71,9 +91,7 @@ internal static class BotSettingsDrawer
         };
         aiPrompt.TextChanged += (_, _) => news.AiPrompt = aiPrompt.Text ?? "";
         var dailyNewsForm = Fields(
-            (L("发布到群", "Publish to group"), Choice(
-                new[] { (L("选择群", "Choose a group"), 0L) }.Concat(linkedGroups.Select(id => (id.ToString(CultureInfo.InvariantCulture), id))),
-                news.GroupId, value => news.GroupId = value)),
+            (L("发布到群", "Publish to group"), GroupChoice(news.GroupId, value => news.GroupId = value)),
             (L("发布时间（本机时间）", "Publish time (local)"), Input(news.PublishTime, value => news.PublishTime = value.Trim())),
             (L("AI 筛选提示词", "AI selection prompt"), aiPrompt));
         dailyNewsForm.Children.Add(Check(L("启用每日 ModDB 最新发布推送", "Enable daily ModDB release posts"), news.Enabled, value => news.Enabled = value));
@@ -85,11 +103,10 @@ internal static class BotSettingsDrawer
             TextWrapping = Avalonia.Media.TextWrapping.Wrap
         });
         var webhook = draft.Webhook ?? new RobotWebhookSettings();
-        var webhookGroup = new TextBox { Text = webhook.GroupId > 0 ? webhook.GroupId.ToString(CultureInfo.InvariantCulture) : "" };
         var webhookForm = Fields(
             (L("监听 IP", "Listen IP"), Input(webhook.ListenAddress, v => webhook.ListenAddress = v.Trim())),
             (L("端口", "Port"), Integer(webhook.Port, 1, 65535, v => webhook.Port = v)),
-            (L("目标群号（已绑定）", "Target group ID (linked)"), webhookGroup),
+            (L("目标群号（已绑定）", "Target group ID (linked)"), GroupChoice(webhook.GroupId, value => webhook.GroupId = value)),
             (L("共享密钥", "Shared secret"), Input(webhook.Secret, v => webhook.Secret = v, true)));
         webhookForm.Children.Add(Check(L("接收 HTTP POST", "Receive HTTP POST"), webhook.Enabled, v => webhook.Enabled = v));
         webhookForm.Children.Add(new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap,
@@ -112,7 +129,7 @@ internal static class BotSettingsDrawer
             if (assistant.Enabled) _ = Vs2QQProcessService.GetAiEndpoint(assistant);
             if (news.Enabled)
             {
-                if (!linkedGroups.Contains(news.GroupId)) throw new InvalidDataException(L("每日推送群必须在此机器人已绑定的群中。", "Choose a group linked to this bot."));
+                if (!LinkedGroups().Contains(news.GroupId)) throw new InvalidDataException(L("每日推送群必须在此机器人已绑定的群中。", "Choose a group linked to this bot."));
                 if (!TimeOnly.TryParseExact(news.PublishTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var publishTime))
                     throw new InvalidDataException(L("每日推送时间请使用 24 小时制 HH:mm。", "Enter the daily publish time in 24-hour HH:mm format."));
                 news.PublishTime = publishTime.ToString("HH:mm", CultureInfo.InvariantCulture);
@@ -124,9 +141,7 @@ internal static class BotSettingsDrawer
                 _ = Vs2QQProcessService.GetAiEndpoint(assistant);
             }
             draft.ProfileBindings = bindings;
-            webhook.GroupId = long.TryParse(webhookGroup.Text, out var targetId) ? targetId : 0;
-            var webhookGroups = draft.BoundGroupIds.Concat(bindings.Select(b => long.TryParse(b.GroupId, out var id) ? id : 0));
-            if (RobotWebhook.Validate(webhook, webhookGroups) is { } error) throw new InvalidDataException(error);
+            if (RobotWebhook.Validate(webhook, LinkedGroups()) is { } error) throw new InvalidDataException(error);
             draft.Webhook = webhook;
             draft.CustomCommands = commands;
             draft.TeleportPoints = points;
@@ -139,9 +154,12 @@ internal static class BotSettingsDrawer
 
     private static bool PositiveId(string value) => long.TryParse(value, out var id) && id > 0;
 
+    private static string[] SplitIds(string? text) =>
+        (text ?? "").Split([',','，',';','；',' ','\n','\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     private static long[] ParseIds(string? text)
     {
-        var values = (text ?? "").Split([',','，',';','；',' ','\n','\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var values = SplitIds(text);
         if (values.Any(v => !PositiveId(v))) throw new InvalidDataException(L("群号和 QQ 号必须为正整数。", "Group and QQ IDs must be positive integers."));
         return values.Select(long.Parse).Distinct().ToArray();
     }

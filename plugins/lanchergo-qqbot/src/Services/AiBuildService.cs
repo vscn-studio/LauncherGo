@@ -23,11 +23,7 @@ internal sealed class AiBuildService(string dataDirectory)
 
     public void SetBalance(long qq, int balance) => _credits.SetBalance(qq, balance);
 
-    public void AdjustBalance(long qq, int delta) => _credits.AdjustBalance(qq, delta);
-
-    public void AddCode(string code, long admin, int credits) => _credits.AddCode(code, admin, credits);
-
-    public void AddCodes(IReadOnlyList<(string Code, int Credits)> codes, long admin) => _credits.AddCodes(codes, admin);
+    public void AddCodes(IReadOnlyList<(string Code, int Credits)> codes) => _credits.AddCodes(codes);
 
     public async Task HandleAsync(
         RobotAiSettings settings, Vs2QQProcessService.Vs2QQOneBotClient oneBot,
