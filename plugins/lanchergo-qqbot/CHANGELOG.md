@@ -1,5 +1,19 @@
 # QQ Bot extension changelog
 
+## 3.0.7
+
+### 新增
+
+- 私聊 `/aibuild <细节程度1-10> <游戏版本号> <提示词>` 可生成原版方块 `.vsbp`，把蓝图和可直接打开的静态 HTML 预览页打包成 ZIP 并发回私聊。
+- 生成结果依版本内置注册表校验方块 ID、朝向、尺寸、操作和材料上限。HTML 可加载本机游戏资源目录显示纹理和方块形状。
+- 新增 QQ 号绑定积分、每个账号 3 个初始积分、失败退款、SQLite 持久化及一次性兑换码。扩展页提供「AI建筑积分」，管理员可创建兑换码。
+
+### Added
+
+- Generate a vanilla-block `.vsbp` by privately sending `/aibuild <detail 1-10> <game version> <prompt>`. The bot returns a ZIP containing the blueprint and a static HTML preview that opens directly after extraction.
+- Validate block IDs against the selected bundled game registry. The local preview can load shapes and textures from the user's game assets directory.
+- Add QQ-linked credits, 3 initial credits per account, refunds for failed requests, SQLite persistence and one-time redemption codes. The extension page adds an **AI building credits** panel for balance checks, redemption and admin code issuance.
+
 ## 3.0.6
 
 ### 修复

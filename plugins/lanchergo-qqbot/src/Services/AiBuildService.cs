@@ -1,0 +1,135 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Text.Json.Nodes;
+using LauncherGo.QQBot.Configuration;
+using static LauncherGo.PluginSdk.ExtensionLayout;
+
+namespace LauncherGo.QQBot.Services;
+
+internal sealed class AiBuildService(string dataDirectory)
+{
+    private static readonly SemaphoreSlim GenerationGate = new(1, 1);
+    private static readonly Regex VersionPattern = new(@"^1\.(?:22|23)\.\d+(?:-(?:rc|pre)\.\d+)?$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private readonly AiBuildCredits _credits = new(dataDirectory);
+    private readonly AiBuildGenerator _generator = new();
+
+    public int Balance(long qq) => _credits.EnsureInitialBalance(qq);
+
+    public bool Redeem(long qq, string code) => _credits.Redeem(qq, code);
+
+    public string IssueCode(long qq, int credits) => _credits.IssueCode(qq, credits);
+
+    public async Task HandleAsync(
+        RobotAiSettings settings, Vs2QQProcessService.Vs2QQOneBotClient oneBot,
+        JsonObject message, string arguments, CancellationToken cancellationToken)
+    {
+        var userId = Vs2QQProcessService.ReadPositiveId(message, "user_id");
+        if (userId <= 0 || Vs2QQProcessService.ReadPositiveId(message, "group_id") > 0)
+        {
+            await SendReply(oneBot, userId, "请私聊机器人使用 /aibuild。");
+            return;
+        }
+        if (!TryParseArguments(arguments, out var detail, out var version, out var prompt))
+        {
+            await SendReply(oneBot, userId, "用法：/aibuild <细节程度1-10> <游戏版本号> <提示词内容>\n例如：/aibuild 8 1.22.7 建一座小型博物馆");
+            return;
+        }
+        if (!VersionPattern.IsMatch(version))
+        {
+            await SendReply(oneBot, userId, "游戏版本格式无效。可选正式版 1.22.x、1.23.x，以及 1.23.0-pre.1 至 pre.3。");
+            return;
+        }
+        if (!AiBuildGenerator.SupportsVersion(version))
+        {
+            await SendReply(oneBot, userId, "扩展没有内置此游戏版本的原版注册表。请在扩展设置中查看当前支持的版本。");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(settings.BaseUrl) || string.IsNullOrWhiteSpace(settings.Model))
+        {
+            await SendReply(oneBot, userId, "AI 服务尚未配置。请在 QQ Bot 扩展设置中配置 AI 地址和模型。");
+            return;
+        }
+        var messageId = Vs2QQProcessService.ReadMessageId(message);
+        if (string.IsNullOrWhiteSpace(messageId))
+        {
+            await SendReply(oneBot, userId, "OneBot 未提供消息 ID，无法安全处理积分请求，请重试。");
+            return;
+        }
+        int balance = _credits.EnsureInitialBalance(userId);
+        var requestId = userId.ToString(CultureInfo.InvariantCulture) + ":" + messageId;
+        if (!_credits.TryCharge(userId, requestId))
+        {
+            await SendReply(oneBot, userId, balance == 0 ? "AI 建筑积分不足。请在启动器扩展页面打开「AI建筑积分」兑换积分。" : "这条指令已处理，或当前积分不足。请稍后查询余额。");
+            return;
+        }
+
+        string? tempPath = null;
+        bool uploaded = false;
+        bool gateHeld = false;
+        try
+        {
+            if (!await GenerationGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+                throw new InvalidOperationException("AI 建筑正在处理另一个生成请求，请稍后重试。");
+            gateHeld = true;
+            await SendReply(oneBot, userId, $"已受理 AI 建筑生成，消耗 1 积分。当前余额 {balance - 1}。蓝图完成后会发送 ZIP 文件。");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromMinutes(12));
+            (byte[] archive, string usage, string name) result;
+            try { result = await _generator.GenerateAsync(settings, detail, version, prompt, timeout.Token).ConfigureAwait(false); }
+            finally { GenerationGate.Release(); gateHeld = false; }
+            Directory.CreateDirectory(Path.Combine(dataDirectory, "aibuild-temp"));
+            tempPath = Path.Combine(dataDirectory, "aibuild-temp", Guid.NewGuid().ToString("N") + ".zip");
+            await File.WriteAllBytesAsync(tempPath, result.archive, cancellationToken).ConfigureAwait(false);
+            await oneBot.UploadPrivateFileAsync(userId, tempPath, SafeFileName(result.name) + "-AI蓝图.zip", cancellationToken).ConfigureAwait(false);
+            uploaded = true;
+            await SendReply(oneBot, userId, $"蓝图 ZIP 已发送。{result.usage} · 积分余额 {balance - 1}。解压后打开 preview/index.html，选择 preview/blueprint.json，并可加载本机游戏资源目录预览。");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (gateHeld) GenerationGate.Release();
+            if (!uploaded) _credits.Refund(userId, requestId);
+        }
+        catch (Exception ex)
+        {
+            if (gateHeld) GenerationGate.Release();
+            if (!uploaded)
+            {
+                _credits.Refund(userId, requestId);
+                await SendReply(oneBot, userId, $"AI 蓝图生成或发送失败，本次未扣积分。{SafeError(ex.Message)}");
+            }
+        }
+        finally
+        {
+            if (tempPath is not null) try { File.Delete(tempPath); } catch { }
+        }
+    }
+
+    private static bool TryParseArguments(string value, out int detail, out string version, out string prompt)
+    {
+        detail = 0;
+        version = "";
+        prompt = "";
+        var parts = value.Trim().Split(' ', 3, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length != 3) return false;
+        string first = parts[0].Trim('<', '>', ' ');
+        version = parts[1].Trim('<', '>', ' ');
+        prompt = parts[2].Trim();
+        if (prompt.Length >= 2 && prompt[0] == '<' && prompt[^1] == '>') prompt = prompt[1..^1].Trim();
+        return int.TryParse(first, NumberStyles.None, CultureInfo.InvariantCulture, out detail) && detail is >= 1 and <= 10 &&
+               prompt.Length is >= 1 and <= 2000;
+    }
+
+    private static async Task SendReply(Vs2QQProcessService.Vs2QQOneBotClient oneBot, long user, string text)
+    {
+        if (user > 0) await oneBot.SendPrivateMsgAsync(user, text, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private static string SafeError(string value) => value.Length > 300 ? value[..300] : value;
+
+    private static string SafeFileName(string value)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var name = new string(value.Where(character => !invalid.Contains(character) && !char.IsControl(character)).ToArray()).Trim();
+        return string.IsNullOrWhiteSpace(name) ? "VintageStory" : name.Length > 80 ? name[..80] : name;
+    }
+}

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LauncherGo AI 建筑预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171a1c;color:#f0e9dc;font:16px system-ui,"Microsoft YaHei",sans-serif}main{max-width:1100px;margin:auto;padding:24px}h1{font-size:24px}p{color:#c4c0b8}.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}button,label.file{background:#514c42;color:#fff;border:0;border-radius:6px;padding:10px 14px;cursor:pointer}input[type=file]{max-width:260px}canvas{display:block;width:100%;height:min(68vh,650px);min-height:380px;background:linear-gradient(#222a30,#373631);border-radius:8px;touch-action:none}#status{white-space:pre-wrap;color:#d6c398}
+</style>
+</head>
+<body><main>
+<h1 id="title">AI 建筑蓝图预览</h1>
+<p>选择蓝图 ZIP 中的 preview/blueprint.json，再选择本机 Vintage Story assets 目录加载纹理与方块形状。文件只在浏览器本地读取。</p>
+<div class="bar"><label class="file">选择蓝图数据 <input id="blueprint" type="file" accept="application/json,.json"></label><label class="file">选择游戏资源目录 <input id="assets" type="file" webkitdirectory multiple></label><button id="reset">重置视角</button><button id="zoomIn">放大</button><button id="zoomOut">缩小</button></div>
+<canvas id="canvas"></canvas><p id="status" role="status">将 ZIP 中的 preview/blueprint.json 保存到本机后选择，开始预览。</p>
+</main>
+<!-- PREVIEW_BUNDLE -->
+</body></html>

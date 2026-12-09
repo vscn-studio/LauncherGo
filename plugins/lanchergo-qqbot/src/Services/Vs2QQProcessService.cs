@@ -19,6 +19,9 @@ namespace LauncherGo.QQBot.Services;
 
 internal sealed partial class Vs2QQProcessService
 {
+    internal static long ReadPositiveId(JsonObject message, string key) => Math.Max(0, GetInt64(message, key));
+    internal static string ReadMessageId(JsonObject message) => GetString(message, "message_id");
+
     private const int TemporalGearId = 1899;
     private const string TemporalGearCode = "game:gear-temporal";
     private static int _encodingProviderRegistered;
@@ -49,6 +52,7 @@ internal sealed partial class Vs2QQProcessService
     private readonly IModFileArchiveService _modFileArchiveService;
     private readonly IModListExportService _modListExportService;
     private readonly ILauncherPreferencesService _launcherPreferencesService;
+    private readonly AiBuildService _aiBuildService;
     private readonly IServerBridgeService? _serverBridgeService;
     private readonly LauncherGo.PluginSdk.ILauncherGoExtensionApi _api;
     private readonly Func<string, bool> _acceptsProfile;
@@ -72,13 +76,15 @@ internal sealed partial class Vs2QQProcessService
     public RobotRuntimeStatus CurrentStatus { get; private set; } = new();
 
     public Vs2QQProcessService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api, string connectionDirectory,
-        string? profileId, Func<string?, RobotSettings, long, bool>? yieldGroup, Func<string, bool> acceptsProfile)
+        string? profileId, Func<string?, RobotSettings, long, bool>? yieldGroup, Func<string, bool> acceptsProfile,
+        AiBuildService aiBuildService)
     {
         _api = api;
         _connectionDirectory = connectionDirectory;
         _profileId = profileId;
         _yieldGroup = yieldGroup;
         _acceptsProfile = acceptsProfile;
+        _aiBuildService = aiBuildService;
         _serverProcessService = api.Servers;
         _serverTransport = api.ServerTransport;
         _instanceProfileService = api.Instances;
@@ -403,6 +409,9 @@ internal sealed partial class Vs2QQProcessService
                 return;
             case "/ai":
                 await HandleAiCommandAsync(runtime, eventPayload, args, cancellationToken);
+                return;
+            case "/aibuild":
+                await _aiBuildService.HandleAsync(runtime.Settings.Ai, runtime.OneBot, eventPayload, args, cancellationToken);
                 return;
             case "/moddb":
                 await HandleModDbCommandAsync(runtime, eventPayload, args, cancellationToken);

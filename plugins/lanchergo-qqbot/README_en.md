@@ -11,6 +11,8 @@ Install and enable the extension in **Extensions → Extension library**. Open *
 - In a group linked to one instance, send `modid@version`, for example `survivalcomplements@1.0.0`, to download that ModDB release and upload its file to the group.
 - Instance startup and ready notifications are sent to linked groups. Enable **Send all mods to linked groups after the instance starts** under **Bot settings → Connection** to create and upload the same full mod archive as `/modfileall` when the server is ready.
 
+3.0.7 adds private `/aibuild <detail 1-10> <game version> <prompt>` blueprint generation. The bot sends a ZIP containing a `.vsbp` blueprint and a directly openable local HTML preview. The preview can load shapes and textures from the user's Vintage Story assets directory. QQ accounts receive 3 initial credits, spend 1 per request, and are refunded if generation or file delivery fails. The **AI building credits** extension-page action checks balances, redeems single-use codes and lets configured bot administrators issue codes. Generation uses the configured Chat Completions model and bundled vanilla catalogs for 1.22.0–1.22.7 and 1.23.0-pre.1–pre.3.
+
 Since version 3.0.2, stopping a connection ends its active commands and closes the old WebSocket. Removing an instance closes its dedicated connection. On launcher versions that support restart recovery, the bot reuses the saved access token to restore previously running connections, including connections started manually.
 
 ## Use MCP with `/ai`

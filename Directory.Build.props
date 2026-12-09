@@ -3,7 +3,7 @@
     <Authors>HansJack;VSCN-Studio</Authors>
     <Company>Vintage Story CN Studio</Company>
     <Product>LauncherGo</Product>
-    <LauncherGoVersion>3.0.2-pre.5</LauncherGoVersion>
+    <LauncherGoVersion>3.0.2</LauncherGoVersion>
     <Version>$(LauncherGoVersion)</Version>
     <LauncherGoSdkVersion>3.0.0</LauncherGoSdkVersion>
     <Copyright>Copyright (C) 2026 HansJack, LauncherGo project owner; member of VSCN-Studio</Copyright>

@@ -37,7 +37,7 @@ internal sealed class RobotService : IAsyncDisposable
 
     public RobotService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api,
         string? profileId = null, Func<CancellationToken, Task<RobotSettings>>? defaults = null,
-        Func<string?, RobotSettings, long, bool>? yieldGroup = null)
+        Func<string?, RobotSettings, long, bool>? yieldGroup = null, AiBuildService? aiBuildService = null)
     {
         _api = api;
         ProfileId = profileId;
@@ -45,7 +45,7 @@ internal sealed class RobotService : IAsyncDisposable
         _defaults = defaults ?? ReadLegacyWorkspaceAsync;
         _processService = new Vs2QQProcessService(api, _directory, profileId, yieldGroup, profileId == null
             ? id => !File.Exists(Path.Combine(ProfileDirectory(api, id), "settings.json"))
-            : id => id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
+            : id => id.Equals(profileId, StringComparison.OrdinalIgnoreCase), aiBuildService ?? new AiBuildService(api.DataDirectory));
         _status = _processService.CurrentStatus;
         _processService.OutputReceived += OnProcessOutputReceived;
         _processService.StatusChanged += OnProcessStatusChanged;

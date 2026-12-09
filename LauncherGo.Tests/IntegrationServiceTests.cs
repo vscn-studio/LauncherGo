@@ -417,7 +417,7 @@ public sealed class IntegrationServiceTests : IDisposable
             else Assert.Equal(aiReply, answer);
             var help = result[second.Id].Message.GetValue<string>();
             Assert.Contains("/help", help);
-            Assert.DoesNotContain("/ai", help);
+            Assert.DoesNotContain("/ai ", help);
             var delivered = await events.Reader.ReadAsync(token);
             Assert.Equal(first.Id, delivered.InstanceId);
             Assert.Contains(await hooks.GetAvailableEventsAsync(second.Id, token), item => item.Id == "qqbot.connected");

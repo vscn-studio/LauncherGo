@@ -10,12 +10,14 @@ internal sealed class RobotFleet : IAsyncDisposable
     private readonly ILauncherGoExtensionApi api;
     private readonly Dictionary<string, RobotService> _instances = new(StringComparer.OrdinalIgnoreCase);
     private readonly RobotService _shared;
+    internal AiBuildService AiBuilds { get; }
     private bool _disposed;
 
     public RobotFleet(ILauncherGoExtensionApi api)
     {
         this.api = api;
-        _shared = new(api, yieldGroup: AnotherConnectionHandlesGroup);
+        AiBuilds = new AiBuildService(api.DataDirectory);
+        _shared = new(api, yieldGroup: AnotherConnectionHandlesGroup, aiBuildService: AiBuilds);
         if (api.Instances is INotifyCollectionChanged profiles) profiles.CollectionChanged += OnProfilesChanged;
     }
 
@@ -35,7 +37,7 @@ internal sealed class RobotFleet : IAsyncDisposable
                     BoundGroupIds = [], SuperUsers = [], Ai = new(), ModDbNews = new(),
                     ProfileBindings = legacy.ProfileBindings.Where(b => b.ProfileId.Equals(profileId, StringComparison.OrdinalIgnoreCase)).ToArray()
                 };
-            }, AnotherConnectionHandlesGroup);
+            }, AnotherConnectionHandlesGroup, AiBuilds);
         }
     }
 

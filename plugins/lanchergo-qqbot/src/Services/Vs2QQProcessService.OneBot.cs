@@ -18,7 +18,7 @@ namespace LauncherGo.QQBot.Services;
 
 internal sealed partial class Vs2QQProcessService
 {
-    private sealed class Vs2QQOneBotClient : IAsyncDisposable
+    internal sealed class Vs2QQOneBotClient : IAsyncDisposable
     {
         private static readonly JsonSerializerOptions JsonOptions = new()
         {

@@ -52,6 +52,11 @@ internal static class BotPage
             var bot = selected;
             BotSettingsDrawer.Open(api, ui, bot, await bot.LoadSettingsAsync(), Refresh);
         });
+        ui.AddPageAction("Coins", L("AI建筑积分", "AI building credits"), async () =>
+        {
+            AiBuildCreditsDrawer.Open(ui, selected, fleet.AiBuilds);
+            await Task.CompletedTask;
+        });
         ui.AddPageAction("RefreshCw", L("刷新", "Refresh"), Refresh);
         void PaintStatus()
         {
