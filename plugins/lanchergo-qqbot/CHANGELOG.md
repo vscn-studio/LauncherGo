@@ -1,5 +1,15 @@
 # QQ Bot extension changelog
 
+## 3.0.6
+
+### 修复
+
+- 指定版本模组下载直接读取 ModDB API，兼容 Plugin SDK 3.0.0，修复扩展安装时的编译错误。
+
+### Fixed
+
+- Read release metadata directly from the ModDB API for specified-version downloads, keeping compatibility with Plugin SDK 3.0.0 and fixing extension installation build errors.
+
 ## 3.0.5
 
 ### 新增

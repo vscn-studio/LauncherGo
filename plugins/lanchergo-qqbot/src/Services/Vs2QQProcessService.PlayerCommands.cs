@@ -24,6 +24,10 @@ internal sealed partial class Vs2QQProcessService
         Timeout = TimeSpan.FromMinutes(3)
     };
 
+    private static readonly HttpClient ModReleaseMetadataClient = new() { Timeout = TimeSpan.FromSeconds(20) };
+
+    private sealed record ModReleaseDownload(string FileName, string Version, string DownloadUrl, string Created);
+
     private async Task HandleModReleaseRequestAsync(
         Vs2QQRuntimeContext runtime,
         JsonObject eventPayload,
@@ -50,8 +54,8 @@ internal sealed partial class Vs2QQProcessService
         var outputPath = Path.Combine(_api.DataDirectory, "downloads", Guid.NewGuid().ToString("N"));
         try
         {
-            var releases = await _modUpdateService.GetReleasesAsync(modId, cancellationToken).ConfigureAwait(false);
-            var release = ModRelease.ForVersion(releases, version)
+            var releases = await GetModReleasesAsync(modId, cancellationToken).ConfigureAwait(false);
+            var release = releases.Where(candidate => SameModVersion(candidate.Version, version))
                 .OrderByDescending(candidate => ParseReleaseDate(candidate.Created))
                 .FirstOrDefault();
             if (release is null)
@@ -78,6 +82,48 @@ internal sealed partial class Vs2QQProcessService
                 string.Format(L("模组文件下载或上传失败：{0}", "Mod download or upload failed: {0}"), ex.Message), cancellationToken);
         }
         finally { TryDeleteFile(outputPath); }
+    }
+
+    private static async Task<IReadOnlyList<ModReleaseDownload>> GetModReleasesAsync(string modId, CancellationToken cancellationToken)
+    {
+        var url = $"https://mods.vintagestory.at/api/mod/{Uri.EscapeDataString(modId.Trim())}";
+        using var response = await ModReleaseMetadataClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var root = document.RootElement;
+        if (!root.TryGetProperty("statuscode", out var status) || status.ToString() != "200" ||
+            !root.TryGetProperty("mod", out var mod) || mod.ValueKind != JsonValueKind.Object ||
+            !mod.TryGetProperty("releases", out var releases) || releases.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException(L("ModDB 未返回有效的模组版本信息。", "ModDB did not return valid mod release information."));
+
+        return releases.EnumerateArray()
+            .Where(item => item.ValueKind == JsonValueKind.Object)
+            .Select(item => new ModReleaseDownload(
+                ReadElementString(item, "filename"),
+                ReadElementString(item, "modversion"),
+                ReadElementString(item, "mainfile"),
+                ReadElementString(item, "created")))
+            .Where(item => !string.IsNullOrWhiteSpace(item.Version) && !string.IsNullOrWhiteSpace(item.DownloadUrl))
+            .ToArray();
+    }
+
+    private static string ReadElementString(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()?.Trim() ?? string.Empty
+            : string.Empty;
+
+    private static bool SameModVersion(string left, string right)
+    {
+        static string Normalize(string value)
+        {
+            var trimmed = value.Trim();
+            return trimmed.Length > 1 && (trimmed[0] is 'v' or 'V') && char.IsAsciiDigit(trimmed[1])
+                ? trimmed[1..]
+                : trimmed;
+        }
+
+        return Normalize(left).Equals(Normalize(right), StringComparison.OrdinalIgnoreCase);
     }
 
     private static DateTimeOffset ParseReleaseDate(string value) => DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
