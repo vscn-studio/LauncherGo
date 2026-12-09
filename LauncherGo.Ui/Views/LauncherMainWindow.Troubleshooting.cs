@@ -147,11 +147,12 @@ public partial class LauncherMainWindow
         var lines = new List<string>
         {
             L("性能占用（当前采样）", "Performance usage (current sample)"),
-            L("工作集用于观察物理内存占用，私有内存用于观察进程独占提交量。CPU 使用约 0.5 秒采样，并附进程累计 CPU 时间。", "Working set approximates resident memory, private memory shows process-private committed memory, and CPU utilization is sampled for about 0.5 seconds with cumulative CPU time also shown."),
+            L("工作集反映驻留内存，私有内存反映进程私有提交量。虚拟地址空间包含保留范围，应与 RAM 占用分开看。GC 总分配是进程启动以来的累计值。CPU 使用约 0.5 秒采样，并附累计 CPU 时间。", "Working set reflects resident memory, and private memory reflects process-private committed memory. Virtual address space includes reserved ranges and is reported separately from RAM use. Total GC allocation is cumulative since process start. CPU utilization is sampled for about 0.5 seconds with cumulative CPU time also shown."),
             string.Format(L("逻辑处理器 · {0}", "Logical processors · {0}"), Environment.ProcessorCount)
         };
 
         ProcessDiagnosticSnapshot? launcher = null;
+        int launcherLineIndex = -1;
         long managedHeapBytes = 0;
         bool gcAvailable = false;
         try
@@ -168,7 +169,8 @@ public partial class LauncherMainWindow
         {
             lines.Add("");
             lines.Add(L("LauncherGo.App", "LauncherGo.App"));
-            lines.Add(FormatProcessSnapshot(launcher));
+            launcherLineIndex = lines.Count;
+            lines.Add("");
         }
 
         try
@@ -182,7 +184,7 @@ public partial class LauncherMainWindow
                 FileSizeLabel(gc.HeapSizeBytes), FileSizeLabel(gc.FragmentedBytes), FileSizeLabel(gc.TotalCommittedBytes)));
             lines.Add(string.Format(L("GC 总分配 {0} · 当前托管内存 {1}", "Total GC allocations {0} · Current managed memory {1}"),
                 FileSizeLabel(GC.GetTotalAllocatedBytes(precise: false)), FileSizeLabel(GC.GetTotalMemory(forceFullCollection: false))));
-            lines.Add(string.Format(L("内存负载 {0} · GC 可用上限 {1}", "Memory load {0} · GC available limit {1}"),
+            lines.Add(string.Format(L("GC 内存负载估算 {0} · 可用内存上限 {1}", "GC memory load estimate {0} · Available memory limit {1}"),
                 FileSizeLabel(gc.MemoryLoadBytes), FileSizeLabel(gc.TotalAvailableMemoryBytes)));
             lines.Add(string.Format(L("GC 回收次数 Gen0 {0} · Gen1 {1} · Gen2 {2} · 待终结对象 {3}", "GC collections Gen0 {0} · Gen1 {1} · Gen2 {2} · Pending finalizers {3}"),
                 GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), gc.FinalizationPendingCount));
@@ -246,6 +248,9 @@ public partial class LauncherMainWindow
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
         { lines.Add(L("无法读取主机进程列表", "Could not inspect the host process list") + " · " + ex.Message); }
 
+        if (launcher != null && launcherLineIndex >= 0)
+            lines[launcherLineIndex] = FormatProcessSnapshot(SampleProcessCpu(launcher));
+
         return lines;
     }
 
@@ -279,8 +284,8 @@ public partial class LauncherMainWindow
     {
         var started = snapshot.StartedAt is { } time ? time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "—";
         var cpu = snapshot.CpuPercent is { } percent ? $"{percent:F2}%" : "—";
-        return string.Format(L("PID {0} · 工作集 {1} · 私有内存 {2} · 虚拟内存 {3} · 分页内存 {4} · CPU {5} · 累计 CPU 时间 {6} · 线程 {7} · 句柄 {8} · 启动 {9}",
-            "PID {0} · Working set {1} · Private {2} · Virtual {3} · Paged {4} · CPU {5} · Cumulative CPU time {6} · Threads {7} · Handles {8} · Started {9}"),
+        return string.Format(L("PID {0} · 工作集 {1} · 私有内存 {2} · 虚拟地址空间 {3} · 分页内存 {4} · CPU {5} · 累计 CPU 时间 {6} · 线程 {7} · 句柄 {8} · 启动 {9}",
+            "PID {0} · Working set {1} · Private {2} · Virtual address space {3} · Paged {4} · CPU {5} · Cumulative CPU time {6} · Threads {7} · Handles {8} · Started {9}"),
             snapshot.ProcessId, FileSizeLabel(snapshot.WorkingSetBytes), FileSizeLabel(snapshot.PrivateMemoryBytes),
             FileSizeLabel(snapshot.VirtualMemoryBytes), FileSizeLabel(snapshot.PagedMemoryBytes), cpu, FormatDuration(snapshot.CpuTime),
             snapshot.ThreadCount, snapshot.HandleCount?.ToString() ?? "—", started);
