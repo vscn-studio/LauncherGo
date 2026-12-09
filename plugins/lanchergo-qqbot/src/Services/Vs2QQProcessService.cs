@@ -48,7 +48,6 @@ internal sealed partial class Vs2QQProcessService
     private readonly IInstanceModService _instanceModService;
     private readonly IModFileArchiveService _modFileArchiveService;
     private readonly IModListExportService _modListExportService;
-    private readonly IModUpdateService _modUpdateService;
     private readonly ILauncherPreferencesService _launcherPreferencesService;
     private readonly IServerBridgeService? _serverBridgeService;
     private readonly LauncherGo.PluginSdk.ILauncherGoExtensionApi _api;
@@ -88,7 +87,6 @@ internal sealed partial class Vs2QQProcessService
         _instanceModService = api.Mods;
         _modFileArchiveService = api.GetService<IModFileArchiveService>();
         _modListExportService = api.GetService<IModListExportService>();
-        _modUpdateService = api.ModUpdates;
         _launcherPreferencesService = api.GetService<ILauncherPreferencesService>();
         _serverBridgeService = api.ServerBridge;
         foreach (var status in _serverProcessService.GetCurrentStatuses())

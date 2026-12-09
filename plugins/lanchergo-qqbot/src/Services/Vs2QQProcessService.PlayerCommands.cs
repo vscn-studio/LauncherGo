@@ -55,7 +55,11 @@ internal sealed partial class Vs2QQProcessService
         try
         {
             var releases = await GetModReleasesAsync(modId, cancellationToken).ConfigureAwait(false);
-            var release = releases.Where(candidate => SameModVersion(candidate.Version, version))
+            var exactReleases = releases.Where(candidate => candidate.Version.Equals(version.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+            var matchingReleases = exactReleases.Length > 0
+                ? exactReleases
+                : releases.Where(candidate => SameModVersion(candidate.Version, version)).ToArray();
+            var release = matchingReleases
                 .OrderByDescending(candidate => ParseReleaseDate(candidate.Created))
                 .FirstOrDefault();
             if (release is null)
