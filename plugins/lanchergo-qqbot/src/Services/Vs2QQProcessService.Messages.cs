@@ -304,6 +304,7 @@ internal sealed partial class Vs2QQProcessService
             ("/modslist txt|pdf|md|xlsx|csv", L("导出绑定实例的模组清单（管理员）", "Export the linked instance's mod list (admins)")),
             ("/modfile", L("发送通用模组包（群聊管理员）", "Send universal mods (group admins)")),
             ("/modfileall", L("发送全部模组（群聊管理员）", "Send all mods (group admins)")),
+            ("<模组ID>@<版本号>", L("下载 ModDB 指定版本并上传到绑定群文件", "Download a ModDB release and upload it to the linked group")),
             ("/server status", L("查看实例状态", "Show instance status")),
             ("/server players", L("查看在线玩家", "Show online players")),
             ("/server start [instance]", L("启动指定或唯一绑定的实例（管理员）", "Start the specified or only linked instance (admins)")),

@@ -28,6 +28,8 @@ internal static class BotSettingsDrawer
         general.Children.Add(Check(L("转发游戏聊天", "Relay game chat"), draft.RelayChatMessages, v => draft.RelayChatMessages = v));
         general.Children.Add(Check(L("转发玩家加入、离开和死亡", "Relay player joins, departures and deaths"), draft.RelayPlayerEvents, v => draft.RelayPlayerEvents = v));
         general.Children.Add(Check(L("转发服务器通知", "Relay server notifications"), draft.RelayServerNotifications, v => draft.RelayServerNotifications = v));
+        general.Children.Add(Check(L("实例启动后向绑定群发送全部模组包", "Send all mods to linked groups after the instance starts"),
+            draft.SendModArchiveOnServerStart, v => draft.SendModArchiveOnServerStart = v));
         var profiles = api.Instances.GetProfiles().Where(p => bot.ProfileId == null || p.Id == bot.ProfileId)
             .Select(p => (p.Name, p.Id)).ToList();
         var bindings = draft.ProfileBindings.ToList();

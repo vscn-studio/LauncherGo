@@ -35,6 +35,7 @@ internal sealed partial class Vs2QQProcessService
     private static readonly Regex QqIdentifierRegex = new(@"^[1-9]\d{4,11}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex QqNumberMentionRegex = new(@"(?<![\p{L}\p{N}_])@[1-9]\d{4,11}(?!\d)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex TimePartRegex = new(@"(?<time>\d{2}:\d{2}:\d{2})", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex ModReleaseRequestRegex = new(@"^(?<modid>[A-Za-z0-9][A-Za-z0-9._-]{0,127})@(?<version>v?\d+(?:\.\d+){1,5}(?:[-+][0-9A-Za-z.-]+)?)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex GroupRelayEchoRegex = new(@"^\[(?:群聊|group)\s+\d{1,2}:\d{2}:\d{2}\]", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex ServerRelayEchoRegex = new(@"^\[(?:服务器|server)\s+\d{1,2}:\d{2}:\d{2}\]", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -47,6 +48,7 @@ internal sealed partial class Vs2QQProcessService
     private readonly IInstanceModService _instanceModService;
     private readonly IModFileArchiveService _modFileArchiveService;
     private readonly IModListExportService _modListExportService;
+    private readonly IModUpdateService _modUpdateService;
     private readonly ILauncherPreferencesService _launcherPreferencesService;
     private readonly IServerBridgeService? _serverBridgeService;
     private readonly LauncherGo.PluginSdk.ILauncherGoExtensionApi _api;
@@ -56,6 +58,7 @@ internal sealed partial class Vs2QQProcessService
     private readonly Func<string?, RobotSettings, long, bool>? _yieldGroup;
     private readonly HashSet<(long Self, long Group, long User, long Message)> _recentMessages = [];
     private readonly Queue<(long Self, long Group, long User, long Message)> _messageOrder = new();
+    private readonly Dictionary<string, (bool Running, bool Ready)> _serverStartStates = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _runCts;
     private Task? _runTask;
     private Vs2QQRuntimeContext? _runtime;
@@ -85,8 +88,12 @@ internal sealed partial class Vs2QQProcessService
         _instanceModService = api.Mods;
         _modFileArchiveService = api.GetService<IModFileArchiveService>();
         _modListExportService = api.GetService<IModListExportService>();
+        _modUpdateService = api.ModUpdates;
         _launcherPreferencesService = api.GetService<ILauncherPreferencesService>();
         _serverBridgeService = api.ServerBridge;
+        foreach (var status in _serverProcessService.GetCurrentStatuses())
+            if (!string.IsNullOrWhiteSpace(status.ProfileId)) _serverStartStates[status.ProfileId] = (status.IsRunning, status.IsReady);
+        _serverProcessService.StatusChanged += OnServerStatusChanged;
         if (Interlocked.Exchange(ref _encodingProviderRegistered, 1) == 0)
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -340,6 +347,12 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
 
+        if (IsGroupMessage(eventPayload) && TryParseModReleaseRequest(rawMessage, out var modId, out var version))
+        {
+            await HandleModReleaseRequestAsync(runtime, eventPayload, modId, version, cancellationToken);
+            return;
+        }
+
         if (TryBuildOutboundGroupMessage(runtime, eventPayload, rawMessage, out var outboundMessage))
         {
             var groupId = GetInt64(eventPayload, "group_id");
@@ -349,6 +362,15 @@ internal sealed partial class Vs2QQProcessService
             }
             return;
         }
+
+    }
+
+    internal static bool TryParseModReleaseRequest(string message, out string modId, out string version)
+    {
+        var match = ModReleaseRequestRegex.Match(message.Trim());
+        modId = match.Success ? match.Groups["modid"].Value : string.Empty;
+        version = match.Success ? match.Groups["version"].Value : string.Empty;
+        return match.Success;
     }
 
     private async Task HandleCommandAsync(

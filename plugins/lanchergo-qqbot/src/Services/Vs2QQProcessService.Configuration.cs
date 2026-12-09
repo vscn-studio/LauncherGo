@@ -127,6 +127,7 @@ internal sealed partial class Vs2QQProcessService
             RelayGroupChatToServer = settings.RelayGroupChatToServer,
             RelayPlayerEvents = settings.RelayPlayerEvents,
             RelayServerNotifications = settings.RelayServerNotifications,
+            SendModArchiveOnServerStart = settings.SendModArchiveOnServerStart,
             EnablePlayerBinding = settings.EnablePlayerBinding
         });
     }

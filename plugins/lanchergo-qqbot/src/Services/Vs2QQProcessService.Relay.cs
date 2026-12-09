@@ -18,6 +18,107 @@ namespace LauncherGo.QQBot.Services;
 
 internal sealed partial class Vs2QQProcessService
 {
+    private void OnServerStatusChanged(object? sender, ServerRuntimeStatus status)
+    {
+        if (string.IsNullOrWhiteSpace(status.ProfileId)) return;
+        (bool Running, bool Ready) previous;
+        lock (_serverStartStates)
+        {
+            _serverStartStates.TryGetValue(status.ProfileId, out previous);
+            _serverStartStates[status.ProfileId] = (status.IsRunning, status.IsReady);
+        }
+
+        var transition = GetServerLifecycleTransitions(previous, (status.IsRunning, status.IsReady));
+        if (!transition.Started && !transition.Ready) return;
+        var runtime = Volatile.Read(ref _runtime);
+        if (runtime is null || !_acceptsProfile(status.ProfileId)) return;
+        _ = PublishServerLifecycleAsync(runtime, status, transition.Started, transition.Ready, _runCts?.Token ?? CancellationToken.None);
+    }
+
+    internal static (bool Started, bool Ready) GetServerLifecycleTransitions(
+        (bool Running, bool Ready) previous,
+        (bool Running, bool Ready) current) =>
+        (!previous.Running && current.Running,
+            current.Running && current.Ready && (!previous.Running || !previous.Ready));
+
+    private async Task PublishServerLifecycleAsync(
+        Vs2QQRuntimeContext runtime,
+        ServerRuntimeStatus status,
+        bool started,
+        bool ready,
+        CancellationToken cancellationToken)
+    {
+        var profileId = status.ProfileId!;
+        var profile = _instanceProfileService.GetProfileById(profileId);
+        if (profile is null) return;
+        var time = DateTimeOffset.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+        foreach (var groupId in runtime.ProfileBindings
+                     .Where(binding => binding.GroupId > 0 && string.Equals(binding.ProfileId, profileId, StringComparison.OrdinalIgnoreCase))
+                     .Select(binding => binding.GroupId).Distinct())
+        {
+            if (_yieldGroup?.Invoke(_profileId, runtime.Settings, groupId) == true) continue;
+            try
+            {
+                if (started)
+                    await runtime.OneBot.SendGroupMsgAsync(groupId,
+                        string.Format(L("[服务器 {0}] {1} 开始启动。", "[Server {0}] {1} is starting."), time, profile.Name), cancellationToken).ConfigureAwait(false);
+                if (ready)
+                {
+                    await runtime.OneBot.SendGroupMsgAsync(groupId,
+                        string.Format(L("[服务器 {0}] {1} 已启动并就绪。", "[Server {0}] {1} has started and is ready."), time, profile.Name), cancellationToken).ConfigureAwait(false);
+                    if (runtime.Settings.SendModArchiveOnServerStart)
+                        await SendAllModsArchiveAsync(runtime, profile, groupId, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+            catch (Exception ex)
+            {
+                EmitOutput($"[warn] Server lifecycle group notification failed · {profile.Name} · group {groupId} · {ex.Message}");
+                try
+                {
+                    await runtime.OneBot.SendGroupMsgAsync(groupId,
+                        string.Format(L("{0} 的启动通知或自动模组包发送失败：{1}", "A startup notification or automatic mod archive for {0} failed: {1}"),
+                            profile.Name, ex.Message), cancellationToken).ConfigureAwait(false);
+                }
+                catch { }
+            }
+        }
+    }
+
+    private async Task SendAllModsArchiveAsync(
+        Vs2QQRuntimeContext runtime,
+        InstanceProfile profile,
+        long groupId,
+        CancellationToken cancellationToken)
+    {
+        var mods = await _instanceModService.GetModsAsync(profile, cancellationToken).ConfigureAwait(false);
+        var includedCount = mods.Count;
+        if (includedCount == 0)
+        {
+            await runtime.OneBot.SendGroupMsgAsync(groupId,
+                string.Format(L("{0} 没有可发送的模组。", "{0} has no mods to send."), profile.Name), cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var exportDirectory = Path.Combine(_api.DataDirectory, "exports");
+        Directory.CreateDirectory(exportDirectory);
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var fileName = $"mods-all-{SanitizeFileName(profile.Name)}-{DateTimeOffset.Now:yyyyMMdd-HHmmss}-{suffix}.zip";
+        var outputPath = Path.Combine(exportDirectory, fileName);
+        try
+        {
+            await using (var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
+                await _modFileArchiveService.CreateModArchiveAsync(profile, mods, ModFileArchiveScope.All, output, cancellationToken).ConfigureAwait(false);
+            await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken).ConfigureAwait(false);
+            await runtime.OneBot.SendGroupMsgAsync(groupId,
+                string.Format(L("已按自动推送设置发送全部模组包：{0}（{1} 个）", "Sent the automatic full mod archive: {0} ({1} mods)."), fileName, includedCount), cancellationToken).ConfigureAwait(false);
+            EmitOutput($"[system] Server startup mod archive uploaded · {profile.Name} · group {groupId} · {includedCount} mods");
+        }
+        finally { TryDeleteFile(outputPath); }
+    }
+
+    internal void DetachServerStatusNotifications() => _serverProcessService.StatusChanged -= OnServerStatusChanged;
+
     private async Task HandleBridgeEventAsync(Vs2QQRuntimeContext runtime, string profileId, ServerBridgeEvent evt, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

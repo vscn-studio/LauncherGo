@@ -2,6 +2,7 @@ using static LauncherGo.PluginSdk.ExtensionLayout;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -18,6 +19,119 @@ namespace LauncherGo.QQBot.Services;
 
 internal sealed partial class Vs2QQProcessService
 {
+    private static readonly HttpClient ModReleaseDownloadClient = new(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromMinutes(3)
+    };
+
+    private async Task HandleModReleaseRequestAsync(
+        Vs2QQRuntimeContext runtime,
+        JsonObject eventPayload,
+        string modId,
+        string version,
+        CancellationToken cancellationToken)
+    {
+        var groupId = GetInt64(eventPayload, "group_id");
+        if (!runtime.CommandScope.IsGroupBound(groupId))
+        {
+            await ReplyAsync(runtime, eventPayload, L("此群尚未绑定到机器人实例。", "This group is not linked to a bot instance."), cancellationToken);
+            return;
+        }
+
+        var profileIds = runtime.CommandScope.GetProfileIdsForGroup(groupId);
+        if (profileIds.Count != 1 || GetScopedProfile(profileIds[0]) is not { } profile)
+        {
+            await ReplyAsync(runtime, eventPayload, L("此群必须只绑定一个可用实例，才能请求模组文件。", "This group must be linked to exactly one available instance to request mod files."), cancellationToken);
+            return;
+        }
+
+        await ReplyAsync(runtime, eventPayload,
+            string.Format(L("正在查找 {0} {1} 并下载文件。", "Looking up {0} {1} and downloading the file."), modId, version), cancellationToken);
+        var outputPath = Path.Combine(_api.DataDirectory, "downloads", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var releases = await _modUpdateService.GetReleasesAsync(modId, cancellationToken).ConfigureAwait(false);
+            var release = ModRelease.ForVersion(releases, version)
+                .OrderByDescending(candidate => ParseReleaseDate(candidate.Created))
+                .FirstOrDefault();
+            if (release is null)
+            {
+                await ReplyAsync(runtime, eventPayload,
+                    string.Format(L("ModDB 中未找到模组 {0} 的版本 {1}。", "ModDB has no release {1} for mod {0}."), modId, version), cancellationToken);
+                return;
+            }
+
+            var downloadUrl = ValidateModReleaseDownloadUrl(release.DownloadUrl);
+            var fileName = SafeModReleaseFileName(release.FileName, modId, release.Version);
+            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+            await DownloadModReleaseAsync(downloadUrl, outputPath, cancellationToken).ConfigureAwait(false);
+            await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken).ConfigureAwait(false);
+            await ReplyAsync(runtime, eventPayload,
+                string.Format(L("已将 {0} {1} 上传到群文件。", "Uploaded {0} {1} to the group files."), modId, release.Version), cancellationToken);
+            EmitOutput($"[system] ModDB release uploaded · {modId}@{release.Version} · {profile.Name} · group {groupId}");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            EmitOutput("[warn] ModDB release download failed · " + ex.Message);
+            await ReplyAsync(runtime, eventPayload,
+                string.Format(L("模组文件下载或上传失败：{0}", "Mod download or upload failed: {0}"), ex.Message), cancellationToken);
+        }
+        finally { TryDeleteFile(outputPath); }
+    }
+
+    private static DateTimeOffset ParseReleaseDate(string value) => DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
+        DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var date) ? date : DateTimeOffset.MinValue;
+
+    private static Uri ValidateModReleaseDownloadUrl(string value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
+            !(uri.Host.Equals("moddbcdn.vintagestory.at", StringComparison.OrdinalIgnoreCase) ||
+              uri.Host.Equals("mods.vintagestory.at", StringComparison.OrdinalIgnoreCase)) ||
+            !string.IsNullOrEmpty(uri.UserInfo))
+            throw new InvalidDataException(L("ModDB 返回了不受支持的下载地址。", "ModDB returned an unsupported download URL."));
+        return uri;
+    }
+
+    private static string SafeModReleaseFileName(string sourceName, string modId, string version)
+    {
+        var name = Path.GetFileName(sourceName.Replace('\\', '/'));
+        var invalid = Path.GetInvalidFileNameChars();
+        name = new string(name.Where(character => !invalid.Contains(character) && !char.IsControl(character)).ToArray()).Trim();
+        if (string.IsNullOrWhiteSpace(name)) name = $"{modId}-{version}.zip";
+        return name.Length > 180 ? name[^180..] : name;
+    }
+
+    private static async Task DownloadModReleaseAsync(Uri initialUri, string outputPath, CancellationToken token)
+    {
+        var currentUri = initialUri;
+        for (int redirects = 0; redirects <= 3; redirects++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, currentUri);
+            request.Headers.UserAgent.Add(new ProductInfoHeaderValue("LauncherGo-QQBot", "3.0"));
+            using var response = await ModReleaseDownloadClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
+            {
+                if (redirects == 3) throw new HttpRequestException("ModDB redirected the download too many times.");
+                currentUri = ValidateModReleaseDownloadUrl(location.IsAbsoluteUri ? location.AbsoluteUri : new Uri(currentUri, location).AbsoluteUri);
+                continue;
+            }
+            response.EnsureSuccessStatusCode();
+            await using var source = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            await using var destination = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 81920, useAsync: true);
+            var buffer = new byte[81920];
+            while (true)
+            {
+                int read = await source.ReadAsync(buffer, token).ConfigureAwait(false);
+                if (read == 0) break;
+                await destination.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
+            }
+            if (destination.Length == 0) throw new InvalidDataException(L("ModDB 下载的文件为空。", "The downloaded ModDB file is empty."));
+            return;
+        }
+        throw new HttpRequestException("ModDB download redirect could not be resolved.");
+    }
+
     private async Task HandleSendCommandAsync(
         Vs2QQRuntimeContext runtime,
         JsonObject eventPayload,

@@ -272,6 +272,7 @@ internal sealed class RobotService : IAsyncDisposable
             RelayGroupChatToServer = settings.RelayGroupChatToServer,
             RelayPlayerEvents = settings.RelayPlayerEvents,
             RelayServerNotifications = settings.RelayServerNotifications,
+            SendModArchiveOnServerStart = settings.SendModArchiveOnServerStart,
             EnablePlayerBinding = settings.EnablePlayerBinding
         };
     }
@@ -330,6 +331,7 @@ internal sealed class RobotService : IAsyncDisposable
         }
         finally
         {
+            _processService.DetachServerStatusNotifications();
             _processService.StatusChanged -= OnProcessStatusChanged;
             _processService.OutputReceived -= OnProcessOutputReceived;
             _lifecycle.Release();

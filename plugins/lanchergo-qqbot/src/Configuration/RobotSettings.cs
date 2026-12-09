@@ -33,6 +33,8 @@ public sealed record RobotSettings
     /// <summary>Whether server notification events are relayed to QQ groups.</summary>
     public bool RelayServerNotifications { get; set; } = true;
 
+    public bool SendModArchiveOnServerStart { get; set; }
+
     public bool EnablePlayerBinding { get; set; } = true;
 
     public int ReconnectIntervalSec { get; set; } = 5;
