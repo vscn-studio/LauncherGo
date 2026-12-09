@@ -65,6 +65,20 @@ public sealed class QQBotAiBuildCreditsTests
     }
 
     [Fact]
+    public void CustomCodesAllowUnicodeAndSymbolsButRejectSpaces()
+    {
+        var parsed = AiBuildCredits.ParseCodes("活动兑换-2026! 10\nVIP+特别-礼包=25\n短码 1");
+
+        Assert.Equal([("活动兑换-2026!", 10), ("VIP+特别-礼包", 25), ("短码", 1)], parsed);
+        Assert.Throws<InvalidDataException>(() => AiBuildCredits.ParseCodes("没有积分数量"));
+        Assert.Throws<InvalidDataException>(() => AiBuildCredits.ParseCodes("兑换码 0"));
+        Assert.Throws<InvalidDataException>(() => AiBuildCredits.ParseCodes("活动兑换 2026! 10"));
+        using var directory = new TemporaryDirectory();
+        var credits = new AiBuildCredits(directory.Path);
+        Assert.Throws<ArgumentException>(() => credits.AddCodes([("活动 兑换", 10)]));
+    }
+
+    [Fact]
     public async Task BlueprintZipContainsNativeBlueprintAndDirectlyOpenablePreview()
     {
         var catalog = await AiBuildGenerator.LoadCatalogAsync("1.22.7", CancellationToken.None);

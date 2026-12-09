@@ -1,4 +1,6 @@
 using Microsoft.Data.Sqlite;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace LauncherGo.QQBot.Services;
 
@@ -6,6 +8,7 @@ internal sealed class AiBuildCredits
 {
     internal sealed record Account(long Qq, int Balance);
     internal sealed record CreditCode(string Code, int Credits, long? RedeemedBy, DateTimeOffset? RedeemedAt);
+    private static readonly Regex CodeLinePattern = new(@"^(?<code>.+)[\s,，;；=：:|]+(?<credits>[0-9]+)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private readonly string _connectionString;
 
@@ -60,6 +63,27 @@ internal sealed class AiBuildCredits
         while (reader.Read()) result.Add(new(reader.GetString(0), reader.GetInt32(1),
             reader.IsDBNull(2) ? null : reader.GetInt64(2),
             reader.IsDBNull(3) ? null : DateTimeOffset.Parse(reader.GetString(3))));
+        return result;
+    }
+
+    public static IReadOnlyList<(string Code, int Credits)> ParseCodes(string text)
+    {
+        var result = new List<(string Code, int Credits)>();
+        foreach (var (line, index) in text.Split('\n').Select((line, index) => (line.Trim(), index + 1)))
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            var match = CodeLinePattern.Match(line);
+            if (!match.Success || !int.TryParse(match.Groups["credits"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var amount) || amount is < 1 or > 1_000_000)
+                throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture,
+                    "第 {0} 行格式无效。请在兑换码末尾填写积分数，例如：活动兑换 2026! 10。", index));
+            var code = match.Groups["code"].Value.Trim();
+            if (code.Length is < 1 or > 200 || code.Any(char.IsWhiteSpace))
+                throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture, "第 {0} 行兑换码不能为空、超过 200 个字符或包含空格。", index));
+            if (result.Any(item => item.Code.Equals(code, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture, "第 {0} 行兑换码重复。", index));
+            result.Add((code, amount));
+        }
+        if (result.Count == 0) throw new InvalidDataException("请输入至少一个兑换码。");
         return result;
     }
 
@@ -123,7 +147,7 @@ internal sealed class AiBuildCredits
         if (codes.Count == 0) throw new ArgumentException("请输入至少一个兑换码。", nameof(codes));
         foreach (var (code, credits) in codes)
         {
-            if (code.Length is < 4 or > 80 || code.Any(char.IsWhiteSpace)) throw new ArgumentException("兑换码长度需为 4 至 80 个字符，且不能包含空格。", nameof(codes));
+            if (code.Trim().Length is < 1 or > 200 || code.Any(char.IsWhiteSpace)) throw new ArgumentException("兑换码不能为空、超过 200 个字符或包含空格。", nameof(codes));
             if (credits is < 1 or > 1_000_000) throw new ArgumentOutOfRangeException(nameof(codes));
         }
         using var connection = Open();

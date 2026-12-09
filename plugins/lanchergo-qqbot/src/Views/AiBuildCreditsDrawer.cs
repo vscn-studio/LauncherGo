@@ -17,7 +17,7 @@ internal static class AiBuildCreditsDrawer
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             MinHeight = 100,
-            PlaceholderText = L("每行一个兑换码和积分，格式：兑换码 积分", "One code and credit amount per line, format: CODE CREDITS")
+            PlaceholderText = L("每行一个兑换码，行末填写积分数", "One code per line, with credits at the end")
         };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var accountsTable = new ContentControl();
@@ -30,7 +30,7 @@ internal static class AiBuildCreditsDrawer
         });
         var addCodes = ui.IconButton("Import", L("导入兑换码", "Import codes"), () =>
         {
-            var parsed = ParseCodes(codesInput.Text ?? "");
+            var parsed = AiBuildCredits.ParseCodes(codesInput.Text ?? "");
             credits.AddCodes(parsed);
             status.Text = string.Format(L("已添加 {0} 个积分兑换码。", "Added {0} credit codes."), parsed.Count);
             codesInput.Text = "";
@@ -41,7 +41,7 @@ internal static class AiBuildCreditsDrawer
         var form = Fields((L("兑换码清单", "Redemption codes"), codesInput));
         form.Children.Add(new TextBlock
         {
-            Text = L("每行填写一个兑换码和积分，例如：BUILD-2026-A 10。新用户不会自动获得积分。用户私聊机器人发送 /buildprint code <兑换码> 兑换。", "Enter one code and credit amount per line, for example BUILD-2026-A 10. New users receive no automatic credits. Users redeem by privately sending /buildprint code <code>."),
+            Text = L("兑换码可使用自定义文字和符号，但不能包含空格。每行末尾填写积分数，例如：活动兑换-2026! 10。新用户不会自动获得积分。用户私聊机器人发送 /buildprint code <兑换码> 兑换。", "Use custom codes with text and symbols, without spaces. Put the credit amount at the end of each line, for example Event-Reward-2026! 10. New users receive no automatic credits. Users redeem by privately sending /buildprint code <code>."),
             TextWrapping = TextWrapping.Wrap,
             Opacity = 0.8
         });
@@ -104,20 +104,4 @@ internal static class AiBuildCreditsDrawer
 
     }
 
-    private static List<(string Code, int Credits)> ParseCodes(string text)
-    {
-        var result = new List<(string Code, int Credits)>();
-        foreach (var (line, index) in text.Split('\n').Select((line, index) => (line.Trim(), index + 1)))
-        {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (fields.Length != 2 || !int.TryParse(fields[1], out var amount) || amount is < 1 or > 1_000_000)
-                throw new InvalidDataException(string.Format(L("第 {0} 行格式无效，请填写“兑换码 积分”。", "Line {0} is invalid. Enter CODE CREDITS."), index));
-            if (result.Any(item => item.Code.Equals(fields[0], StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException(string.Format(L("第 {0} 行兑换码重复。", "Duplicate code on line {0}."), index));
-            result.Add((fields[0], amount));
-        }
-        if (result.Count == 0) throw new InvalidDataException(L("请输入至少一个兑换码。", "Enter at least one redemption code."));
-        return result;
-    }
 }
