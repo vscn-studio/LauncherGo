@@ -44,6 +44,7 @@ internal sealed partial class Vs2QQProcessService
     private readonly IServerTransport _serverTransport;
     private readonly IInstanceProfileService _instanceProfileService;
     private readonly IInstanceSaveService _instanceSaveService;
+    private readonly ModDbSemanticCatalog _semanticCatalog;
     private readonly IInstanceServerConfigService _instanceServerConfigService;
     private readonly IInstanceModService _instanceModService;
     private readonly IModFileArchiveService _modFileArchiveService;
@@ -76,6 +77,7 @@ internal sealed partial class Vs2QQProcessService
     {
         _api = api;
         _connectionDirectory = connectionDirectory;
+        _semanticCatalog = new ModDbSemanticCatalog(connectionDirectory, EmitOutput);
         _profileId = profileId;
         _yieldGroup = yieldGroup;
         _acceptsProfile = acceptsProfile;
@@ -172,6 +174,8 @@ internal sealed partial class Vs2QQProcessService
                 var news = normalized.ModDbNews;
                 runtime.NewsTask = Task.Run(() => RunModDbNewsAsync(newsScheduler, news, runToken), CancellationToken.None);
             }
+            if (normalized.AiEmbeddings.Enabled)
+                _semanticCatalog.Start(normalized.AiEmbeddings);
             _runTask = Task.Run(() => RunRuntimeAsync(runtime, runToken, lease), CancellationToken.None);
             ownership = null;
 
@@ -278,6 +282,7 @@ internal sealed partial class Vs2QQProcessService
                 catch (OperationCanceledException) when (_runCts!.IsCancellationRequested) { }
                 catch (Exception ex) { EmitOutput("[warn] ModDB daily publisher stopped. " + ex.Message); }
             }
+            await _semanticCatalog.StopAsync().ConfigureAwait(false);
             foreach (var subscription in runtime.BridgeSubscriptions)
             {
                 try { await subscription.DisposeAsync().ConfigureAwait(false); } catch { }
@@ -301,6 +306,8 @@ internal sealed partial class Vs2QQProcessService
             finally { _runtimeGate.Release(); }
         }
     }
+
+    internal string GetAiEmbeddingsStatus() => _semanticCatalog.GetStatus();
 
     private async Task HandleOneBotEventAsync(Vs2QQRuntimeContext runtime, JsonObject eventPayload, CancellationToken cancellationToken)
     {
@@ -364,7 +371,7 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
 
-        if (IsGroupMessage(eventPayload) && runtime.Settings.Ai is { Enabled: true } &&
+        if (IsGroupMessage(eventPayload) && (runtime.Settings.Ai is { Enabled: true } || runtime.Settings.AiEmbeddings.Enabled) &&
             runtime.CommandScope.IsGroupBound(group) && TryGetMentionPrompt(eventPayload, rawMessage, selfId, out var aiPrompt))
         {
             await HandleGroupAiAsync(runtime, eventPayload, aiPrompt, cancellationToken);

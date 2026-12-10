@@ -1,5 +1,17 @@
 # QQ Bot extension changelog
 
+## 3.0.10
+
+### 新增
+
+- 新增 AI Embeddings 模组语义搜索，可在绑定群内 @机器人按自然语言查找 ModDB 模组，并复用模组推送卡片排版。
+- 新增独立的嵌入模型、API、索引批次、目录同步、搜索结果和 SQLite 数据配置，并显示索引进度。
+
+### Added
+
+- Add AI Embeddings semantic search for ModDB mods in linked groups. Mention the bot with a natural-language request to find mods. Results reuse the ModDB post layout.
+- Add embeddings API and model settings, indexing batch size, catalog refresh interval, result count, SQLite storage configuration, and indexing progress.
+
 ## 3.0.9
 
 ### 新增

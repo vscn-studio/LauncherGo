@@ -21,10 +21,12 @@ internal static class BotPage
             SelectedIndex = 0, MinWidth = 110, MaxWidth = 200, VerticalAlignment = VerticalAlignment.Center };
         RobotService selected = fleet.ForProfile(null);
         bool enabled = true;
+        bool embeddingsEnabled = false;
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var bindings = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var commands = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var teleports = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var embeddingsStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
         row.Children.Add(picker);
         summary.VerticalAlignment = VerticalAlignment.Center;
@@ -32,6 +34,7 @@ internal static class BotPage
         row.Children.Add(summary);
         var page = IconTabs((L("实例联动", "Instance links"), "Link", Page(bindings)),
             (L("指令帮助", "Command help"), "BookOpen", Page(commands, Heading(L("传送点", "Teleport points")), teleports)),
+            ("AI Embeddings", "Brain", Page(Heading(L("模组语义搜索索引", "Mod semantic search index")), embeddingsStatus)),
             (L("日志", "Logs"), "ScrollText", ui.LogView()));
         var start = ui.AddPageAction("Play", L("启动机器人", "Start bot"));
         var stop = ui.AddPageAction("Square", L("停止机器人", "Stop bot"));
@@ -61,6 +64,9 @@ internal static class BotPage
             summary.Text = !enabled ? L("已停用", "Disabled") : !runtime.IsRunning ? L("已停止", "Stopped")
                 : runtime.IsConnected ? L("已连接", "Connected") + $" · {runtime.OneBotWsUrl}"
                 : L("等待 OneBot 连接", "Waiting for OneBot");
+            embeddingsStatus.Text = embeddingsEnabled
+                ? selected.GetAiEmbeddingsStatus()
+                : L("AI Embeddings 已停用。可在机器人设置中配置模型与数据。", "AI Embeddings is disabled. Configure the model and data in bot settings.");
         }
         async Task Refresh()
         {
@@ -68,6 +74,7 @@ internal static class BotPage
             var settings = await bot.LoadSettingsAsync();
             if (bot != selected) return;
             enabled = settings.Enabled;
+            embeddingsEnabled = settings.AiEmbeddings.Enabled;
             bindings.Content = ui.Table([(L("实例", "Instance"), 140), (L("绑定群", "Group"), 102), (L("实例管理员 QQ", "QQ administrator"), 144)], settings.ProfileBindings.Select(b =>
                 new object?[] { profiles.FirstOrDefault(p => p.ProfileId == b.ProfileId)?.Name ?? b.ProfileId, b.GroupId, b.SuperUserId }), 0, L("暂无实例绑定", "No instance links"));
             var help = Vs2QQProcessService.BuiltInCommands(settings.Ai)
@@ -76,6 +83,9 @@ internal static class BotPage
                 new object?[] { c.Command, c.MessageType + " · " + c.Content })), 1, L("暂无指令", "No commands"));
             teleports.Content = ui.Table([(L("名称", "Name"),125),("X",80),("Y",80),("Z",80)],
                 settings.TeleportPoints.Select(p => new object?[] { p.Name, p.X, p.Y, p.Z }), 0, L("暂无传送点", "No teleport points"));
+            embeddingsStatus.Text = settings.AiEmbeddings.Enabled
+                ? bot.GetAiEmbeddingsStatus()
+                : L("AI Embeddings 已停用。可在机器人设置中配置模型与数据。", "AI Embeddings is disabled. Configure the model and data in bot settings.");
             PaintStatus();
         }
         picker.SelectionChanged += async (_, _) =>

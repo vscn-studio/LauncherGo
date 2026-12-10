@@ -34,6 +34,7 @@ internal sealed class RobotService : IAsyncDisposable
     internal RobotSettings? ConnectedSettings => _processService.IsConnected ? _processService.RunningSettings : null;
     private string SettingsPath => Path.Combine(_directory, "settings.json");
     internal bool HasSettings => File.Exists(SettingsPath);
+    internal string GetAiEmbeddingsStatus() => _processService.GetAiEmbeddingsStatus();
 
     public RobotService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api,
         string? profileId = null, Func<CancellationToken, Task<RobotSettings>>? defaults = null,
@@ -248,6 +249,7 @@ internal sealed class RobotService : IAsyncDisposable
         {
             Enabled = settings.Enabled,
             Ai = settings.Ai ?? new(),
+            AiEmbeddings = settings.AiEmbeddings is { } embeddings ? embeddings with { } : new(),
             Webhook = settings.Webhook is { } hook ? hook with { } : new(),
             ModDbNews = settings.ModDbNews is { } news ? news with { } : new(),
             AutoStart = settings.AutoStart,

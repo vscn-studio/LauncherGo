@@ -9,6 +9,7 @@ public sealed record RobotSettings
     public bool AutoStart { get; set; }
     public RobotAiSettings Ai { get; set; } = new();
     public RobotModDbNewsSettings ModDbNews { get; set; } = new();
+    public RobotAiEmbeddingsSettings AiEmbeddings { get; set; } = new();
     public RobotWebhookSettings Webhook { get; set; } = new();
     public string OneBotWsUrl { get; set; } = "ws://127.0.0.1:3001/";
 
@@ -48,6 +49,18 @@ public sealed record RobotSettings
 
     public IReadOnlyList<long> SuperUsers { get; set; } = [];
 
+}
+
+public sealed record RobotAiEmbeddingsSettings
+{
+    public bool Enabled { get; set; }
+    public string BaseUrl { get; set; } = "";
+    public string Model { get; set; } = "";
+    public string ApiKey { get; set; } = "";
+    public int BatchSize { get; set; } = 20;
+    public int RefreshHours { get; set; } = 24;
+    public int SearchResultCount { get; set; } = 5;
+    public string DatabasePath { get; set; } = "";
 }
 
 public sealed record RobotWebhookSettings

@@ -41,6 +41,26 @@ internal sealed partial class Vs2QQProcessService
         }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        if (runtime.Settings.AiEmbeddings.Enabled && IsModSearchPrompt(prompt))
+        {
+            try
+            {
+                var matches = await _semanticCatalog.SearchAsync(prompt, runtime.Settings.AiEmbeddings, timeout.Token).ConfigureAwait(false);
+                if (matches.Count == 0)
+                    await ReplyAsync(runtime, message, "【模组搜索】暂时没有已索引的匹配模组，请稍后再试。\n" + _semanticCatalog.GetStatus(), token);
+                else
+                    foreach (var item in matches)
+                        await ReplyAsync(runtime, message, (JsonNode)BuildModDbNewsMessage(item with { SemanticMatch = true }, item.Summary), token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception ex)
+            {
+                EmitOutput("[warn] ModDB semantic search · " + ex.Message);
+                await ReplyAsync(runtime, message, "【模组搜索】搜索暂时失败，请稍后再试。", token);
+            }
+            finally { _aiGate.Release(); }
+            return;
+        }
         var urlMatch = Regex.Match(prompt, @"https?://[^\s<>\u3000]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var url = urlMatch.Success ? urlMatch.Value.TrimEnd('。', '，', '！', '？', ')', '）', ']', '】') : null;
         string answer;
@@ -92,6 +112,10 @@ internal sealed partial class Vs2QQProcessService
         foreach (var part in SplitOneBotMessages(NormalizeAiReply(answer).Split('\n')))
             await ReplyAsync(runtime, message, RobotOneBotMessageBuilder.BuildTextMessage(part), token);
     }
+
+    private static bool IsModSearchPrompt(string prompt) =>
+        Regex.IsMatch(prompt, @"(搜索|搜一下|找一下|找找|推荐|查找|寻找).{0,20}(模组|mod)|(?:模组|mod).{0,20}(搜索|推荐|有哪些)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private async Task<string> AskGroupQuestionAsync(Vs2QQRuntimeContext runtime, string prompt, long groupId, CancellationToken token)
     {
@@ -464,7 +488,8 @@ internal sealed partial class Vs2QQProcessService
             "server" => "服务端",
             _ => item.Side
         };
-        var heading = item.FromNewReleases ? "🆕 Vintage Story ModDB 新发布" : "🔄 Vintage Story ModDB 最近更新";
+        var heading = item.SemanticMatch ? "🔎 Vintage Story ModDB 语义搜索结果" :
+            item.FromNewReleases ? "🆕 Vintage Story ModDB 新发布" : "🔄 Vintage Story ModDB 最近更新";
         var text = $"{heading}\n模组：{item.Name}\n作者：{item.Author}\n适用端：{side}";
         if (item.Tags.Count > 0) text += "\n标签：" + string.Join("、", item.Tags);
         if (!string.IsNullOrWhiteSpace(summary))

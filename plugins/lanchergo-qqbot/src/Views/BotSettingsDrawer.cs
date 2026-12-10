@@ -58,6 +58,20 @@ internal static class BotSettingsDrawer
             (L("系统提示词", "System prompt"), Input(assistant.Instructions, value => assistant.Instructions = value)));
         aiForm.Children.Add(Check(L("启用 AI 问答（管理员 /ai，绑定群内 @机器人）", "Enable AI answers (/ai for admins, @bot in linked groups)"), assistant.Enabled, value => assistant.Enabled = value));
         aiForm.Children.Add(Check(L("允许 /ai 调用 LauncherGo MCP 工具", "Allow /ai to use LauncherGo MCP tools"), assistant.UseMcp, value => assistant.UseMcp = value));
+        var embeddings = draft.AiEmbeddings ?? new RobotAiEmbeddingsSettings();
+        var embeddingsForm = Fields(
+            (L("Embeddings API 地址", "Embeddings API URL"), Input(embeddings.BaseUrl, value => embeddings.BaseUrl = value.Trim())),
+            (L("嵌入模型", "Embedding model"), Input(embeddings.Model, value => embeddings.Model = value.Trim())),
+            ("API Key", Input(embeddings.ApiKey, value => embeddings.ApiKey = value.Trim(), true)),
+            (L("每批索引数量", "Items per indexing batch"), Integer(embeddings.BatchSize, 1, 200, value => embeddings.BatchSize = value)),
+            (L("目录同步间隔（小时）", "Catalog refresh interval (hours)"), Integer(embeddings.RefreshHours, 1, 168, value => embeddings.RefreshHours = value)),
+            (L("搜索结果数量", "Search results"), Integer(embeddings.SearchResultCount, 1, 20, value => embeddings.SearchResultCount = value)),
+            (L("SQLite 数据库", "SQLite database"), PathField(ui, embeddings.DatabasePath, L("选择 SQLite 数据库", "Choose SQLite database"), value => embeddings.DatabasePath = value.Trim())));
+        embeddingsForm.Children.Add(Check(L("启用 AI Embeddings 模组语义搜索和后台索引", "Enable AI Embeddings mod search and background indexing"),
+            embeddings.Enabled, value => embeddings.Enabled = value));
+        embeddingsForm.Children.Add(new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Text = L("使用兼容 OpenAI Embeddings 的接口。留空数据库路径时使用 QQ 机器人数据目录下的 moddb-embeddings.db。艾特机器人并询问“搜索关于茶叶的模组”即可按语义搜索。",
+                "Uses an OpenAI-compatible embeddings endpoint. Leave the database path empty to store moddb-embeddings.db in the QQ bot data directory. Mention the bot and ask it to find mods by meaning.") });
         var news = draft.ModDbNews ?? new RobotModDbNewsSettings();
         long[] LinkedGroups() => SplitIds(groups.Text).Concat(bindings.Select(b => b.GroupId))
             .Select(value => long.TryParse(value, out var id) ? id : 0)
@@ -119,7 +133,8 @@ internal static class BotSettingsDrawer
                 "POST to /webhook. Select JSON and enter the same secret in Discourse. Other services can send plain text or JSON with a text field using Bearer authentication.") });
         ui.OpenForm(L("机器人设置", "Bot settings"), IconTabs((L("连接", "Connection"), "Plug", general), (L("实例联动", "Instance links"), "Link", bindingEditor),
             (L("指令", "Command"), "Terminal", commandEditor), (L("传送点", "Teleport points"), "MapPin", pointEditor),
-            (L("ModDB 推送", "ModDB news"), "Newspaper", dailyNewsForm), (L("入站 Webhook", "Incoming webhook"), "Webhook", webhookForm), ("AI", "Sparkles", aiForm)), async () =>
+            (L("ModDB 推送", "ModDB news"), "Newspaper", dailyNewsForm), (L("入站 Webhook", "Incoming webhook"), "Webhook", webhookForm),
+            ("AI", "Sparkles", aiForm), ("AI Embeddings", "Brain", embeddingsForm)), async () =>
         {
             if (!Uri.TryCreate(draft.OneBotWsUrl, UriKind.Absolute, out var address) || address.Scheme is not ("ws" or "wss"))
                 throw new InvalidDataException(L("请输入 ws:// 或 wss:// 的 OneBot 地址。", "Enter a OneBot address starting with ws:// or wss://."));
@@ -132,6 +147,13 @@ internal static class BotSettingsDrawer
             if (RobotCustomCommandRules.NormalizeMany(commands).Count != commands.Count) throw new InvalidDataException(L("自定义指令为空、重复或与内置指令冲突。", "Custom commands must be unique and must not overlap with built-in commands."));
             if (RobotTeleportPointRules.NormalizeMany(points).Count != points.Count) throw new InvalidDataException(L("传送点名称重复或坐标无效。", "Teleport point names must be unique and coordinates must be valid."));
             if (assistant.Enabled) _ = Vs2QQProcessService.GetAiEndpoint(assistant);
+            if (embeddings.Enabled)
+            {
+                _ = ModDbSemanticCatalog.GetEmbeddingEndpoint(embeddings.BaseUrl);
+                if (string.IsNullOrWhiteSpace(embeddings.Model)) throw new InvalidDataException(L("请填写嵌入模型名称。", "Enter an embedding model name."));
+                if (embeddings.BatchSize is < 1 or > 200 || embeddings.RefreshHours is < 1 or > 168 || embeddings.SearchResultCount is < 1 or > 20)
+                    throw new InvalidDataException(L("索引批次、同步间隔或结果数量超出范围。", "The indexing batch, refresh interval or result count is out of range."));
+            }
             if ((news.Enabled || news.IntervalEnabled) && !LinkedGroups().Contains(news.GroupId))
                 throw new InvalidDataException(L("推送群必须在此机器人已绑定的群中。", "Choose a group linked to this bot."));
             if (news.IntervalEnabled && (!TimeOnly.TryParseExact(news.WindowStart, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
@@ -155,6 +177,7 @@ internal static class BotSettingsDrawer
             draft.CustomCommands = commands;
             draft.TeleportPoints = points;
             draft.Ai = assistant;
+            draft.AiEmbeddings = embeddings;
             draft.ModDbNews = news;
             await bot.ApplySettingsAsync(draft, wasEnabled);
             await refresh();

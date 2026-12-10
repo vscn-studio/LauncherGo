@@ -20,6 +20,7 @@ internal sealed record ModDbNewsItem(
     DateTimeOffset LastReleasedAtUtc)
 {
     public bool FromNewReleases { get; init; }
+    public bool SemanticMatch { get; init; }
     public string AuthorKey => string.IsNullOrWhiteSpace(Author) ? "mod:" + ModId : Author.Trim();
 
     public string PageUrl => "https://mods.vintagestory.at/" +

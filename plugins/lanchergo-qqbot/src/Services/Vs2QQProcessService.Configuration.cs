@@ -56,6 +56,7 @@ internal sealed partial class Vs2QQProcessService
         var normalizedCustomCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands);
         var normalizedTeleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints);
         var originalNews = settings.ModDbNews ?? new RobotModDbNewsSettings();
+        var embeddings = settings.AiEmbeddings ?? new RobotAiEmbeddingsSettings();
         var normalizedNews = originalNews with
         {
             PublishTime = originalNews.PublishTime?.Trim() ?? "09:00",
@@ -114,10 +115,20 @@ internal sealed partial class Vs2QQProcessService
             try { _ = GetAiEndpoint(settings.Ai); }
             catch (InvalidDataException ex) { return OperationResult<RobotSettings>.Failed(ex.Message); }
         }
+        if (embeddings.Enabled)
+        {
+            try { _ = ModDbSemanticCatalog.GetEmbeddingEndpoint(embeddings.BaseUrl); }
+            catch (InvalidDataException ex) { return OperationResult<RobotSettings>.Failed(ex.Message); }
+            if (string.IsNullOrWhiteSpace(embeddings.Model) || embeddings.BatchSize is < 1 or > 200 ||
+                embeddings.RefreshHours is < 1 or > 168 || embeddings.SearchResultCount is < 1 or > 20)
+                return OperationResult<RobotSettings>.Failed(L("请填写嵌入模型，并将批次设为 1–200、同步间隔设为 1–168 小时、搜索结果数设为 1–20。",
+                    "Set an embeddings model, batch size 1–200, refresh interval 1–168 hours and 1–20 search results."));
+        }
 
         return OperationResult<RobotSettings>.Success(new RobotSettings
         {
             Ai = settings.Ai ?? new(),
+            AiEmbeddings = embeddings with { BaseUrl = embeddings.BaseUrl?.Trim() ?? "", Model = embeddings.Model?.Trim() ?? "", ApiKey = embeddings.ApiKey?.Trim() ?? "" },
             ModDbNews = normalizedNews,
             Webhook = webhook with { },
             OneBotWsUrl = wsUrl,
