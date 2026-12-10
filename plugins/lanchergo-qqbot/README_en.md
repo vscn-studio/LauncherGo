@@ -4,6 +4,9 @@
 
 Install and enable the extension in **Extensions → Extension library**. Open **QQ Bot → Bot settings** and enter the URL and access token of your OneBot 11 forward WebSocket server. Under **Instance links**, select the game instance, enter the QQ group ID and the instance administrator's QQ number, then start the bot.
 
+- When AI is enabled, members can mention the bot in a linked group to ask about public server settings and general game knowledge. Replies are compact plain text. Group AI has no MCP access and cannot query passwords, online player names or player data.
+- Mention the bot with a `https://mods.vintagestory.at/<mod-alias>` link to receive a mod introduction in the same layout as ModDB news. Ask about the Civilization Simulation Wiki by including its GitHub repository or `https://vscn-studio.github.io/Civilization-Simulation-Wiki/` link.
+
 - In a linked group, send `/bind <player name>` and confirm the request in game. Linked players can use `/myinfo` in a private chat and `/tp` in the group. Configure destinations under **Teleport points**.
 - Members can query server status and online players. Administrators can start and stop servers, send commands, manage passwords, export mod lists, and package and upload files to the group. Access depends on the group, administrator and instance links.
 - Relay messages between QQ and game chat in both directions. Player joins, departures, deaths and server notifications each have their own switch. Custom commands can reply with text or images. **Command help** and the bot's `/help` show the same built-in commands.

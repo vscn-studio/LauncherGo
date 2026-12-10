@@ -364,6 +364,13 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
 
+        if (IsGroupMessage(eventPayload) && runtime.Settings.Ai is { Enabled: true } &&
+            runtime.CommandScope.IsGroupBound(group) && TryGetMentionPrompt(eventPayload, rawMessage, selfId, out var aiPrompt))
+        {
+            await HandleGroupAiAsync(runtime, eventPayload, aiPrompt, cancellationToken);
+            return;
+        }
+
         if (IsGroupMessage(eventPayload) && TryParseModReleaseRequest(rawMessage, out var modId, out var version))
         {
             await HandleModReleaseRequestAsync(runtime, eventPayload, modId, version, cancellationToken);

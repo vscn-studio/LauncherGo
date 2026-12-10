@@ -289,6 +289,19 @@ internal sealed partial class Vs2QQProcessService
         return string.Equals(GetString(eventPayload, "message_type"), "group", StringComparison.OrdinalIgnoreCase);
     }
 
+    internal static bool TryGetMentionPrompt(JsonObject eventPayload, string rawMessage, long selfId, out string prompt)
+    {
+        prompt = string.Empty;
+        if (eventPayload["message"] is not JsonArray segments) return false;
+        bool mentioned = segments.OfType<JsonObject>().Any(segment =>
+            GetString(segment, "type").Equals("at", StringComparison.OrdinalIgnoreCase) &&
+            GetInt64(segment["data"] as JsonObject ?? new JsonObject(), "qq") == selfId);
+        if (!mentioned) return false;
+        prompt = Regex.Replace(rawMessage, @"\s+", " ").Trim();
+        prompt = Regex.Replace(prompt, @"@[^\s]+\s*", string.Empty).Trim();
+        return true;
+    }
+
     private static bool HasAdminPermission(Vs2QQRuntimeContext runtime, JsonObject eventPayload)
     {
         return runtime.CommandScope.IsAdmin(GetInt64(eventPayload, "user_id"));

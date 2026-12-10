@@ -1,5 +1,17 @@
 # QQ Bot extension changelog
 
+## 3.0.9
+
+### 新增
+
+- 在已绑定群内 @机器人提问，可咨询服务器公开配置和基础游戏知识。群聊 AI 不连接 MCP，禁止查询或披露密码、玩家数据等隐私，并以无 Markdown、无空行的纯文本回复。
+- 在群内发送 ModDB 模组链接并 @机器人，可获取与推送一致的模组介绍卡片。支持文明模拟 Wiki 的 GitHub 仓库和 GitHub Pages 链接问答。
+
+### Added
+
+- Answer questions about public server settings and general game knowledge when the bot is mentioned in a linked group. Group AI has no MCP access, rejects requests for passwords and player data, and formats answers as compact plain text.
+- Describe linked ModDB mods using the existing news card format and answer questions from the Civilization Simulation Wiki GitHub repository or Pages site.
+
 ## 3.0.8
 
 ### 调整
