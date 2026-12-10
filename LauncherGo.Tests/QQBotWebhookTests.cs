@@ -27,7 +27,8 @@ public sealed class QQBotWebhookTests
     public async Task PostAuthenticatesRawDiscourseBodyAndReportsDeliveryResult()
     {
         const string secret = "webhook-test-secret";
-        const string post = """{"post":{"topic_title":"接龙","topic_id":71,"post_number":2,"username":"Sam","raw":"新的回复"}}""";
+        const string post = """{"post":{"topic_title":"接龙","topic_slug":"topic","topic_id":71,"post_number":2,"username":"Sam","raw":"新的回复"}}""";
+        const string topic = """{"topic":{"title":"这是一个测试社区话题","slug":"topic","id":1318}}""";
         var messages = new List<string>();
         await using var app = await RobotWebhook.StartAsync(new() { Port = 0, Secret = secret }, (text, _) =>
         {
@@ -38,7 +39,7 @@ public sealed class QQBotWebhookTests
         try
         {
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
-            async Task<HttpStatusCode> Post(string body, string? signature = null, bool bearer = false, string media = "application/json")
+            async Task<HttpStatusCode> Post(string body, string? signature = null, bool bearer = false, string media = "application/json", string eventName = "post_created")
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, RobotWebhook.Path)
                 {
@@ -49,7 +50,7 @@ public sealed class QQBotWebhookTests
                 if (signature != null)
                 {
                     request.Headers.Add("X-Discourse-Event-Signature", signature);
-                    request.Headers.Add("X-Discourse-Event", "post_created");
+                    request.Headers.Add("X-Discourse-Event", eventName);
                     request.Headers.Add("X-Discourse-Instance", "https://forum.example");
                 }
                 using var response = await client.SendAsync(request);
@@ -64,7 +65,10 @@ public sealed class QQBotWebhookTests
             Assert.Equal(HttpStatusCode.NoContent, await Post("""{"text":"通知","group_id":999}""", bearer: true));
             Assert.Equal(HttpStatusCode.NoContent, await Post("维护结束", bearer: true, media: "text/plain"));
             Assert.Equal(HttpStatusCode.ServiceUnavailable, await Post("offline", bearer: true, media: "text/plain"));
-            Assert.Equal(["Discourse · post_created\n接龙\nSam\n新的回复\nhttps://forum.example/t/-/71/2", "通知", "维护结束"], messages);
+            var topicSignature = "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(topic)));
+            Assert.Equal(HttpStatusCode.NoContent, await Post(topic, topicSignature, eventName: "topic_created"));
+            Assert.Equal(["💬 Discourse 新回复\n接龙\n👤 Sam\n新的回复\n🔗 https://forum.example/t/topic/71/2", "通知", "维护结束",
+                "📝 Discourse 新话题\n这是一个测试社区话题\n🔗 https://forum.example/t/topic/1318"], messages);
         }
         finally { await app.StopAsync(); }
     }

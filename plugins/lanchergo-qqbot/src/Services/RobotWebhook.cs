@@ -113,21 +113,32 @@ internal static class RobotWebhook
     {
         bool isPost = root.TryGetProperty("post", out var item);
         if (!isPost && !root.TryGetProperty("topic", out item))
-            return string.IsNullOrWhiteSpace(eventName) ? null : $"Discourse · {eventName}";
+            return string.IsNullOrWhiteSpace(eventName) ? null : $"💬 Discourse · {eventName}";
         if (item.ValueKind != JsonValueKind.Object) return null;
-        var lines = new List<string> { string.IsNullOrWhiteSpace(eventName) ? "Discourse" : $"Discourse · {eventName}" };
+        var eventLabel = eventName switch
+        {
+            "topic_created" => "📝 Discourse 新话题",
+            "post_created" => "💬 Discourse 新回复",
+            "topic_edited" => "✏️ Discourse 话题更新",
+            _ => string.IsNullOrWhiteSpace(eventName) ? "💬 Discourse" : $"💬 Discourse · {eventName}"
+        };
+        var lines = new List<string> { eventLabel };
         var title = Field(item, isPost ? "topic_title" : "title");
         if (title != null) lines.Add(Clip(title, 320));
-        if (Field(item, "username") is { } username) lines.Add(Clip(username, 100));
+        if (Field(item, "username") is { } username) lines.Add($"👤 {Clip(username, 100)}");
         if (Field(item, "raw") is { } excerpt) lines.Add(Clip(excerpt, 650));
         if (Uri.TryCreate(instance, UriKind.Absolute, out var site) && site.Scheme is "https" or "http" &&
             item.TryGetProperty(isPost ? "topic_id" : "id", out var id) && id.ValueKind == JsonValueKind.Number &&
             id.TryGetInt64(out var topicId) && topicId > 0)
         {
-            var url = $"{site.GetLeftPart(UriPartial.Path).TrimEnd('/')}/t/-/{topicId}";
+            var slug = Field(item, isPost ? "topic_slug" : "slug");
+            var topicPath = string.IsNullOrWhiteSpace(slug) || slug == "-"
+                ? $"/t/{topicId}"
+                : $"/t/{Uri.EscapeDataString(slug)}/{topicId}";
+            var url = $"{site.GetLeftPart(UriPartial.Path).TrimEnd('/')}{topicPath}";
             if (isPost && item.TryGetProperty("post_number", out var number) && number.ValueKind == JsonValueKind.Number &&
                 number.TryGetInt32(out var postNumber) && postNumber > 0) url += $"/{postNumber}";
-            lines.Add(url);
+            lines.Add($"🔗 {url}");
         }
         return string.Join("\n", lines);
     }
