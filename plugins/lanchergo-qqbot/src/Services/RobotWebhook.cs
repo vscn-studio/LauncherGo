@@ -123,10 +123,11 @@ internal static class RobotWebhook
             _ => string.IsNullOrWhiteSpace(eventName) ? "💬 Discourse" : $"💬 Discourse · {eventName}"
         };
         var lines = new List<string> { eventLabel };
-        var title = Field(item, isPost ? "topic_title" : "title");
-        if (title != null) lines.Add(Clip(title, 320));
+        bool isDestroyed = eventName is "topic_destroyed" or "post_destroyed";
+        var title = isDestroyed ? null : Field(item, isPost ? "topic_title" : "title");
+        if (title != null) lines.Add(Clip(OneLine(title), 320));
         if (Field(item, "username") is { } username) lines.Add($"👤 {Clip(username, 100)}");
-        if (Field(item, "raw") is { } excerpt) lines.Add(Clip(excerpt, 650));
+        if (!isDestroyed && Field(item, "raw") is { } excerpt) lines.Add(Clip(OneLine(excerpt), 240));
         if (Uri.TryCreate(instance, UriKind.Absolute, out var site) && site.Scheme is "https" or "http" &&
             item.TryGetProperty(isPost ? "topic_id" : "id", out var id) && id.ValueKind == JsonValueKind.Number &&
             id.TryGetInt64(out var topicId) && topicId > 0)
@@ -138,13 +139,15 @@ internal static class RobotWebhook
             var url = $"{site.GetLeftPart(UriPartial.Path).TrimEnd('/')}{topicPath}";
             if (isPost && item.TryGetProperty("post_number", out var number) && number.ValueKind == JsonValueKind.Number &&
                 number.TryGetInt32(out var postNumber) && postNumber > 0) url += $"/{postNumber}";
-            lines.Add($"🔗 {url}");
+            lines.Add(url);
         }
         return string.Join("\n", lines);
     }
 
     private static string? Field(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static string OneLine(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static string Clip(string text, int max) => text.Length <= max ? text :
         text[..(char.IsHighSurrogate(text[max - 2]) ? max - 2 : max - 1)] + "…";
