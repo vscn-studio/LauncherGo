@@ -127,7 +127,8 @@ internal sealed partial class Vs2QQProcessService
             await CallActionAsync("send_private_msg", parameters, TimeSpan.FromSeconds(20), cancellationToken);
         }
 
-        public async Task UploadGroupFileAsync(long groupId, string path, string name, CancellationToken cancellationToken)
+        // True means that either the upload action or the group file listing confirmed delivery.
+        public async Task<bool> UploadGroupFileAsync(long groupId, string path, string name, CancellationToken cancellationToken)
         {
             var parameters = new JsonObject
             {
@@ -135,8 +136,45 @@ internal sealed partial class Vs2QQProcessService
                 ["file"] = path,
                 ["name"] = name
             };
-            await CallActionAsync("upload_group_file", parameters, TimeSpan.FromSeconds(30), cancellationToken);
+            var size = new FileInfo(path).Length;
+            var started = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            try
+            {
+                await CallActionAsync("upload_group_file", parameters, TimeSpan.FromMinutes(3), cancellationToken);
+                return true;
+            }
+            catch (TimeoutException)
+            {
+                // The WebSocket request was sent. Retrying it could create a duplicate group file.
+                try
+                {
+                    var listing = await CallActionAsync("get_group_root_files", new JsonObject { ["group_id"] = groupId },
+                        TimeSpan.FromSeconds(10), cancellationToken);
+                    if (ContainsUploadedFile(listing, name, size, started)) return true;
+                }
+                catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or WebSocketException)
+                {
+                    _log($"[onebot] Could not verify group upload · {groupId} · {ex.Message}");
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                _log($"[onebot] Group upload awaiting confirmation · {groupId} · {name}");
+                try
+                {
+                    await SendGroupMsgAsync(groupId, string.Format(L("已提交文件「{0}」，OneBot 尚未确认上传结果，请查看群文件。",
+                        "Upload submitted for {0}. OneBot has not confirmed delivery. Please check the group files."), name), cancellationToken);
+                }
+                catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or WebSocketException)
+                {
+                    _log($"[onebot] Could not confirm delivery of the upload status message · {groupId} · {ex.Message}");
+                }
+                return false;
+            }
         }
+
+        internal static bool ContainsUploadedFile(JsonNode? listing, string name, long size, long started) =>
+            listing is JsonObject root && root["files"] is JsonArray files && files.OfType<JsonObject>().Any(file =>
+                GetString(file, "file_name") == name && GetInt64(file, "file_size", -1) == size &&
+                GetInt64(file, "upload_time") >= started);
 
         public async Task UploadPrivateFileAsync(long userId, string path, string name, CancellationToken cancellationToken)
         {

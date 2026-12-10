@@ -56,12 +56,11 @@ internal sealed partial class Vs2QQProcessService
         var normalizedCustomCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands);
         var normalizedTeleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints);
         var originalNews = settings.ModDbNews ?? new RobotModDbNewsSettings();
-        var normalizedNews = new RobotModDbNewsSettings
+        var normalizedNews = originalNews with
         {
-            Enabled = originalNews.Enabled,
-            GroupId = originalNews.GroupId,
             PublishTime = originalNews.PublishTime?.Trim() ?? "09:00",
-            UseAi = originalNews.UseAi,
+            WindowStart = originalNews.WindowStart?.Trim() ?? "",
+            WindowEnd = originalNews.WindowEnd?.Trim() ?? "",
             AiPrompt = string.IsNullOrWhiteSpace(originalNews.AiPrompt)
                 ? RobotModDbNewsSettings.DefaultAiPrompt : originalNews.AiPrompt.Trim()
         };
@@ -88,14 +87,19 @@ internal sealed partial class Vs2QQProcessService
         var webhook = settings.Webhook ?? new RobotWebhookSettings();
         if (RobotWebhook.Validate(webhook, normalizedBoundGroupIds) is { } error)
             return OperationResult<RobotSettings>.Failed(error);
-        if (normalizedNews.Enabled)
+        if (normalizedNews.Enabled || normalizedNews.IntervalEnabled)
         {
             if (normalizedNews.GroupId <= 0 || !normalizedBoundGroupIds.Contains(normalizedNews.GroupId))
-                return OperationResult<RobotSettings>.Failed(L("每日 ModDB 推送群必须是已绑定的群。", "Choose a QQ group already linked to this bot."));
-            if (!TimeOnly.TryParseExact(normalizedNews.PublishTime, "HH:mm", CultureInfo.InvariantCulture,
-                    DateTimeStyles.None, out var publishTime))
+                return OperationResult<RobotSettings>.Failed(L("ModDB 推送群必须是已绑定的群。", "Choose a QQ group already linked to this bot."));
+            if (normalizedNews.Enabled && !TimeOnly.TryParseExact(normalizedNews.PublishTime, "HH:mm", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out _))
                 return OperationResult<RobotSettings>.Failed(L("每日推送时间请使用 24 小时制 HH:mm。", "Enter the daily publish time in 24-hour HH:mm format."));
-            normalizedNews.PublishTime = publishTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+            if (normalizedNews.IntervalEnabled && (normalizedNews.IntervalMinutes is < 1 or > 1440 ||
+                normalizedNews.IntervalCount is < 1 or > 100 ||
+                !TimeOnly.TryParseExact(normalizedNews.WindowStart, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
+                !TimeOnly.TryParseExact(normalizedNews.WindowEnd, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)))
+                return OperationResult<RobotSettings>.Failed(L("间隔推送须设置 1–1440 分钟、每次 1–100 个模组及 HH:mm 起止时间。",
+                    "Use 1–1440 minutes, 1–100 mods per interval and HH:mm start and end times."));
             if (_profileId != null && !normalizedProfileBindings.Any(binding =>
                     binding.ProfileId.Equals(_profileId, StringComparison.OrdinalIgnoreCase) &&
                     ParsePositiveInt64(binding.GroupId) == normalizedNews.GroupId))
@@ -114,7 +118,6 @@ internal sealed partial class Vs2QQProcessService
         return OperationResult<RobotSettings>.Success(new RobotSettings
         {
             Ai = settings.Ai ?? new(),
-            AiBuildEnabled = settings.AiBuildEnabled,
             ModDbNews = normalizedNews,
             Webhook = webhook with { },
             OneBotWsUrl = wsUrl,

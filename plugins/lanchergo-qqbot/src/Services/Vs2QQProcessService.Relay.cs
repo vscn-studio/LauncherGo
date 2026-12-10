@@ -109,7 +109,8 @@ internal sealed partial class Vs2QQProcessService
         {
             await using (var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
                 await _modFileArchiveService.CreateModArchiveAsync(profile, mods, ModFileArchiveScope.All, output, cancellationToken).ConfigureAwait(false);
-            await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken).ConfigureAwait(false);
+            if (!await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken).ConfigureAwait(false))
+                return;
             await runtime.OneBot.SendGroupMsgAsync(groupId,
                 string.Format(L("已按自动推送设置发送全部模组包：{0}（{1} 个）", "Sent the automatic full mod archive: {0} ({1} mods)."), fileName, includedCount), cancellationToken).ConfigureAwait(false);
             EmitOutput($"[system] Server startup mod archive uploaded · {profile.Name} · group {groupId} · {includedCount} mods");

@@ -58,7 +58,6 @@ internal static class BotSettingsDrawer
             (L("系统提示词", "System prompt"), Input(assistant.Instructions, value => assistant.Instructions = value)));
         aiForm.Children.Add(Check(L("允许管理员使用 /ai", "Allow admins to use /ai"), assistant.Enabled, value => assistant.Enabled = value));
         aiForm.Children.Add(Check(L("允许 /ai 调用 LauncherGo MCP 工具", "Allow /ai to use LauncherGo MCP tools"), assistant.UseMcp, value => assistant.UseMcp = value));
-        aiForm.Children.Add(Check(L("启用 AI 建筑", "Enable AI building"), draft.AiBuildEnabled, value => draft.AiBuildEnabled = value));
         var news = draft.ModDbNews ?? new RobotModDbNewsSettings();
         long[] LinkedGroups() => SplitIds(groups.Text).Concat(bindings.Select(b => b.GroupId))
             .Select(value => long.TryParse(value, out var id) ? id : 0)
@@ -94,13 +93,18 @@ internal static class BotSettingsDrawer
         var dailyNewsForm = Fields(
             (L("发布到群", "Publish to group"), GroupChoice(news.GroupId, value => news.GroupId = value)),
             (L("发布时间（本机时间）", "Publish time (local)"), Input(news.PublishTime, value => news.PublishTime = value.Trim())),
+            (L("推送间隔（分钟）", "Interval (minutes)"), Integer(news.IntervalMinutes, 1, 1440, value => news.IntervalMinutes = value)),
+            (L("间隔推送每次数量", "Mods per interval"), Integer(news.IntervalCount, 1, 100, value => news.IntervalCount = value)),
+            (L("允许开始时间（本机 HH:mm）", "Window start (local HH:mm)"), Input(news.WindowStart, value => news.WindowStart = value.Trim())),
+            (L("允许结束时间（本机 HH:mm）", "Window end (local HH:mm)"), Input(news.WindowEnd, value => news.WindowEnd = value.Trim())),
             (L("AI 筛选提示词", "AI selection prompt"), aiPrompt));
         dailyNewsForm.Children.Add(Check(L("启用每日 ModDB 最新发布推送", "Enable daily ModDB release posts"), news.Enabled, value => news.Enabled = value));
+        dailyNewsForm.Children.Add(Check(L("启用间隔推送", "Enable interval posts"), news.IntervalEnabled, value => news.IntervalEnabled = value));
         dailyNewsForm.Children.Add(Check(L("启用 AI 筛选和中文简介", "Use AI to filter mods and write Chinese summaries"), news.UseAi, value => news.UseAi = value));
         dailyNewsForm.Children.Add(new TextBlock
         {
-            Text = L("管理员可在已绑定群使用 /moddb 手动推送最新 10 个模组。消息使用纯文本、封面图片和普通链接。没有封面时显示【无封面】。AI 处理需要先启用 AI。",
-                "Admins can use /moddb in a linked group to post the latest 10 mods. Messages use plain text, a cover image and a regular URL. Mods without a cover show 【无封面】. Enable AI to use AI filtering."),
+            Text = L("/moddb 和每日推送分别从最新发布、最新更新各选最多 5 个。间隔推送支持跨午夜，起止相同表示全天。启用 AI 后可按提示词筛选。",
+                "/moddb and daily posts select up to 5 newly published and 5 recently updated mods. Interval windows can cross midnight; equal times allow all day. Enable AI to filter by prompt."),
             TextWrapping = Avalonia.Media.TextWrapping.Wrap
         });
         var webhook = draft.Webhook ?? new RobotWebhookSettings();
@@ -128,9 +132,13 @@ internal static class BotSettingsDrawer
             if (RobotCustomCommandRules.NormalizeMany(commands).Count != commands.Count) throw new InvalidDataException(L("自定义指令为空、重复或与内置指令冲突。", "Custom commands must be unique and must not overlap with built-in commands."));
             if (RobotTeleportPointRules.NormalizeMany(points).Count != points.Count) throw new InvalidDataException(L("传送点名称重复或坐标无效。", "Teleport point names must be unique and coordinates must be valid."));
             if (assistant.Enabled) _ = Vs2QQProcessService.GetAiEndpoint(assistant);
+            if ((news.Enabled || news.IntervalEnabled) && !LinkedGroups().Contains(news.GroupId))
+                throw new InvalidDataException(L("推送群必须在此机器人已绑定的群中。", "Choose a group linked to this bot."));
+            if (news.IntervalEnabled && (!TimeOnly.TryParseExact(news.WindowStart, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ||
+                !TimeOnly.TryParseExact(news.WindowEnd, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)))
+                throw new InvalidDataException(L("间隔推送起止时间请使用 24 小时制 HH:mm。", "Enter the interval window in 24-hour HH:mm format."));
             if (news.Enabled)
             {
-                if (!LinkedGroups().Contains(news.GroupId)) throw new InvalidDataException(L("每日推送群必须在此机器人已绑定的群中。", "Choose a group linked to this bot."));
                 if (!TimeOnly.TryParseExact(news.PublishTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var publishTime))
                     throw new InvalidDataException(L("每日推送时间请使用 24 小时制 HH:mm。", "Enter the daily publish time in 24-hour HH:mm format."));
                 news.PublishTime = publishTime.ToString("HH:mm", CultureInfo.InvariantCulture);

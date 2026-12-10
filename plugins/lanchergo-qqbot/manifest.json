@@ -3,7 +3,7 @@
   "id": "qqbot",
   "name": "QQ Bot",
   "version": "3.0.8",
-  "description": "OneBot WebSocket connections per instance, QQ and game chat relay, ModDB mod downloads and release news, AI blueprint generation with QQ credits, server startup notifications and mod archives, player binding, and server administration.",
+  "description": "OneBot WebSocket connections per instance, QQ and game chat relay, ModDB mod downloads and release news, server startup notifications and mod archives, player binding, and server administration.",
   "author": "VSCN-Studio",
   "entryAssembly": "LauncherGo.QQBotExtension.dll",
   "entryType": "LauncherGo.QQBot.QQBotExtension",

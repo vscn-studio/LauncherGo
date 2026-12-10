@@ -8,7 +8,7 @@ on:
       version:
         description: "Version number (for example: 1.2.3)"
         required: true
-        default: "3.0.2"
+        default: "3.0.3-pre.1"
         type: string
       channel:
         description: "Release type"
@@ -84,9 +84,14 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($zhBody) -or [string]::IsNullOrWhiteSpace($enBody)) {
             throw "Release notes files must not be empty."
           }
-          $previousTag = git tag --sort=-version:refname |
-            Where-Object { $_ -ne $env:RELEASE_TAG -and $_ -match '^v\d+(\.\d+){2}' } |
-            Select-Object -First 1
+          $previousTag = if ($env:RELEASE_TAG -match '^v\d+\.\d+\.\d+$') {
+            git tag --list "$env:RELEASE_TAG-pre.*" --sort=version:refname | Select-Object -First 1
+          }
+          if (!$previousTag) {
+            $previousTag = git -c versionsort.suffix=- tag --sort=-version:refname |
+              Where-Object { $_ -ne $env:RELEASE_TAG -and $_ -match '^v\d+(\.\d+){2}' } |
+              Select-Object -First 1
+          }
           $compareLine = if ([string]::IsNullOrWhiteSpace($previousTag)) {
             "Release tag: $env:RELEASE_TAG"
           } else {

@@ -299,7 +299,7 @@ internal sealed partial class Vs2QQProcessService
         List<(string Command, string Description)> commands =
         [
             ("/help", L("显示指令帮助", "Show command help")),
-            ("/moddb", L("管理员在绑定群推送最新 10 个 ModDB 模组", "Post the latest 10 ModDB mods in a linked group (admins)")),
+            ("/moddb", L("管理员在绑定群推送 ModDB 最新发布和最新更新各 5 个", "Post 5 new and 5 updated ModDB mods in a linked group (admins)")),
             ("/send <command>", L("发送服务端指令（管理员）", "Send a server command (admins)")),
             ("/modslist txt|pdf|md|xlsx|csv", L("导出绑定实例的模组清单（管理员）", "Export the linked instance's mod list (admins)")),
             ("/modfile", L("发送通用模组包（群聊管理员）", "Send universal mods (group admins)")),
@@ -315,8 +315,6 @@ internal sealed partial class Vs2QQProcessService
             ("/myinfo", L("私聊查看已绑定玩家的信息", "Show linked player information in a private chat")),
             ("/tp <point>", L("传送到配置好的位置（绑定群）", "Teleport to a configured point (linked groups)"))
         ];
-        commands.Add(("/buildprint <质量1-10> <游戏版本号> <提示词>", L("私聊生成蓝图 ZIP，每次消耗 1 积分", "Generate a blueprint ZIP by private message (1 credit)")));
-        commands.Add(("/buildprint code <code>", L("私聊兑换 AI 建筑积分", "Redeem AI building credits in a private chat")));
         if (ai.Enabled)
             commands.Add(("/ai <question>", ai.UseMcp
                 ? L("让 AI 查日志或调用 MCP 工具（管理员）", "Ask AI to search logs or use MCP tools (admins)")

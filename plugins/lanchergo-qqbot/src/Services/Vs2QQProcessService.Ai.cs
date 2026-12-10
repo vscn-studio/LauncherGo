@@ -107,7 +107,7 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
 
-        await ReplyAsync(runtime, message, L("正在获取并筛选 ModDB 最新 10 个模组。", "Fetching and filtering the latest 10 ModDB mods."), token);
+        await ReplyAsync(runtime, message, L("正在从 ModDB 最新发布和最新更新中各筛选 5 个模组。", "Selecting 5 newly published and 5 recently updated ModDB mods."), token);
         try
         {
             var count = await runtime.NewsScheduler!.PushLatestAsync(10, groupId, token).ConfigureAwait(false);
@@ -135,13 +135,11 @@ internal sealed partial class Vs2QQProcessService
         int? maximum,
         CancellationToken token)
     {
-        var ordered = items.OrderByDescending(item => item.LastReleasedAtUtc)
-            .ThenByDescending(item => item.AssetId).ToArray();
         if (runtime.Settings.ModDbNews.UseAi)
             return await SelectModDbNewsWithAiAsync(runtime.Settings.Ai, runtime.Settings.ModDbNews.AiPrompt,
-                ordered, maximum, token).ConfigureAwait(false);
+                items, maximum, token).ConfigureAwait(false);
 
-        return UniqueAuthors(ordered, maximum).Select(item => new ModDbNewsPost(item, item.Summary)).ToArray();
+        return UniqueAuthors(items, maximum).Select(item => new ModDbNewsPost(item, item.Summary)).ToArray();
     }
 
     private static async Task<IReadOnlyList<ModDbNewsPost>> SelectModDbNewsWithAiAsync(
@@ -162,7 +160,7 @@ internal sealed partial class Vs2QQProcessService
             foreach (var post in await AskModDbAiAsync(ai, prompt, batch, limit, token).ConfigureAwait(false))
             {
                 if (!available.TryGetValue(post.Item.AssetId, out var item)) continue;
-                var authorKey = string.IsNullOrWhiteSpace(item.Author) ? "mod:" + item.ModId : item.Author.Trim();
+                var authorKey = item.AuthorKey;
                 if (!authors.Add(authorKey)) continue;
                 selected[item.AssetId] = string.IsNullOrWhiteSpace(post.Summary) ? item.Summary : post.Summary;
                 if (maximum.HasValue && selected.Count >= maximum.Value) break;
@@ -179,7 +177,7 @@ internal sealed partial class Vs2QQProcessService
         int selected = 0;
         foreach (var item in items)
         {
-            var authorKey = string.IsNullOrWhiteSpace(item.Author) ? "mod:" + item.ModId : item.Author.Trim();
+            var authorKey = item.AuthorKey;
             if (!authors.Add(authorKey)) continue;
             yield return item;
             if (maximum.HasValue && ++selected >= maximum.Value) yield break;
@@ -245,7 +243,7 @@ internal sealed partial class Vs2QQProcessService
         {
             if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty("assetId", out var idValue) ||
                 !idValue.TryGetInt64(out var assetId) || !available.TryGetValue(assetId, out var item) || selected.ContainsKey(assetId)) continue;
-            var authorKey = string.IsNullOrWhiteSpace(item.Author) ? "mod:" + item.ModId : item.Author.Trim();
+            var authorKey = item.AuthorKey;
             if (!authors.Add(authorKey)) continue;
             var summary = entry.TryGetProperty("summary", out var summaryValue) && summaryValue.ValueKind == JsonValueKind.String
                 ? CleanModDbAiSummary(summaryValue.GetString() ?? "") : "";
@@ -271,13 +269,14 @@ internal sealed partial class Vs2QQProcessService
             "server" => "服务端",
             _ => item.Side
         };
-        var text = $"🆕 Vintage Story ModDB 模组发布\n模组：{item.Name}\n作者：{item.Author}\n适用端：{side}";
+        var heading = item.FromNewReleases ? "🆕 Vintage Story ModDB 新发布" : "🔄 Vintage Story ModDB 最近更新";
+        var text = $"{heading}\n模组：{item.Name}\n作者：{item.Author}\n适用端：{side}";
         if (item.Tags.Count > 0) text += "\n标签：" + string.Join("、", item.Tags);
         if (!string.IsNullOrWhiteSpace(summary))
             text += "\n简介：" + (summary.Length > 800 ? summary[..800] : summary);
         var imageUrl = item.ImageUrl;
         if (imageUrl is null) text += "\n【无封面】";
-        text += "\n发布时间：" + item.LastReleasedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        text += "\n最新版本发布时间：" + item.LastReleasedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         var message = new JsonArray
         {
             new JsonObject { ["type"] = "text", ["data"] = new JsonObject { ["text"] = text } }

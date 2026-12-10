@@ -37,7 +37,7 @@ internal sealed class RobotService : IAsyncDisposable
 
     public RobotService(LauncherGo.PluginSdk.ILauncherGoExtensionApi api,
         string? profileId = null, Func<CancellationToken, Task<RobotSettings>>? defaults = null,
-        Func<string?, RobotSettings, long, bool>? yieldGroup = null, AiBuildService? aiBuildService = null)
+        Func<string?, RobotSettings, long, bool>? yieldGroup = null)
     {
         _api = api;
         ProfileId = profileId;
@@ -45,7 +45,7 @@ internal sealed class RobotService : IAsyncDisposable
         _defaults = defaults ?? ReadLegacyWorkspaceAsync;
         _processService = new Vs2QQProcessService(api, _directory, profileId, yieldGroup, profileId == null
             ? id => !File.Exists(Path.Combine(ProfileDirectory(api, id), "settings.json"))
-            : id => id.Equals(profileId, StringComparison.OrdinalIgnoreCase), aiBuildService ?? new AiBuildService(api.DataDirectory));
+            : id => id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
         _status = _processService.CurrentStatus;
         _processService.OutputReceived += OnProcessOutputReceived;
         _processService.StatusChanged += OnProcessStatusChanged;
@@ -248,16 +248,8 @@ internal sealed class RobotService : IAsyncDisposable
         {
             Enabled = settings.Enabled,
             Ai = settings.Ai ?? new(),
-            AiBuildEnabled = settings.AiBuildEnabled,
             Webhook = settings.Webhook is { } hook ? hook with { } : new(),
-            ModDbNews = settings.ModDbNews is { } news ? new RobotModDbNewsSettings
-            {
-                Enabled = news.Enabled,
-                GroupId = news.GroupId,
-                PublishTime = news.PublishTime,
-                UseAi = news.UseAi,
-                AiPrompt = news.AiPrompt
-            } : new(),
+            ModDbNews = settings.ModDbNews is { } news ? news with { } : new(),
             AutoStart = settings.AutoStart,
             OneBotWsUrl = wsUrl,
             AccessToken = settings.AccessToken?.Trim() ?? string.Empty,

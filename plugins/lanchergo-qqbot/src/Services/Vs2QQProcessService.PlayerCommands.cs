@@ -73,7 +73,8 @@ internal sealed partial class Vs2QQProcessService
             var fileName = SafeModReleaseFileName(release.FileName, modId, release.Version);
             Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
             await DownloadModReleaseAsync(downloadUrl, outputPath, cancellationToken).ConfigureAwait(false);
-            await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken).ConfigureAwait(false);
+            if (!await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken).ConfigureAwait(false))
+                return;
             await ReplyAsync(runtime, eventPayload,
                 string.Format(L("已将 {0} {1} 上传到群文件。", "Uploaded {0} {1} to the group files."), modId, release.Version), cancellationToken);
             EmitOutput($"[system] ModDB release uploaded · {modId}@{release.Version} · {profile.Name} · group {groupId}");
@@ -545,7 +546,8 @@ internal sealed partial class Vs2QQProcessService
                 var groupId = GetInt64(eventPayload, "group_id");
                 if (groupId <= 0)
                     throw new InvalidOperationException(L("无法识别此群。", "Unable to identify the group."));
-                await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken);
+                if (!await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken))
+                    return;
             }
             else
             {
@@ -631,7 +633,8 @@ internal sealed partial class Vs2QQProcessService
                 await _modFileArchiveService.CreateModArchiveAsync(profile, mods, scope, output, cancellationToken);
             }
 
-            await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken);
+            if (!await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken))
+                return;
             var scopeText = scope == ModFileArchiveScope.All ? L("全部模组", "all mods") : L("Universal 模组", "universal mods");
             await ReplyAsync(runtime, eventPayload, string.Format(L("已发送模组压缩包：{0}（{1} 个{2}）", "Sent mod archive: {0} ({1}, {2})"), fileName, includedCount, scopeText), cancellationToken);
         }

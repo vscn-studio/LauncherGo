@@ -13,8 +13,4 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
     <PackageReference Include="ModelContextProtocol.Core" Version="1.4.2" />
   </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="AiBuild/catalog/*.jsonl.gz" LogicalName="LauncherGo.QQBot.AiBuild.catalog.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="AiBuild/preview/index.html;AiBuild/preview/preview.bundle.js;AiBuild/preview/LICENSE" LogicalName="LauncherGo.QQBot.AiBuild.preview.%(Filename)%(Extension)" />
-  </ItemGroup>
 </Project>

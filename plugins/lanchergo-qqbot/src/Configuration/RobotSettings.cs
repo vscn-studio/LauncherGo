@@ -8,7 +8,6 @@ public sealed record RobotSettings
     public bool Enabled { get; set; } = true;
     public bool AutoStart { get; set; }
     public RobotAiSettings Ai { get; set; } = new();
-    public bool AiBuildEnabled { get; set; } = true;
     public RobotModDbNewsSettings ModDbNews { get; set; } = new();
     public RobotWebhookSettings Webhook { get; set; } = new();
     public string OneBotWsUrl { get; set; } = "ws://127.0.0.1:3001/";
@@ -77,6 +76,11 @@ public sealed record RobotModDbNewsSettings
     public bool Enabled { get; set; }
     public long GroupId { get; set; }
     public string PublishTime { get; set; } = "09:00";
+    public bool IntervalEnabled { get; set; }
+    public int IntervalMinutes { get; set; } = 60;
+    public int IntervalCount { get; set; } = 2;
+    public string WindowStart { get; set; } = "09:00";
+    public string WindowEnd { get; set; } = "22:00";
     public bool UseAi { get; set; }
     public string AiPrompt { get; set; } = DefaultAiPrompt;
 }

@@ -55,18 +55,51 @@ public sealed class QQBotModDbNewsTests
     }
 
     [Fact]
-    public void UnpublishedModsAreOrderedAndEqualTimestampReleasesAreTrackedByAsset()
+    public async Task MixedDigestRespectsBothRankingsFiltersAndGroupHistoryAcrossRestarts()
     {
-        var cursor = DateTimeOffset.Parse("2026-12-08T08:00:00Z");
-        var older = Item(1, 10, cursor.AddSeconds(-1));
-        var seen = Item(2, 20, cursor);
-        var newAtCursor = Item(2, 21, cursor);
-        var newer = Item(3, 30, cursor.AddSeconds(1));
+        var root = Directory.CreateTempSubdirectory("moddb-digest-");
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var mods = Enumerable.Range(1, 15).Select(i => Item(i, i, now.AddHours(i)) with { Author = "Author " + i }).ToArray();
+            mods[9] = mods[9] with { Author = "AUTHOR 3" };
+            var sent = new List<ModDbNewsItem>();
+            var recent = new List<ModDbNewsItem> { mods[0], mods[9] };
+            recent.AddRange(mods.Skip(10));
+            ModDbDailyNewsScheduler Create() => new(root.FullName,
+                (items, limit, _) => Task.FromResult<IReadOnlyList<ModDbNewsPost>>(items.Where(i => i.ModId != 2)
+                    .Take(limit!.Value).Select(i => new ModDbNewsPost(i, i.Summary)).ToArray()),
+                (item, _, _, _) => { sent.Add(item); return Task.CompletedTask; }, _ => { },
+                (newReleases, _, _) => Task.FromResult<IReadOnlyList<ModDbNewsItem>>(newReleases ? mods.Take(6).ToArray() : recent));
 
-        var result = ModDbDailyNewsScheduler.FindUnpublished(
-            [newer, older, newAtCursor, seen], cursor, new HashSet<long> { 20 });
+            var scheduler = Create();
+            Assert.Equal(10, await scheduler.PushLatestAsync(10, 100, default));
+            Assert.Equal([1L, 3, 4, 5, 6], sent.Where(i => i.FromNewReleases).Select(i => i.ModId));
+            Assert.Equal([11L, 12, 13, 14, 15], sent.Where(i => !i.FromNewReleases).Select(i => i.ModId));
+            sent.Clear();
+            recent[0] = recent[0] with { LastReleasedAtUtc = now.AddDays(1) };
+            Assert.Equal(0, await Create().PushBatchAsync(2, 100, true, () => false, default));
+            Assert.Equal(2, await Create().PushBatchAsync(2, 100, true, () => true, default));
+            Assert.Equal([1L, 10], sent.Select(i => i.ModId));
+            Assert.Equal(0, await Create().PushBatchAsync(2, 100, true, () => true, default));
+            Assert.Equal(2, await Create().PushBatchAsync(2, 101, true, () => true, default));
+        }
+        finally { root.Delete(true); }
+    }
 
-        Assert.Equal([21L, 30L], result.Select(item => item.AssetId));
+    [Theory]
+    [InlineData("08:30", "09:00", "18:00", "09:00", 0)]
+    [InlineData("09:00", "09:00", "18:00", "09:30", 0)]
+    [InlineData("17:45", "09:00", "18:00", "09:00", 1)]
+    [InlineData("23:50", "22:00", "02:00", "00:00", 1)]
+    [InlineData("01:45", "22:00", "02:00", "22:00", 0)]
+    [InlineData("23:50", "00:00", "00:00", "00:00", 1)]
+    public void IntervalSlotsFollowLocalWindow(string current, string start, string end, string expected, int days)
+    {
+        var day = new DateTime(2026, 12, 10);
+        var next = ModDbDailyNewsScheduler.NextInterval(day + TimeOnly.Parse(current).ToTimeSpan(),
+            TimeOnly.Parse(start), TimeOnly.Parse(end), 30);
+        Assert.Equal(day.AddDays(days) + TimeOnly.Parse(expected).ToTimeSpan(), next);
     }
 
     [Fact]
