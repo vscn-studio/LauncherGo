@@ -34,6 +34,23 @@ public sealed class QQBotModDbNewsTests
     }
 
     [Fact]
+    public void SemanticSearchResultsAreOnePlainTextMessageWithOneModPerLine()
+    {
+        var first = new ModDbNewsItem(123, 456, "Tea Mod", "Author", "Adds tea\nplants.", "both",
+            "tea-mod", null, [], DateTimeOffset.UtcNow);
+        var second = new ModDbNewsItem(124, 457, "Herbal Mod", "Author", "Adds herbs.", "both",
+            "herbal-mod", null, [], DateTimeOffset.UtcNow);
+
+        var message = Vs2QQProcessService.BuildSemanticSearchMessage([first, second]);
+        var text = (string?)message[0]?["data"]?["text"];
+
+        Assert.Single(message);
+        Assert.Equal(2, text!.Split('\n').Length);
+        Assert.Equal("Tea Mod｜Adds tea plants.｜https://mods.vintagestory.at/tea-mod", text.Split('\n')[0]);
+        Assert.Equal("Herbal Mod｜Adds herbs.｜https://mods.vintagestory.at/herbal-mod", text.Split('\n')[1]);
+    }
+
+    [Fact]
     public void AiSelectionIgnoresUnknownIdsAndDuplicateAuthors()
     {
         var newer = Item(1, 10, DateTimeOffset.Parse("2026-12-08T09:00:00Z")) with { Author = "Same" };

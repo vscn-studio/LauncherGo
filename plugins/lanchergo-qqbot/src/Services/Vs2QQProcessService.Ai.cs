@@ -49,8 +49,7 @@ internal sealed partial class Vs2QQProcessService
                 if (matches.Count == 0)
                     await ReplyAsync(runtime, message, "【模组搜索】暂时没有已索引的匹配模组，请稍后再试。\n" + _semanticCatalog.GetStatus(), token);
                 else
-                    foreach (var item in matches)
-                        await ReplyAsync(runtime, message, (JsonNode)BuildModDbNewsMessage(item with { SemanticMatch = true }, item.Summary), token);
+                    await ReplyAsync(runtime, message, (JsonNode)BuildSemanticSearchMessage(matches), token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex)
@@ -488,8 +487,7 @@ internal sealed partial class Vs2QQProcessService
             "server" => "服务端",
             _ => item.Side
         };
-        var heading = item.SemanticMatch ? "🔎 Vintage Story ModDB 语义搜索结果" :
-            item.FromNewReleases ? "🆕 Vintage Story ModDB 新发布" : "🔄 Vintage Story ModDB 最近更新";
+        var heading = item.FromNewReleases ? "🆕 Vintage Story ModDB 新发布" : "🔄 Vintage Story ModDB 最近更新";
         var text = $"{heading}\n模组：{item.Name}\n作者：{item.Author}\n适用端：{side}";
         if (item.Tags.Count > 0) text += "\n标签：" + string.Join("、", item.Tags);
         if (!string.IsNullOrWhiteSpace(summary))
@@ -505,6 +503,23 @@ internal sealed partial class Vs2QQProcessService
             message.Add(new JsonObject { ["type"] = "image", ["data"] = new JsonObject { ["file"] = imageUrl } });
         message.Add(new JsonObject { ["type"] = "text", ["data"] = new JsonObject { ["text"] = item.PageUrl } });
         return message;
+    }
+
+    internal static JsonArray BuildSemanticSearchMessage(IReadOnlyList<ModDbNewsItem> items)
+    {
+        var lines = items.Select(item =>
+        {
+            var name = CleanSemanticField(item.Name, 100);
+            var summary = CleanSemanticField(item.Summary, 120);
+            return $"{name}｜{summary}｜{item.PageUrl}";
+        });
+        return RobotOneBotMessageBuilder.BuildTextMessage(string.Join('\n', lines));
+    }
+
+    private static string CleanSemanticField(string value, int maximumLength)
+    {
+        var cleaned = Regex.Replace(value, @"\s+", " ").Trim();
+        return cleaned.Length > maximumLength ? cleaned[..maximumLength] : cleaned;
     }
 
     internal static Uri GetAiEndpoint(RobotAiSettings ai)

@@ -65,7 +65,7 @@ internal static class BotSettingsDrawer
             ("API Key", Input(embeddings.ApiKey, value => embeddings.ApiKey = value.Trim(), true)),
             (L("每批索引数量", "Items per indexing batch"), Integer(embeddings.BatchSize, 1, 200, value => embeddings.BatchSize = value)),
             (L("目录同步间隔（小时）", "Catalog refresh interval (hours)"), Integer(embeddings.RefreshHours, 1, 168, value => embeddings.RefreshHours = value)),
-            (L("搜索结果数量", "Search results"), Integer(embeddings.SearchResultCount, 1, 20, value => embeddings.SearchResultCount = value)),
+            (L("搜索结果数量（每条消息最多 5 个）", "Search results (up to 5 per message)"), Integer(embeddings.SearchResultCount, 1, 5, value => embeddings.SearchResultCount = value)),
             (L("SQLite 数据库", "SQLite database"), PathField(ui, embeddings.DatabasePath, L("选择 SQLite 数据库", "Choose SQLite database"), value => embeddings.DatabasePath = value.Trim())));
         embeddingsForm.Children.Add(Check(L("启用 AI Embeddings 模组语义搜索和后台索引", "Enable AI Embeddings mod search and background indexing"),
             embeddings.Enabled, value => embeddings.Enabled = value));
@@ -151,7 +151,7 @@ internal static class BotSettingsDrawer
             {
                 _ = ModDbSemanticCatalog.GetEmbeddingEndpoint(embeddings.BaseUrl);
                 if (string.IsNullOrWhiteSpace(embeddings.Model)) throw new InvalidDataException(L("请填写嵌入模型名称。", "Enter an embedding model name."));
-                if (embeddings.BatchSize is < 1 or > 200 || embeddings.RefreshHours is < 1 or > 168 || embeddings.SearchResultCount is < 1 or > 20)
+                if (embeddings.BatchSize is < 1 or > 200 || embeddings.RefreshHours is < 1 or > 168 || embeddings.SearchResultCount is < 1 or > 5)
                     throw new InvalidDataException(L("索引批次、同步间隔或结果数量超出范围。", "The indexing batch, refresh interval or result count is out of range."));
             }
             if ((news.Enabled || news.IntervalEnabled) && !LinkedGroups().Contains(news.GroupId))

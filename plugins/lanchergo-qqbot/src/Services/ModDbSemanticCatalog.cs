@@ -94,7 +94,7 @@ internal sealed class ModDbSemanticCatalog
             var item = DeserializeItem(reader.GetString(0));
             if (item is not null) ranked.Add((item, score));
         }
-        return ranked.OrderByDescending(result => result.Score).Take(Math.Clamp(settings.SearchResultCount, 1, 20))
+        return ranked.OrderByDescending(result => result.Score).Take(Math.Clamp(settings.SearchResultCount, 1, 5))
             .Select(result => result.Item).ToArray();
     }
 

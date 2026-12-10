@@ -1,5 +1,17 @@
 # QQ Bot extension changelog
 
+## 3.0.11
+
+### 调整
+
+- 语义搜索结果合并为一条纯文本消息，每个模组一行，显示名称、简介和链接。
+- 搜索结果数量配置调整为每条消息最多 5 个。
+
+### Changed
+
+- Combine semantic search results into one plain-text message with one line per mod, containing its name, description, and link.
+- Limit semantic search results to five mods per message.
+
 ## 3.0.10
 
 ### 新增
