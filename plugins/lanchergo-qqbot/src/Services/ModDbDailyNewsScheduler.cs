@@ -24,7 +24,7 @@ internal sealed record ModDbNewsItem(
 
     public string PageUrl => "https://mods.vintagestory.at/" +
         (string.IsNullOrWhiteSpace(UrlAlias)
-            ? "show/mod/" + ModId.ToString(CultureInfo.InvariantCulture)
+            ? "show/mod/" + AssetId.ToString(CultureInfo.InvariantCulture)
             : Uri.EscapeDataString(UrlAlias.Trim().Trim('/')));
 
     public string? ImageUrl => IsModDbImage(Logo) ? Logo : null;

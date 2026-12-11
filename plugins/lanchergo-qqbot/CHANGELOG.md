@@ -1,5 +1,15 @@
 # QQ Bot extension changelog
 
+## 3.0.12
+
+### 修复
+
+- 修复无自定义别名的模组推送链接错误，改用模组库详情页所需的 Asset ID。
+
+### Fixed
+
+- Fix mod post links for mods without a custom alias by using the asset ID required by ModDB detail pages.
+
 ## 3.0.11
 
 ### 调整

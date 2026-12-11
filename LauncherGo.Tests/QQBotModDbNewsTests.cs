@@ -17,7 +17,7 @@ public sealed class QQBotModDbNewsTests
         Assert.Contains("Example Mod", (string?)message[0]?["data"]?["text"]);
         Assert.Contains("Adds a useful feature.", (string?)message[0]?["data"]?["text"]);
         Assert.Contains("【无封面】", (string?)message[0]?["data"]?["text"]);
-        Assert.Equal("https://mods.vintagestory.at/show/mod/123", (string?)message[1]?["data"]?["text"]);
+        Assert.Equal("https://mods.vintagestory.at/show/mod/456", (string?)message[1]?["data"]?["text"]);
         Assert.DoesNotContain("[", (string?)message[1]?["data"]?["text"]);
     }
 
