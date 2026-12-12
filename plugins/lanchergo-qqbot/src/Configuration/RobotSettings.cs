@@ -7,6 +7,7 @@ public sealed record RobotSettings
 {
     public bool Enabled { get; set; } = true;
     public bool AutoStart { get; set; }
+    public bool EnableNativeMarkdown { get; set; }
     public RobotAiSettings Ai { get; set; } = new();
     public RobotModDbNewsSettings ModDbNews { get; set; } = new();
     public RobotAiEmbeddingsSettings AiEmbeddings { get; set; } = new();

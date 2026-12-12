@@ -171,7 +171,7 @@ internal sealed partial class Vs2QQProcessService
                      .Select(x => x.GroupId).Distinct())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            try { await runtime.OneBot.SendGroupMsgAsync(groupId, message, cancellationToken).ConfigureAwait(false); } catch { }
+            try { await runtime.OneBot.SendGroupMsgAsync(groupId, message, cancellationToken, literal: evt.Event == "chat").ConfigureAwait(false); } catch { }
         }
     }
 

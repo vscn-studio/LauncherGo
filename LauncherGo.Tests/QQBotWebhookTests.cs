@@ -27,7 +27,7 @@ public sealed class QQBotWebhookTests
     public async Task PostAuthenticatesRawDiscourseBodyAndReportsDeliveryResult()
     {
         const string secret = "webhook-test-secret";
-        const string post = """{"post":{"topic_title":"接龙","topic_slug":"topic","topic_id":71,"post_number":2,"username":"Sam","raw":"新的\n回复"}}""";
+        const string post = """{"post":{"topic_title":"**接龙**","topic_slug":"topic","topic_id":71,"post_number":2,"username":"Sam","raw":"## 新的\n- 回复"}}""";
         const string topic = """{"topic":{"title":"这是一个测试社区话题","slug":"topic","id":1318}}""";
         const string destroyedTopic = """{"topic":{"title":"哪些事件应触发此网络钩子？","slug":"webhooks","id":1319,"username":"Sam","raw":"话题事件\n话题被创建 话题被修订 话题被更新 话题被删除"}}""";
         var messages = new List<string>();

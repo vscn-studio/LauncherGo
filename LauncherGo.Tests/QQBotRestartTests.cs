@@ -116,7 +116,9 @@ public sealed class QQBotRestartTests
             AppContext.SetData("LauncherGo.ResumingServices", null);
             var socket = await open.Reader.ReadAsync(token);
             await Send(socket, -2, "/server players");
-            Assert.Contains("game", await replies.Reader.ReadAsync(token));
+            var plain = await replies.Reader.ReadAsync(token);
+            Assert.Contains("game", plain);
+            Assert.DoesNotContain("markdown", plain);
             await Send(socket, -2, "/server players");
             await Send(socket, -3, "/help");
             Assert.Contains("/help", await replies.Reader.ReadAsync(token));
@@ -125,11 +127,14 @@ public sealed class QQBotRestartTests
             Assert.Equal(WebSocketCloseStatus.NormalClosure, await close.Reader.ReadAsync(token));
             index.Profiles = [new() { Id = "new", Name = "game", DirectoryPath = root.FullName }];
             var newProfile = next.ForProfile("new");
-            await newProfile.SaveSettingsAsync(settings, token);
+            await newProfile.SaveSettingsAsync(settings with { EnableNativeMarkdown = true }, token);
+            Assert.True((await newProfile.LoadSettingsAsync(token)).EnableNativeMarkdown);
             await newProfile.StartAsync(token);
             var newSocket = await open.Reader.ReadAsync(token);
             await Send(newSocket, -4, "/server players");
-            Assert.Contains("game", await replies.Reader.ReadAsync(token));
+            var reply = JsonNode.Parse(await replies.Reader.ReadAsync(token))![0]!;
+            Assert.Equal("markdown", (string?)reply["type"]);
+            Assert.Contains("game", (string?)reply["data"]!["content"]);
 
             var shared = next.ForProfile(null);
             await shared.SaveSettingsAsync(settings, token);

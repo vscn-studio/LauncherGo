@@ -265,6 +265,7 @@ internal sealed class RobotService : IAsyncDisposable
             FallbackEncoding = fallbackEncoding,
             SuperUsers = superUsers,
             RelayChatMessages = settings.RelayChatMessages,
+            EnableNativeMarkdown = settings.EnableNativeMarkdown,
             RelayGroupChatToServer = settings.RelayGroupChatToServer,
             RelayPlayerEvents = settings.RelayPlayerEvents,
             RelayServerNotifications = settings.RelayServerNotifications,

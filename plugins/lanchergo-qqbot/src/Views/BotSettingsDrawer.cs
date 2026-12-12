@@ -23,6 +23,10 @@ internal static class BotSettingsDrawer
             (L("回退编码", "Fallback encoding"), Input(draft.FallbackEncoding, v => draft.FallbackEncoding = v.Trim())));
         general.Children.Add(Check(L("启用此机器人", "Enable this bot"), draft.Enabled, v => draft.Enabled = v));
         general.Children.Add(Check(L("随扩展启动机器人", "Start bot with the extension"), draft.AutoStart, v => draft.AutoStart = v));
+        general.Children.Add(Check(L("启用 QQ 原生 Markdown", "Enable native QQ Markdown"), draft.EnableNativeMarkdown, v => draft.EnableNativeMarkdown = v));
+        general.Children.Add(new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Text = L("需要支持 markdown 消息段的 OneBot 服务。关闭时使用纯文本，发送被明确拒绝时自动改用纯文本重试一次。",
+                "Requires a OneBot service that supports markdown segments. When disabled, the bot uses plain text. If the service rejects Markdown, the bot retries once in plain text.") });
         general.Children.Add(Check(L("启用玩家绑定", "Enable player linking"), draft.EnablePlayerBinding, v => draft.EnablePlayerBinding = v));
         general.Children.Add(Check(L("转发群聊到服务器", "Relay QQ group chat to the server"), draft.RelayGroupChatToServer, v => draft.RelayGroupChatToServer = v));
         general.Children.Add(Check(L("转发游戏聊天", "Relay game chat"), draft.RelayChatMessages, v => draft.RelayChatMessages = v));

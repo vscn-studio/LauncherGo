@@ -1,5 +1,17 @@
 # QQ Bot extension changelog
 
+## 3.0.13
+
+### 消息格式
+
+- 「机器人设置 → 连接」新增「启用 QQ 原生 Markdown」，默认关闭。群聊和私聊回复、ModDB 推送及 Webhook 通知可使用原生标题、加粗和链接。OneBot 明确拒绝时自动改用纯文本重试一次。
+- 整理 AI 回答、模组简介和论坛摘要中的 Markdown 标记，纯文本模式保留可读的分行和完整链接。
+
+### Message formatting
+
+- **Bot settings → Connection** now offers native QQ Markdown for group and private replies, ModDB posts and webhook notifications. It defaults to off. The bot retries once in plain text if OneBot explicitly rejects the message.
+- Plain-text replies remove Markdown formatting from AI answers, mod descriptions and forum excerpts while keeping line breaks and URLs.
+
 ## 3.0.12
 
 ### 修复

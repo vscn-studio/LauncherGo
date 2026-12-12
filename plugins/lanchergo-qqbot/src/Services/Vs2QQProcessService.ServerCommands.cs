@@ -165,7 +165,7 @@ internal sealed partial class Vs2QQProcessService
             var userId = GetInt64(eventPayload, "user_id");
             if (userId > 0)
             {
-                await runtime.OneBot.SendPrivateMsgAsync(userId, string.Format(L("服务器加入密码：{0}", "Server password: {0}"), passwordText), cancellationToken);
+                await runtime.OneBot.SendPrivateMsgAsync(userId, string.Format(L("服务器加入密码：{0}", "Server password: {0}"), passwordText), cancellationToken, literal: true);
                 if (IsGroupMessage(eventPayload))
                 {
                     await ReplyAsync(runtime, eventPayload, L("密码已通过私聊发送。", "The password was sent privately."), cancellationToken);

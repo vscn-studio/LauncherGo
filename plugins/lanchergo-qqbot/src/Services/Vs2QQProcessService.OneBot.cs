@@ -28,6 +28,7 @@ internal sealed partial class Vs2QQProcessService
         private readonly Uri _wsUri;
         private readonly string? _accessToken;
         private readonly int _reconnectIntervalSec;
+        private readonly bool _nativeMarkdown;
         private readonly Action<string> _log;
         private readonly Func<JsonObject, CancellationToken, Task> _eventHandler;
         private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonObject>> _echoWaiters = new();
@@ -41,6 +42,7 @@ internal sealed partial class Vs2QQProcessService
             string wsUrl,
             string? accessToken,
             int reconnectIntervalSec,
+            bool nativeMarkdown,
             Action<string> log,
             Func<JsonObject, CancellationToken, Task> eventHandler,
             Action<bool> connectionChanged)
@@ -48,6 +50,7 @@ internal sealed partial class Vs2QQProcessService
             _wsUri = new Uri(wsUrl, UriKind.Absolute);
             _accessToken = accessToken;
             _reconnectIntervalSec = reconnectIntervalSec;
+            _nativeMarkdown = nativeMarkdown;
             _log = log;
             _eventHandler = eventHandler;
             _connectionChanged = connectionChanged;
@@ -95,37 +98,37 @@ internal sealed partial class Vs2QQProcessService
             }
         }
 
-        public async Task SendGroupMsgAsync(long groupId, string message, CancellationToken cancellationToken)
-        {
-            await SendGroupMsgAsync(groupId, JsonValue.Create(message), cancellationToken);
-        }
+        public Task SendGroupMsgAsync(long groupId, JsonNode message, CancellationToken cancellationToken, bool literal = false) =>
+            SendMessageAsync("send_group_msg", "group_id", groupId, message, cancellationToken, literal);
 
-        public async Task SendGroupMsgAsync(long groupId, JsonNode message, CancellationToken cancellationToken)
+        public Task SendPrivateMsgAsync(long userId, JsonNode message, CancellationToken cancellationToken, bool literal = false) =>
+            SendMessageAsync("send_private_msg", "user_id", userId, message, cancellationToken, literal);
+
+        private async Task SendMessageAsync(string action, string target, long id, JsonNode message, CancellationToken token, bool literal)
         {
-            var parameters = new JsonObject
+            var markdown = _nativeMarkdown && !literal ? RobotOneBotMessageBuilder.BuildNativeMessage(message) : null;
+            Task Send(JsonNode body)
             {
-                ["group_id"] = groupId,
-                ["message"] = message.DeepClone()
-            };
-
-            await CallActionAsync("send_group_msg", parameters, TimeSpan.FromSeconds(20), cancellationToken);
-        }
-
-        public async Task SendPrivateMsgAsync(long userId, string message, CancellationToken cancellationToken)
-        {
-            await SendPrivateMsgAsync(userId, JsonValue.Create(message), cancellationToken);
-        }
-
-        public async Task SendPrivateMsgAsync(long userId, JsonNode message, CancellationToken cancellationToken)
-        {
-            var parameters = new JsonObject
+                var parameters = new JsonObject { [target] = id, ["message"] = body.DeepClone() };
+                if (body is JsonValue) parameters["auto_escape"] = true;
+                return CallActionAsync(action, parameters, TimeSpan.FromSeconds(20), token);
+            }
+            if (markdown != null)
             {
-                ["user_id"] = userId,
-                ["message"] = message.DeepClone()
-            };
-
-            await CallActionAsync("send_private_msg", parameters, TimeSpan.FromSeconds(20), cancellationToken);
+                try
+                {
+                    await Send(markdown);
+                    return;
+                }
+                catch (ActionRejectedException) when (!token.IsCancellationRequested)
+                {
+                    _log("[warn] OneBot rejected QQ Markdown. Retrying once as plain text.");
+                }
+            }
+            await Send(message);
         }
+
+        private sealed class ActionRejectedException(string message) : InvalidOperationException(message);
 
         // True means that either the upload action or the group file listing confirmed delivery.
         public async Task<bool> UploadGroupFileAsync(long groupId, string path, string name, CancellationToken cancellationToken)
@@ -273,7 +276,10 @@ internal sealed partial class Vs2QQProcessService
                 {
                     var retCode = response["retcode"]?.ToString();
                     var msg = response["msg"]?.ToString();
-                    throw new InvalidOperationException($"OneBot action failed: action={action}, retcode={retCode}, msg={msg}");
+                    var error = $"OneBot action failed: action={action}, retcode={retCode}, msg={msg}";
+                    if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))
+                        throw new ActionRejectedException(error);
+                    throw new InvalidOperationException(error);
                 }
 
                 return response["data"];

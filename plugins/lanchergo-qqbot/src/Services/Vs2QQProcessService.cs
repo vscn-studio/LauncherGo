@@ -130,6 +130,7 @@ internal sealed partial class Vs2QQProcessService
                 normalized.OneBotWsUrl,
                 normalized.AccessToken,
                 normalized.ReconnectIntervalSec,
+                normalized.EnableNativeMarkdown,
                 EmitOutput,
                 (eventPayload, token) => HandleOneBotEventAsync(runtime, eventPayload, token),
                 connected =>

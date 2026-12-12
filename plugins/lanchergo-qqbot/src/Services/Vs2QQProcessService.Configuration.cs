@@ -143,6 +143,7 @@ internal sealed partial class Vs2QQProcessService
             FallbackEncoding = fallbackEncoding,
             SuperUsers = normalizedSuperUsers,
             RelayChatMessages = settings.RelayChatMessages,
+            EnableNativeMarkdown = settings.EnableNativeMarkdown,
             RelayGroupChatToServer = settings.RelayGroupChatToServer,
             RelayPlayerEvents = settings.RelayPlayerEvents,
             RelayServerNotifications = settings.RelayServerNotifications,

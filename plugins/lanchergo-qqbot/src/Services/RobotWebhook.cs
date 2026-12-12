@@ -100,6 +100,7 @@ internal static class RobotWebhook
             }
             catch (JsonException) { return Results.BadRequest(); }
         }
+        if (!discourse && message != null) message = RobotOneBotMessageBuilder.PlainText(Clip(message, MaxMessageLength));
         if (string.IsNullOrWhiteSpace(message)) return Results.BadRequest();
         try
         {
@@ -125,9 +126,10 @@ internal static class RobotWebhook
         var lines = new List<string> { eventLabel };
         bool isDestroyed = eventName is "topic_destroyed" or "post_destroyed";
         var title = isDestroyed ? null : Field(item, isPost ? "topic_title" : "title");
-        if (title != null) lines.Add(Clip(OneLine(title), 320));
+        if (title != null) lines.Add(Excerpt(title, 320));
         if (Field(item, "username") is { } username) lines.Add($"👤 {Clip(username, 100)}");
-        if (!isDestroyed && Field(item, "raw") is { } excerpt) lines.Add(Clip(OneLine(excerpt), 240));
+        if (!isDestroyed && Field(item, "raw") is { } excerpt)
+            lines.Add(Excerpt(excerpt, 240));
         if (Uri.TryCreate(instance, UriKind.Absolute, out var site) && site.Scheme is "https" or "http" &&
             item.TryGetProperty(isPost ? "topic_id" : "id", out var id) && id.ValueKind == JsonValueKind.Number &&
             id.TryGetInt64(out var topicId) && topicId > 0)
@@ -147,7 +149,11 @@ internal static class RobotWebhook
     private static string? Field(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private static string OneLine(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    private static string Excerpt(string text, int length)
+    {
+        var plain = RobotOneBotMessageBuilder.PlainText(Clip(text, MaxMessageLength));
+        return Clip(string.Join(' ', plain.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), length);
+    }
 
     private static string Clip(string text, int max) => text.Length <= max ? text :
         text[..(char.IsHighSurrogate(text[max - 2]) ? max - 2 : max - 1)] + "…";
