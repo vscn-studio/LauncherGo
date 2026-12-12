@@ -109,7 +109,7 @@ public partial class LauncherMainWindow
                 changelog.Text = release.Changelog.Length > 0 ? release.Changelog : L("作者未提供更新日志。", "The author has not provided a changelog.");
                 var installed = replacing ? installedReleases.Contains(release) : release.IsInstalledVersion ||
                     string.Equals(release.Version, mod.Version, StringComparison.OrdinalIgnoreCase);
-                var install = ModDownloadButton(page, mod, release.Version, release.DownloadUrl, !installed,
+                var install = ModDownloadButton(page, mod, release, !installed,
                     LucideIconKind.Download, installed ? L("已安装", "Installed") : L("安装此版本", "Install version"), showText: true,
                     completed: () => { if (AdministrationDrawerContent.Content == drawer) CloseAdministrationDrawer(); });
                 install.Theme = (ControlTheme)this.FindResource("PrimaryActionButton")!;
@@ -131,9 +131,10 @@ public partial class LauncherMainWindow
             }
             else
             {
-                var selected = preferredRelease ?? result.Releases.FirstOrDefault(release => release.Version == result.LatestVersion && release.DownloadUrl == result.DownloadUrl);
+                var selected = preferredRelease ?? result.GetLatestRelease();
                 versions.SelectedItem = choices.FirstOrDefault(choice => choice.Tag is ModRelease release &&
-                    release.Version == selected?.Version && release.DownloadUrl == selected?.DownloadUrl) ?? choices.FirstOrDefault();
+                    release.Version == selected.Version && release.DownloadUrl == selected.DownloadUrl &&
+                    release.FileName == selected.FileName) ?? choices.FirstOrDefault();
             }
 
             if (mod.IconAssetPath is { } asset)

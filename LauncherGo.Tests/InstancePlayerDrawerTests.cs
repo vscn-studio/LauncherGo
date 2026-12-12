@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
@@ -51,6 +52,7 @@ public sealed class InstancePlayerDrawerTests
                 var tabs = Assert.Single(view.GetVisualDescendants().OfType<TabControl>());
                 Assert.Equal(0, tabs.SelectedIndex);
                 var roster = VisibleTable();
+                CheckNamePosition(roster.Rows[0]);
                 Assert.Contains("profileHeader", roster.Classes);
                 Assert.Equal(["玩家", "延迟 (ms)", "实例", "状态", "加入时间"], roster.Children.OfType<ContentControl>()
                     .Select(h => ((DockPanel)h.Content!).Children.OfType<TextBlock>().Single().Text));
@@ -68,6 +70,7 @@ public sealed class InstancePlayerDrawerTests
                 var sort = Assert.Single(((DockPanel)latencyHeader.Content!).Children.OfType<Button>());
                 Click(sort);
                 Assert.Equal(1, Grid.GetRow(roster.Rows[1][0]));
+                CheckNamePosition(roster.Rows[1]);
                 Click((HyperlinkButton)roster.Rows[1][0].Child!);
                 var details = Assert.Single(view.GetVisualDescendants().OfType<OnlinePlayerDetailsView>());
                 Assert.Same(players[1], Assert.Single(requests));
@@ -89,6 +92,7 @@ public sealed class InstancePlayerDrawerTests
                 RefreshLayout();
                 Assert.Same(roster, VisibleTable());
                 Assert.Single(roster.Rows);
+                CheckNamePosition(roster.Rows[0]);
                 Assert.Equal(["Alice", "31", "West", "—", "—"], Cells(roster, 0));
 
                 tabs.SelectedIndex = 1;
@@ -116,6 +120,16 @@ public sealed class InstancePlayerDrawerTests
             }
             LauncherMainWindow.DetailGrid VisibleTable() =>
                 Assert.Single(view.GetVisualDescendants().OfType<LauncherMainWindow.DetailGrid>(), t => t.IsEffectivelyVisible);
+            static void CheckNamePosition(Border[] cells)
+            {
+                var name = cells[0].Child!.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Alice");
+                var ping = (TextBlock)cells[1].Child!;
+                var start = name.TranslatePoint(default, cells[0])!.Value;
+                var adjacent = ping.TranslatePoint(default, cells[0])!.Value;
+                var nameCenter = start.X + name.Bounds.Width / 2;
+                Assert.InRange(nameCenter - cells[0].Bounds.Width / 2, -1, 1);
+                Assert.InRange(start.Y - adjacent.Y, -1, 1);
+            }
             static string[] Cells(LauncherMainWindow.DetailGrid table, int index) => table.Rows[index]
                 .Select(cell => (cell.Child is HyperlinkButton link ? link.Content?.ToString() : ((TextBlock)cell.Child!).Text) ?? "").ToArray();
         }, CancellationToken.None);

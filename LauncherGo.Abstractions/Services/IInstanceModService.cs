@@ -25,6 +25,10 @@ public interface IInstanceModService
     Task<ModEntry> InstallModAsync(InstanceProfile profile, string modId, ModRelease release,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+    Task<ModEntry> UpdateModAsync(InstanceProfile profile, ModEntry installedMod, ModRelease release,
+        CancellationToken cancellationToken = default, IProgress<DownloadProgress>? transfer = null) =>
+        UpdateModAsync(profile, installedMod, release.DownloadUrl, cancellationToken, release.Version, transfer);
+
     Task<ModEntry> UpdateModAsync(
         InstanceProfile profile,
         ModEntry installedMod,

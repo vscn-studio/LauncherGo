@@ -120,7 +120,14 @@ public sealed class IntegrationServiceTests : IDisposable
         var installed = Assert.Single(await mods.GetModsAsync(_profiles.GetProfiles().Single(), ct));
         Assert.Equal("2.0", installed.Version);
         Assert.True(installed.IsDisabled);
-        Assert.Equal("kit-1.zip", Path.GetFileName(installed.FilePath));
+        Assert.Equal("kit-2.zip", Path.GetFileName(installed.FilePath));
+        Assert.Contains("kit-2.zip", updated.Text);
+        var alternate = await session.CallAsync("install_mod", """{"modId":"kit","version":"2.0","fileName":"kit-2-alt.zip"}""", ct);
+        Assert.False(alternate.IsError, alternate.Text);
+        Assert.Contains("kit-2-alt.zip", alternate.Text);
+        var switched = Assert.Single(await mods.GetModsAsync(_profiles.GetProfiles().Single(), ct));
+        Assert.Equal("kit-2-alt.zip", Path.GetFileName(switched.FilePath));
+        Assert.True(switched.IsDisabled);
     }
 
     [Fact]

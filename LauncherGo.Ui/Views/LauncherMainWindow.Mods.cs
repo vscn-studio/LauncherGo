@@ -270,20 +270,21 @@ public partial class LauncherMainWindow
         finally { if (_detailLoad == load) _detailLoad = null; }
     }
 
-    private Button ModDownloadButton(InstancePage page, ModEntry mod, string? version, string? url, bool available,
+    private Button ModDownloadButton(InstancePage page, ModEntry mod, ModRelease release, bool available,
         LucideIconKind icon, string label, bool showText = false, Action? completed = null)
     {
         var button = TableIconButton(icon, label);
         if (showText) button.Content = label;
-        button.IsEnabled = available && !string.IsNullOrWhiteSpace(version) && !string.IsNullOrWhiteSpace(url);
+        button.IsEnabled = available && !string.IsNullOrWhiteSpace(release.Version) && !string.IsNullOrWhiteSpace(release.DownloadUrl);
         if (!button.IsEnabled) return button;
-        var key = $"mod:{page.Profile.Id}:{mod.FilePath}:{version}";
+        var key = $"mod:{page.Profile.Id}:{mod.FilePath}:{release.Version}";
+        var package = string.IsNullOrWhiteSpace(release.FileName) ? $"{mod.Name} {release.Version}" : release.FileName;
         WatchDownloadButton(button, key, showText);
         button.Click += async (_, _) =>
         {
             if (page.Writing || _instancePage != page) return;
-            if (await RunDownloadAsync(key, $"{page.Profile.Name} · {mod.Name} {version}", progress =>
-                    ChangeInstancePage(page, () => _mods.UpdateModAsync(page.Profile, mod, url!, _networkLifetime.Token, version, progress))))
+            if (await RunDownloadAsync(key, $"{page.Profile.Name} · {package}", progress =>
+                    ChangeInstancePage(page, () => _mods.UpdateModAsync(page.Profile, mod, release, _networkLifetime.Token, progress))))
                 completed?.Invoke();
         };
         return button;

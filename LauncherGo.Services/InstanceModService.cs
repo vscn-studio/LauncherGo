@@ -198,6 +198,12 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
     }
 
     /// <inheritdoc />
+    public Task<ModEntry> UpdateModAsync(InstanceProfile profile, ModEntry installedMod, ModRelease release,
+        CancellationToken cancellationToken = default, IProgress<DownloadProgress>? transfer = null)
+        => ReplaceModAsync(profile, installedMod,
+            target => DownloadModPackageAsync(release.DownloadUrl, target, cancellationToken, transfer, release.FileName),
+            release.Version, cancellationToken, transfer);
+
     public Task<ModEntry> UpdateModAsync(InstanceProfile profile, ModEntry installedMod, string downloadUrl,
         CancellationToken cancellationToken = default, string? expectedVersion = null) =>
         UpdateModAsync(profile, installedMod, downloadUrl, cancellationToken, expectedVersion, null);
@@ -213,9 +219,18 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
             target => DownloadModPackageAsync(downloadUrl, target, cancellationToken, transfer),
             expectedVersion, cancellationToken, transfer);
 
-    private static async Task DownloadModPackageAsync(string downloadUrl, Stream target,
-        CancellationToken cancellationToken, IProgress<DownloadProgress>? transfer = null)
+    private static void ValidatePackageFileName(string fileName)
     {
+        if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            fileName.Contains('/') || fileName.Contains('\\') || !fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+            fileName.StartsWith(".launchergoupdate-", StringComparison.OrdinalIgnoreCase) || fileName.Contains(".launchergobak-", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(ServiceMessages.Get("InstanceModInvalidPackageFileName"));
+    }
+
+    private static async Task<string?> DownloadModPackageAsync(string downloadUrl, Stream target,
+        CancellationToken cancellationToken, IProgress<DownloadProgress>? transfer = null, string? fileName = null)
+    {
+        if (!string.IsNullOrWhiteSpace(fileName)) ValidatePackageFileName(fileName);
         if (!Uri.TryCreate(downloadUrl?.Trim(), UriKind.Absolute, out var downloadUri) ||
             downloadUri.Scheme is not ("http" or "https"))
         {
@@ -223,7 +238,18 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         }
         using var response = await UpdateHttpClient.GetAsync(downloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            var disposition = response.Content.Headers.ContentDisposition;
+            var suggested = (disposition?.FileNameStar ?? disposition?.FileName)?.Trim('"');
+            var finalUri = response.RequestMessage?.RequestUri ?? downloadUri;
+            fileName = suggested?.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) == true
+                ? suggested : Uri.UnescapeDataString(Path.GetFileName(finalUri.AbsolutePath));
+            if (fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ValidatePackageFileName(fileName);
+            else fileName = null;
+        }
         await Downloads.HttpDownloadStream.CopyAsync(response.Content, target, cancellationToken, transfer);
+        return fileName;
     }
 
     public async Task<ModEntry> InstallModAsync(InstanceProfile profile, string modId, ModRelease release,
@@ -233,20 +259,16 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         ArgumentException.ThrowIfNullOrWhiteSpace(modId);
         ArgumentNullException.ThrowIfNull(release);
         ArgumentException.ThrowIfNullOrWhiteSpace(release.Version);
-        var fileName = release.FileName;
-        if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            fileName.Contains('/') || fileName.Contains('\\') || !fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
-            fileName.StartsWith(".launchergoupdate-", StringComparison.OrdinalIgnoreCase) || fileName.Contains(".launchergobak-", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(ServiceMessages.Get("InstanceModInvalidPackageFileName"));
-
         var modsPath = WorkspacePathHelper.GetProfileModsPath(profile.DirectoryPath);
         Directory.CreateDirectory(modsPath);
         var modConfigPath = Path.Combine(WorkspacePathHelper.ResolveProfileDataPath(profile.DirectoryPath), "ModConfig");
         var temporary = Path.Combine(modsPath, $".launchergoupdate-{Guid.NewGuid():N}.zip");
         try
         {
+            string fileName;
             await using (var target = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                await DownloadModPackageAsync(release.DownloadUrl, target, cancellationToken);
+                fileName = await DownloadModPackageAsync(release.DownloadUrl, target, cancellationToken, fileName: release.FileName)
+                    ?? throw new InvalidDataException(ServiceMessages.Get("InstanceModInvalidPackageFileName"));
             var downloaded = ReadModFromZip(temporary, [], modConfigPath);
             ValidateDownloadedMod(downloaded, modId.Trim(), release.Version);
 
@@ -290,10 +312,11 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
         {
             await using var source = File.OpenRead(zipPath);
             await source.CopyToAsync(target, cancellationToken);
+            return null;
         }, expectedVersion, cancellationToken);
     }
 
-    private async Task<ModEntry> ReplaceModAsync(InstanceProfile profile, ModEntry installedMod, Func<Stream, Task> copyPackage,
+    private async Task<ModEntry> ReplaceModAsync(InstanceProfile profile, ModEntry installedMod, Func<Stream, Task<string?>> copyPackage,
         string? expectedVersion, CancellationToken cancellationToken, IProgress<DownloadProgress>? transfer = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -315,8 +338,9 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
 
         try
         {
+            string? fileName;
             await using (var target = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                await copyPackage(target);
+                fileName = await copyPackage(target);
             transfer?.Report(DownloadProgress.Preparing);
 
             var downloadedMod = ReadModFromZip(tempPath, [], modConfigPath);
@@ -329,25 +353,34 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
             if (!current.ModId.Equals(installedMod.ModId, StringComparison.OrdinalIgnoreCase) ||
                 !current.Version.Equals(installedMod.Version, StringComparison.Ordinal))
                 throw new InvalidOperationException(ServiceMessages.Get("InstanceModChangedBeforeReplace"));
+            var destination = existingPath;
             string? extractedModRoot = null;
             if (updateDirectory)
             {
                 extractedModRoot = ExtractModDirectory(tempPath, extractedPath, installedMod.ModId);
             }
+            else if (fileName != null)
+            {
+                destination = Path.Combine(modsPath, fileName);
+                if (!PathsEqual(existingPath, destination) && (File.Exists(destination) || Directory.Exists(destination)))
+                    throw new InvalidOperationException(ServiceMessages.Format("InstanceModAnotherModIsUsingTheTargetName", fileName));
+            }
 
             MoveToBackup(existingPath, backupPath);
+            var placed = false;
             try
             {
                 if (updateDirectory)
-                    Directory.Move(extractedModRoot!, existingPath);
+                    Directory.Move(extractedModRoot!, destination);
                 else
-                    File.Move(tempPath, existingPath);
+                    File.Move(tempPath, destination);
+                placed = true;
                 await WriteEnabledStateAsync(profile, downloadedMod.ModId, downloadedMod.Version,
                     !current.IsDisabled, current.Version, cancellationToken);
             }
             catch
             {
-                TryDeletePath(existingPath);
+                if (placed) TryDeletePath(destination);
                 TryRestoreBackup(backupPath, existingPath);
                 throw;
             }
@@ -359,8 +392,8 @@ public partial class InstanceModService(IInstanceServerConfigService serverConfi
                 ModId = downloadedMod.ModId,
                 Version = downloadedMod.Version,
                 Side = downloadedMod.Side,
-                FilePath = existingPath,
-                IconAssetPath = updateDirectory ? ReadModFromDirectory(existingPath, disabledSet, modConfigPath).IconAssetPath : downloadedMod.IconAssetPath,
+                FilePath = destination,
+                IconAssetPath = updateDirectory ? ReadModFromDirectory(destination, disabledSet, modConfigPath).IconAssetPath : downloadedMod.IconAssetPath,
                 ConfigPath = downloadedMod.ConfigPath,
                 Status = downloadedMod.Status,
                 IsDisabled = current.IsDisabled,

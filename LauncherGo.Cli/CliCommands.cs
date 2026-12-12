@@ -174,7 +174,7 @@ internal sealed class CliCommands(IServiceProvider services, string workspace, b
         var result = await Get<IModUpdateService>().CheckAsync(mod, token);
         if (install && result.IsUpdateAvailable)
         {
-            await mods.UpdateModAsync(profile, mod, result.DownloadUrl, token, result.LatestVersion);
+            await mods.UpdateModAsync(profile, mod, result.GetLatestRelease(), token);
             return $"{id}\tinstalled {result.LatestVersion}";
         }
         return $"{id}\tinstalled={mod.Version}\tlatest={result.LatestVersion}";

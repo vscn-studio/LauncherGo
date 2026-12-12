@@ -9,7 +9,7 @@ on:
         description: Release version
         type: string
         required: true
-        default: "3.0.3-pre.2"
+        default: "3.0.3"
   workflow_call:
     inputs:
       version:

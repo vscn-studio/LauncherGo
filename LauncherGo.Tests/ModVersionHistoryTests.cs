@@ -212,10 +212,53 @@ public sealed class ModVersionHistoryTests : IDisposable
         Assert.Single(mods.EnumerateFileSystemInfos());
     }
 
+    [Fact]
+    public async Task UpdateUsesSelectedReleaseNameAndRestoresOriginalOnFailure()
+    {
+        var mods = _root.CreateSubdirectory("Mods");
+        var original = Package("""{"modid":"kit","version":"1.0"}""");
+        var oldPath = Path.Combine(mods.FullName, "kit-1.0.zip");
+        File.WriteAllBytes(oldPath, original);
+        var service = new InstanceModService(new InstanceServerConfigService());
+        var selected = Assert.Single(await service.GetModsAsync(Profile));
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
+        await using var app = builder.Build();
+        var update = Package("""{"modid":"kit","version":"2.0"}""");
+        app.MapGet("/package.zip", () => Results.Bytes(update, fileDownloadName: "download.zip"));
+        await app.StartAsync();
+        var release = new ModRelease("Kit 2.0 server.zip", "2.0", app.Urls.Single() + "/package.zip", "");
+        var destination = Path.Combine(mods.FullName, release.FileName);
+        Task<ModEntry> Update() => service.UpdateModAsync(Profile, selected, release);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            service.UpdateModAsync(Profile, selected, release with { FileName = "../escape.zip" }));
+        File.WriteAllText(destination, "unrelated");
+        await Assert.ThrowsAsync<InvalidOperationException>(Update);
+        Assert.Equal("unrelated", File.ReadAllText(destination));
+        Assert.Equal(original, File.ReadAllBytes(oldPath));
+        File.Delete(destination);
+
+        // The missing server config causes saving the enabled state to fail after the move.
+        await Assert.ThrowsAsync<FileNotFoundException>(Update);
+        Assert.Equal(original, File.ReadAllBytes(oldPath));
+        Assert.Single(mods.EnumerateFileSystemInfos());
+
+        File.WriteAllText(Path.Combine(_root.FullName, "serverconfig.json"), "{}");
+        var updated = await Update();
+        Assert.Equal(destination, updated.FilePath);
+        Assert.Equal(destination, Assert.Single(await service.GetModsAsync(Profile)).FilePath);
+        Assert.Equal(update, File.ReadAllBytes(destination));
+        Assert.Single(mods.EnumerateFileSystemInfos());
+    }
+
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RollbackPreservesPackagePathAndDisabledStateAndRejectsStaleSelections(bool unpacked)
+    [InlineData(false, null, "older version.zip")]
+    [InlineData(false, "Kit 1.0.zip", "Kit 1.0.zip")]
+    [InlineData(false, "custom.zip", "custom.zip")]
+    [InlineData(true, null, "custom-folder")]
+    public async Task OnlineRollbackUsesDownloadNameAndPreservesDisabledState(bool unpacked, string? suggested, string expected)
     {
         const string newer = """{"modid":"kit","version":"2.0"}""";
         var mods = _root.CreateSubdirectory("Mods");
@@ -230,12 +273,12 @@ public sealed class ModVersionHistoryTests : IDisposable
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
         await using var app = builder.Build();
         var older = Package("""{"modid":"kit","version":"1.0"}""");
-        app.MapGet("/older.zip", () => Results.Bytes(older));
+        app.MapGet("/older version.zip", () => Results.Bytes(older, fileDownloadName: suggested));
         await app.StartAsync();
-        var url = app.Urls.Single() + "/older.zip";
+        var url = app.Urls.Single() + "/older%20version.zip?download=1";
         var installed = await service.UpdateModAsync(Profile, selected, url, expectedVersion: "v1.0");
         Assert.Equal("1.0", installed.Version);
-        Assert.Equal(selected.FilePath, installed.FilePath);
+        Assert.Equal(Path.Combine(mods.FullName, expected), installed.FilePath);
         Assert.Equal(unpacked, Directory.Exists(installed.FilePath));
         Assert.True(Assert.Single(await service.GetModsAsync(Profile)).IsDisabled);
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateModAsync(Profile, selected, url, expectedVersion: "1.0"));

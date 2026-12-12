@@ -33,7 +33,12 @@ internal sealed partial class InstanceMetricsView
         var values = new object?[table.ColumnDefinitions.Count];
         if (table == _playersTable)
         {
-            var name = new HyperlinkButton { HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(0) };
+            var name = new HyperlinkButton
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Padding = new Thickness(0)
+            };
             name.Click += (_, _) => { if (name.Tag is ServerOnlinePlayerInfo player) OpenPlayerDetails(player); };
             values[0] = name;
         }

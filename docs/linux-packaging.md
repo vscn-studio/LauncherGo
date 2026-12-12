@@ -4,12 +4,12 @@
 
 ## 安装和运行
 
-LauncherGo 3.0.1 提供面向 x86_64、glibc 和 X11 桌面的 Linux 包。Wayland 桌面可通过 XWayland 运行。启动器和 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11。两个包都包含 ServerHost、内置模组和扩展 SDK 包。只有编译源码扩展或开发启动器时需要另装 .NET 11 SDK。
+LauncherGo 3.0.3 提供面向 x86_64、glibc 和 X11 桌面的 Linux 包。Wayland 桌面可通过 XWayland 运行。启动器和 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11。两个包都包含 ServerHost、内置模组和扩展 SDK 包。只有编译源码扩展或开发启动器时需要另装 .NET 11 SDK。
 
 | 格式 | 运行方式 |
 | --- | --- |
-| Debian / Ubuntu `.deb` | 从下载目录执行 `sudo apt install ./launchergo_3.0.1_amd64.deb`，在应用菜单打开 LauncherGo 或运行 `launchergo`。程序位于 `/opt/launchergo`。 |
-| 便携版 `.tar.gz` | 执行 `tar -xzf LauncherGo-portable-3.0.1-linux-x64.tar.gz`，然后运行 `./LauncherGo-portable-3.0.1-linux-x64/LauncherGo.App`。完整保留解压目录及文件执行权限。 |
+| Debian / Ubuntu `.deb` | 从下载目录执行 `sudo apt install ./launchergo_3.0.3_amd64.deb`，在应用菜单打开 LauncherGo 或运行 `launchergo`。程序位于 `/opt/launchergo`。 |
+| 便携版 `.tar.gz` | 执行 `tar -xzf LauncherGo-portable-3.0.3-linux-x64.tar.gz`，然后运行 `./LauncherGo-portable-3.0.3-linux-x64/LauncherGo.App`。完整保留解压目录及文件执行权限。 |
 
 便携版需要系统的 ICU、OpenSSL 3、zlib、X11/XRender、fontconfig、FreeType 及字体。Debian 包通过 APT 安装桌面所需的原生库，.NET 运行时列为 `Suggests`，可选择下面的安装方式。两个包在缺少运行时时通过 Zenity、KDialog 或 xmessage 弹出安装提示，无桌面时在终端输出安装命令和下载地址。导出含中文字形的 PDF 时可安装 `fonts-droid-fallback`。在线安装扩展或从 Git 安装需要 Git。按常规账户运行桌面程序，用户数据默认位于 `${XDG_DATA_HOME:-$HOME/.local/share}/LauncherGo`。
 
@@ -43,8 +43,8 @@ Ubuntu 24.04 若找不到 APT 包，可启用 `ppa:dotnet/backports` 或使用 S
 dotnet build LauncherGo.slnx -c Release
 dotnet test LauncherGo.slnx -c Release --no-build
 bash scripts/package-linux.sh
-dpkg-deb -f artifacts/linux/launchergo_3.0.3~pre.2_amd64.deb Package Version Architecture
-tar -tzf artifacts/linux/LauncherGo-portable-3.0.3-pre.2-linux-x64.tar.gz | head
+dpkg-deb -f artifacts/linux/launchergo_3.0.3_amd64.deb Package Version Architecture
+tar -tzf artifacts/linux/LauncherGo-portable-3.0.3-linux-x64.tar.gz | head
 ```
 
 推送版本标签或手动运行 **Build Linux packages** 会生成两个独立的 GitHub Actions 附件。**Publish Release** 工作流在 Linux 构建成功后将它们与 Windows 发布包附到同一个版本。[Linux 构建](../.github/workflows/linux-packages.yml) · [版本发布](../.github/workflows/publish-release.yml)
@@ -53,8 +53,8 @@ tar -tzf artifacts/linux/LauncherGo-portable-3.0.3-pre.2-linux-x64.tar.gz | head
 
 LauncherGo targets x86_64 Linux desktops with glibc and X11 or XWayland. The launcher and ServerHost share the system x64 .NET 11 and ASP.NET Core 11 runtimes. Each download includes the server host, embedded mods and extension SDK packages. Install a .NET 11 SDK for source extensions and Git for catalog or repository installs.
 
-- **Debian or Ubuntu**. Run `sudo apt install ./launchergo_3.0.1_amd64.deb`, then open LauncherGo from the desktop menu or run `launchergo`. APT installs native desktop libraries. The .NET runtimes are listed under `Suggests`, so you can use APT or Snap to install them. The application lives under `/opt/launchergo`.
-- **Portable**. Run `tar -xzf LauncherGo-portable-3.0.1-linux-x64.tar.gz`, then `./LauncherGo-portable-3.0.1-linux-x64/LauncherGo.App`. Keep the directory together with its executable permissions. If a runtime is missing, Zenity, KDialog or xmessage displays the installation prompt. Headless launches print the download URL. The desktop needs ICU, OpenSSL 3, zlib, X11, XRender, fontconfig, FreeType and system fonts. For Chinese PDF export, install `fonts-droid-fallback`.
+- **Debian or Ubuntu**. Run `sudo apt install ./launchergo_3.0.3_amd64.deb`, then open LauncherGo from the desktop menu or run `launchergo`. APT installs native desktop libraries. The .NET runtimes are listed under `Suggests`, so you can use APT or Snap to install them. The application lives under `/opt/launchergo`.
+- **Portable**. Run `tar -xzf LauncherGo-portable-3.0.3-linux-x64.tar.gz`, then `./LauncherGo-portable-3.0.3-linux-x64/LauncherGo.App`. Keep the directory together with its executable permissions. If a runtime is missing, Zenity, KDialog or xmessage displays the installation prompt. Headless launches print the download URL. The desktop needs ICU, OpenSSL 3, zlib, X11, XRender, fontconfig, FreeType and system fonts. For Chinese PDF export, install `fonts-droid-fallback`.
 - **Run a server**. In Versions, download the server or import `vs_server_linux-x64_<version>.tar.gz`. Create and start an instance using that version. Open its report from the instance row. The workspace defaults to `${XDG_DATA_HOME:-$HOME/.local/share}/LauncherGo`.
 - **Upgrade**. The updater downloads the matching package and opens its folder. Stop the servers and quit the launcher. Install the new Debian file with `sudo apt install ./<filename>.deb` or extract the portable archive to a new directory. Uninstall with `sudo apt remove launchergo` or remove the portable program directory. Back up your workspace and any external instance directories separately.
 - **Package locally**. On x86_64 Linux, install the .NET 11 SDK, Bash, GNU tar and `dpkg-deb`. Run `bash scripts/package-linux.sh` from the repository root to build the project version. Both files are written to `artifacts/linux/`. An optional second argument sets the output directory.

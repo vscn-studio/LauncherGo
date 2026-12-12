@@ -214,7 +214,7 @@ internal sealed partial class LauncherMcpTools
         {
             var samePackage = ModRelease.SameVersion(current.Version, release.Version) &&
                 (fileName == null || Path.GetFileName(current.FilePath).Equals(fileName, StringComparison.Ordinal));
-            result = samePackage ? current : await Mods.UpdateModAsync(profile, current, release.DownloadUrl, token, release.Version);
+            result = samePackage ? current : await Mods.UpdateModAsync(profile, current, release, token);
         }
         else result = await Mods.InstallModAsync(profile, modId, release, token);
         return new { result.ModId, result.Name, result.Version, fileName = Path.GetFileName(result.FilePath), enabled = !result.IsDisabled };
@@ -228,9 +228,9 @@ internal sealed partial class LauncherMcpTools
         var check = await Service<IModUpdateService>().CheckAsync(mod, token);
         var target = targetVersion ?? check.LatestVersion;
         if (target == mod.Version) return target;
-        var url = target == check.LatestVersion ? check.DownloadUrl : check.Releases.FirstOrDefault(r => r.Version == target)?.DownloadUrl;
-        if (string.IsNullOrWhiteSpace(url)) throw new McpException(ServiceMessages.Get("McpToolsUnknownRelease"));
-        return (await Mods.UpdateModAsync(p, mod, url, token, target)).Version;
+        var release = target == check.LatestVersion ? check.GetLatestRelease() : check.Releases.FirstOrDefault(r => r.Version == target);
+        if (string.IsNullOrWhiteSpace(release?.DownloadUrl)) throw new McpException(ServiceMessages.Get("McpToolsUnknownRelease"));
+        return (await Mods.UpdateModAsync(p, mod, release, token)).Version;
     }
 
     [LauncherTool("delete_mod", "删除指定模组安装项", Management = true, Destructive = true), Description("Remove one installed mod, optionally identifying a duplicate by its package file name.")]

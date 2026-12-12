@@ -21,6 +21,10 @@ public sealed class ModUpdateCheckResult
 
     public string DownloadUrl { get; init; } = string.Empty;
     public IReadOnlyList<ModRelease> Releases { get; init; } = [];
+
+    public ModRelease GetLatestRelease() =>
+        Releases.FirstOrDefault(r => r.Version == LatestVersion && r.DownloadUrl == DownloadUrl)
+        ?? new ModRelease(string.Empty, LatestVersion, DownloadUrl, ReleaseDate);
 }
 
 public sealed record ModRelease(string FileName, string Version, string DownloadUrl, string Created)

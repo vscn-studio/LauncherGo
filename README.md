@@ -35,17 +35,17 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 
 ## 下载与安装
 
-[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.3-pre.2 更新说明](./docs/releases/v3.0.3-pre.2.zh-CN.md) · [3.0.3-pre.1 更新说明](./docs/releases/v3.0.3-pre.1.zh-CN.md) · [3.0.2 更新说明](./docs/releases/v3.0.2.zh-CN.md)
+[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.3 更新说明](./docs/releases/v3.0.3.zh-CN.md) · [3.0.2 更新说明](./docs/releases/v3.0.2.zh-CN.md)
 
 - **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
 - **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 完整解压后运行 `LauncherGo.App.exe`。启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11，缺少运行时时会弹出安装提示。
 
 - **Linux x64 命令行版**提供独立的 Debian 包和便携包，可在 SSH 中管理实例、模组、日志和备份，使用 systemd 用户服务运行计划任务与扩展。[安装 CLI 和 systemd 服务](./docs/linux-cli.md)
-- **Linux 桌面版**提供 `launchergo_<版本>_amd64.deb` 和 `LauncherGo-portable-<版本>-linux-x64.tar.gz`，可分别下载。两个包共用系统 x64 .NET 11 和 ASP.NET Core 11。在 Debian/Ubuntu 中运行 `sudo apt install ./launchergo_3.0.1_amd64.deb`，从应用菜单或终端运行 `launchergo`。便携版解压后运行目录内的 `./LauncherGo.App`。[Linux 安装、更新与打包](./docs/linux-packaging.md)
+- **Linux 桌面版**提供 `launchergo_<版本>_amd64.deb` 和 `LauncherGo-portable-<版本>-linux-x64.tar.gz`，可分别下载。两个包共用系统 x64 .NET 11 和 ASP.NET Core 11。在 Debian/Ubuntu 中运行 `sudo apt install ./launchergo_3.0.3_amd64.deb`，从应用菜单或终端运行 `launchergo`。便携版解压后运行目录内的 `./LauncherGo.App`。[Linux 安装、更新与打包](./docs/linux-packaging.md)
 - **Linux 运行时**可通过 APT、Snap 或 paru 安装。Snap 用户执行 `sudo snap install aspnetcore-runtime-110` 后即可使用 `.deb` 或便携版。Arch Linux 用户执行 `paru -S aspnet-runtime-bin` 后使用便携版。[运行时与可选 SDK 安装步骤](./docs/linux-packaging.md#安装-net-11-运行时)
 
 > [!WARNING]
-> 从 2.x 升级前，请先停止服务并备份工作区、外部实例目录和启动器首选项。旧版小体积包用户请下载完整的 3.0.1 安装版或便携包。[2.x 升级与回退步骤](#upgrade-2x)
+> 从 2.x 升级前，请先停止服务并备份工作区、外部实例目录和启动器首选项。旧版小体积包用户请下载完整的 3.0.3 安装版或便携包。[2.x 升级与回退步骤](#upgrade-2x)
 
 ### 首次开服
 
@@ -95,7 +95,7 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 | 官方扩展 | 用途 |
 | --- | --- |
 | ServerAuth | 管理实例认证模组、玩家认证、Discourse 和 OAuth2/OIDC。 |
-| QQ Bot | 按实例配置 OneBot WebSocket、群组和 AI。3.0.4 支持 ModDB 每日推送、管理员 `/moddb` 手动推送和可配置的 AI 筛选提示词；3.0.3 的 `/ai` 可通过 MCP 查询日志、管理实例和存档、对比开服模组版本，并总结作者更新日志。可用工具取决于管理员权限和群绑定。 |
+| QQ Bot | 按实例配置 OneBot 连接、群组和 AI。支持群聊问答、ModDB 语义搜索和定时推送、入站 Webhook 通知。管理员可通过 `/ai` 调用 MCP 查询日志、管理实例和存档、对比模组版本。可用工具取决于管理员权限和群绑定。 |
 | Server Map | 部署地图模组，管理每个实例的网页地图、渲染进度和缓存。 |
 | TCP Gateway | 管理多后端路由、健康检查、玩家转移和维护疏散。 |
 
@@ -116,7 +116,7 @@ Windows 默认工作区为 `%LOCALAPPDATA%\LauncherGo`，Linux 默认为 `~/.loc
 ## 从 2.x 升级或回退
 
 1. **在 2.x 中停服并备份。** 记下工作区、每个实例的版本及数据目录，暂时关闭服务器、机器人和网络服务的自启动。正常停服并等待存档写完，停止地图、网关等后台进程，再退出托盘中的启动器。备份整个工作区、位于工作区以外的实例和自定义数据库，以及 `%LOCALAPPDATA%\LauncherGo\launcher-preferences.json`。其中可能有令牌和凭据，请私下保存。
-2. **安装 3.0.1。** 便携包解压到新的程序目录。首次打开后在设置中核对原工作区，在实例列表中核对版本、数据目录、存档和端口。使用同一数据目录时只运行一个版本的启动器。
+2. **安装 3.0.3。** 便携包解压到新的程序目录。首次打开后在设置中核对原工作区，在实例列表中核对版本、数据目录、存档和端口。使用同一数据目录时只运行一个版本的启动器。
 3. **核对迁移结果。** 启动器识别旧首选项时，先在原文件旁保留 `launcher-preferences.json.v2.bak`。实例 ID、默认实例及通用设置继续使用。旧机器人和网关设置分别写入工作区的 `extensions/data/qqbot/settings.json`、`extensions/data/gateway/settings.json`，保留已有扩展配置。QQ 账号绑定继续使用原数据库。FRP 首次打开时导入旧启动配置。需要地图、认证、QQ 或网关的实例请在扩展库安装并启用对应扩展。旧开放 API 的监听端口和自启动选项需按当前用途重新配置。
 4. **先试运行一个实例。** 桥接检查会识别旧 Command Bridge 和 Server Bridge，列出需要安装、修复或启用的实例。旧模组副本归档到该实例的 `Backups/serverbridge/`。在控制台确认世界加载完成，采集一份健康报告，再检查玩家、模组、地图或机器人，最后恢复自启动和计划任务。使用旧 Harmony 等原生补丁的第三方模组需要与 .NET 11 兼容，可先在存档副本上验证。
 5. **需要回退时**，先在 3.x 正常停服并退出全部相关进程，保留需要留档的新数据，再从升级前同一份备份还原工作区、外部实例及启动器首选项，使用原来的 2.x 程序和服务端版本启动。单独还原首选项备份无法还原存档、数据库和模组。
@@ -208,7 +208,7 @@ bash scripts/package-linux.sh
 安装 PowerShell 7、.NET 11 SDK 和 Inno Setup 6 后，从仓库根目录运行。安装包和便携 ZIP 分别输出到 `artifacts/installer/` 和 `artifacts/portable/`。[Windows 打包](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.3-pre.2
+./scripts/package-windows.ps1 -Version 3.0.3
 ```
 
 ## 许可证与声明
