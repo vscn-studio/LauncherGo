@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
@@ -26,7 +27,7 @@ public partial class LauncherMainWindow
         _ => FormatBytes(bytes)
     };
 
-    private sealed class DetailLayout
+    internal sealed class DetailLayout
     {
         public double[]? ManualWidths { get; set; }
         public HashSet<int> Hidden { get; } = [];
@@ -34,7 +35,7 @@ public partial class LauncherMainWindow
         public bool Descending { get; set; }
     }
 
-    private sealed class DetailGrid(DetailLayout layout) : TableGrid
+    internal sealed class DetailGrid(DetailLayout layout) : TableGrid
     {
         public List<Border[]> Rows { get; } = [];
         public Func<Border[], bool>? PrioritizeRow { get; set; }
@@ -65,7 +66,14 @@ public partial class LauncherMainWindow
     private Grid CreateDetailTable(DetailLayout? layout, params (object Header, double Width)[] columns) =>
         CreateDetailTable(layout, -1, columns);
 
-    private Grid CreateDetailTable(DetailLayout? layout, int fullWidthColumn, params (object Header, double Width)[] columns)
+    private Grid CreateDetailTable(DetailLayout? layout, int fullWidthColumn, params (object Header, double Width)[] columns) =>
+        CreateDetailTable(layout, fullWidthColumn, columns, L("排序", "Sort"), hasActions: true);
+
+    internal static DetailGrid CreateMetricTable(string sortLabel, params (object Header, double Width)[] columns) =>
+        (DetailGrid)CreateDetailTable(new DetailLayout(), -1, columns, sortLabel, hasActions: false);
+
+    private static Grid CreateDetailTable(DetailLayout? layout, int fullWidthColumn, (object Header, double Width)[] columns,
+        string sortLabel, bool hasActions)
     {
         var table = layout == null ? new TableGrid() : new DetailGrid(layout);
         table.VerticalAlignment = VerticalAlignment.Top;
@@ -118,21 +126,22 @@ public partial class LauncherMainWindow
             table.ColumnDefinitions.Add(column);
             var header = new ContentControl
             {
-                Theme = (ControlTheme)Resources["ProfileHeaderCell"]!,
                 Content = title is string text ? new TextBlock { Text = text, FontWeight = FontWeight.SemiBold,
                     TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center } : title
             };
+            header.Bind(ThemeProperty, new DynamicResourceExtension("ProfileHeaderCell"));
             header.Classes.Set("first", i == 0);
             if (i == 0 && title is string)
             {
                 header.HorizontalContentAlignment = HorizontalAlignment.Left;
                 header.Padding = new Thickness(8, 0);
             }
-            if (layout != null && i < columns.Length - 1 && title is string label && header.Content is TextBlock textLabel)
+            if (layout != null && (!hasActions || i < columns.Length - 1) && title is string label && header.Content is TextBlock textLabel)
             {
                 var icon = new LucideIcon { Size = 16 };
-                var sort = new Button { Theme = (ControlTheme)this.FindResource("RoundStatusIconButton")!, Classes = { "sort" }, Content = icon };
-                AutomationProperties.SetName(sort, L("排序", "Sort") + " · " + label);
+                var sort = new Button { Classes = { "sort" }, Content = icon };
+                sort.Bind(ThemeProperty, new DynamicResourceExtension("RoundStatusIconButton"));
+                AutomationProperties.SetName(sort, sortLabel + " · " + label);
                 sort.Click += (_, _) =>
                 {
                     layout.Descending = layout.SortColumn == index && !layout.Descending;
@@ -151,7 +160,8 @@ public partial class LauncherMainWindow
             Grid.SetColumn(header, i);
             table.Children.Add(header);
             if (title is not string || i == columns.Length - 1) continue;
-            var handle = new Thumb { Theme = (ControlTheme)Resources["ProfileColumnSplitter"]! };
+            var handle = new Thumb();
+            handle.Bind(ThemeProperty, new DynamicResourceExtension("ProfileColumnSplitter"));
             handle.DragDelta += (_, e) =>
             {
                 var target = Math.Max(MinProfileColumnWidth, column.ActualWidth + e.Vector.X);
@@ -239,7 +249,7 @@ public partial class LauncherMainWindow
             });
     }
 
-    private static Border[] AddDetailRow(Grid table, params object?[] values)
+    internal static Border[] AddDetailRow(Grid table, params object?[] values)
     {
         var row = table.RowDefinitions.Count;
         table.RowDefinitions.Add(new RowDefinition(GridLength.Auto) { MinHeight = 40 });

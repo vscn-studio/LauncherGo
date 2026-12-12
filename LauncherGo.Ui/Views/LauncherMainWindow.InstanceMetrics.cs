@@ -108,11 +108,22 @@ public partial class LauncherMainWindow
     private void OnOverviewMetric(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string key } || !Enum.TryParse<OverviewMetric>(key, out var metric)) return;
-        var details = new InstanceMetricsView(metric, _metricHistory, _localization, MetricTitle(metric), _serverProcessService.GetOnlinePlayers);
+        var details = new InstanceMetricsView(metric, _metricHistory, _localization, MetricTitle(metric),
+            _serverProcessService.GetOnlinePlayers, QueryPlayerDetails);
         OpenAdministrationDrawer(MetricTitle(metric), details);
         _metricDetails = details;
         _restoreMetricSidebar = !_sidebarCollapsed;
         SetSidebarCollapsed(true);
+    }
+
+    private Task<ServerBridgeQueryResult> QueryPlayerDetails(ServerOnlinePlayerInfo player, CancellationToken token)
+    {
+        var profile = _profiles.FirstOrDefault(p => p.Id.Equals(player.ProfileId, StringComparison.OrdinalIgnoreCase));
+        if (profile == null) return Task.FromResult(new ServerBridgeQueryResult { ErrorCode = "instance-unavailable" });
+        var identity = string.IsNullOrWhiteSpace(player.PlayerUid)
+            ? new JsonObject { ["name"] = player.PlayerName }
+            : new JsonObject { ["uid"] = player.PlayerUid };
+        return Bridge.QueryAsync(profile, "player.info", identity, token);
     }
 
     private void CloseInstanceMetrics()

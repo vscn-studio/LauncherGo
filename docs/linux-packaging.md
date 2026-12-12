@@ -43,8 +43,8 @@ Ubuntu 24.04 若找不到 APT 包，可启用 `ppa:dotnet/backports` 或使用 S
 dotnet build LauncherGo.slnx -c Release
 dotnet test LauncherGo.slnx -c Release --no-build
 bash scripts/package-linux.sh
-dpkg-deb -f artifacts/linux/launchergo_3.0.3~pre.1_amd64.deb Package Version Architecture
-tar -tzf artifacts/linux/LauncherGo-portable-3.0.3-pre.1-linux-x64.tar.gz | head
+dpkg-deb -f artifacts/linux/launchergo_3.0.3~pre.2_amd64.deb Package Version Architecture
+tar -tzf artifacts/linux/LauncherGo-portable-3.0.3-pre.2-linux-x64.tar.gz | head
 ```
 
 推送版本标签或手动运行 **Build Linux packages** 会生成两个独立的 GitHub Actions 附件。**Publish Release** 工作流在 Linux 构建成功后将它们与 Windows 发布包附到同一个版本。[Linux 构建](../.github/workflows/linux-packages.yml) · [版本发布](../.github/workflows/publish-release.yml)
