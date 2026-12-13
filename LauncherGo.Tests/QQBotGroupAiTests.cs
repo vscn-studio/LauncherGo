@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using LauncherGo.QQBot.Configuration;
 using LauncherGo.QQBot.Services;
 using Xunit;
 
@@ -51,7 +52,12 @@ public sealed class QQBotGroupAiTests
                 """,
             "/api/mod/13632" => """
                 {"statuscode":"200","mod":{"modid":13632,"assetid":80747,"urlalias":"slssmod",
-                 "name":"Seraph Living Survival Simulation","releases":[{"modidstr":"vsslssmod"}]}}
+                 "name":"Seraph Living Survival Simulation","text":"<strong>Seraph 1.0.11</strong>. Get vsslssmod-1.0.11.zip directly. Supports Vintage Story 1.22.7.",
+                 "releases":[
+                    {"modversion":"1.0.11","created":"2026-12-12 09:29:13"},
+                    {"modversion":"1.0.14","created":"2026-12-13 13:03:34","changelog":"<p>新增地面睡眠</p>"},
+                    {"modversion":"1.0.13","created":"2026-12-13 10:31:52"},
+                    {"modversion":" ","created":"2026-12-14 08:00:00"},null]}}
                 """,
             _ => throw new InvalidOperationException(requestPath)
         });
@@ -62,6 +68,17 @@ public sealed class QQBotGroupAiTests
 
         Assert.Equal("Seraph Living Survival Simulation", item?.Name);
         Assert.Equal("https://mods.vintagestory.at/slssmod", item?.PageUrl);
+        Assert.Equal("1.0.14", item?.LatestVersion);
+        Assert.Equal("Supports Vintage Story 1.22.7.", item?.Summary);
+        Assert.Equal("新增地面睡眠", item?.LatestChangelog);
+        Assert.Equal(new DateTimeOffset(2026, 12, 13, 13, 3, 34, TimeSpan.Zero), item?.LastReleasedAtUtc);
+        var summary = await Vs2QQProcessService.SummarizeModDbItemAsync(new RobotAiSettings(), "最新版本号是多少？", item!, CancellationToken.None);
+        var message = Vs2QQProcessService.BuildModDbNewsMessage(item!, summary);
+        var text = (string?)message[0]?["data"]?["text"];
+        Assert.Contains("最新版本：1.0.14", text);
+        Assert.DoesNotContain("1.0.11", text);
+        var native = RobotOneBotMessageBuilder.BuildNativeMessage(message);
+        Assert.Contains("**最新版本** 1.0.14", (string?)native?[0]?["data"]?["content"]);
         Assert.Equal(expectedPaths.Split(','), handler.Paths);
     }
 
@@ -74,6 +91,9 @@ public sealed class QQBotGroupAiTests
         var item = await Vs2QQProcessService.FetchModDbItemAsync(client, "example", CancellationToken.None);
 
         Assert.Equal(123L, item?.ModId);
+        Assert.Null(item?.LatestVersion);
+        var text = (string?)Vs2QQProcessService.BuildModDbNewsMessage(item!, "")[0]?["data"]?["text"];
+        Assert.DoesNotContain("最新版本", text);
         Assert.Equal(["/api/mod/example"], handler.Paths);
     }
 

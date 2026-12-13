@@ -1,5 +1,17 @@
 # QQ Bot extension changelog
 
+## 3.0.15
+
+### ModDB 版本查询
+
+- 群内 @机器人发送模组链接时，回复会单独显示 ModDB 最新发布记录中的版本号，避免把作者简介中的旧版本误报为最新版。
+- 仅询问最新版本号时可直接返回查询结果。询问最新变更时，机器人会参考该版本的更新日志。
+
+### ModDB version lookups
+
+- Replies to mod links now show the version from the latest ModDB release in a separate field, so outdated descriptions no longer determine the reported version.
+- The bot answers version-only questions directly and uses the latest release notes for questions about recent changes.
+
 ## 3.0.14
 
 ### 群聊问答
