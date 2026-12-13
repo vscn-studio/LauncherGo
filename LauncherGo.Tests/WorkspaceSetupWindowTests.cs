@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -93,6 +94,55 @@ public sealed class WorkspaceSetupWindowTests
                 Next();
                 await WaitFor(() => !window.IsVisible);
                 Assert.Equal((root.FullName, "zh-CN", ThemeMode.Dark, ThemePreset.Forest), result);
+            }
+            finally { window.Close(); root.Delete(true); }
+            return true;
+        }, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task FirstLaunchAcceptsDefaultsWithTheLinuxSmokeTestKeys()
+    {
+        using var session = HeadlessUnitTestSession.StartNew(typeof(ToolTipTypographyTests));
+        await session.Dispatch(async () =>
+        {
+            var root = Directory.CreateTempSubdirectory("launchergo-keys-");
+            var language = new LocalizationService();
+            language.SetLanguage("en-US");
+            var preferences = new LauncherPreferences { WorkspaceRoot = root.FullName };
+            var window = new WorkspaceSetupWindow(preferences, language, new Packages { Offline = true },
+                (_, selection) =>
+                {
+                    selection.WriteTo(preferences);
+                    return Task.FromResult(true);
+                });
+            window.Show();
+            try
+            {
+                Assert.Equal("LauncherGo setup", window.Title);
+                void Press(PhysicalKey key)
+                {
+                    window.KeyPressQwerty(key, RawInputModifiers.None);
+                    if (window.IsVisible) window.KeyReleaseQwerty(key, RawInputModifiers.None);
+                    Dispatcher.UIThread.RunJobs();
+                }
+                Press(PhysicalKey.Tab);
+                Press(PhysicalKey.Enter);
+                Assert.True(window.FindControl<StackPanel>("Appearance")!.IsVisible);
+                Press(PhysicalKey.Tab);
+                Press(PhysicalKey.Tab);
+                Press(PhysicalKey.Tab);
+                Press(PhysicalKey.Enter);
+                Assert.True(window.FindControl<StackPanel>("DirectoryPage")!.IsVisible);
+                Press(PhysicalKey.Enter);
+                await WaitFor(() => window.FindControl<StackPanel>("Packages")!.IsVisible);
+                Press(PhysicalKey.Enter);
+                Assert.True(window.FindControl<StackPanel>("Review")!.IsVisible);
+                Assert.False(preferences.IsOnboardingCompleted);
+                Press(PhysicalKey.Enter);
+                await WaitFor(() => !window.IsVisible);
+                Assert.True(preferences.IsOnboardingCompleted);
+                Assert.Equal(root.FullName, preferences.WorkspaceRoot);
             }
             finally { window.Close(); root.Delete(true); }
             return true;

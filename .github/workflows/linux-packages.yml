@@ -112,15 +112,28 @@ jobs:
           "$1" >"$log" 2>&1 &
           app_pid=$!
           trap 'kill -KILL "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
-          setup=$(timeout 45s xdotool search --sync --onlyvisible --name 'Choose a workspace') || { cat "$log" >&2; exit 1; }
-          test ! -f "$XDG_DATA_HOME/LauncherGo/launcher-preferences.json"
-          xdotool windowfocus --sync "$setup" key Return
+          preferences="$XDG_DATA_HOME/LauncherGo/launcher-preferences.json"
+          setup=$(timeout 45s xdotool search --sync --onlyvisible --name '^LauncherGo setup$') || {
+            echo "Setup did not appear for $1" >&2
+            cat "$log" >&2
+            exit 1
+          }
+          test ! -f "$preferences"
+          # Tab past the language and appearance selectors to Next, then accept the default workspace.
+          xdotool windowfocus --sync "$setup" key --delay 200 Tab Return Tab Tab Tab Return Return
+          # Workspace validation is asynchronous. Skip package selection and confirm the review.
+          for attempt in {1..30}; do
+            sleep 0.3
+            [[ ! -f "$preferences" && "$(xdotool getwindowfocus)" == "$setup" ]] || break
+            xdotool key Return
+          done
           if ! timeout 45s xdotool search --sync --onlyvisible --name '^LauncherGo$' ||
              ! grep -Eq '/shared/Microsoft.NETCore.App/11\.0\.[0-9]+/libcoreclr\.so' "/proc/$app_pid/maps"; then
+            echo "Launcher did not start after setup for $1" >&2
             cat "$log" >&2
             exit 1
           fi
-          jq -e --arg dir "$XDG_DATA_HOME/LauncherGo" '.IsOnboardingCompleted and .WorkspaceRoot == $dir' "$XDG_DATA_HOME/LauncherGo/launcher-preferences.json"
+          jq -e --arg dir "$XDG_DATA_HOME/LauncherGo" '.IsOnboardingCompleted and .WorkspaceRoot == $dir' "$preferences"
           SMOKE
           done
       - name: Check missing runtime guidance
