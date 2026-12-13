@@ -6204,8 +6204,15 @@
   <data name="WorkspaceSetupDescription" xml:space="preserve"><value>В рабочей области хранятся серверы, экземпляры, сохранения и расширения. Используйте папку по умолчанию или выберите существующую рабочую область.</value></data>
   <data name="WorkspaceResetDescription" xml:space="preserve"><value>Настройки языка, оформления, запуска, загрузок и интеграций будут сброшены. Экземпляры, сохранения, расширения и их настройки останутся в исходной рабочей области.</value></data>
   <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Открыть рабочую область</value></data>
-  <data name="WorkspaceResetApply" xml:space="preserve"><value>Сбросить и применить</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Сбросить и открыть настройку</value></data>
   <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Укажите абсолютный путь к рабочей области.</value></data>
   <data name="WorkspaceResetDone" xml:space="preserve"><value>Настройки лаунчера сброшены.</value></data>
   <data name="MetricsPlayerNamesAvailable" xml:space="preserve"><value>Доступны имена игроков: {0} из {1}</value></data>
+  <data name="GuideTitle" xml:space="preserve"><value>Настройка LauncherGo</value></data>
+  <data name="GuideWelcome" xml:space="preserve"><value>Добро пожаловать в LauncherGo</value></data>
+  <data name="GuidePrevious" xml:space="preserve"><value>Назад</value></data>
+  <data name="GuideNext" xml:space="preserve"><value>Далее</value></data>
+  <data name="GuideReview" xml:space="preserve"><value>Проверьте настройки</value></data>
+  <data name="GuidePackagesHint" xml:space="preserve"><value>Скачайте сервер или импортируйте архив. Этот шаг можно пропустить и вернуться к нему в разделе «Версии».</value></data>
+  <data name="GuidePackagePlatform" xml:space="preserve"><value>Выберите официальный архив сервера для {0}.</value></data>
 </root>

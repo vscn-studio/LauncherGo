@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -11,10 +10,6 @@ namespace LauncherGo.Ui.Views;
 
 public partial class LauncherMainWindow
 {
-    private static readonly Regex ServerPackageFilePattern = new(
-        @"^vs_server_(?<platform>[a-z0-9-]+)_(?<version>\d+(?:\.\d+)+(?:[-+][a-z0-9.-]+)?)\.(?:zip|tar\.gz)$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
     private sealed record LocalServerPackage(string FileName, string Version, string Platform, long SizeBytes, string Md5);
 
     private sealed record ServerPackageRow(
@@ -92,7 +87,7 @@ public partial class LauncherMainWindow
         foreach (var path in packagePaths)
         {
             var fileName = Path.GetFileName(path);
-            var match = ServerPackageFilePattern.Match(fileName);
+            var match = ServerPackageDownloads.FilePattern.Match(fileName);
             if (!match.Success)
                 continue;
             var platform = match.Groups["platform"].Value;
@@ -132,17 +127,7 @@ public partial class LauncherMainWindow
 
         foreach (var entry in _serverCatalogEntries)
         {
-            if (entry.FileName.IndexOfAny(['/', '\\']) >= 0 ||
-                !string.Equals(Path.GetFileName(entry.FileName), entry.FileName, StringComparison.Ordinal))
-                continue;
-
-            var match = ServerPackageFilePattern.Match(entry.FileName);
-            if (!match.Success)
-                continue;
-
-            var platform = match.Groups["platform"].Value;
-            if (!ServerDownloadEntry.IsCurrentPlatform(platform)) continue;
-
+            if (!ServerPackageDownloads.IsCompatible(entry.FileName)) continue;
             if (!remoteFileNames.Add(entry.FileName))
                 continue;
 
@@ -150,7 +135,7 @@ public partial class LauncherMainWindow
             rows.Add(new ServerPackageRow(
                 entry.FileName,
                 entry.Version,
-                FormatServerPlatform(platform),
+                FormatServerPlatform(ServerDownloadEntry.CurrentPlatform),
                 local?.SizeBytes ?? entry.FileSizeBytes,
                 entry.FileSize,
                 local?.Md5 ?? entry.Md5,
@@ -397,24 +382,7 @@ public partial class LauncherMainWindow
         await RunDownloadAsync("vanilla:" + entry.FileName, "Vintage Story · " + entry.Version, async progress =>
         {
             var root = _preferencesService.Load().ServerDirectory;
-            var fileName = entry.FileName;
-            if (fileName.IndexOfAny(['/', '\\']) >= 0 ||
-                !string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal) ||
-                !ServerPackageFilePattern.IsMatch(fileName))
-                throw new InvalidDataException(L("目录返回的服务端文件名无效。", "The catalog returned an invalid server filename."));
-
-            Directory.CreateDirectory(root);
-            var partial = Path.Combine(root, Guid.NewGuid().ToString("N") + ".part");
-            try
-            {
-                await _packages.DownloadByCdnAsync(entry.CdnUrl, partial, null, _networkLifetime.Token, progress);
-                File.Move(partial, Path.Combine(root, fileName), overwrite: true);
-            }
-            finally
-            {
-                File.Delete(partial);
-            }
-
+            await ServerPackageDownloads.DownloadAsync(_packages, _localization, entry, root, _networkLifetime.Token, transfer: progress);
             RefreshVersions();
         }, expectedSize: entry.FileSizeBytes);
     }

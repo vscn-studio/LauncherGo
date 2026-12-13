@@ -6203,8 +6203,15 @@ Available points: {0}</value>
   <data name="WorkspaceSetupDescription" xml:space="preserve"><value>The workspace holds servers, instances, saves and extensions. Use the default folder or choose an existing workspace.</value></data>
   <data name="WorkspaceResetDescription" xml:space="preserve"><value>Language, appearance, startup, download and integration preferences will return to their defaults. Instances, saves, extensions and extension settings stay in their original workspace.</value></data>
   <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Open workspace</value></data>
-  <data name="WorkspaceResetApply" xml:space="preserve"><value>Reset and apply</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Reset and open setup</value></data>
   <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Enter an absolute path for the workspace.</value></data>
   <data name="WorkspaceResetDone" xml:space="preserve"><value>Launcher settings reset.</value></data>
   <data name="MetricsPlayerNamesAvailable" xml:space="preserve"><value>Player names available: {0} of {1}</value></data>
+  <data name="GuideTitle" xml:space="preserve"><value>LauncherGo setup</value></data>
+  <data name="GuideWelcome" xml:space="preserve"><value>Welcome to LauncherGo</value></data>
+  <data name="GuidePrevious" xml:space="preserve"><value>Back</value></data>
+  <data name="GuideNext" xml:space="preserve"><value>Next</value></data>
+  <data name="GuideReview" xml:space="preserve"><value>Review your settings</value></data>
+  <data name="GuidePackagesHint" xml:space="preserve"><value>Download a server package, import a local archive, or continue and use Versions later.</value></data>
+  <data name="GuidePackagePlatform" xml:space="preserve"><value>Select an official server archive for {0}.</value></data>
 </root>

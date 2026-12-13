@@ -35,7 +35,7 @@ The dot beside each instance name shows its state. The chart button in its actio
 
 ## Download and Install
 
-[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.3 release notes](./docs/releases/v3.0.3.en-US.md) · [3.0.2 release notes](./docs/releases/v3.0.2.en-US.md)
+[Download a release](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.4-pre.1 release notes](./docs/releases/v3.0.4-pre.1.en-US.md) · [3.0.3 release notes](./docs/releases/v3.0.3.en-US.md) · [3.0.2 release notes](./docs/releases/v3.0.2.en-US.md)
 
 - **Online installer** `LauncherGo-Setup-<version>-win-x64.exe` checks for the .NET 11 and ASP.NET Core 11 runtimes and installs them when needed.
 - **Portable package** `LauncherGo-portable-<version>-win-x64.zip` uses the system x64 .NET 11 and ASP.NET Core 11 runtimes for both the launcher and ServerHost. Extract the whole archive and run `LauncherGo.App.exe`. If a runtime is missing, a dialog links to its download.
@@ -49,9 +49,9 @@ The dot beside each instance name shows its state. The chart button in its actio
 
 ### Create your first server
 
-On first launch, choose the default folder or open an existing workspace. Change it later under **Settings → Server instances**. **Settings → General → Reset launcher settings** restores preferences such as language, appearance, startup and integrations and lets you choose the workspace again. Servers, saves, installed extensions and their settings stay in their original folders.
+On first launch, choose your language and appearance, then use the default folder or open an existing workspace. Change it later under **Settings → Server instances**. **Settings → General → Reset launcher settings** restores preferences such as language, appearance, startup and integrations and reopens setup after you confirm the workspace. Servers, saves, installed extensions and their settings stay in their original folders.
 
-1. Open **Versions** and download the server for your platform, or import `vs_server_win-x64_<version>.zip` on Windows or `vs_server_linux-x64_<version>.tar.gz` on Linux.
+1. Download the server for your platform during setup or later under **Versions**. You can also import `vs_server_win-x64_<version>.zip` on Windows or `vs_server_linux-x64_<version>.tar.gz` on Linux.
 2. Open **Instances**, create a profile, choose a name and server version, and confirm deployment of Server Bridge. This mod runs on the server. Players can connect with their existing clients.
 3. Configure the server from the instance row, then start it from the instance list.
 4. Open its console to follow output and send server commands.
@@ -206,7 +206,7 @@ bash scripts/package-linux.sh
 Run this command from the repository root with PowerShell 7, the .NET 11 SDK and Inno Setup 6. The installer and portable ZIP are written to `artifacts/installer/` and `artifacts/portable/`. [Windows packaging](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.3
+./scripts/package-windows.ps1 -Version 3.0.4-pre.1
 ```
 
 ## License and Notices

@@ -13,6 +13,10 @@ public class LauncherPreferences
 
     public bool IsOnboardingCompleted { get; set; }
 
+    // Older builds also wrote IsOnboardingCompleted=false for configured workspaces.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ResumeSetupAfterReset { get; set; }
+
     public string Language { get; set; } = SystemLanguage;
 
     public ThemeMode ThemeMode { get; set; } = ThemeMode.System;

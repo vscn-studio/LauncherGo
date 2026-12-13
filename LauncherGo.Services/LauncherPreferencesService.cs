@@ -79,7 +79,7 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
             if (parsed is null) return Defaults();
             if (workspace != null) parsed.WorkspaceRoot = workspace;
             // Earlier 3.0 builds saved a configured workspace without setting the onboarding flag.
-            if (!string.IsNullOrWhiteSpace(parsed.WorkspaceRoot)) parsed.IsOnboardingCompleted = true;
+            if (!parsed.ResumeSetupAfterReset && !string.IsNullOrWhiteSpace(parsed.WorkspaceRoot)) parsed.IsOnboardingCompleted = true;
             return Normalize(parsed);
         }
         catch (JsonException)
@@ -120,6 +120,7 @@ public sealed class LauncherPreferencesService : ILauncherPreferencesService
         return new LauncherPreferences
         {
             IsOnboardingCompleted = source.IsOnboardingCompleted,
+            ResumeSetupAfterReset = source.ResumeSetupAfterReset && !source.IsOnboardingCompleted,
             Language = string.IsNullOrWhiteSpace(source.Language)
                 ? defaults.Language
                 : source.Language.Trim(),

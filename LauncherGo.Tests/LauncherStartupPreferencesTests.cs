@@ -1,10 +1,12 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using LauncherGo.Domains.Enums;
 using LauncherGo.Domains.Models;
 using LauncherGo.Gateway.Configuration;
 using LauncherGo.QQBot.Configuration;
 using LauncherGo.Services;
+using LauncherGo.Ui.Views;
 using Xunit;
 
 namespace LauncherGo.Tests;
@@ -33,6 +35,33 @@ public sealed class LauncherStartupPreferencesTests
             Assert.Equal(Path.Combine(workspace, "compressed-saves"), existing.SaveCompression.CompressionPath);
             Assert.False(Directory.Exists(workspace));
             Assert.Equal(saved, File.ReadAllText(path));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public void ResetWorkspaceResumesGuideUntilSelectionsAreSaved()
+    {
+        var root = Directory.CreateTempSubdirectory("launchergo-resume-");
+        try
+        {
+            var path = Path.Combine(root.FullName, "launcher-preferences.json");
+            var reset = new LauncherPreferences { WorkspaceRoot = root.FullName, ResumeSetupAfterReset = true };
+            File.WriteAllText(path, JsonSerializer.Serialize(reset));
+            var pending = LauncherPreferencesService.ReadPreferences(path);
+            Assert.False(pending.IsOnboardingCompleted);
+            Assert.True(pending.ResumeSetupAfterReset);
+            Assert.Equal(root.FullName, pending.WorkspaceRoot);
+
+            var selection = new WorkspaceSetupWindow.Selection(root.FullName, "en-US",
+                ThemeMode.Dark, new AppearanceSettings());
+            selection.WriteTo(pending);
+            File.WriteAllText(path, JsonSerializer.Serialize(pending));
+            var saved = LauncherPreferencesService.ReadPreferences(path);
+            Assert.True(saved.IsOnboardingCompleted);
+            Assert.False(saved.ResumeSetupAfterReset);
+            Assert.Equal("en-US", saved.Language);
+            Assert.Equal(selection.Theme, saved.ThemeMode);
         }
         finally { root.Delete(true); }
     }

@@ -30,8 +30,77 @@ public sealed class QQBotGroupAiTests
     [InlineData("https://mods.vintagestory.at.evil.test/example")]
     [InlineData("http://mods.vintagestory.at/example")]
     [InlineData("https://example.test/example")]
-    public void RejectsNonOfficialModDbLinks(string url) =>
+    [InlineData("https://mods.vintagestory.at/show/mod/no-id")]
+    [InlineData("https://mods.vintagestory.at/show%2Fmod%2F80747")]
+    public void RejectsInvalidModDbLinks(string url) =>
         Assert.False(Vs2QQProcessService.TryParseModDbUrl(url, out _));
+
+    [Theory]
+    [InlineData("slssmod", "/api/mod/slssmod,/slssmod,/api/mod/13632")]
+    [InlineData("show/mod/80747", "/show/mod/80747,/api/mod/13632")]
+    public async Task ResolvesModDbPageToItsModId(string path, string expectedPaths)
+    {
+        var handler = new ModDbHandler(requestPath => requestPath switch
+        {
+            "/api/mod/slssmod" => """{"statuscode":"404"}""",
+            "/slssmod" or "/show/mod/80747" => """
+                <script>assetid = 80747;</script>
+                <script nonce="example" type="text/javascript">
+                    modId = 13632;
+                </script>
+                """,
+            "/api/mod/13632" => """
+                {"statuscode":"200","mod":{"modid":13632,"assetid":80747,"urlalias":"slssmod",
+                 "name":"Seraph Living Survival Simulation","releases":[{"modidstr":"vsslssmod"}]}}
+                """,
+            _ => throw new InvalidOperationException(requestPath)
+        });
+        using var client = new HttpClient(handler);
+        Assert.True(Vs2QQProcessService.TryParseModDbUrl("https://mods.vintagestory.at/" + path, out var alias));
+
+        var item = await Vs2QQProcessService.FetchModDbItemAsync(client, alias, CancellationToken.None);
+
+        Assert.Equal("Seraph Living Survival Simulation", item?.Name);
+        Assert.Equal("https://mods.vintagestory.at/slssmod", item?.PageUrl);
+        Assert.Equal(expectedPaths.Split(','), handler.Paths);
+    }
+
+    [Fact]
+    public async Task MatchingModIdentifierNeedsOnlyOneRequest()
+    {
+        var handler = new ModDbHandler(_ => """{"mod":{"modid":123,"assetid":456,"urlalias":"example"}}""");
+        using var client = new HttpClient(handler);
+
+        var item = await Vs2QQProcessService.FetchModDbItemAsync(client, "example", CancellationToken.None);
+
+        Assert.Equal(123L, item?.ModId);
+        Assert.Equal(["/api/mod/example"], handler.Paths);
+    }
+
+    [Theory]
+    [InlineData("example")]
+    [InlineData("id:456")]
+    public async Task RejectsModDetailsForADifferentPage(string alias)
+    {
+        using var client = new HttpClient(new ModDbHandler(path => path.StartsWith("/api/", StringComparison.Ordinal)
+            ? """{"mod":{"modid":123,"assetid":789,"urlalias":"other"}}"""
+            : "<script>modId = 123;</script>"));
+
+        Assert.Null(await Vs2QQProcessService.FetchModDbItemAsync(client, alias, CancellationToken.None));
+    }
+
+    private sealed class ModDbHandler(Func<string, string> respond) : HttpMessageHandler
+    {
+        public List<string> Paths { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var uri = request.RequestUri!;
+            Assert.Equal("https://mods.vintagestory.at", uri.GetLeftPart(UriPartial.Authority));
+            Paths.Add(uri.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(respond(uri.AbsolutePath)) });
+        }
+    }
 
     [Fact]
     public void WikiLinksAreLimitedToTheSupportedProject()

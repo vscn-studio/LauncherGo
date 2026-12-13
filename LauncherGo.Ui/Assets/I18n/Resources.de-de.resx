@@ -6204,8 +6204,15 @@ Verfügbare Punkte: {0}</value>
   <data name="WorkspaceSetupDescription" xml:space="preserve"><value>Im Arbeitsbereich liegen Server, Instanzen, Spielstände und Erweiterungen. Verwenden Sie den Standardordner oder wählen Sie einen vorhandenen Arbeitsbereich.</value></data>
   <data name="WorkspaceResetDescription" xml:space="preserve"><value>Sprache, Darstellung, Start-, Download- und Integrationseinstellungen werden zurückgesetzt. Instanzen, Spielstände, Erweiterungen und deren Einstellungen bleiben im bisherigen Arbeitsbereich.</value></data>
   <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Arbeitsbereich öffnen</value></data>
-  <data name="WorkspaceResetApply" xml:space="preserve"><value>Zurücksetzen und anwenden</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Zurücksetzen und neu einrichten</value></data>
   <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Geben Sie einen absoluten Pfad für den Arbeitsbereich ein.</value></data>
   <data name="WorkspaceResetDone" xml:space="preserve"><value>Launcher-Einstellungen zurückgesetzt.</value></data>
   <data name="MetricsPlayerNamesAvailable" xml:space="preserve"><value>Verfügbare Spielernamen: {0} von {1}</value></data>
+  <data name="GuideTitle" xml:space="preserve"><value>LauncherGo einrichten</value></data>
+  <data name="GuideWelcome" xml:space="preserve"><value>Willkommen bei LauncherGo</value></data>
+  <data name="GuidePrevious" xml:space="preserve"><value>Zurück</value></data>
+  <data name="GuideNext" xml:space="preserve"><value>Weiter</value></data>
+  <data name="GuideReview" xml:space="preserve"><value>Einstellungen prüfen</value></data>
+  <data name="GuidePackagesHint" xml:space="preserve"><value>Laden Sie ein Serverpaket herunter oder importieren Sie ein lokales Archiv. Sie können das auch später unter „Versionen“ tun.</value></data>
+  <data name="GuidePackagePlatform" xml:space="preserve"><value>Wählen Sie ein offizielles Serverarchiv für {0}.</value></data>
 </root>

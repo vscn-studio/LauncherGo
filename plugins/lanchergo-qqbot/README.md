@@ -8,7 +8,8 @@
 
 - 启用 AI 后，玩家可在绑定群内 @机器人咨询服务器公开配置和基础游戏知识，机器人按连接设置排版回答。群聊 AI 不调用 MCP，不能查询密码、在线玩家姓名或玩家数据。
 - 在“机器人设置 → AI Embeddings”配置 OpenAI 兼容的嵌入接口并启用后台索引后，可在绑定群内 @机器人搜索模组，例如“搜索关于茶叶的模组”。机器人将最多 5 个语义匹配模组合并为一条消息，每行包含名称、简介和链接。索引进度显示在机器人页面的“AI Embeddings”切换页。默认 SQLite 索引位于机器人数据目录，可设置批次大小、目录同步间隔、结果数量和数据库路径。
-- 在绑定群内 @机器人并附上 `https://mods.vintagestory.at/模组别名`，可获得与 ModDB 推送相同排版的模组介绍。附上文明模拟 Wiki 的 GitHub 仓库或 `https://vscn-studio.github.io/Civilization-Simulation-Wiki/` 链接可提问 Wiki 内容。
+- 在绑定群内 @机器人并附上 ModDB 的模组别名链接或 `/show/mod/数字` 链接，可获得与 ModDB 推送相同排版的模组介绍。
+- 发送 `@机器人 查 Wiki 铜浴桶容量是多少？` 可搜索文明模拟 Wiki 正文。附上 [Wiki 首页](https://vscn-studio.github.io/Civilization-Simulation-Wiki/)或 GitHub 仓库链接也会搜索全站，附上具体文章或章节链接可限定范围。回答附参考页。首次查询从 GitHub 下载 Wiki 文档，缓存在内存中 30 分钟，无需配置 AI Embeddings。
 
 - 在绑定群中用 `/bind <游戏玩家名>` 发起绑定，玩家在游戏内确认。绑定后支持私聊 `/myinfo` 和群内 `/tp`。传送点可在设置中维护。
 - 支持服务器状态和玩家查询、管理员启停服及命令、密码管理、模组清单导出、打包和群文件上传。权限按群、管理员和实例关联检查。

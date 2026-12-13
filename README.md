@@ -35,7 +35,7 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 
 ## 下载与安装
 
-[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.3 更新说明](./docs/releases/v3.0.3.zh-CN.md) · [3.0.2 更新说明](./docs/releases/v3.0.2.zh-CN.md)
+[下载已发布版本](https://github.com/vscn-studio/LauncherGo/releases) · [3.0.4-pre.1 更新说明](./docs/releases/v3.0.4-pre.1.zh-CN.md) · [3.0.3 更新说明](./docs/releases/v3.0.3.zh-CN.md) · [3.0.2 更新说明](./docs/releases/v3.0.2.zh-CN.md)
 
 - **联网安装版** `LauncherGo-Setup-<版本>-win-x64.exe` 会检查并按需安装 .NET 11 和 ASP.NET Core 11 运行时。
 - **便携版** `LauncherGo-portable-<版本>-win-x64.zip` 完整解压后运行 `LauncherGo.App.exe`。启动器与 ServerHost 共用系统 x64 .NET 11 和 ASP.NET Core 11，缺少运行时时会弹出安装提示。
@@ -49,9 +49,9 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 
 ### 首次开服
 
-首次打开启动器时，选择默认目录或已有工作区。以后可以在「设置 → 服务器实例」更改目录。「设置 → 通用 → 重置启动器设置」会恢复语言、外观、启动和集成等首选项，并让你确认工作区。服务器、存档、已安装扩展及其配置保留在原目录。
+首次打开启动器时，按引导选择语言、外观和工作区。可以使用默认目录，也可以打开已有工作区。以后可以在「设置 → 服务器实例」更改目录。「设置 → 通用 → 重置启动器设置」会恢复语言、外观、启动和集成等首选项，并在确认工作区后重新打开启动引导。服务器、存档、已安装扩展及其配置保留在原目录。
 
-1. 在「版本」页面下载当前平台的服务端，或导入官方压缩包。Windows 使用 `vs_server_win-x64_<版本>.zip`，Linux 使用 `vs_server_linux-x64_<版本>.tar.gz`。
+1. 在首次引导中下载当前平台的服务端或导入官方压缩包。也可以跳过这一步，稍后在「版本」页面操作。Windows 使用 `vs_server_win-x64_<版本>.zip`，Linux 使用 `vs_server_linux-x64_<版本>.tar.gz`。
 2. 在「实例」页面创建实例，填写名称、选择服务端版本，并确认部署纯服务端模组 Server Bridge。玩家客户端无需安装它。
 3. 打开实例配置设置服务器参数，之后从实例列表启动服务器。
 4. 使用实例控制台查看输出并发送服务器命令。
@@ -208,7 +208,7 @@ bash scripts/package-linux.sh
 安装 PowerShell 7、.NET 11 SDK 和 Inno Setup 6 后，从仓库根目录运行。安装包和便携 ZIP 分别输出到 `artifacts/installer/` 和 `artifacts/portable/`。[Windows 打包](docs/windows-packaging.md)
 
 ```powershell
-./scripts/package-windows.ps1 -Version 3.0.3
+./scripts/package-windows.ps1 -Version 3.0.4-pre.1
 ```
 
 ## 许可证与声明

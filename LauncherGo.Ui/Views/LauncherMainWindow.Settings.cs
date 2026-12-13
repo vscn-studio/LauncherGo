@@ -132,7 +132,7 @@ public partial class LauncherMainWindow
             return;
         }
         draft = draft with { Catalog = catalogUrl.AbsoluteUri, Workspace = Path.TrimEndingDirectorySeparator(Path.GetFullPath(draft.Workspace)) };
-        try { await ApplyLauncherSettingsAsync(this, draft.Workspace, draft); }
+        try { await ApplyLauncherSettingsAsync(this, draft.Workspace, draft.WriteTo); }
         catch (Exception ex)
         {
             UpdateMessage.Text = L("应用设置失败", "Could not apply settings") + " · " + ex.Message;
@@ -143,14 +143,19 @@ public partial class LauncherMainWindow
     private async void OnResetLauncherSettings(object? sender, RoutedEventArgs e)
     {
         if (_activeWorkspace is not { } currentWorkspace || _applyingSettings) return;
-        var dialog = new WorkspaceSetupWindow(currentWorkspace, reset: true,
-            (owner, workspace) => ApplyLauncherSettingsAsync(owner, workspace, draft: null));
-        await dialog.ShowDialog(this);
+        await WorkspaceSetupWindow.ShowResetAndGuideAsync(this, currentWorkspace, _localization, _packages,
+            _preferencesService.Load, (owner, workspace) => ApplyLauncherSettingsAsync(owner, workspace, write: null),
+            (owner, selection) => ApplyLauncherSettingsAsync(owner, selection.Workspace, prefs =>
+            {
+                selection.WriteTo(prefs);
+                // Rebuild the default compression directory for the workspace selected in the guide.
+                prefs.SaveCompression.CompressionPath = "";
+            }));
     }
 
-    private async Task<bool> ApplyLauncherSettingsAsync(Window owner, string workspace, SettingsDraft? draft)
+    private async Task<bool> ApplyLauncherSettingsAsync(Window owner, string workspace, Action<LauncherPreferences>? write)
     {
-        bool reset = draft is null;
+        bool reset = write is null;
         bool switching = !workspace.Equals(Path.TrimEndingDirectorySeparator(_preferencesService.Load().WorkspaceRoot),
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
         if ((reset || switching) && (_networkBusy || _integrationBusy))
@@ -166,10 +171,9 @@ public partial class LauncherMainWindow
                 if (switching && !await StopNetworkForWorkspaceChangeAsync(owner)) return;
                 if (switching) await Task.WhenAll(_modChecks.Values.Select(checks => checks.DrainAsync()));
                 var previous = _preferencesService.Load();
-                var prefs = reset ? new LauncherPreferences { WorkspaceRoot = workspace } : previous;
+                var prefs = reset ? new LauncherPreferences { WorkspaceRoot = workspace, ResumeSetupAfterReset = true } : previous;
                 bool oldStartup = previous.StartWithWindows;
-                draft?.WriteTo(prefs);
-                prefs.IsOnboardingCompleted = true;
+                write?.Invoke(prefs);
                 if (switching) await _extensions.ShutdownAsync();
                 try
                 {

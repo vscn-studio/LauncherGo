@@ -6203,8 +6203,15 @@
   <data name="WorkspaceSetupDescription" xml:space="preserve"><value>工作区存放服务端、实例、存档和扩展。可以使用默认目录，也可以选择已有工作区。</value></data>
   <data name="WorkspaceResetDescription" xml:space="preserve"><value>语言、外观、启动项、下载和集成首选项将恢复默认值。现有实例、存档、扩展和扩展配置保留在原工作区。</value></data>
   <data name="WorkspaceSetupOpen" xml:space="preserve"><value>打开工作区</value></data>
-  <data name="WorkspaceResetApply" xml:space="preserve"><value>重置并应用</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>重置并启动引导</value></data>
   <data name="WorkspacePathAbsolute" xml:space="preserve"><value>请输入工作区的完整目录路径。</value></data>
   <data name="WorkspaceResetDone" xml:space="preserve"><value>启动器设置已重置。</value></data>
   <data name="MetricsPlayerNamesAvailable" xml:space="preserve"><value>已获取 {0} / {1} 位在线玩家的名单</value></data>
+  <data name="GuideTitle" xml:space="preserve"><value>LauncherGo 初始设置</value></data>
+  <data name="GuideWelcome" xml:space="preserve"><value>欢迎使用 LauncherGo</value></data>
+  <data name="GuidePrevious" xml:space="preserve"><value>上一步</value></data>
+  <data name="GuideNext" xml:space="preserve"><value>下一步</value></data>
+  <data name="GuideReview" xml:space="preserve"><value>确认设置</value></data>
+  <data name="GuidePackagesHint" xml:space="preserve"><value>可以下载服务端或导入本地压缩包，也可以直接进入下一步，稍后在「版本」中操作。</value></data>
+  <data name="GuidePackagePlatform" xml:space="preserve"><value>请选择适用于 {0} 的官方服务端压缩包。</value></data>
 </root>

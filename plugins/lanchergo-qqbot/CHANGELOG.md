@@ -1,5 +1,17 @@
 # QQ Bot extension changelog
 
+## 3.0.14
+
+### 群聊问答
+
+- 修复网页别名与模组标识不同或使用 `/show/mod/` 数字链接时，ModDB 查询失败或返回其他模组的问题。
+- 新增 `@机器人 查 Wiki 问题`。支持全文检索文明模拟 Wiki，按文章或章节链接限定范围，并在回答中附上参考页。首次查询下载文档，缓存在内存中 30 分钟。
+
+### Group questions
+
+- Fixed failed or incorrect ModDB lookups for aliases that differ from mod identifiers and for numeric `/show/mod/` links.
+- Mention the bot with `Wiki` and a question to search the Civilization Simulation Wiki. Article and section links narrow the search. Answers include reference links. The bot downloads the documents on first use and caches them in memory for 30 minutes.
+
 ## 3.0.13
 
 ### 消息格式

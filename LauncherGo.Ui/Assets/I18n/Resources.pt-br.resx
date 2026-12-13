@@ -6204,8 +6204,15 @@ Pontos disponíveis: {0}</value>
   <data name="WorkspaceSetupDescription" xml:space="preserve"><value>O espaço de trabalho armazena servidores, instâncias, jogos salvos e extensões. Use a pasta padrão ou escolha um espaço de trabalho existente.</value></data>
   <data name="WorkspaceResetDescription" xml:space="preserve"><value>As configurações de idioma, aparência, inicialização, downloads e integrações voltarão aos valores padrão. As instâncias, os jogos salvos, as extensões e suas configurações permanecerão no espaço de trabalho original.</value></data>
   <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Abrir espaço de trabalho</value></data>
-  <data name="WorkspaceResetApply" xml:space="preserve"><value>Redefinir e aplicar</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Redefinir e configurar</value></data>
   <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Insira um caminho absoluto para o espaço de trabalho.</value></data>
   <data name="WorkspaceResetDone" xml:space="preserve"><value>As configurações do inicializador foram redefinidas.</value></data>
   <data name="MetricsPlayerNamesAvailable" xml:space="preserve"><value>Nomes de jogadores disponíveis: {0} de {1}</value></data>
+  <data name="GuideTitle" xml:space="preserve"><value>Configuração do LauncherGo</value></data>
+  <data name="GuideWelcome" xml:space="preserve"><value>Boas-vindas ao LauncherGo</value></data>
+  <data name="GuidePrevious" xml:space="preserve"><value>Voltar</value></data>
+  <data name="GuideNext" xml:space="preserve"><value>Avançar</value></data>
+  <data name="GuideReview" xml:space="preserve"><value>Revise as configurações</value></data>
+  <data name="GuidePackagesHint" xml:space="preserve"><value>Baixe um pacote de servidor ou importe um arquivo local. Você também pode fazer isso mais tarde em “Versões”.</value></data>
+  <data name="GuidePackagePlatform" xml:space="preserve"><value>Selecione um arquivo oficial do servidor para {0}.</value></data>
 </root>

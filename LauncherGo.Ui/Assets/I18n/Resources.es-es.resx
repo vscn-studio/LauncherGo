@@ -6204,8 +6204,15 @@ Puntos disponibles: {0}</value>
   <data name="WorkspaceSetupDescription" xml:space="preserve"><value>El espacio de trabajo contiene servidores, instancias, partidas guardadas y extensiones. Usa la carpeta predeterminada o elige un espacio de trabajo existente.</value></data>
   <data name="WorkspaceResetDescription" xml:space="preserve"><value>Se restablecerán los ajustes de idioma, apariencia, inicio, descargas e integraciones. Las instancias, las partidas guardadas, las extensiones y sus ajustes se conservarán en el espacio de trabajo original.</value></data>
   <data name="WorkspaceSetupOpen" xml:space="preserve"><value>Abrir espacio de trabajo</value></data>
-  <data name="WorkspaceResetApply" xml:space="preserve"><value>Restablecer y aplicar</value></data>
+  <data name="WorkspaceResetApply" xml:space="preserve"><value>Restablecer y configurar</value></data>
   <data name="WorkspacePathAbsolute" xml:space="preserve"><value>Introduce una ruta absoluta para el espacio de trabajo.</value></data>
   <data name="WorkspaceResetDone" xml:space="preserve"><value>Se han restablecido los ajustes del lanzador.</value></data>
   <data name="MetricsPlayerNamesAvailable" xml:space="preserve"><value>Nombres de jugadores disponibles: {0} de {1}</value></data>
+  <data name="GuideTitle" xml:space="preserve"><value>Configuración de LauncherGo</value></data>
+  <data name="GuideWelcome" xml:space="preserve"><value>Te damos la bienvenida a LauncherGo</value></data>
+  <data name="GuidePrevious" xml:space="preserve"><value>Atrás</value></data>
+  <data name="GuideNext" xml:space="preserve"><value>Siguiente</value></data>
+  <data name="GuideReview" xml:space="preserve"><value>Revisa la configuración</value></data>
+  <data name="GuidePackagesHint" xml:space="preserve"><value>Descarga un paquete de servidor o importa un archivo local. También puedes hacerlo más tarde en «Versiones».</value></data>
+  <data name="GuidePackagePlatform" xml:space="preserve"><value>Selecciona un archivo oficial del servidor para {0}.</value></data>
 </root>

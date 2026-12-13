@@ -103,12 +103,12 @@ public partial class App : Application
             if (preferences.IsOnboardingCompleted)
                 desktop.MainWindow = ServiceLocator.GetRequiredService<LauncherMainWindow>();
             else
-                desktop.MainWindow = new WorkspaceSetupWindow(preferences.WorkspaceRoot, reset: false, (_, workspace) =>
+                desktop.MainWindow = new WorkspaceSetupWindow(preferences, localizationService,
+                    ServiceLocator.GetRequiredService<IServerPackageService>(), (_, selection) =>
                 {
                     if (preferences.SaveCompression.CompressionPath == LauncherPathHelper.GetSaveCompressionDirectory(preferences.WorkspaceRoot))
-                        preferences.SaveCompression.CompressionPath = LauncherPathHelper.GetSaveCompressionDirectory(workspace);
-                    preferences.WorkspaceRoot = workspace;
-                    preferences.IsOnboardingCompleted = true;
+                        preferences.SaveCompression.CompressionPath = LauncherPathHelper.GetSaveCompressionDirectory(selection.Workspace);
+                    selection.WriteTo(preferences);
                     preferencesService.Save(preferences);
                     var main = ServiceLocator.GetRequiredService<LauncherMainWindow>();
                     desktop.MainWindow = main;

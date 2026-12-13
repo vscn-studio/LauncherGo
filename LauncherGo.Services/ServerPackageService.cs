@@ -24,7 +24,7 @@ public sealed partial class ServerPackageService : IServerPackageService
     public async Task<IReadOnlyList<ServerDownloadEntry>> GetServerDownloadEntriesAsync(
         CancellationToken cancellationToken = default)
     {
-        var preferences = _preferencesService.Load();
+        var preferences = _preferencesService.LoadForStartup();
         var result = new List<ServerDownloadEntry>();
         var errors = new List<string>();
 
@@ -163,7 +163,7 @@ public sealed partial class ServerPackageService : IServerPackageService
     public Task DownloadByCdnAsync(string cdnUrl, string targetFilePath, IProgress<double>? progress,
         CancellationToken cancellationToken, IProgress<DownloadProgress>? transfer)
     {
-        var preferences = _preferencesService.Load();
+        var preferences = _preferencesService.LoadForStartup();
         return new HttpRangeFileDownloader(HttpClient).DownloadAsync(cdnUrl, targetFilePath, new()
         {
             EnableRangeRequests = preferences.EnableChunkedDownloads && preferences.DownloadChunkCount > 1,
