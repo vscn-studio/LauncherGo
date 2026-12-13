@@ -187,13 +187,10 @@ public sealed class ModListExportService : IModListExportService
         if (!string.IsNullOrWhiteSpace(alias))
             return $"https://mods.vintagestory.at/{Uri.EscapeDataString(alias)}";
 
-        var numericId = 0;
-        if (mod.TryGetProperty("modid", out var modId) &&
-            ((modId.ValueKind == JsonValueKind.Number && modId.TryGetInt32(out numericId)) ||
-             (modId.ValueKind == JsonValueKind.String && int.TryParse(modId.GetString(), out numericId))) &&
-            numericId > 0)
+        // The website uses an asset ID for /show/mod/, unlike the API's /api/mod/{modid}.
+        if (mod.TryGetProperty("assetid", out var assetId) && long.TryParse(assetId.ToString(), out var id) && id > 0)
         {
-            return $"https://mods.vintagestory.at/show/mod/{numericId}";
+            return $"https://mods.vintagestory.at/show/mod/{id}";
         }
 
         return fallback;
@@ -259,7 +256,10 @@ public sealed class ModListExportService : IModListExportService
         builder.AppendLine("| " + string.Join(" | ", columns.Select(static _ => "---")) + " |");
         foreach (var row in rows)
         {
-            builder.Append("| ").Append(string.Join(" | ", columns.Select(column => EscapeMarkdown(column.Value(row))))).AppendLine(" |");
+            builder.Append("| ").Append(string.Join(" | ", columns.Select(column =>
+                column.Column == ModListExportColumn.Website && row.Website.Length > 0
+                    ? $"[ModDB]({row.Website})"
+                    : EscapeMarkdown(column.Value(row))))).AppendLine(" |");
         }
 
         return builder.ToString();

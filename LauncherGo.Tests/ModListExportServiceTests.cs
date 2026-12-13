@@ -38,6 +38,8 @@ public sealed class ModListExportServiceTests
         Assert.Contains("中文 Simple Voice Chat", content);
         Assert.Contains("simplevoicechat", content);
         Assert.Contains("https://mods.vintagestory.at/simplevoicechat", content);
+        if (format == ModListExportFormat.Markdown)
+            Assert.Contains("[ModDB](https://mods.vintagestory.at/simplevoicechat)", content);
         Assert.Contains("C:\\mods\\simplevoicechat.zip", content);
         Assert.Contains("exampledependency@1.2.0", content);
     }
@@ -88,9 +90,11 @@ public sealed class ModListExportServiceTests
 
     [Theory]
     [InlineData("{\"statuscode\":200,\"mod\":{\"urlalias\":\"simplevoicechat\",\"modid\":12}}", "https://mods.vintagestory.at/simplevoicechat")]
-    [InlineData("{\"statuscode\":200,\"mod\":{\"modid\":12}}", "https://mods.vintagestory.at/show/mod/12")]
+    [InlineData("{\"statuscode\":200,\"mod\":{\"modid\":12,\"assetid\":45}}", "https://mods.vintagestory.at/show/mod/45")]
+    [InlineData("{\"statuscode\":200,\"mod\":{\"modid\":12,\"assetid\":\"45\"}}", "https://mods.vintagestory.at/show/mod/45")]
+    [InlineData("{\"statuscode\":200,\"mod\":{\"modid\":12}}", "https://mods.vintagestory.at/simplevoicechat")]
     [InlineData("{\"statuscode\":404}", "https://mods.vintagestory.at/simplevoicechat")]
-    public void OfficialWebsiteResolution_PrefersAliasThenNumericIdThenFallback(string json, string expected)
+    public void OfficialWebsiteResolution_PrefersAliasThenAssetIdThenFallback(string json, string expected)
     {
         using var document = JsonDocument.Parse(json);
 

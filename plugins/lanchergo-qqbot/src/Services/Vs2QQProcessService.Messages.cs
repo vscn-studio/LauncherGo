@@ -295,7 +295,7 @@ internal sealed partial class Vs2QQProcessService
             ("/help", L("显示指令帮助", "Show command help")),
             ("/moddb", L("管理员在绑定群推送 ModDB 最新发布和最新更新各 5 个", "Post 5 new and 5 updated ModDB mods in a linked group (admins)")),
             ("/send <command>", L("发送服务端指令（管理员）", "Send a server command (admins)")),
-            ("/modslist txt|pdf|md|xlsx|csv", L("导出绑定实例的模组清单（管理员）", "Export the linked instance's mod list (admins)")),
+            ("/modslist txt|pdf|md|xlsx|csv", L("导出绑定实例的模组清单，md 文件含 ModDB 链接（管理员）", "Export the linked instance's mod list with ModDB links in Markdown (admins)")),
             ("/modfile", L("发送通用模组包（群聊管理员）", "Send universal mods (group admins)")),
             ("/modfileall", L("发送全部模组（群聊管理员）", "Send all mods (group admins)")),
             ("<模组ID>@<版本号>", L("下载 ModDB 指定版本并上传到绑定群文件", "Download a ModDB release and upload it to the linked group")),

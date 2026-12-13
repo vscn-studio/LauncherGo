@@ -30,6 +30,14 @@ When disabled, the bot formats headings, lists and links as plain text. It retri
 2. In Discourse admin, create a webhook with a payload URL reachable from the forum server. Select JSON, enter the same secret and choose the events to deliver. Post notifications include the event name and the title, author, excerpt and link when available. A remote forum can reach the loopback endpoint through an HTTPS reverse proxy.
 3. Other services can send `text/plain` or `application/json` with `Authorization: Bearer <secret>`, for example `{"text":"Server maintenance complete"}`. The body limit is 1 MiB. HTTP 204 confirms OneBot accepted the message, 401 indicates an invalid credential or signature, and 503 indicates delivery failed.
 
+## Send lists and documents
+
+Admins can send `/modslist md` or, with AI enabled, `/ai Send me the server mod list as a Markdown file with ModDB links`. Both read the full inventory from the linked instance without MCP. The export includes mod names, IDs, installed versions, sides, dependencies, enabled status and ModDB links. Local file and configuration paths are hidden by default. If ModDB lookup fails, the fallback URL uses the mod ID and may not resolve.
+
+Mod lists requested through `/ai` support Markdown, TXT, CSV, Excel and PDF. Other AI replies can be sent as Markdown or TXT files. Try `/ai Write a beginner's guide and send it as a Markdown file`. Asking for Markdown formatting alone keeps the reply in chat.
+
+Group requests upload to the current group's files. For private delivery, message the bot directly. OneBot needs access to the exported file and permission to upload group files. Attachments work with native QQ Markdown disabled.
+
 ## Use MCP with `/ai`
 
 QQ Bot 3.0.1 and later support the MCP tools in LauncherGo 3.0.0 and later. Start **MCP server** in the launcher. Under **QQ Bot → Bot settings → AI**, enter a Chat Completions base URL, a model that supports tool calling, and its API key. Select **Allow admins to use /ai** and **Allow /ai to use LauncherGo MCP tools**.

@@ -505,6 +505,12 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
 
+        await SendModListAsync(runtime, eventPayload, format, asAttachment: false, cancellationToken);
+    }
+
+    private async Task SendModListAsync(Vs2QQRuntimeContext runtime, JsonObject eventPayload,
+        ModListExportFormat format, bool asAttachment, CancellationToken cancellationToken)
+    {
         var targetResolution = ResolveServerCommandProfile(runtime, eventPayload, string.Empty);
         if (!string.IsNullOrWhiteSpace(targetResolution.ErrorMessage) || targetResolution.Profile is null)
         {
@@ -514,7 +520,7 @@ internal sealed partial class Vs2QQProcessService
 
         var profile = targetResolution.Profile;
         var mods = await _instanceModService.GetModsAsync(profile, cancellationToken);
-        if (format == ModListExportFormat.Txt)
+        if (format == ModListExportFormat.Txt && !asAttachment)
         {
             var lines = mods
                 .OrderBy(static mod => mod.ModId, StringComparer.OrdinalIgnoreCase)
@@ -528,36 +534,41 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
 
-        var exportDirectory = Path.Combine(_api.DataDirectory, "exports");
-        Directory.CreateDirectory(exportDirectory);
         var extension = _modListExportService.GetFileExtension(format);
         var fileName = $"mods-{SanitizeFileName(profile.Name)}-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.{extension}";
-        var outputPath = Path.Combine(exportDirectory, fileName);
+        await SendAttachmentAsync(runtime, eventPayload, fileName,
+            (stream, token) => _modListExportService.ExportAsync(profile, mods, format, stream, token), cancellationToken);
+    }
 
-        await using (var output = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.Read))
-        {
-            await _modListExportService.ExportAsync(profile, mods, format, output, cancellationToken);
-        }
+    private async Task SendAttachmentAsync(Vs2QQRuntimeContext runtime, JsonObject eventPayload, string fileName,
+        Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken)
+    {
+        if (await UploadAttachmentAsync(runtime.OneBot, eventPayload, _api.DataDirectory, fileName, write, cancellationToken))
+            await ReplyAsync(runtime, eventPayload, string.Format(L("已发送文件：{0}", "File sent: {0}"), fileName), cancellationToken);
+    }
 
+    internal static async Task<bool> UploadAttachmentAsync(Vs2QQOneBotClient oneBot, JsonObject eventPayload,
+        string dataDirectory, string fileName, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(dataDirectory, "exports"));
+        var outputPath = Path.Combine(directory.FullName, Guid.NewGuid().ToString("N") + Path.GetExtension(fileName));
         try
         {
+            await using (var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                await write(output, cancellationToken);
+
             if (IsGroupMessage(eventPayload))
             {
                 var groupId = GetInt64(eventPayload, "group_id");
                 if (groupId <= 0)
                     throw new InvalidOperationException(L("无法识别此群。", "Unable to identify the group."));
-                if (!await runtime.OneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken))
-                    return;
+                return await oneBot.UploadGroupFileAsync(groupId, outputPath, fileName, cancellationToken);
             }
-            else
-            {
-                var userId = GetInt64(eventPayload, "user_id");
-                if (userId <= 0)
-                    throw new InvalidOperationException(L("无法识别此用户。", "Unable to identify the user."));
-                await runtime.OneBot.UploadPrivateFileAsync(userId, outputPath, fileName, cancellationToken);
-            }
-
-            await ReplyAsync(runtime, eventPayload, string.Format(L("已输出模组清单：{0}", "Mod list exported: {0}"), fileName), cancellationToken);
+            var userId = GetInt64(eventPayload, "user_id");
+            if (userId <= 0)
+                throw new InvalidOperationException(L("无法识别此用户。", "Unable to identify the user."));
+            await oneBot.UploadPrivateFileAsync(userId, outputPath, fileName, cancellationToken);
+            return true;
         }
         finally
         {

@@ -1,5 +1,19 @@
 # QQ Bot extension changelog
 
+## 3.0.16
+
+### 文件发送与模组清单
+
+- 管理员可用 `/ai` 将回答保存为 Markdown 或 TXT 附件。群内请求上传到当前群的群文件，私聊请求直接发给本人。
+- 发送 `/ai 整理服务器模组清单，发给我 Markdown 文件` 可直接导出绑定实例的完整清单，无需开启 MCP。清单也支持 TXT、CSV、Excel 和 PDF。
+- 启动器的 Markdown 导出新增可点击的 ModDB 链接，并修复无别名模组的详情页地址。请同步更新启动器以使用这两项改进。
+
+### Attachments and mod lists
+
+- Admins can request Markdown or TXT attachments through `/ai`. Group requests upload to the current group's files. Private requests go directly to the sender.
+- Use `/ai Send me the server mod list as a Markdown file` to export the linked instance's full inventory without MCP. Mod lists also support TXT, CSV, Excel and PDF.
+- Update the launcher as well for clickable ModDB links in Markdown exports and corrected page URLs for mods without aliases.
+
 ## 3.0.15
 
 ### ModDB 版本查询
