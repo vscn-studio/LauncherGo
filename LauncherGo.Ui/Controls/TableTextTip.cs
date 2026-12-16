@@ -25,22 +25,48 @@ public sealed class TableTextTip : AvaloniaObject
         {
             if (GetEnabled(text))
             {
-                // Supply the content when opening so recycled cells and resized columns use their current layout.
-                // An explicit cell hint (for example a player's UID) takes precedence over the preview.
-                var binding = text.Bind(ToolTip.TipProperty, text.GetObservable(PreviewProperty), BindingPriority.Style);
-                text.SetValue(PreviewBindingProperty, binding);
-                ToolTip.SetShowDelay(text, 120);
-                ToolTip.SetBetweenShowDelay(text, 800);
-                ToolTip.AddToolTipOpeningHandler(text, OnOpening);
+                text.AttachedToVisualTree += OnAttachedToVisualTree;
+                text.DetachedFromVisualTree += OnDetachedFromVisualTree;
+                if (text.IsAttachedToVisualTree()) Attach(text);
             }
             else
             {
-                ToolTip.RemoveToolTipOpeningHandler(text, OnOpening);
-                text.GetValue(PreviewBindingProperty)?.Dispose();
-                text.ClearValue(PreviewBindingProperty);
-                text.ClearValue(PreviewProperty);
+                text.AttachedToVisualTree -= OnAttachedToVisualTree;
+                text.DetachedFromVisualTree -= OnDetachedFromVisualTree;
+                Detach(text);
             }
         });
+    }
+
+    private static void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control text && GetEnabled(text)) Attach(text);
+    }
+
+    private static void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control text) Detach(text);
+    }
+
+    private static void Attach(Control text)
+    {
+        if (text.GetValue(PreviewBindingProperty) != null) return;
+
+        // Supply the content when opening so recycled cells and resized columns use their current layout.
+        // An explicit cell hint (for example a player's UID) takes precedence over the preview.
+        var binding = text.Bind(ToolTip.TipProperty, text.GetObservable(PreviewProperty), BindingPriority.Style);
+        text.SetValue(PreviewBindingProperty, binding);
+        ToolTip.SetShowDelay(text, 120);
+        ToolTip.SetBetweenShowDelay(text, 800);
+        ToolTip.AddToolTipOpeningHandler(text, OnOpening);
+    }
+
+    private static void Detach(Control text)
+    {
+        ToolTip.RemoveToolTipOpeningHandler(text, OnOpening);
+        text.GetValue(PreviewBindingProperty)?.Dispose();
+        text.ClearValue(PreviewBindingProperty);
+        text.ClearValue(PreviewProperty);
     }
 
     private static void OnOpening(object? sender, CancelRoutedEventArgs e)

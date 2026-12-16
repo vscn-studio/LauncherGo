@@ -235,7 +235,14 @@ public sealed class IntegrationServiceTests : IDisposable
                 Assert.NotEqual(true, result.IsError);
                 return string.Join(" ", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
             }
-            Assert.Contains("startedAtUtc", await ReadTool("list_mod_snapshots", []), StringComparison.OrdinalIgnoreCase);
+            var snapshots = JsonNode.Parse(await ReadTool("list_mod_snapshots", []))!.AsArray();
+            var recordedSnapshot = Assert.Single(snapshots);
+            var snapshotQuery = await ReadTool("list_mod_snapshots", new()
+            {
+                ["at"] = DateTimeOffset.Parse((string)recordedSnapshot!["startedAtUtc"]!).AddSeconds(1).ToString("O")
+            });
+            var selectedSnapshot = JsonNode.Parse(snapshotQuery)!["snapshot"];
+            Assert.Equal((long)recordedSnapshot["id"]!, (long)selectedSnapshot!["id"]!);
             var diff = await ReadTool("compare_mod_snapshots", new() { ["fromId"] = 1 });
             Assert.Contains("changed", diff);
             Assert.Contains("1.0", diff);

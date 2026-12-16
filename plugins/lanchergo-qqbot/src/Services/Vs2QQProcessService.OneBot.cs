@@ -128,49 +128,94 @@ internal sealed partial class Vs2QQProcessService
             await Send(message);
         }
 
-        private sealed class ActionRejectedException(string message) : InvalidOperationException(message);
+        private sealed class ActionRejectedException(string message, string? backpressureCode = null) : InvalidOperationException(message)
+        {
+            public string? BackpressureCode { get; } = backpressureCode;
+        }
+
+        // NotRainMeow reports these before publishing the file. A generic retcode 100 can also
+        // mean that storage succeeded but the subsequent chat notification failed.
+        private static readonly Regex GroupUploadBackpressure = new(
+            @"^(?:upload_group_file failed:\s*)?highway upload error_code=(102902|302902)\s+\(cmdId=71\b",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+        internal TimeSpan GroupUploadRetryDelay { get; init; } = TimeSpan.FromSeconds(10);
+
+        private static string UploadErrorDetail(JsonObject response)
+        {
+            var details = new[] { "wording", "message", "msg" }
+                .Select(key => GetString(response, key).Trim())
+                .Where(value => value.Length > 0)
+                .Select(value => value.Split(['\r', '\n'], 2)[0])
+                .Distinct(StringComparer.Ordinal);
+            var detail = string.Join(" · ", details);
+            return detail.Length > 512 ? detail[..512] + "…" : detail;
+        }
 
         // True means that either the upload action or the group file listing confirmed delivery.
         public async Task<bool> UploadGroupFileAsync(long groupId, string path, string name, CancellationToken cancellationToken)
         {
-            var parameters = new JsonObject
-            {
-                ["group_id"] = groupId,
-                ["file"] = path,
-                ["name"] = name
-            };
-            var size = new FileInfo(path).Length;
+            var file = new FileInfo(path);
+            var size = file.Length;
             var started = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            try
+            var socket = GetSocket();
+
+            async Task<bool?> VerifyAsync()
             {
-                await CallActionAsync("upload_group_file", parameters, TimeSpan.FromMinutes(3), cancellationToken);
-                return true;
-            }
-            catch (TimeoutException)
-            {
-                // The WebSocket request was sent. Retrying it could create a duplicate group file.
                 try
                 {
                     var listing = await CallActionAsync("get_group_root_files", new JsonObject { ["group_id"] = groupId },
                         TimeSpan.FromSeconds(10), cancellationToken);
-                    if (ContainsUploadedFile(listing, name, size, started)) return true;
+                    if (listing is JsonObject root && root["files"] is JsonArray)
+                        return ContainsUploadedFile(listing, name, size, started);
+                    _log($"[onebot] Missing group file listing · {groupId} · {name}");
                 }
                 catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or WebSocketException)
                 {
                     _log($"[onebot] Could not verify group upload · {groupId} · {ex.Message}");
                 }
-                cancellationToken.ThrowIfCancellationRequested();
-                _log($"[onebot] Group upload awaiting confirmation · {groupId} · {name}");
+                return null;
+            }
+
+            for (var attempt = 1; ; attempt++)
+            {
                 try
                 {
-                    await SendGroupMsgAsync(groupId, string.Format(L("已提交文件「{0}」，OneBot 尚未确认上传结果，请查看群文件。",
-                        "Upload submitted for {0}. OneBot has not confirmed delivery. Please check the group files."), name), cancellationToken);
+                    await CallActionAsync("upload_group_file", new JsonObject
+                    {
+                        ["group_id"] = groupId,
+                        ["file"] = file.FullName,
+                        ["name"] = name
+                    }, TimeSpan.FromMinutes(3), cancellationToken);
+                    return true;
                 }
-                catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or WebSocketException)
+                catch (ActionRejectedException ex) when (attempt == 1 && ex.BackpressureCode != null)
                 {
-                    _log($"[onebot] Could not confirm delivery of the upload status message · {groupId} · {ex.Message}");
+                    _log($"[onebot] Highway backpressure {ex.BackpressureCode} · {groupId} · {name} · {size} bytes · checking delivery in {GroupUploadRetryDelay.TotalSeconds}s");
+                    await Task.Delay(GroupUploadRetryDelay, cancellationToken);
+                    if (GetSocket() != socket) throw;
+                    var delivered = await VerifyAsync();
+                    if (delivered == true) return true;
+                    if (delivered == null || GetSocket() != socket) throw;
+                    _log($"[onebot] Retrying group upload once · {groupId} · {name}");
                 }
-                return false;
+                catch (TimeoutException)
+                {
+                    // The WebSocket request was sent. Retrying it could create a duplicate group file.
+                    if (await VerifyAsync() == true) return true;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    _log($"[onebot] Group upload awaiting confirmation · {groupId} · {name}");
+                    try
+                    {
+                        await SendGroupMsgAsync(groupId, string.Format(L("已提交文件「{0}」，OneBot 尚未确认上传结果，请查看群文件。",
+                            "Upload submitted for {0}. OneBot has not confirmed delivery. Please check the group files."), name), cancellationToken);
+                    }
+                    catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or WebSocketException)
+                    {
+                        _log($"[onebot] Could not confirm delivery of the upload status message · {groupId} · {ex.Message}");
+                    }
+                    return false;
+                }
             }
         }
 
@@ -274,11 +319,27 @@ internal sealed partial class Vs2QQProcessService
                 var status = response["status"]?.ToString();
                 if (!string.Equals(status, "ok", StringComparison.OrdinalIgnoreCase))
                 {
-                    var retCode = response["retcode"]?.ToString();
-                    var msg = response["msg"]?.ToString();
-                    var error = $"OneBot action failed: action={action}, retcode={retCode}, msg={msg}";
+                    var retCode = GetInt64(response, "retcode", -1);
+                    var error = $"OneBot action failed: action={action}, retcode={retCode}";
+                    string? backpressureCode = null;
+                    if (action is "upload_group_file" or "upload_private_file")
+                    {
+                        // Command handlers may forward the exception message to QQ. Keep paths and
+                        // other provider diagnostics local.
+                        var detail = UploadErrorDetail(response);
+                        _log($"[warn] {error} · {detail}");
+                        if (action == "upload_group_file" && retCode == 100 &&
+                            GroupUploadBackpressure.Match(detail) is { Success: true } match)
+                        {
+                            backpressureCode = match.Groups[1].Value;
+                            error = string.Format(L("QQ 群文件上传暂时受阻（{0}），请稍后再试。",
+                                "QQ group file upload temporarily blocked ({0}). Please try again later."), backpressureCode);
+                        }
+                    }
+                    else if (response["msg"] is { } msg)
+                        error += $", msg={msg}";
                     if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))
-                        throw new ActionRejectedException(error);
+                        throw new ActionRejectedException(error, backpressureCode);
                     throw new InvalidOperationException(error);
                 }
 
