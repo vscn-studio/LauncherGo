@@ -107,16 +107,28 @@ internal sealed partial class Vs2QQProcessService
             .Select(item => new ModReleaseDownload(
                 ReadElementString(item, "filename"),
                 ReadElementString(item, "modversion"),
-                ReadElementString(item, "mainfile"),
+                ResolveModReleaseDownloadUrl(item),
                 ReadElementString(item, "created")))
             .Where(item => !string.IsNullOrWhiteSpace(item.Version) && !string.IsNullOrWhiteSpace(item.DownloadUrl))
             .ToArray();
     }
 
     private static string ReadElementString(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()?.Trim() ?? string.Empty
+        element.TryGetProperty(propertyName, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number
+            ? value.ToString().Trim()
             : string.Empty;
+
+    private static string ResolveModReleaseDownloadUrl(JsonElement release)
+    {
+        var mainfile = ReadElementString(release, "mainfile");
+        var fileId = ReadElementString(release, "fileid");
+        var fileName = ReadElementString(release, "filename");
+        if (mainfile.Contains("/download//", StringComparison.Ordinal) &&
+            long.TryParse(fileId, NumberStyles.None, CultureInfo.InvariantCulture, out var numericFileId) && numericFileId > 0 &&
+            !string.IsNullOrWhiteSpace(fileName))
+            return $"https://mods.vintagestory.at/download/{numericFileId}/{Uri.EscapeDataString(fileName)}";
+        return mainfile;
+    }
 
     private static bool SameModVersion(string left, string right)
     {
@@ -136,7 +148,11 @@ internal sealed partial class Vs2QQProcessService
 
     private static Uri ValidateModReleaseDownloadUrl(string value)
     {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+            !Uri.TryCreate(new Uri("https://mods.vintagestory.at/"), value.Trim(), out uri))
+            throw new InvalidDataException(L("ModDB 返回了不受支持的下载地址。", "ModDB returned an unsupported download URL."));
+
+        if (uri.Scheme != Uri.UriSchemeHttps ||
             !(uri.Host.Equals("moddbcdn.vintagestory.at", StringComparison.OrdinalIgnoreCase) ||
               uri.Host.Equals("mods.vintagestory.at", StringComparison.OrdinalIgnoreCase)) ||
             !string.IsNullOrEmpty(uri.UserInfo))

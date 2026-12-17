@@ -109,4 +109,24 @@ public sealed class ModUpdateServiceTests
         Assert.Empty(release.Changelog);
         Assert.Empty(release.GameVersions);
     }
+
+    [Fact]
+    public void ResolvesMalformedRelativeModDbDownloadPath()
+    {
+        using var document = JsonDocument.Parse("""
+            {
+              "statuscode": "200",
+              "mod": {
+                "releases": [
+                  { "modversion": "1.0.0", "filename": "example mod.zip", "fileid": 12345, "mainfile": "/download//example%20mod.zip" }
+                ]
+              }
+            }
+            """);
+        var mod = new ModEntry { Name = "Example", ModId = "example", Version = "1.0.0", Side = "Server", FilePath = "example.zip", Status = "Valid" };
+
+        var result = ModUpdateService.ParseResponse(mod, document.RootElement);
+
+        Assert.Equal("https://mods.vintagestory.at/download/12345/example%20mod.zip", result.DownloadUrl);
+    }
 }

@@ -70,7 +70,7 @@ public sealed class ModUpdateService : IModUpdateService
         var ordered = OrderedReleases(releasesElement.EnumerateArray());
         var releases = (latestOnly ? ordered.Take(1) : ordered)
             .Select(r => new ModRelease(GetString(r, "filename"), GetString(r, "modversion"),
-                GetString(r, "mainfile"), FormatDate(GetString(r, "created")))
+                ResolveDownloadUrl(r), FormatDate(GetString(r, "created")))
             {
                 IsInstalledVersion = installedVersion != null && CompareVersions(GetString(r, "modversion"), installedVersion) == 0,
                 Changelog = latestOnly ? string.Empty : NormalizeChangelog(GetString(r, "changelog")),
@@ -156,6 +156,29 @@ public sealed class ModUpdateService : IModUpdateService
         }
 
         return string.Empty;
+    }
+
+    private static string ResolveDownloadUrl(JsonElement release)
+    {
+        var value = GetString(release, "mainfile");
+        if (value.Contains("/download//", StringComparison.Ordinal) &&
+            release.TryGetProperty("fileid", out var fileIdValue) &&
+            fileIdValue.TryGetInt64(out var fileId) && fileId > 0)
+        {
+            var fileName = GetString(release, "filename");
+            if (fileName.Length > 0)
+                return $"https://mods.vintagestory.at/download/{fileId}/{Uri.EscapeDataString(fileName)}";
+        }
+
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        {
+            if (!Uri.TryCreate(new Uri("https://mods.vintagestory.at/"), value.Trim(), out uri))
+                return value;
+        }
+
+        return uri.AbsoluteUri;
     }
 
     private static string GetString(JsonElement element, string propertyName)
