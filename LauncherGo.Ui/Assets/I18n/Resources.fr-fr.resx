@@ -4608,6 +4608,15 @@ Points disponibles: {0}</value>
   <data name="ScheduleRulesScheduledExport" xml:space="preserve">
     <value>Exportations prévues</value>
   </data>
+  <data name="ScheduleRulesPowerWindows" xml:space="preserve">
+    <value>Utiliser les plages horaires</value>
+  </data>
+  <data name="ScheduleRulesIdleShutdown" xml:space="preserve">
+    <value>Arrêter le serveur vide</value>
+  </data>
+  <data name="ScheduleRulesIdleMinutes" xml:space="preserve">
+    <value>Durée sans joueur (min)</value>
+  </data>
   <data name="ScheduleRulesScheduledPower" xml:space="preserve">
     <value>Puissance programmée</value>
   </data>

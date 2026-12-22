@@ -4607,6 +4607,15 @@
   <data name="ScheduleRulesScheduledExport" xml:space="preserve">
     <value>定时导出</value>
   </data>
+  <data name="ScheduleRulesPowerWindows" xml:space="preserve">
+    <value>按时段开关服</value>
+  </data>
+  <data name="ScheduleRulesIdleShutdown" xml:space="preserve">
+    <value>无人在线自动关服</value>
+  </data>
+  <data name="ScheduleRulesIdleMinutes" xml:space="preserve">
+    <value>连续无人时长（分钟）</value>
+  </data>
   <data name="ScheduleRulesScheduledPower" xml:space="preserve">
     <value>定时开关服</value>
   </data>

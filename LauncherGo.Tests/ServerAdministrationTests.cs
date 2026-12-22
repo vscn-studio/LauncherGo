@@ -229,15 +229,147 @@ public sealed class ServerAdministrationTests : IDisposable
         Assert.Equal(executed.Timestamp, new AutomationHistory(settings).LastExecution(first));
     }
 
+    private sealed class ScheduleClock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 12, 21, 23, 55, 0, TimeSpan.Zero);
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+        public override DateTimeOffset GetUtcNow() => _now;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _now.Ticks;
+        public void Advance(int minutes) => _now = _now.AddMinutes(minutes);
+    }
+
+    private AutomationService PowerScheduler(ScheduleClock clock, LogTailService tail, params AutomationSettings[] rules)
+    {
+        var profiles = DispatchProxy.Create<IInstanceProfileService, ScheduleProxy>();
+        ((ScheduleProxy)profiles).Profiles = rules.Select(r => Profile(r.TargetProfileId)).ToArray();
+        var settings = DispatchProxy.Create<IAutomationSettingsService, ScheduleProxy>();
+        ((ScheduleProxy)settings).Settings = rules;
+        return new AutomationService(settings, profiles, new InstanceSaveService(profiles), tail, _servers, null, clock);
+    }
+
+    private static AutomationSettings IdleRule(string id) => new()
+    {
+        TargetProfileId = id, IdleShutdownEnabled = true, IdleShutdownMinutes = 3,
+        BackupBeforeShutdown = false, ExportBeforeShutdown = false
+    };
+
+    private static ServerRuntimeStatus Running(string id, int players = 0, bool ready = true, int pid = 1) =>
+        new() { ProfileId = id, IsRunning = true, IsReady = ready, OnlinePlayers = players, ProcessId = pid };
+
+    [Fact]
+    public async Task IdleShutdownTracksBriefVisitsPerInstanceEvenWithoutTimeWindows()
+    {
+        var clock = new ScheduleClock();
+        using var tail = new LogTailService();
+        using var scheduler = PowerScheduler(clock, tail, IdleRule("first"), IdleRule("second"));
+        var servers = (ServerProxy)_servers;
+        servers.Statuses = [Running("first"), Running("second")];
+        await scheduler.ReloadAsync();
+        await scheduler.TickAsync(default);
+        clock.Advance(2);
+        await scheduler.TickAsync(default);
+        Assert.Empty(servers.Stops);
+        servers.Publish(Running("first", 1));
+        servers.Publish(Running("first"));
+        await scheduler.ReloadAsync();
+        clock.Advance(1);
+        await scheduler.TickAsync(default);
+        Assert.Equal(["second"], servers.Stops);
+        clock.Advance(2);
+        await scheduler.TickAsync(default);
+        Assert.Equal(["second", "first"], servers.Stops);
+        Assert.Contains(scheduler.GetRuntimeLogs(), line => line.Contains("连续 3 分钟无人在线"));
+    }
+
+    [Fact]
+    public async Task IdleShutdownWaitsForReadinessAndResetsAfterRestartOrDisable()
+    {
+        var clock = new ScheduleClock();
+        var rule = IdleRule("a");
+        using var tail = new LogTailService();
+        using var scheduler = PowerScheduler(clock, tail, rule);
+        var servers = (ServerProxy)_servers;
+        servers.Statuses = [Running("a", ready: false)];
+        await scheduler.ReloadAsync();
+        await scheduler.TickAsync(default);
+        clock.Advance(4);
+        servers.Statuses = [Running("a")];
+        await scheduler.TickAsync(default);
+        clock.Advance(3);
+        servers.Statuses = [Running("a", pid: 2)];
+        await scheduler.TickAsync(default);
+        rule.IdleShutdownEnabled = false;
+        await scheduler.ReloadAsync();
+        clock.Advance(4);
+        rule.IdleShutdownEnabled = true;
+        await scheduler.ReloadAsync();
+        await scheduler.TickAsync(default);
+        Assert.Empty(servers.Stops);
+        clock.Advance(3);
+        await scheduler.TickAsync(default);
+        Assert.Equal(["a"], servers.Stops);
+    }
+
+    [Fact]
+    public async Task IdleShutdownRechecksPlayersBeforeStopping()
+    {
+        var clock = new ScheduleClock();
+        using var tail = new LogTailService();
+        using var scheduler = PowerScheduler(clock, tail, IdleRule("a"));
+        var servers = (ServerProxy)_servers;
+        servers.Statuses = [Running("a")];
+        await scheduler.ReloadAsync();
+        await scheduler.TickAsync(default);
+        clock.Advance(3);
+        servers.RefreshedStatus = Running("a", 1);
+        await scheduler.TickAsync(default);
+        Assert.Empty(servers.Stops);
+        Assert.Contains(scheduler.GetRuntimeLogs(), line => line.Contains("已取消关服"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IdleShutdownSuppressesOnlyTheCurrentOvernightStartWindow(bool tickAtWindowEnd)
+    {
+        var clock = new ScheduleClock();
+        var rule = IdleRule("a");
+        rule.RestartSchedulerEnabled = true;
+        rule.ActionWindows = [new() { StartTime = "23:00", EndTime = "06:00" }];
+        using var tail = new LogTailService();
+        using var scheduler = PowerScheduler(clock, tail, rule);
+        var servers = (ServerProxy)_servers;
+        servers.Statuses = [Running("a")];
+        await scheduler.ReloadAsync();
+        await scheduler.TickAsync(default);
+        clock.Advance(3);
+        await scheduler.TickAsync(default);
+        Assert.Equal(["a"], servers.Stops);
+        clock.Advance(3);
+        await scheduler.TickAsync(default);
+        Assert.Empty(servers.Starts);
+        if (tickAtWindowEnd)
+        {
+            clock.Advance(6 * 60);
+            await scheduler.TickAsync(default);
+            Assert.DoesNotContain(scheduler.GetRuntimeLogs(), line => line.Contains("跳过关服"));
+        }
+        clock.Advance((tickAtWindowEnd ? 17 : 23) * 60);
+        await scheduler.TickAsync(default);
+        Assert.Equal(["a"], servers.Starts);
+    }
+
     public class ScheduleProxy : DispatchProxy
     {
         public InstanceProfile[] Profiles = [];
+        public AutomationSettings[]? Settings;
         protected override object? Invoke(MethodInfo? m, object?[]? args) => m!.Name switch
         {
             "GetProfiles" => Profiles,
             "GetProfileById" => Profiles.FirstOrDefault(p => p.Id == (string)args![0]!),
             "GetSettingsPath" => Path.Combine(((InstanceProfile)args![0]!).DirectoryPath, "tasks.json"),
-            "LoadAllAsync" => Task.FromResult<IReadOnlyList<AutomationSettings>>(Profiles.Select((p, index) => new AutomationSettings {
+            "LoadAllAsync" => Task.FromResult<IReadOnlyList<AutomationSettings>>(Settings ?? Profiles.Select((p, index) => new AutomationSettings {
                 TargetProfileId = p.Id, CommandEnabled = index == 0,
                 ScheduledCommands = [new() { Command = "/time", Schedule = new() { Type = BackupScheduleType.EveryNMinutes,
                     Interval = 1, AnchorDate = DateTime.Today.ToString("yyyy-MM-dd"), Time = "00:00" } }]
@@ -272,6 +404,9 @@ public sealed class ServerAdministrationTests : IDisposable
     public class ServerProxy : DispatchProxy
     {
         public IReadOnlyList<ServerRuntimeStatus> Statuses = [];
+        public ServerRuntimeStatus? RefreshedStatus;
+        public readonly List<string> Stops = [];
+        public readonly List<string> Starts = [];
         public readonly List<(string, string)> Commands = [];
         private EventHandler<ServerOutputLine>? _output;
         private event EventHandler<ServerRuntimeStatus>? StatusChanged;
@@ -290,6 +425,14 @@ public sealed class ServerAdministrationTests : IDisposable
                 case "GetOnlinePlayerNames": return Array.Empty<string>();
                 case "GetCurrentStatuses": return Statuses;
                 case "RefreshStatusesAsync": return Task.FromResult(Statuses);
+                case "RefreshStatusAsync": return Task.FromResult(RefreshedStatus ?? Statuses.Single(s => s.ProfileId == (string)args![0]!));
+                case "StartAsync": Starts.Add(((InstanceProfile)args![0]!).Id); return Task.CompletedTask;
+                case "StopAsync":
+                    var id = (string)args![0]!;
+                    Stops.Add(id);
+                    Statuses = Statuses.Where(s => s.ProfileId != id).ToArray();
+                    Publish(new() { ProfileId = id });
+                    return Task.CompletedTask;
                 case "GetCurrentStatus": return Statuses.FirstOrDefault(s => s.ProfileId == args![0]?.ToString()) ?? new ServerRuntimeStatus();
                 case "SendCommandAsync": Commands.Add(((string)args![0]!, (string)args[1]!)); return Task.CompletedTask;
                 default: throw new NotSupportedException(m.Name);

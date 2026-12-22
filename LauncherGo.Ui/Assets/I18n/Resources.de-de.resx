@@ -4608,6 +4608,15 @@ Verfügbare Punkte: {0}</value>
   <data name="ScheduleRulesScheduledExport" xml:space="preserve">
     <value>Geplante Ausfuhr</value>
   </data>
+  <data name="ScheduleRulesPowerWindows" xml:space="preserve">
+    <value>Zeitfenster verwenden</value>
+  </data>
+  <data name="ScheduleRulesIdleShutdown" xml:space="preserve">
+    <value>Leeren Server stoppen</value>
+  </data>
+  <data name="ScheduleRulesIdleMinutes" xml:space="preserve">
+    <value>Leer seit (Min.)</value>
+  </data>
   <data name="ScheduleRulesScheduledPower" xml:space="preserve">
     <value>Geplante Leistung</value>
   </data>

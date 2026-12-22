@@ -299,6 +299,8 @@ public class AutomationSettingsService : IAutomationSettingsService
         {
             TargetProfileId = settings.TargetProfileId?.Trim() ?? string.Empty,
             RestartSchedulerEnabled = settings.RestartSchedulerEnabled,
+            IdleShutdownEnabled = settings.IdleShutdownEnabled,
+            IdleShutdownMinutes = Math.Clamp(settings.IdleShutdownMinutes, 1, 100_000),
             BackupEnabled = settings.BackupEnabled,
             TimeWindows = normalizedWindows,
             ActionWindows = normalizedActionWindows,

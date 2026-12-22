@@ -21,6 +21,8 @@ Since version 3.0.2, stopping a connection ends its active commands and closes t
 
 ## One bot for multiple groups and servers
 
+When one QQ account uses several WebSocket connections, each connection ignores messages and commands from groups outside its own links. To avoid duplicate replies, assign each group to one connection. To link a group to multiple servers, add a row for each server on the same shared connection.
+
 1. Select **Shared connection** in **QQ Bot** and configure OneBot once. Add the bot to each QQ group. Enable LauncherGo Server Bridge and chat events on each server.
 2. Open **Bot settings → Instance links**. Enter one instance and one group ID per row. Repeat an ID to link the same group to multiple servers, or repeat an instance to link multiple groups. Enter the optional group name once per ID. A blank name defaults to the group ID.
 3. Under **Connection**, enable **Relay QQ group chat to the server** and **Relay game chat**. By default, each row relays chat in both directions. Enable **Share chat across all linked groups and servers** under **Instance links** and save to share ordinary chat across the whole connection.

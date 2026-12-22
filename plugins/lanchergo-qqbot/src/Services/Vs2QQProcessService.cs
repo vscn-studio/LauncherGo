@@ -333,6 +333,9 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
         long group = GetInt64(eventPayload, "group_id");
+        // OneBot can deliver the same account's events to several independent endpoints.
+        // Ignore other groups before parsing commands or resolving message attachments.
+        if (IsGroupMessage(eventPayload) && !runtime.BoundGroupIds.Contains(group)) return;
         if (group > 0 && _yieldGroup?.Invoke(_profileId, runtime.Settings, group) == true) return;
         if (long.TryParse(GetString(eventPayload, "message_id"), out var messageId) && messageId != 0)
         {

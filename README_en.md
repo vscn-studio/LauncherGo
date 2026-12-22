@@ -107,6 +107,8 @@ The default workspace is `%LOCALAPPDATA%\LauncherGo` on Windows and `~/.local/sh
 
 Each server runs in the separate `LauncherGo.ServerHost` process. Servers can continue running after the desktop window closes, and LauncherGo reconnects when reopened. Scheduled tasks are managed by the desktop application. Enable **Minimize to tray on close** to keep them running after closing the window.
 
+Under **Edit scheduled tasks → Server power**, enable **Stop when empty** and set the delay in minutes (default 30). This works independently of time windows. The timer starts when the server is ready and empty, and resets whenever a player joins. The scheduler checks once a minute, runs any configured pre-shutdown backup and log export, then checks again for players before stopping. If time windows are enabled, automatic startup resumes at the next start window. You can still start the server manually.
+
 The game uses the installed x64 .NET frameworks and roll-forward policy declared in its own `runtimeconfig.json`. Vintage Story 1.22.7, for example, requires .NET 10 by default. When the file is missing, choose an installed runtime for that launch. Background crash restarts reuse your choice. Installed extensions live in `extensions/<id>/` under the workspace. Uninstalling preserves their settings in `extensions/data/<id>/`. [Windows packaging and runtime details](./docs/windows-packaging.md)
 
 <a id="upgrade-2x"></a>

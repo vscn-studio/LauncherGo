@@ -9,6 +9,10 @@ public class AutomationSettings
 
     public bool RestartSchedulerEnabled { get; set; }
 
+    public bool IdleShutdownEnabled { get; set; }
+
+    public int IdleShutdownMinutes { get; set; } = 30;
+
     public List<DailyTimeWindow> TimeWindows { get; set; } = [];
 
     public List<AutomationActionWindow> ActionWindows { get; set; } = [];

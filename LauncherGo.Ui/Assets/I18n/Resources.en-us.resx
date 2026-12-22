@@ -4607,6 +4607,15 @@ Available points: {0}</value>
   <data name="ScheduleRulesScheduledExport" xml:space="preserve">
     <value>Scheduled export</value>
   </data>
+  <data name="ScheduleRulesPowerWindows" xml:space="preserve">
+    <value>Use time windows</value>
+  </data>
+  <data name="ScheduleRulesIdleShutdown" xml:space="preserve">
+    <value>Stop when empty</value>
+  </data>
+  <data name="ScheduleRulesIdleMinutes" xml:space="preserve">
+    <value>Empty for (min)</value>
+  </data>
   <data name="ScheduleRulesScheduledPower" xml:space="preserve">
     <value>Scheduled power</value>
   </data>

@@ -4608,6 +4608,15 @@ Dostępne punkty: {0}</value>
   <data name="ScheduleRulesScheduledExport" xml:space="preserve">
     <value>Zaplanowany wywóz</value>
   </data>
+  <data name="ScheduleRulesPowerWindows" xml:space="preserve">
+    <value>Użyj przedziałów czasu</value>
+  </data>
+  <data name="ScheduleRulesIdleShutdown" xml:space="preserve">
+    <value>Wyłącz pusty serwer</value>
+  </data>
+  <data name="ScheduleRulesIdleMinutes" xml:space="preserve">
+    <value>Czas bez graczy (min)</value>
+  </data>
   <data name="ScheduleRulesScheduledPower" xml:space="preserve">
     <value>Zaplanowana moc</value>
   </data>

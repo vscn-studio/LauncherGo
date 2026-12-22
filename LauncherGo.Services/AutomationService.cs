@@ -28,12 +28,14 @@ public partial class AutomationService : IAutomationService, IDisposable
     private readonly IAutomationHistory? _history;
     private readonly HashSet<string> _executedMinuteKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _cts = new();
-    private readonly Task _loopTask;
+    private readonly Task _loopTask = Task.CompletedTask;
+    private readonly TimeProvider _clock;
 
     private const int MaxRuntimeLogs = 1500;
     private const int MaxServerLines = 5000;
 
-    private IReadOnlyList<AutomationSettings> _settings = [];
+    private volatile IReadOnlyList<AutomationSettings> _settings = [];
+    private volatile Dictionary<string, IdleShutdownTimer> _idleTimers = new(StringComparer.OrdinalIgnoreCase);
     private DateTime _lastTickMinute = DateTime.MinValue;
     private readonly Dictionary<string, bool> _lastDesiredServerRunningByProfile = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _lastDesiredServerRunningInitializedProfiles = new(StringComparer.OrdinalIgnoreCase);
@@ -42,6 +44,38 @@ public partial class AutomationService : IAutomationService, IDisposable
     private static readonly TimeSpan BackupWaitTimeout = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan BackupFileProbeInterval = TimeSpan.FromMilliseconds(500);
     private const int RequiredBackupFileStableSamples = 2;
+
+    private sealed class IdleShutdownTimer(int minutes, TimeProvider clock)
+    {
+        private readonly object _gate = new();
+        private (int? Pid, DateTimeOffset? Started) _process;
+        private long? _emptySince;
+
+        public int Minutes { get; } = minutes;
+        public DateTime? StoppedAt { get; set; }
+
+        // Status events catch joins and departures between the scheduler's minute ticks.
+        public bool Observe(ServerRuntimeStatus status)
+        {
+            lock (_gate)
+            {
+                if (!status.IsRunning || !status.IsReady || status.OnlinePlayers != 0 || status.OnlinePlayerNames.Count > 0)
+                {
+                    _emptySince = null;
+                    return false;
+                }
+
+                var process = (status.ProcessId, status.StartedAtUtc);
+                var now = clock.GetTimestamp();
+                if (_emptySince == null || _process != process)
+                {
+                    _process = process;
+                    _emptySince = now;
+                }
+                return clock.GetElapsedTime(_emptySince.Value, now) >= TimeSpan.FromMinutes(Minutes);
+            }
+        }
+    }
 
     private enum GeneratedBackupWaitResult
     {
@@ -59,7 +93,21 @@ public partial class AutomationService : IAutomationService, IDisposable
         ILogTailService logTailService,
         IServerProcessService serverProcessService,
         IAutomationHistory? history = null)
+        : this(settingsService, profileService, instanceSaveService, logTailService, serverProcessService, history, TimeProvider.System)
     {
+        _loopTask = Task.Run(() => LoopAsync(_cts.Token), CancellationToken.None);
+    }
+
+    internal AutomationService(
+        IAutomationSettingsService settingsService,
+        IInstanceProfileService profileService,
+        IInstanceSaveService instanceSaveService,
+        ILogTailService logTailService,
+        IServerProcessService serverProcessService,
+        IAutomationHistory? history,
+        TimeProvider clock)
+    {
+        _clock = clock;
         _settingsService = settingsService;
         _profileService = profileService;
         _instanceSaveService = instanceSaveService;
@@ -70,7 +118,6 @@ public partial class AutomationService : IAutomationService, IDisposable
         _serverProcessService.ProfileOutputReceived += OnServerProfileOutputReceived;
         _logTailService.ProfileLogLineReceived += OnLogTailLineReceived;
         _serverProcessService.StatusChanged += OnServerStatusChanged;
-        _loopTask = Task.Run(() => LoopAsync(_cts.Token), CancellationToken.None);
     }
 
     public IReadOnlyList<string> GetRuntimeLogs()
@@ -87,7 +134,17 @@ public partial class AutomationService : IAutomationService, IDisposable
         try
         {
             var profiles = _profileService.GetProfiles();
-            _settings = await _settingsService.LoadAllAsync(profiles, cancellationToken).ConfigureAwait(false);
+            var settings = await _settingsService.LoadAllAsync(profiles, cancellationToken).ConfigureAwait(false);
+            var timers = new Dictionary<string, IdleShutdownTimer>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in settings.Where(s => s.IdleShutdownEnabled))
+            {
+                var id = item.TargetProfileId;
+                timers[id] = _idleTimers.TryGetValue(id, out var existing) && existing.Minutes == item.IdleShutdownMinutes
+                    ? existing
+                    : new IdleShutdownTimer(item.IdleShutdownMinutes, _clock);
+            }
+            _idleTimers = timers;
+            _settings = settings;
             WriteRuntimeLog("已重新加载自动化设置。");
         }
         finally { _reloadGate.Release(); }
@@ -139,9 +196,9 @@ public partial class AutomationService : IAutomationService, IDisposable
         }
     }
 
-    private async Task TickAsync(CancellationToken cancellationToken)
+    internal async Task TickAsync(CancellationToken cancellationToken)
     {
-        var now = DateTime.Now;
+        var now = _clock.GetLocalNow().DateTime;
         var minute = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
         if (minute == _lastTickMinute)
             return;
@@ -165,7 +222,8 @@ public partial class AutomationService : IAutomationService, IDisposable
 
             try
             {
-                if (settings.RestartSchedulerEnabled) await HandleRestartWindowsAsync(settings, profile, minute, cancellationToken);
+                if (settings.RestartSchedulerEnabled || settings.IdleShutdownEnabled)
+                    await HandlePowerAsync(settings, profile, minute, cancellationToken);
                 if (settings.BackupEnabled) await HandleBackupAsync(settings, profile, minute, cancellationToken);
                 if (settings.BroadcastEnabled) await HandleBroadcastAsync(settings, profile, minute, cancellationToken);
                 if (settings.CommandEnabled) await HandleScheduledCommandsAsync(settings, profile, minute, cancellationToken);
@@ -178,12 +236,9 @@ public partial class AutomationService : IAutomationService, IDisposable
         }
     }
 
-    private async Task HandleRestartWindowsAsync(
-        AutomationSettings settings,
-        InstanceProfile profile,
-        DateTime minute,
-        CancellationToken cancellationToken)
+    private static List<AutomationActionWindow> GetEnabledWindows(AutomationSettings settings)
     {
+        if (!settings.RestartSchedulerEnabled) return [];
         var enabledWindows = (settings.ActionWindows ?? [])
             .Where(window => window.Enabled)
             .ToList();
@@ -204,7 +259,18 @@ public partial class AutomationService : IAutomationService, IDisposable
                 .ToList();
         }
 
-        if (enabledWindows.Count == 0) return;
+        return enabledWindows;
+    }
+
+    private async Task HandlePowerAsync(
+        AutomationSettings settings,
+        InstanceProfile profile,
+        DateTime minute,
+        CancellationToken cancellationToken)
+    {
+        var enabledWindows = GetEnabledWindows(settings);
+        var idle = settings.IdleShutdownEnabled ? _idleTimers.GetValueOrDefault(profile.Id) : null;
+        if (enabledWindows.Count == 0 && idle == null) return;
         var conflict = FindConflict(enabledWindows, minute);
         if (conflict is not null)
         {
@@ -217,14 +283,29 @@ public partial class AutomationService : IAutomationService, IDisposable
             return;
         }
 
+        var status = _serverProcessService.GetCurrentStatus(profile.Id);
         var desiredRunning = ComputeDesiredServerRunning(enabledWindows, minute);
+        if (idle != null)
+        {
+            if (!status.IsRunning && desiredRunning && idle.StoppedAt is { } stopped &&
+                !HasNewStartWindow(enabledWindows, stopped, minute))
+                return;
+            idle.StoppedAt = null;
+
+            if (idle.Observe(status) && (enabledWindows.Count == 0 || desiredRunning))
+            {
+                await EnsureServerStoppedAsync(settings, profile, cancellationToken, idle);
+                return;
+            }
+        }
+        if (enabledWindows.Count == 0) return;
+
         if (!_lastDesiredServerRunningInitializedProfiles.Contains(profile.Id))
         {
             _lastDesiredServerRunningByProfile[profile.Id] = desiredRunning;
             _lastDesiredServerRunningInitializedProfiles.Add(profile.Id);
         }
 
-        var status = _serverProcessService.GetCurrentStatus(profile.Id);
         var lastDesired = _lastDesiredServerRunningByProfile.TryGetValue(profile.Id, out var value) && value;
         if (lastDesired != desiredRunning || status.IsRunning != desiredRunning)
         {
@@ -243,6 +324,20 @@ public partial class AutomationService : IAutomationService, IDisposable
         }
 
         _lastDesiredServerRunningByProfile[profile.Id] = desiredRunning;
+    }
+
+    private static bool HasNewStartWindow(IReadOnlyList<AutomationActionWindow> windows, DateTime stopped, DateTime minute)
+    {
+        // A cross-midnight window can still be the one in which the idle stop occurred.
+        foreach (var window in windows)
+        {
+            if (window.Action != AutomationActionType.Start || !IsWindowActive(window, minute) ||
+                !TryParseHm(window.StartTime, out var start)) continue;
+            var occurrence = minute.Date.Add(start);
+            if (occurrence > minute) occurrence = occurrence.AddDays(-1);
+            if (occurrence > stopped) return true;
+        }
+        return false;
     }
 
     private async Task HandleBroadcastAsync(
@@ -351,7 +446,8 @@ public partial class AutomationService : IAutomationService, IDisposable
     private async Task EnsureServerStoppedAsync(
         AutomationSettings settings,
         InstanceProfile profile,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IdleShutdownTimer? idle = null)
     {
         if (settings.BackupBeforeShutdown)
         {
@@ -361,15 +457,33 @@ public partial class AutomationService : IAutomationService, IDisposable
         if (settings.ExportBeforeShutdown)
             await ExportLogsAsync(settings, profile, "before-shutdown", cancellationToken);
 
-        var status = _serverProcessService.GetCurrentStatus(profile.Id);
-        if (!status.IsRunning)
+        if (idle != null)
+        {
+            // Backup and export may take minutes. Check both the refresh and any newer status event.
+            var refreshed = await _serverProcessService.RefreshStatusAsync(profile.Id, cancellationToken);
+            if (!idle.Observe(refreshed) || !idle.Observe(_serverProcessService.GetCurrentStatus(profile.Id)) ||
+                _idleTimers.GetValueOrDefault(profile.Id) != idle)
+            {
+                WriteExecution(profile, $"自动化：无人在线关服条件已变化，已取消关服（档案：{profile.Name}）。");
+                return;
+            }
+        }
+        else if (!_serverProcessService.GetCurrentStatus(profile.Id).IsRunning)
         {
             WriteExecution(profile, $"自动化：服务端未运行，跳过关服（档案：{profile.Name}）。", LogSeverity.Warning);
             return;
         }
 
         await _serverProcessService.StopAsync(profile.Id, TimeSpan.FromSeconds(15), cancellationToken);
-        WriteExecution(profile, $"自动化：已按计划关闭服务端（档案：{profile.Name}）。");
+        if (idle != null)
+        {
+            // The end of this window must not run the shutdown backup and export a second time.
+            _lastDesiredServerRunningByProfile[profile.Id] = false;
+            idle.StoppedAt = _clock.GetLocalNow().DateTime;
+            WriteExecution(profile, $"自动化：连续 {idle.Minutes} 分钟无人在线，已关闭服务端（档案：{profile.Name}）。");
+        }
+        else
+            WriteExecution(profile, $"自动化：已按计划关闭服务端（档案：{profile.Name}）。");
     }
 
     private async Task TryBackupActiveSaveAsync(
@@ -748,6 +862,7 @@ public partial class AutomationService : IAutomationService, IDisposable
     private void OnServerStatusChanged(object? sender, ServerRuntimeStatus status)
     {
         var id = status.ProfileId ?? "";
+        _idleTimers.GetValueOrDefault(id)?.Observe(status);
         var current = (status.IsRunning, status.OnlinePlayers);
         lock (_logsGate)
         {

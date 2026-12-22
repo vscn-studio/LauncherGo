@@ -22,7 +22,13 @@ public partial class LauncherMainWindow
         var actions = L("操作", "Actions");
 
         var power = section(L("定时开关服", "Server power"), LucideIconKind.Power);
-        power.Enabled = ScheduleToggle(L("定时开关服", "Scheduled power"), s.RestartSchedulerEnabled, v => s.RestartSchedulerEnabled = v);
+        ScheduleOption(power, ScheduleToggle(_localization["ScheduleRulesPowerWindows"], s.RestartSchedulerEnabled, v => s.RestartSchedulerEnabled = v));
+        var idleMinutes = ScheduleNumber(_localization["ScheduleRulesIdleMinutes"], s.IdleShutdownMinutes, 1, 100000, v => s.IdleShutdownMinutes = v);
+        idleMinutes.Width = 98;
+        idleMinutes.IsEnabled = s.IdleShutdownEnabled;
+        ScheduleOption(power, ScheduleToggle(_localization["ScheduleRulesIdleShutdown"], s.IdleShutdownEnabled,
+            v => idleMinutes.IsEnabled = s.IdleShutdownEnabled = v));
+        ScheduleOption(power, idleMinutes);
         ScheduleRules(power, s.ActionWindows, () => new(),
             [(enabled, 56), (L("模式", "Mode"), 102), (L("开始条件", "Start condition"), 100),
              (L("结束条件", "End condition"), 100), (L("开始时间", "Start time"), 76), (L("结束时间", "End time"), 76),

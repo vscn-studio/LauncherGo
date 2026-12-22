@@ -7,6 +7,20 @@ namespace LauncherGo.Tests;
 public sealed class AutomationSettingsMigrationTests
 {
     [Fact]
+    public void IdleShutdownIsOptInAndKeepsItsOwnInterval()
+    {
+        var legacy = AutomationSettingsService.Normalize(new() { RestartSchedulerEnabled = true });
+        Assert.False(legacy.IdleShutdownEnabled);
+        Assert.Equal(30, legacy.IdleShutdownMinutes);
+
+        var idle = AutomationSettingsService.Normalize(new() { IdleShutdownEnabled = true, IdleShutdownMinutes = 12 });
+        Assert.True(idle.IdleShutdownEnabled);
+        Assert.False(idle.RestartSchedulerEnabled);
+        Assert.Equal(12, idle.IdleShutdownMinutes);
+        Assert.Equal(1, AutomationSettingsService.Normalize(new() { IdleShutdownMinutes = -1 }).IdleShutdownMinutes);
+    }
+
+    [Fact]
     public void LegacyBackupTimesMigrateToDailySchedules()
     {
         var settings = AutomationSettingsService.Normalize(new AutomationSettings

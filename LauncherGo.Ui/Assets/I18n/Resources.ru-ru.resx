@@ -4608,6 +4608,15 @@
   <data name="ScheduleRulesScheduledExport" xml:space="preserve">
     <value>Запланированный экспорт</value>
   </data>
+  <data name="ScheduleRulesPowerWindows" xml:space="preserve">
+    <value>По расписанию</value>
+  </data>
+  <data name="ScheduleRulesIdleShutdown" xml:space="preserve">
+    <value>Остановить без игроков</value>
+  </data>
+  <data name="ScheduleRulesIdleMinutes" xml:space="preserve">
+    <value>Время без игроков (мин)</value>
+  </data>
   <data name="ScheduleRulesScheduledPower" xml:space="preserve">
     <value>Запланированная мощность</value>
   </data>

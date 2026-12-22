@@ -152,15 +152,16 @@ public partial class LauncherMainWindow
 
     private IEnumerable<(string Text, int Color, int Count)> EnabledTasks(AutomationSettings s)
     {
-        if (s.RestartSchedulerEnabled) yield return (L("开关服", "Power"), 0, s.ActionWindows.Count(w => w.Enabled));
-        if (s.BackupEnabled || s.RestartSchedulerEnabled && s.BackupBeforeShutdown)
+        var powerCount = (s.RestartSchedulerEnabled ? s.ActionWindows.Count(w => w.Enabled) : 0) + (s.IdleShutdownEnabled ? 1 : 0);
+        if (powerCount > 0) yield return (L("开关服", "Power"), 0, powerCount);
+        if (s.BackupEnabled || powerCount > 0 && s.BackupBeforeShutdown)
             yield return (L("备份", "Backup"), 1, (s.BackupEnabled ? s.BackupSchedules.Count(b => b.Enabled) : 0) +
-                (s.RestartSchedulerEnabled && s.ActionWindows.Any(w => w.Enabled) && s.BackupBeforeShutdown ? 1 : 0));
+                (powerCount > 0 && s.BackupBeforeShutdown ? 1 : 0));
         if (s.BroadcastEnabled) yield return (L("广播", "Broadcast"), 2, s.BroadcastMessages.Count(b => b.Enabled));
         if (s.CommandEnabled) yield return (L("命令", "Command"), 3, s.ScheduledCommands.Count(b => b.Enabled && b.Schedule?.Enabled != false));
-        if (s.ExportLogEnabled || s.RestartSchedulerEnabled && s.ExportBeforeShutdown)
+        if (s.ExportLogEnabled || powerCount > 0 && s.ExportBeforeShutdown)
             yield return (L("日志导出", "Export"), 4, (s.ExportLogEnabled ? s.ExportTimes.Count : 0) +
-                (s.RestartSchedulerEnabled && s.ActionWindows.Any(w => w.Enabled) && s.ExportBeforeShutdown ? 1 : 0));
+                (powerCount > 0 && s.ExportBeforeShutdown ? 1 : 0));
         if (s.ClearCacheBeforeStart) yield return (L("清理缓存", "Cache"), 5, 1);
         if (s.AutomationScriptsEnabled) yield return (L("脚本", "Script"), 6, s.AutomationScripts.Count(b => b.Enabled));
     }
