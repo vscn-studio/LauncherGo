@@ -227,7 +227,7 @@ internal sealed class RobotService : IAsyncDisposable
             ? "gbk"
             : settings.FallbackEncoding.Trim();
 
-        var profileBindings = NormalizeProfileBindings(settings.ProfileBindings);
+        var profileBindings = RobotProfileBinding.NormalizeMany(settings.ProfileBindings);
         if (ProfileId != null)
         {
             profileBindings = profileBindings.Where(b => b.ProfileId.Equals(ProfileId, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -235,7 +235,7 @@ internal sealed class RobotService : IAsyncDisposable
                 .Select(id => new RobotProfileBinding { ProfileId = ProfileId, GroupId = id.ToString(CultureInfo.InvariantCulture) }));
             profileBindings.AddRange((settings.SuperUsers ?? []).Where(id => id > 0)
                 .Select(id => new RobotProfileBinding { ProfileId = ProfileId, SuperUserId = id.ToString(CultureInfo.InvariantCulture) }));
-            profileBindings = NormalizeProfileBindings(profileBindings);
+            profileBindings = RobotProfileBinding.NormalizeMany(profileBindings);
         }
         var customCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands);
         var teleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints);
@@ -267,44 +267,12 @@ internal sealed class RobotService : IAsyncDisposable
             RelayChatMessages = settings.RelayChatMessages,
             EnableNativeMarkdown = settings.EnableNativeMarkdown,
             RelayGroupChatToServer = settings.RelayGroupChatToServer,
+            RelayAcrossAllLinks = settings.RelayAcrossAllLinks,
             RelayPlayerEvents = settings.RelayPlayerEvents,
             RelayServerNotifications = settings.RelayServerNotifications,
             SendModArchiveOnServerStart = settings.SendModArchiveOnServerStart,
             EnablePlayerBinding = settings.EnablePlayerBinding
         };
-    }
-
-    private static List<RobotProfileBinding> NormalizeProfileBindings(IEnumerable<RobotProfileBinding>? bindings)
-    {
-        var result = new List<RobotProfileBinding>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var binding in bindings ?? [])
-        {
-            var profileId = binding.ProfileId?.Trim() ?? string.Empty;
-            var groupId = ParsePositiveInt64(binding.GroupId);
-            var superUserId = ParsePositiveInt64(binding.SuperUserId);
-            if (string.IsNullOrWhiteSpace(profileId) && groupId <= 0 && superUserId <= 0)
-            {
-                continue;
-            }
-
-            var normalizedGroupId = groupId > 0 ? groupId.ToString(CultureInfo.InvariantCulture) : string.Empty;
-            var normalizedSuperUserId = superUserId > 0 ? superUserId.ToString(CultureInfo.InvariantCulture) : string.Empty;
-            var key = $"{profileId}|{normalizedGroupId}|{normalizedSuperUserId}";
-            if (!seen.Add(key))
-            {
-                continue;
-            }
-
-            result.Add(new RobotProfileBinding
-            {
-                ProfileId = profileId,
-                GroupId = normalizedGroupId,
-                SuperUserId = normalizedSuperUserId
-            });
-        }
-
-        return result;
     }
 
     private static long ParsePositiveInt64(string? value)

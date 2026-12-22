@@ -52,9 +52,7 @@ internal sealed partial class Vs2QQProcessService
         var profile = _instanceProfileService.GetProfileById(profileId);
         if (profile is null) return;
         var time = DateTimeOffset.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        foreach (var groupId in runtime.ProfileBindings
-                     .Where(binding => binding.GroupId > 0 && string.Equals(binding.ProfileId, profileId, StringComparison.OrdinalIgnoreCase))
-                     .Select(binding => binding.GroupId).Distinct())
+        foreach (var groupId in runtime.GetBoundGroupIdsForProfile(profileId))
         {
             if (_yieldGroup?.Invoke(_profileId, runtime.Settings, groupId) == true) continue;
             try
@@ -120,9 +118,10 @@ internal sealed partial class Vs2QQProcessService
 
     internal void DetachServerStatusNotifications() => _serverProcessService.StatusChanged -= OnServerStatusChanged;
 
-    private async Task HandleBridgeEventAsync(Vs2QQRuntimeContext runtime, string profileId, ServerBridgeEvent evt, CancellationToken cancellationToken)
+    private async Task HandleBridgeEventAsync(Vs2QQRuntimeContext runtime, InstanceProfile profile, ServerBridgeEvent evt, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var profileId = profile.Id;
         if (!_acceptsProfile(profileId)) return;
         var name = NormalizeDisplayText(evt.Data["name"]?.GetValue<string>());
         var content = NormalizeInboundServerText(name, evt.Data["message"]?.GetValue<string>());
@@ -140,11 +139,11 @@ internal sealed partial class Vs2QQProcessService
                 try { await runtime.OneBot.SendGroupMsgAsync(completed.GroupId, confirmation, cancellationToken).ConfigureAwait(false); } catch { }
                 cancellationToken.ThrowIfCancellationRequested();
                 try { await runtime.OneBot.SendPrivateMsgAsync(completed.QqUserId, confirmation, cancellationToken).ConfigureAwait(false); } catch { }
+                return;
             }
         }
 
-        // Chat is still consumed above for player-binding verification even when
-        // its relay is disabled. The switches only control server-to-QQ relays.
+        // Player verification works even when chat relay is disabled.
         if (!ShouldRelayBridgeEvent(runtime.Settings, evt.Event))
         {
             return;
@@ -152,7 +151,7 @@ internal sealed partial class Vs2QQProcessService
 
         // The server may echo the bridge's own /announce payload back through
         // its notification logger. Do not send that group relay back to QQ.
-        if (IsServerRelayEchoText(content) || GroupRelayEchoRegex.IsMatch(content)) return;
+        if (IsServerRelayEchoText(content)) return;
         if (!_api.CanRelayText(name, content)) return;
         var time = evt.TimestampUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
         var body = evt.Event switch
@@ -165,14 +164,14 @@ internal sealed partial class Vs2QQProcessService
             _ => string.Empty
         };
         if (string.IsNullOrWhiteSpace(body)) return;
-        var message = string.Format(L("[服务器 {0}]{1}", "[Server {0}] {1}"), time, body);
-        foreach (var groupId in runtime.ProfileBindings
-                     .Where(x => string.Equals(x.ProfileId, profileId, StringComparison.OrdinalIgnoreCase) && x.GroupId > 0)
-                     .Select(x => x.GroupId).Distinct())
+        var message = FormatRelayMessage(profile.Name, profileId, time, body);
+        if (evt.Event == "chat")
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            try { await runtime.OneBot.SendGroupMsgAsync(groupId, message, cancellationToken, literal: evt.Event == "chat").ConfigureAwait(false); } catch { }
+            await RelayChatAsync(runtime, message, cancellationToken, sourceProfile: profileId).ConfigureAwait(false);
+            return;
         }
+        await Task.WhenAll(runtime.GetBoundGroupIdsForProfile(profileId)
+            .Select(id => RelayToGroupAsync(runtime, id, message, false, cancellationToken))).ConfigureAwait(false);
     }
 
     private static bool ShouldRelayBridgeEvent(RobotSettings settings, string eventName)
@@ -200,7 +199,7 @@ internal sealed partial class Vs2QQProcessService
                     !(await _serverBridgeService.LoadSettingsAsync(profile, cancellationToken).ConfigureAwait(false)).Enabled) return;
                 var subscription = await _serverBridgeService.SubscribeAsync(profile,
                     new ServerBridgeSubscriptionOptions { Events = ["player.joined", "player.left", "player.died", "chat", "server.notification"], StartFromLatest = true },
-                    evt => HandleBridgeEventAsync(runtime, profile.Id, evt, cancellationToken), cancellationToken).ConfigureAwait(false);
+                    evt => HandleBridgeEventAsync(runtime, profile, evt, cancellationToken), cancellationToken).ConfigureAwait(false);
                 runtime.BridgeSubscriptions.Add(subscription);
                 return;
             }
@@ -533,74 +532,84 @@ internal sealed partial class Vs2QQProcessService
         return value[..Math.Max(0, maxLength - 3)] + "...";
     }
 
-    private async Task SendToGameServerAsync(Vs2QQRuntimeContext runtime, long groupId, string message, CancellationToken cancellationToken)
+    private static string FormatRelayMessage(string? source, string fallback, string time, string body)
     {
-        if (!runtime.BoundGroupIds.Contains(groupId))
+        var label = NormalizeDisplayText(source);
+        if (label.Length == 0) label = fallback;
+        // Keep the prefix unambiguous even for names such as "[EU] Survival".
+        label = label.Replace('[', '【').Replace(']', '】');
+        return string.Format(L("[{0} {1}]{2}", "[{0} {1}] {2}"), label, time, body);
+    }
+
+    private Task RelayChatAsync(Vs2QQRuntimeContext runtime, string message, CancellationToken token,
+        long sourceGroup = 0, string? sourceProfile = null)
+    {
+        IEnumerable<long> groups = [];
+        IEnumerable<string> profiles = [];
+        if (runtime.Settings.RelayAcrossAllLinks && runtime.HasProfileBindings)
         {
-            return;
+            // Dedicated connections can take over a profile or group while this bot is running.
+            var linkedProfiles = _instanceProfileService.GetProfiles()
+                .Where(p => runtime.GroupsByProfileId.ContainsKey(p.Id) && _acceptsProfile(p.Id))
+                .Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var linkedGroups = linkedProfiles.SelectMany(runtime.GetBoundGroupIdsForProfile).ToHashSet();
+            if (sourceProfile != null && !linkedProfiles.Remove(sourceProfile)) return Task.CompletedTask;
+            if (sourceGroup > 0 && !linkedGroups.Remove(sourceGroup)) return Task.CompletedTask;
+            groups = linkedGroups;
+            profiles = linkedProfiles;
+        }
+        else if (sourceProfile != null)
+        {
+            groups = runtime.GetBoundGroupIdsForProfile(sourceProfile);
+        }
+        else if (runtime.HasProfileBindings)
+        {
+            profiles = runtime.CommandScope.GetProfileIdsForGroup(sourceGroup);
+        }
+        else if (_serverProcessService.GetCurrentStatus().ProfileId is { } active)
+        {
+            // Legacy configurations only listed global group IDs.
+            profiles = [active];
         }
 
+        return Task.WhenAll(profiles.Select(id => RelayToServerAsync(id, message, token))
+            .Concat(groups.Select(id => RelayToGroupAsync(runtime, id, message, true, token))));
+    }
+
+    private async Task RelayToGroupAsync(Vs2QQRuntimeContext runtime, long groupId, string message,
+        bool literal, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (_yieldGroup?.Invoke(_profileId, runtime.Settings, groupId) == true) return;
+        try
+        {
+            await runtime.OneBot.SendGroupMsgAsync(groupId, message, token, literal).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested)
+        {
+            EmitOutput($"[warn] Relay to QQ group {groupId} failed · {ex.Message}");
+        }
+    }
+
+    private async Task RelayToServerAsync(string profileId, string message, CancellationToken token)
+    {
         var outbound = message.Replace('\r', ' ').Replace('\n', ' ').Trim();
-        if (string.IsNullOrWhiteSpace(outbound))
-        {
-            return;
-        }
-
-        var boundProfileIds = runtime.CommandScope.GetProfileIdsForGroup(groupId);
-        if (boundProfileIds.Count > 1)
-        {
-            EmitOutput(string.Format(L("[warn] 群 {0} 绑定了多个实例，无法转发消息。", "[warn] Could not relay chat for group {0}: it is linked to multiple instances."), groupId));
-            return;
-        }
-
-        if (boundProfileIds.Count == 0 && runtime.HasProfileBindings)
-        {
-            return;
-        }
-
-        var boundProfileId = boundProfileIds.Count == 1 ? boundProfileIds[0] : string.Empty;
-        if (boundProfileId.Length > 0 && !_acceptsProfile(boundProfileId)) return;
-
-        Exception? lastError = null;
         for (var attempt = 1; attempt <= 2; attempt++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
+            token.ThrowIfCancellationRequested();
+            if (!_acceptsProfile(profileId) || !_serverProcessService.GetCurrentStatus(profileId).IsRunning) return;
             try
             {
-                if (string.IsNullOrWhiteSpace(boundProfileId))
-                {
-                    var active = _serverProcessService.GetCurrentStatus();
-                    if (active.ProfileId == null || !_acceptsProfile(active.ProfileId)) return;
-                    await _serverProcessService.SendCommandAsync(active.ProfileId, $"/announce {outbound}", cancellationToken);
-                }
-                else
-                {
-                    await _serverProcessService.SendCommandAsync(boundProfileId, $"/announce {outbound}", cancellationToken);
-                }
-                if (attempt > 1)
-                {
-                    EmitOutput(string.Format(L("[vs2qq] 群 {0} 消息补发成功。", "[vs2qq] Relayed the message for group {0} after retrying."), groupId));
-                }
-
+                await _serverProcessService.SendCommandAsync(profileId, $"/announce {outbound}", token).ConfigureAwait(false);
                 return;
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            catch (Exception ex) when (!token.IsCancellationRequested)
             {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                lastError = ex;
-                EmitOutput(string.Format(L("[warn] 群 {0} 消息第 {1} 次转发失败。{2}", "[warn] Chat relay for group {0} failed on attempt {1}. {2}"), groupId, attempt, ex.Message));
-                if (attempt < 2)
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
-                }
+                EmitOutput(string.Format(L("[warn] 转发到服务器 {0} 第 {1} 次失败。{2}", "[warn] Relay to server {0} failed on attempt {1}. {2}"),
+                    profileId, attempt, ex.Message));
+                if (attempt < 2) await Task.Delay(500, token).ConfigureAwait(false);
             }
         }
-
-        throw new InvalidOperationException(string.Format(L("群 {0} 的消息转发失败。", "Could not relay chat from group {0}."), groupId), lastError);
     }
 
     private static bool TryBuildOutboundGroupMessage(Vs2QQRuntimeContext runtime, JsonObject eventPayload, string rawMessage, out string outboundMessage)
@@ -622,7 +631,7 @@ internal sealed partial class Vs2QQProcessService
             return false;
         }
 
-        var senderName = GetSenderDisplayName(eventPayload);
+        var senderName = NormalizeDisplayText(GetSenderDisplayName(eventPayload));
         var plain = NormalizeOutboundText(rawMessage);
         if (string.IsNullOrWhiteSpace(plain))
         {
@@ -635,7 +644,8 @@ internal sealed partial class Vs2QQProcessService
         }
 
         var timeLabel = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        outboundMessage = string.Format(L("[群聊 {0}]{1}：{2}", "[Group {0}] {1}: {2}"), timeLabel, Safe(senderName), plain);
+        outboundMessage = FormatRelayMessage(runtime.GroupNames.GetValueOrDefault(groupId),
+            groupId.ToString(CultureInfo.InvariantCulture), timeLabel, $"{Safe(senderName)}{L("：", ": ")}{plain}");
         return true;
     }
 

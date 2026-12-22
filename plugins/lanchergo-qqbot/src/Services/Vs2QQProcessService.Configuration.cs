@@ -52,7 +52,7 @@ internal sealed partial class Vs2QQProcessService
             .Where(x => x > 0)
             .Distinct()
             .ToList();
-        var normalizedProfileBindings = NormalizeProfileBindings(settings.ProfileBindings);
+        var normalizedProfileBindings = RobotProfileBinding.NormalizeMany(settings.ProfileBindings);
         var normalizedCustomCommands = RobotCustomCommandRules.NormalizeMany(settings.CustomCommands);
         var normalizedTeleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints);
         var originalNews = settings.ModDbNews ?? new RobotModDbNewsSettings();
@@ -145,44 +145,12 @@ internal sealed partial class Vs2QQProcessService
             RelayChatMessages = settings.RelayChatMessages,
             EnableNativeMarkdown = settings.EnableNativeMarkdown,
             RelayGroupChatToServer = settings.RelayGroupChatToServer,
+            RelayAcrossAllLinks = settings.RelayAcrossAllLinks,
             RelayPlayerEvents = settings.RelayPlayerEvents,
             RelayServerNotifications = settings.RelayServerNotifications,
             SendModArchiveOnServerStart = settings.SendModArchiveOnServerStart,
             EnablePlayerBinding = settings.EnablePlayerBinding
         });
-    }
-
-    private static List<RobotProfileBinding> NormalizeProfileBindings(IEnumerable<RobotProfileBinding>? bindings)
-    {
-        var result = new List<RobotProfileBinding>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var binding in bindings ?? [])
-        {
-            var profileId = binding.ProfileId?.Trim() ?? string.Empty;
-            var groupId = ParsePositiveInt64(binding.GroupId);
-            var superUserId = ParsePositiveInt64(binding.SuperUserId);
-            if (string.IsNullOrWhiteSpace(profileId) && groupId <= 0 && superUserId <= 0)
-            {
-                continue;
-            }
-
-            var normalizedGroupId = groupId > 0 ? groupId.ToString(CultureInfo.InvariantCulture) : string.Empty;
-            var normalizedSuperUserId = superUserId > 0 ? superUserId.ToString(CultureInfo.InvariantCulture) : string.Empty;
-            var key = $"{profileId}|{normalizedGroupId}|{normalizedSuperUserId}";
-            if (!seen.Add(key))
-            {
-                continue;
-            }
-
-            result.Add(new RobotProfileBinding
-            {
-                ProfileId = profileId,
-                GroupId = normalizedGroupId,
-                SuperUserId = normalizedSuperUserId
-            });
-        }
-
-        return result;
     }
 
     private static long ParsePositiveInt64(string? value)
@@ -205,8 +173,15 @@ internal sealed partial class Vs2QQProcessService
                 .ToDictionary(static command => command.Command, StringComparer.OrdinalIgnoreCase);
             TeleportPoints = RobotTeleportPointRules.NormalizeMany(settings.TeleportPoints)
                 .ToDictionary(static point => point.Name, StringComparer.OrdinalIgnoreCase);
-            ProfileBindings = BuildRuntimeProfileBindings(settings.ProfileBindings);
-            GroupsByProfileId = BuildGroupsByProfileId(ProfileBindings);
+            foreach (var link in settings.ProfileBindings)
+            {
+                var group = ParsePositiveInt64(link.GroupId);
+                if (group == 0 || link.ProfileId.Length == 0) continue;
+                if (!GroupsByProfileId.TryGetValue(link.ProfileId, out var groups))
+                    GroupsByProfileId[link.ProfileId] = groups = [];
+                groups.Add(group);
+                GroupNames[group] = link.GroupName;
+            }
             PlayerBindings = new RobotPlayerBindingStore(settings.DatabasePath);
         }
 
@@ -220,11 +195,9 @@ internal sealed partial class Vs2QQProcessService
 
         public IReadOnlyDictionary<string, RobotTeleportPoint> TeleportPoints { get; }
 
-        public IReadOnlyList<Vs2QQProfileBinding> ProfileBindings { get; }
-
-        public bool HasProfileBindings => ProfileBindings.Any(static binding => binding.GroupId > 0);
-
-        private IReadOnlyDictionary<string, HashSet<long>> GroupsByProfileId { get; }
+        public Dictionary<string, HashSet<long>> GroupsByProfileId { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<long, string> GroupNames { get; } = [];
+        public bool HasProfileBindings => GroupsByProfileId.Count > 0;
 
         public RobotPlayerBindingStore PlayerBindings { get; }
 
@@ -242,12 +215,8 @@ internal sealed partial class Vs2QQProcessService
             return profiles.Count == 1 ? profiles[0] : string.Empty;
         }
 
-        private IReadOnlyList<long> GetBoundGroupIdsForProfile(string profileId)
-        {
-            return GroupsByProfileId.TryGetValue(profileId, out var groups)
-                ? groups.ToList()
-                : [];
-        }
+        public IEnumerable<long> GetBoundGroupIdsForProfile(string profileId) =>
+            GroupsByProfileId.TryGetValue(profileId, out var groups) ? groups : [];
 
         public async ValueTask DisposeAsync()
         {
@@ -259,58 +228,7 @@ internal sealed partial class Vs2QQProcessService
             await OneBot.DisposeAsync();
             PlayerBindings.Dispose();
         }
-
-        private static IReadOnlyList<Vs2QQProfileBinding> BuildRuntimeProfileBindings(IEnumerable<RobotProfileBinding>? bindings)
-        {
-            var result = new List<Vs2QQProfileBinding>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var binding in bindings ?? [])
-            {
-                var profileId = binding.ProfileId?.Trim() ?? string.Empty;
-                var groupId = ParsePositiveInt64(binding.GroupId);
-                var superUserId = ParsePositiveInt64(binding.SuperUserId);
-                if (string.IsNullOrWhiteSpace(profileId) ||
-                    (groupId <= 0 && superUserId <= 0))
-                {
-                    continue;
-                }
-
-                var key = $"{profileId}|{groupId}|{superUserId}";
-                if (!seen.Add(key))
-                {
-                    continue;
-                }
-
-                result.Add(new Vs2QQProfileBinding(profileId, groupId, superUserId));
-            }
-
-            return result;
-        }
-
-        private static IReadOnlyDictionary<string, HashSet<long>> BuildGroupsByProfileId(IEnumerable<Vs2QQProfileBinding> bindings)
-        {
-            var result = new Dictionary<string, HashSet<long>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var binding in bindings)
-            {
-                if (binding.GroupId <= 0)
-                {
-                    continue;
-                }
-
-                if (!result.TryGetValue(binding.ProfileId, out var groups))
-                {
-                    groups = [];
-                    result[binding.ProfileId] = groups;
-                }
-
-                groups.Add(binding.GroupId);
-            }
-
-            return result;
-        }
     }
-
-    private readonly record struct Vs2QQProfileBinding(string ProfileId, long GroupId, long SuperUserId);
 
     private readonly record struct GroupMemberDisplayNameCacheEntry(string DisplayName, DateTimeOffset ExpiresAtUtc);
 }

@@ -19,6 +19,16 @@ Install and enable the extension in **Extensions → Extension library**. Open *
 
 Since version 3.0.2, stopping a connection ends its active commands and closes the old WebSocket. Removing an instance closes its dedicated connection. On launcher versions that support restart recovery, the bot reuses the saved access token to restore previously running connections, including connections started manually.
 
+## One bot for multiple groups and servers
+
+1. Select **Shared connection** in **QQ Bot** and configure OneBot once. Add the bot to each QQ group. Enable LauncherGo Server Bridge and chat events on each server.
+2. Open **Bot settings → Instance links**. Enter one instance and one group ID per row. Repeat an ID to link the same group to multiple servers, or repeat an instance to link multiple groups. Enter the optional group name once per ID. A blank name defaults to the group ID.
+3. Under **Connection**, enable **Relay QQ group chat to the server** and **Relay game chat**. By default, each row relays chat in both directions. Enable **Share chat across all linked groups and servers** under **Instance links** and save to share ordinary chat across the whole connection.
+
+For example, link Survival and Creative to the Players group, then link Creative to the Builders group. By default both servers receive messages from Players. With sharing enabled, Builders also sees `[Players 20:15:03] Alex: Anyone online?` and both groups and Creative receive `[Survival 20:15:10] Sam: I'm here`.
+
+Only rows linking a group to an instance participate. Global group IDs and administrator-only rows stay outside shared chat. Instances with saved dedicated connection settings use their own connection. Commands, player linking and server notifications retain their original scope.
+
 ## Message formatting
 
 Under **Bot settings → Connection**, select **Enable native QQ Markdown** and save. This setting defaults to off for each connection. When enabled, group and private replies, ModDB posts and webhook notifications use OneBot `markdown` segments with `data.content`. Your OneBot service must support these segments. Rendering depends on the QQ client.

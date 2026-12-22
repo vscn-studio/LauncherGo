@@ -1,5 +1,17 @@
 # QQ Bot extension changelog
 
+## 3.0.17
+
+### 多群和多服聊天
+
+- 一个群的普通消息可以转发到多台绑定服务器。开启「所有绑定群和服务器互通聊天」后，同一连接下的绑定群和服务器还可以跨群、跨服聊天。默认关闭互通。
+- 实例联动新增「群名」列。转发消息显示来源群名或实例名和本地时间，未填写群名时显示群号。
+
+### Chat across groups and servers
+
+- A group can send chat to multiple linked servers. Enable **Share chat across all linked groups and servers** to relay ordinary chat between groups and between servers on the same connection. Sharing defaults to off.
+- Instance links now include an optional group name. Relayed messages show the source group or instance name and local time. Unnamed groups use their group ID.
+
 ## 3.0.16
 
 ### 文件发送与模组清单

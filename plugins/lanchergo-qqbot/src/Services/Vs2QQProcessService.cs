@@ -36,8 +36,7 @@ internal sealed partial class Vs2QQProcessService
     private static readonly Regex QqNumberMentionRegex = new(@"(?<![\p{L}\p{N}_])@[1-9]\d{4,11}(?!\d)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex TimePartRegex = new(@"(?<time>\d{2}:\d{2}:\d{2})", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex ModReleaseRequestRegex = new(@"^(?<modid>[A-Za-z0-9][A-Za-z0-9._-]{0,127})@(?<version>v?\d+(?:\.\d+){1,5}(?:[-+][0-9A-Za-z.-]+)?)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-    private static readonly Regex GroupRelayEchoRegex = new(@"^\[(?:群聊|group)\s+\d{1,2}:\d{2}:\d{2}\]", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex ServerRelayEchoRegex = new(@"^\[(?:服务器|server)\s+\d{1,2}:\d{2}:\d{2}\]", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex RelayEchoRegex = new(@"^\[[^\[\]\r\n]+\s\d{1,2}:\d{2}:\d{2}\]", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private readonly SemaphoreSlim _runtimeGate = new(1, 1);
     private readonly IServerProcessService _serverProcessService;
@@ -118,8 +117,9 @@ internal sealed partial class Vs2QQProcessService
             }
 
             var normalized = normalizeResult.Value;
-            var bridgeProfiles = normalized.ProfileBindings.Select(b => b.ProfileId).Where(id => id.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(GetScopedProfile).OfType<InstanceProfile>().ToArray();
+            var linkedIds = normalized.ProfileBindings.Select(b => b.ProfileId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var bridgeProfiles = _instanceProfileService.GetProfiles()
+                .Where(profile => linkedIds.Contains(profile.Id) && _acceptsProfile(profile.Id)).ToArray();
             try { ownership = BackgroundHostFiles.AcquireHost(_connectionDirectory); }
             catch (IOException ex)
             {
@@ -386,15 +386,7 @@ internal sealed partial class Vs2QQProcessService
         }
 
         if (TryBuildOutboundGroupMessage(runtime, eventPayload, rawMessage, out var outboundMessage))
-        {
-            var groupId = GetInt64(eventPayload, "group_id");
-            if (groupId > 0)
-            {
-                await SendToGameServerAsync(runtime, groupId, outboundMessage, cancellationToken);
-            }
-            return;
-        }
-
+            await RelayChatAsync(runtime, outboundMessage, cancellationToken, sourceGroup: group);
     }
 
     internal static bool TryParseModReleaseRequest(string message, out string modId, out string version)

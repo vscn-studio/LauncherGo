@@ -30,6 +30,9 @@ public sealed record RobotSettings
     /// <summary>Whether non-command QQ group messages are relayed to the game server.</summary>
     public bool RelayGroupChatToServer { get; set; } = true;
 
+    /// <summary>Share ordinary chat across all groups and servers in this connection's instance links.</summary>
+    public bool RelayAcrossAllLinks { get; set; }
+
     /// <summary>Whether player lifecycle events (join, leave, death) are relayed to QQ groups.</summary>
     public bool RelayPlayerEvents { get; set; } = true;
 

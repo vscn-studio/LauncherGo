@@ -37,9 +37,20 @@ internal static class BotSettingsDrawer
         var profiles = api.Instances.GetProfiles().Where(p => bot.ProfileId == null || p.Id == bot.ProfileId)
             .Select(p => (p.Name, p.Id)).ToList();
         var bindings = draft.ProfileBindings.ToList();
-        var bindingEditor = EditableRows(ui, L("实例绑定", "Instance links"), bindings, [(L("实例", "Instance"),140),(L("群号", "Group ID"),110),(L("管理员 QQ", "QQ administrator"),110)],
+        var bindingEditor = EditableRows(ui, L("实例绑定", "Instance links"), bindings,
+            [(L("实例", "Instance"),120),(L("群号", "Group ID"),100),(L("群名", "Group name"),105),(L("管理员 QQ", "QQ administrator"),110)],
             b => [Choice(profiles, b.ProfileId, v => b.ProfileId = v), Input(b.GroupId,v => b.GroupId = v.Trim()),
-                Input(b.SuperUserId,v => b.SuperUserId = v.Trim())], () => new() { ProfileId = profiles.FirstOrDefault().Id ?? "" });
+                Input(b.GroupName, v => b.GroupName = v.Trim()), Input(b.SuperUserId,v => b.SuperUserId = v.Trim())],
+            () => new() { ProfileId = profiles.FirstOrDefault().Id ?? "" });
+        var links = new StackPanel { Spacing = 8, Children =
+        {
+            Check(L("所有绑定群和服务器互通聊天", "Share chat across all linked groups and servers"),
+                draft.RelayAcrossAllLinks, value => draft.RelayAcrossAllLinks = value),
+            new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                Text = L("每行绑定一个群和一个实例。群名可选，留空显示群号。开启互通后，此连接下所有绑定群和服务器都能收到彼此的普通聊天。关闭时仅按每行绑定双向转发。",
+                    "Link one group and one instance per row. The group name defaults to the group ID. When enabled, all linked groups and servers on this connection share ordinary chat. Otherwise each row relays chat only between its two ends.") },
+            bindingEditor
+        } };
         var commands = draft.CustomCommands.ToList();
         var commandEditor = EditableRows(ui, L("自定义指令", "Custom commands"), commands, [(L("指令", "Command"),105),(L("类型", "Type"),92),(L("消息或图片", "Message or image"),170)], c =>
         {
@@ -135,7 +146,7 @@ internal static class BotSettingsDrawer
         webhookForm.Children.Add(new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             Text = L("请求路径为 /webhook。在 Discourse 的网络钩子中选择 JSON 并填写相同的密钥。其他服务可使用 Bearer 密钥发送文本或包含 text 字段的 JSON。",
                 "POST to /webhook. Select JSON and enter the same secret in Discourse. Other services can send plain text or JSON with a text field using Bearer authentication.") });
-        ui.OpenForm(L("机器人设置", "Bot settings"), IconTabs((L("连接", "Connection"), "Plug", general), (L("实例联动", "Instance links"), "Link", bindingEditor),
+        ui.OpenForm(L("机器人设置", "Bot settings"), IconTabs((L("连接", "Connection"), "Plug", general), (L("实例联动", "Instance links"), "Link", links),
             (L("指令", "Command"), "Terminal", commandEditor), (L("传送点", "Teleport points"), "MapPin", pointEditor),
             (L("ModDB 推送", "ModDB news"), "Newspaper", dailyNewsForm), (L("入站 Webhook", "Incoming webhook"), "Webhook", webhookForm),
             ("AI", "Sparkles", aiForm), ("AI Embeddings", "Brain", embeddingsForm)), async () =>
@@ -148,6 +159,11 @@ internal static class BotSettingsDrawer
                 if (b.ProfileId.Length == 0 || (b.GroupId.Length == 0 && b.SuperUserId.Length == 0) ||
                     (b.GroupId.Length > 0 && !PositiveId(b.GroupId)) || (b.SuperUserId.Length > 0 && !PositiveId(b.SuperUserId)))
                     throw new InvalidDataException(L("每行绑定需要实例和有效的群号或管理员 QQ。", "Each link needs an instance and a valid group or QQ administrator ID."));
+            if (bindings.Any(b => b.GroupName.Length > 0 && b.GroupId.Length == 0))
+                throw new InvalidDataException(L("填写群名时也需要填写群号。", "Enter a group ID for each group name."));
+            if (bindings.Where(b => b.GroupName.Length > 0).GroupBy(b => long.Parse(b.GroupId))
+                .Any(group => group.Select(b => b.GroupName).Distinct().Skip(1).Any()))
+                throw new InvalidDataException(L("同一群号请使用相同的群名，或只填写一次群名。", "Use the same name for a group ID or enter it only once."));
             if (RobotCustomCommandRules.NormalizeMany(commands).Count != commands.Count) throw new InvalidDataException(L("自定义指令为空、重复或与内置指令冲突。", "Custom commands must be unique and must not overlap with built-in commands."));
             if (RobotTeleportPointRules.NormalizeMany(points).Count != points.Count) throw new InvalidDataException(L("传送点名称重复或坐标无效。", "Teleport point names must be unique and coordinates must be valid."));
             if (assistant.Enabled) _ = Vs2QQProcessService.GetAiEndpoint(assistant);

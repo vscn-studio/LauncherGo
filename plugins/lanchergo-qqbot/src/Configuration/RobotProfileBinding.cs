@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace LauncherGo.QQBot.Configuration;
 
 public sealed class RobotProfileBinding
@@ -6,7 +8,34 @@ public sealed class RobotProfileBinding
 
     public string GroupId { get; set; } = string.Empty;
 
+    public string GroupName { get; set; } = string.Empty;
+
     public string SuperUserId { get; set; } = string.Empty;
+
+    internal static List<RobotProfileBinding> NormalizeMany(IEnumerable<RobotProfileBinding>? bindings)
+    {
+        static string Id(string? value) =>
+            long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0
+                ? id.ToString(CultureInfo.InvariantCulture) : string.Empty;
+
+        var result = new List<RobotProfileBinding>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = new Dictionary<string, string>();
+        foreach (var binding in bindings ?? [])
+        {
+            var profile = binding.ProfileId?.Trim() ?? "";
+            var group = Id(binding.GroupId);
+            var admin = Id(binding.SuperUserId);
+            if (profile.Length == 0 && group.Length == 0 && admin.Length == 0) continue;
+            if (group.Length > 0 && !string.IsNullOrWhiteSpace(binding.GroupName))
+                names.TryAdd(group, binding.GroupName.Trim());
+            if (seen.Add($"{profile}|{group}|{admin}"))
+                result.Add(new() { ProfileId = profile, GroupId = group, SuperUserId = admin });
+        }
+        foreach (var binding in result)
+            binding.GroupName = names.GetValueOrDefault(binding.GroupId, "");
+        return result;
+    }
 }
 
 public sealed class RobotTeleportPoint

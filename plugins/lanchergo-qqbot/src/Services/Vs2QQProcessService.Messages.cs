@@ -508,7 +508,7 @@ internal sealed partial class Vs2QQProcessService
             return false;
         }
 
-        return ServerRelayEchoRegex.IsMatch(normalized) || GroupRelayEchoRegex.IsMatch(normalized);
+        return RelayEchoRegex.IsMatch(normalized);
     }
 
     private static string NormalizeInboundServerText(string? senderName, string? rawText)
