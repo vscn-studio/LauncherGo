@@ -16,7 +16,6 @@ public sealed class VsslAuthModSystem : ModSystem
     {
         api.Network.RegisterChannel(ChannelName)
             .RegisterMessageType<AuthChallengePacket>()
-            .RegisterMessageType<AuthMethodPacket>()
             .RegisterMessageType<AuthStatePacket>();
     }
 }

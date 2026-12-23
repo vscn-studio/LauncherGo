@@ -4,9 +4,11 @@
 
 Install this folder or its Git repository from **Extensions → Extension library**. Enable the extension and open **ServerAuth**. In the row for your instance, select **Deploy and enable authentication mod**, then restart the game server to load the mod for the first time.
 
+The launcher ships the authentication mod separately from the extension. After manual deployment, the installed mod version appears below the instance table. To upgrade the mod, update and restart the launcher, deploy the mod and restart the game server.
+
 - Open the instance settings to change the login timeout, remembered session duration, Discourse settings or OAuth2/OIDC settings. When the server is running, the extension requests a configuration reload and checks that the reply matches both the instance and the request ID.
 - Under **Players**, select an instance and search by player name, external account or UID. Open a player's details to see their registration and login history. Clearing a player's password, unlinking external accounts, or clearing authentication settings for selected instances requires confirmation. Unlinking also clears remembered sessions.
-- On first entry, players can choose game-account authentication or an enabled Discourse or OAuth2/OIDC provider in a native in-game window. Discourse authentication also supports offline players.
+- For external sign-in, the client copies the link, opens the browser and shows instructions in chat. OAuth2/OIDC takes priority if both providers are enabled. With neither enabled, use `/register` or `/login` in chat. The game's own account verification remains independent.
 - Administrators can use `/serverauth admin unbind <player> [discourse|oauth2|all]` to unlink external accounts. Omitting the provider unlinks all external accounts.
 - Login timeout and remembered-session duration now use the full integer configuration range without the former 10-minute and 24-hour caps.
 

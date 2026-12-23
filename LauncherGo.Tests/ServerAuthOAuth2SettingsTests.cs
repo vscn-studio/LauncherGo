@@ -27,7 +27,7 @@ public sealed class ServerAuthOAuth2SettingsTests
             var installed = Assert.Single(await new InstanceModService(configService).GetModsAsync(profile));
             Assert.Equal("launchergoauth", installed.ModId);
             Assert.Equal("ServerAuth", installed.Name);
-            Assert.Equal("1.1.2", installed.Version);
+            Assert.Equal("1.1.3", installed.Version);
             Assert.Equal("launchergoauth.zip", Path.GetFileName(installed.FilePath));
             Assert.True(await auth.GetAuthModEnabledAsync(profile));
         }
@@ -170,7 +170,12 @@ public sealed class ServerAuthOAuth2SettingsTests
             var profile = new InstanceProfile { DirectoryPath = directory.FullName };
             var storeDirectory = Directory.CreateDirectory(Path.Combine(directory.FullName, "ServerAuth"));
             await File.WriteAllTextAsync(Path.Combine(storeDirectory.FullName, "players.json"),
-                """{"Players":[{"PlayerUid":"uid-1","PlayerName":"Name","NormalizedPlayerName":"name","DiscourseExternalId":"ext-1","DiscourseUsername":"account","DiscourseEmail":"a@example.test","OAuth2Subject":"sub-1","OAuth2Username":"oauth","OAuth2DisplayName":"OAuth User","OAuth2Email":"o@example.test"}],"Sessions":[{"PlayerUid":"uid-1","IpAddress":"127.0.0.1"}]}""");
+                """
+                {
+                  "Players":[{"PlayerUid":"uid-1","PlayerName":"Name","NormalizedPlayerName":"name","DiscourseExternalId":"ext-1","DiscourseUsername":"account","DiscourseEmail":"a@example.test","OAuth2Subject":"sub-1","OAuth2Username":"oauth","OAuth2DisplayName":"OAuth User","OAuth2Email":"o@example.test"}],
+                  "Sessions":[{"PlayerUid":"uid-1","IpAddress":"127.0.0.1"},{"PlayerUid":"uid-2","Method":"discourse","IpAddress":"127.0.0.1"}]
+                }
+                """);
 
             var service = new ServerAuthService(new UnusedServerConfigService());
 
@@ -184,7 +189,9 @@ public sealed class ServerAuthOAuth2SettingsTests
             Assert.Empty(player.OAuth2DisplayName);
             Assert.Empty(player.OAuth2Email);
             using var document = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(storeDirectory.FullName, "players.json")));
-            Assert.Empty(document.RootElement.GetProperty("Sessions").EnumerateArray());
+            var other = Assert.Single(document.RootElement.GetProperty("Sessions").EnumerateArray());
+            Assert.Equal("uid-2", other.GetProperty("PlayerUid").GetString());
+            Assert.Equal("discourse", other.GetProperty("Method").GetString());
         }
         finally
         {

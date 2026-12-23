@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.GameContent;
 using VsslAuth.Network;
 using static VsslAuth.VsslAuthModSystem;
@@ -11,11 +12,16 @@ public sealed class VsslAuthClientSystem : ModSystem
 {
     private readonly HashSet<string> _openedChallenges = new(StringComparer.Ordinal);
     private ICoreClientAPI? _clientApi;
-    private string _activeChallengeId = string.Empty;
-    private ServerAuthDialog? _activeDialog;
 
-    public override bool ShouldLoad(EnumAppSide forSide) => forSide == EnumAppSide.Client;
-    public override double ExecuteOrder() => 0.12;
+    public override bool ShouldLoad(EnumAppSide forSide)
+    {
+        return forSide == EnumAppSide.Client;
+    }
+
+    public override double ExecuteOrder()
+    {
+        return 0.12;
+    }
 
     public override void StartClientSide(ICoreClientAPI api)
     {
@@ -23,6 +29,7 @@ public sealed class VsslAuthClientSystem : ModSystem
         api.Network.GetChannel(VsslAuthModSystem.ChannelName)
             .SetMessageHandler<AuthChallengePacket>(OnAuthChallenge)
             .SetMessageHandler<AuthStatePacket>(OnAuthState);
+
         api.Event.LeaveWorld += OnLeaveWorld;
     }
 
@@ -36,98 +43,112 @@ public sealed class VsslAuthClientSystem : ModSystem
 
     private void OnLeaveWorld()
     {
-        CloseActiveDialog();
         _openedChallenges.Clear();
-        _activeChallengeId = string.Empty;
     }
 
     private void OnAuthChallenge(AuthChallengePacket packet)
     {
-        if (_clientApi is null || packet is null || string.IsNullOrWhiteSpace(packet.ChallengeId) || !_openedChallenges.Add(packet.ChallengeId))
+        if (_clientApi is null || packet is null)
             return;
-        _clientApi.Event.EnqueueMainThreadTask(() => HandleAuthChallenge(packet), "serverauth-handle-auth-challenge");
-    }
 
-    private void HandleAuthChallenge(AuthChallengePacket packet)
-    {
-        if (_clientApi is null)
-            return;
-        _activeChallengeId = packet.ChallengeId;
-        if (packet.Mode == "notice")
+        var url = NormalizeAuthUrl(packet.AuthUrl);
+        if (string.IsNullOrWhiteSpace(url) ||
+            string.IsNullOrWhiteSpace(packet.ChallengeId) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            OpenDialog(packet);
             return;
         }
-        if (packet.Mode != "select")
-        {
-            var url = NormalizeAuthUrl(packet.AuthUrl);
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                return;
-        }
-        OpenDialog(packet);
+
+        if (!_openedChallenges.Add(packet.ChallengeId))
+            return;
+
+        _clientApi.Event.EnqueueMainThreadTask(
+            () => HandleAuthChallenge(url),
+            "serverauth-handle-auth-challenge");
     }
 
-    private void OpenDialog(AuthChallengePacket packet)
+    private void HandleAuthChallenge(string url)
     {
         if (_clientApi is null)
             return;
 
-        CloseActiveDialog();
-        var dialog = new ServerAuthDialog(_clientApi, packet, SendMethod);
-        _activeDialog = dialog;
-        dialog.OnClosed += () =>
+        bool copied = CopyAuthUrl(url);
+        bool opened = OpenAuthUrl(url);
+
+        if (copied && opened)
         {
-            if (ReferenceEquals(_activeDialog, dialog))
-                _activeDialog = null;
-        };
-        dialog.TryOpen();
+            _clientApi.ShowChatMessage(Text("认证链接已自动复制到剪贴板，浏览器已尝试打开。若浏览器没有打开，请粘贴链接到浏览器。", "The sign-in link was copied to the clipboard. Paste it into your browser if the page did not open."));
+        }
+        else if (copied)
+        {
+            _clientApi.ShowChatMessage(Text("认证链接已自动复制到剪贴板，请粘贴链接到浏览器完成认证。", "The sign-in link was copied to the clipboard. Paste it into your browser to sign in."));
+        }
+        else if (opened)
+        {
+            _clientApi.ShowChatMessage(Text("浏览器已尝试打开认证页面，但自动复制失败，请手动复制链接：", "Copy this sign-in link manually if the page did not open: ") + url);
+        }
+        else
+        {
+            _clientApi.ShowChatMessage(Text("无法自动打开浏览器或复制链接，请手动复制链接：", "Could not open the browser or copy the link. Copy this sign-in link manually: ") + url);
+        }
     }
 
-    private void CloseActiveDialog()
+    private bool CopyAuthUrl(string url)
     {
-        var dialog = _activeDialog;
-        _activeDialog = null;
-        if (dialog?.IsOpened() == true)
-            dialog.TryClose();
+        if (_clientApi is null || string.IsNullOrWhiteSpace(url))
+            return false;
+
+        try
+        {
+            _clientApi.Forms.SetClipboardText(url);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
-    private void SendMethod(string method)
+    private bool OpenAuthUrl(string url)
     {
-        if (_clientApi is null || string.IsNullOrWhiteSpace(_activeChallengeId))
-            return;
-        _clientApi.Network.GetChannel(VsslAuthModSystem.ChannelName).SendPacket(new AuthMethodPacket
+        try
         {
-            ChallengeId = _activeChallengeId,
-            Method = method
-        });
+            OpenUrlInBrowser(url);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void OnAuthState(AuthStatePacket packet)
     {
         if (_clientApi is null || packet is null)
             return;
-        _clientApi.Event.EnqueueMainThreadTask(() =>
-        {
-            CloseActiveDialog();
-            if (packet.OpenCharacterSelection)
-                OpenCharacterSelection();
-            if (!string.IsNullOrWhiteSpace(packet.Message))
-                OpenDialog(new AuthChallengePacket { ChallengeId = Guid.NewGuid().ToString("N"), Mode = "notice", Message = packet.Message });
-        }, "serverauth-open-character-selection");
+
+        if (!packet.OpenCharacterSelection)
+            return;
+
+        _clientApi.Event.EnqueueMainThreadTask(OpenCharacterSelection, "serverauth-open-character-selection");
     }
 
     private void OpenCharacterSelection()
     {
         if (_clientApi is null)
             return;
+
         var modSystem = _clientApi.ModLoader.GetModSystem<CharacterSystem>(true);
         if (modSystem is null)
         {
-            _clientApi.Logger.Warning("ServerAuth authenticated the player but could not open character selection because CharacterSystem is unavailable.");
+            _clientApi.ShowChatMessage(Text("注册已完成，但无法打开职业选择界面，请输入 /charsel 再试一次。", "Registration is complete. Type /charsel to open character selection."));
             return;
         }
+
         if (_clientApi.Gui.LoadedGuis.Any(dialog => dialog is GuiDialogCreateCharacter && dialog.IsOpened()))
             return;
+
         var dialog = new GuiDialogCreateCharacter(_clientApi, modSystem);
         dialog.PrepAndOpen();
         dialog.OnClosed += () => _clientApi.PauseGame(false);
@@ -135,111 +156,64 @@ public sealed class VsslAuthClientSystem : ModSystem
         _clientApi.Event.PushEvent("begincharacterselection", null);
     }
 
-    private static string NormalizeAuthUrl(string rawUrl) => (rawUrl?.Trim() ?? string.Empty).Replace("^&", "&", StringComparison.Ordinal);
-}
-
-internal sealed class ServerAuthDialog : GuiDialogGeneric
-{
-    private readonly AuthChallengePacket _packet;
-    private readonly Action<string> _sendMethod;
-
-    public ServerAuthDialog(ICoreClientAPI api, AuthChallengePacket packet, Action<string> sendMethod)
-        : base(Text("服务器认证", "Server authentication"), api)
+    private static void OpenUrlInBrowser(string rawUrl)
     {
-        _packet = packet;
-        _sendMethod = sendMethod;
-    }
-
-    public override string ToggleKeyCombinationCode => null!;
-
-    public override void OnGuiOpened()
-    {
-        bool selecting = _packet.Mode == "select";
-        bool notice = _packet.Mode == "notice";
-        int methodCount = (_packet.AllowsOfficial ? 1 : 0) + (_packet.AllowsDiscourse ? 1 : 0) + (_packet.AllowsOAuth2 ? 1 : 0);
-        double dialogHeight = selecting ? Math.Max(250, 166 + methodCount * 50) : notice ? 220 : 260;
-        var bounds = ElementBounds.Fixed(0, 0, 540, dialogHeight).WithAlignment(EnumDialogArea.CenterMiddle);
-        var composer = capi.Gui.CreateCompo("serverauth-dialog-" + _packet.ChallengeId, bounds)
-            .AddShadedDialogBG(ElementBounds.Fill, true)
-            .AddDialogTitleBar(Text("服务器认证", "Server authentication"), OnTitleBarClose)
-            .BeginChildElements(ElementBounds.Fixed(30, 48, 480, dialogHeight - 72));
-
-        if (notice)
+        var url = NormalizeAuthUrl(rawUrl);
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            composer.AddStaticText(_packet.Message, CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, 0, 480, 92));
-            composer.AddButton(Text("关闭", "Close"), () => { TryClose(); return true; }, ElementBounds.Fixed(0, 108, 480, 38));
-        }
-        else if (selecting)
-        {
-            composer.AddStaticText(
-                Text("请选择一种可用的认证方式。认证完成前窗口会保持打开。", "Choose one of the available authentication methods. This window stays open until authentication is complete."),
-                CairoFont.WhiteDetailText(),
-                ElementBounds.Fixed(0, 0, 480, 48));
-
-            double y = 58;
-            if (_packet.AllowsOfficial)
-            {
-                composer.AddButton(Text("Vintage Story 正版账号", "Vintage Story account"), () => Select("official"), ElementBounds.Fixed(0, y, 480, 40));
-                y += 50;
-            }
-            if (_packet.AllowsDiscourse)
-            {
-                composer.AddButton(Text("Discourse 社区账号", "Discourse community account"), () => Select("discourse"), ElementBounds.Fixed(0, y, 480, 40));
-                y += 50;
-            }
-            if (_packet.AllowsOAuth2)
-                composer.AddButton("OAuth2 / OIDC", () => Select("oauth2"), ElementBounds.Fixed(0, y, 480, 40));
-
-            if (methodCount == 0)
-                composer.AddStaticText(Text("服务器当前没有可用的认证方式，请联系管理员。", "No authentication method is currently available. Contact the server administrator."), CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, y, 480, 52));
-        }
-        else
-        {
-            var url = (_packet.AuthUrl?.Trim() ?? string.Empty).Replace("^&", "&", StringComparison.Ordinal);
-            composer.AddStaticText(Text("认证链接已生成。点击“打开浏览器”完成认证，也可以复制链接。认证成功后此窗口会自动关闭。", "Your sign-in link is ready. Open it in your browser or copy the link. This window closes automatically after authentication succeeds."), CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, 0, 480, 64));
-            composer.AddTextInput(ElementBounds.Fixed(0, 72, 480, 38), _ => { }, CairoFont.TextInput(), "authurl");
-            composer.GetTextInput("authurl").SetValue(url);
-            composer.AddButton(Text("复制链接", "Copy link"), () =>
-            {
-                try { capi.Forms.SetClipboardText(url); }
-                catch (Exception ex) { capi.Logger.Warning("Could not copy ServerAuth link: {0}", ex.Message); }
-                return true;
-            }, ElementBounds.Fixed(0, 126, 230, 40));
-            composer.AddButton(Text("打开浏览器", "Open browser"), () =>
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-                }
-                catch (Exception ex)
-                {
-                    capi.Logger.Warning("Could not open ServerAuth link in a browser: {0}", ex.Message);
-                }
-                return true;
-            }, ElementBounds.Fixed(250, 126, 230, 40));
+            throw new InvalidOperationException("Invalid auth url");
         }
 
-        SingleComposer = composer.EndChildElements().Compose();
-        base.OnGuiOpened();
+        // Use the exact validated string that was copied to the clipboard.
+        // Re-serializing through Uri can change percent-encoded query content,
+        // which makes macOS `open` launch a URL different from the copied one.
+        var browserUrl = url;
+
+        if (OperatingSystem.IsWindows())
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = browserUrl,
+                UseShellExecute = true
+            });
+            return;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "/usr/bin/open",
+                UseShellExecute = false
+            };
+            startInfo.ArgumentList.Add(browserUrl);
+            Process.Start(startInfo);
+            return;
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "xdg-open",
+                UseShellExecute = false
+            };
+            startInfo.ArgumentList.Add(browserUrl);
+            Process.Start(startInfo);
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = browserUrl,
+            UseShellExecute = true
+        });
     }
 
-    private bool Select(string method)
+    private static string NormalizeAuthUrl(string rawUrl)
     {
-        _sendMethod(method);
-        return true;
-    }
-
-    public override bool OnEscapePressed()
-    {
-        if (_packet.Mode == "notice")
-            return base.OnEscapePressed();
-
-        return true;
-    }
-
-    private void OnTitleBarClose()
-    {
-        if (_packet.Mode == "notice")
-            TryClose();
+        var url = rawUrl?.Trim() ?? string.Empty;
+        return url.Replace("^&", "&", StringComparison.Ordinal);
     }
 }

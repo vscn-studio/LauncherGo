@@ -25,6 +25,7 @@ public sealed class VsslAuthServerSystem : ModSystem
     private const int MinPasswordLength = 6;
     private const int MaxPasswordLength = 128;
     private const int DiscourseChallengeMinutes = 10;
+    private const EnumChatType SystemChatType = (EnumChatType)4;
 
     private static readonly HttpClient OAuth2HttpClient = new()
     {
@@ -65,7 +66,6 @@ public sealed class VsslAuthServerSystem : ModSystem
     {
         _api = api;
         _channel = api.Network.GetChannel(VsslAuthModSystem.ChannelName);
-        _channel.SetMessageHandler<AuthMethodPacket>(OnAuthMethodSelected);
         _settings = LoadSettings();
         _store = LoadStore();
 
@@ -171,6 +171,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         var finalMessage = Authenticate(
             player,
             Text("注册成功！现在可以移动了！", "Registration complete. You can now move."),
+            sendChatMessage: false,
             appendCharacterSelectionHint: false);
         return TextCommandResult.Success(finalMessage, null);
     }
@@ -208,7 +209,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             SaveStoreUnsafe();
         }
 
-        var finalMessage = Authenticate(player, Text("登录成功，已通过认证。", "Signed in successfully."));
+        var finalMessage = Authenticate(player, Text("登录成功，已通过认证。", "Signed in successfully."), sendChatMessage: false);
         return TextCommandResult.Success(finalMessage, null);
     }
 
@@ -351,15 +352,18 @@ public sealed class VsslAuthServerSystem : ModSystem
         var now = DateTimeOffset.UtcNow;
         lock (_storeLock)
         {
-            if (HasRememberedSession(player, now))
+            if (IsNicknameTakenByOtherUid(player))
             {
-                var record = FindPlayer(player.PlayerUID);
-                if (record is not null)
-                {
-                    record.LastIp = player.IpAddress ?? string.Empty;
-                    record.LastLoginAtUtc = now;
-                    SaveStoreUnsafe();
-                }
+                player.Disconnect(Text("该昵称已经被其他 UUID 注册，请联系管理员。", "Another player UUID has already registered this name. Contact a server administrator."));
+                return;
+            }
+
+            var record = _store.Players.FirstOrDefault(p => p.PlayerUid.Equals(player.PlayerUID, StringComparison.OrdinalIgnoreCase));
+            if (record != null && HasRememberedSession(player, now))
+            {
+                record.LastIp = player.IpAddress ?? string.Empty;
+                record.LastLoginAtUtc = now;
+                SaveStoreUnsafe();
 
                 Authenticate(player, Text("已使用同 IP 记住会话自动认证。", "Signed in using the remembered session for this IP address."));
                 return;
@@ -373,148 +377,22 @@ public sealed class VsslAuthServerSystem : ModSystem
 
     private void SendLoginPrompt(IServerPlayer player, DateTimeOffset now)
     {
-        _channel?.SendPacket(new AuthChallengePacket
+        if (_settings.OAuth2.Enabled)
         {
-            ChallengeId = player.PlayerUID,
-            Mode = "select",
-            Message = HasRegisteredPassword(player) ? "login" : "register",
-            AllowsDiscourse = _settings.Discourse.Enabled,
-            AllowsOAuth2 = _settings.OAuth2.Enabled,
-            AllowsOfficial = IsOfficialAuthenticationAvailable()
-        }, player);
-    }
-
-    private void OnAuthMethodSelected(IServerPlayer player, AuthMethodPacket packet)
-    {
-        if (!_settings.Enabled || packet is null || string.IsNullOrWhiteSpace(packet.ChallengeId))
-            return;
-
-        lock (_authLock)
-        {
-            if (!_pendingByUid.TryGetValue(player.PlayerUID, out var pending) ||
-                !pending.PlayerUid.Equals(packet.ChallengeId, StringComparison.Ordinal))
-                return;
-        }
-
-        switch (packet.Method?.Trim().ToLowerInvariant())
-        {
-            case "official":
-                if (!IsOfficialAuthenticationAvailable())
-                {
-                    QueueAuthMessage(
-                        player.PlayerUID,
-                        Text(
-                            "此服务器没有启用 Vintage Story 官方账号验证，不能使用正版账号认证。请选择其他认证方式。",
-                            "This server does not verify Vintage Story accounts, so game-account authentication is unavailable. Choose another authentication method."),
-                        "serverauth-official-unavailable");
-                    break;
-                }
-
-                lock (_storeLock)
-                {
-                    if (IsNicknameTakenByOtherUid(player))
-                    {
-                        player.Disconnect(Text("该昵称已经被其他 UUID 注册，请联系管理员。", "Another player UUID has already registered this name. Contact a server administrator."));
-                        return;
-                    }
-
-                    var now = DateTimeOffset.UtcNow;
-                    var record = FindPlayer(player.PlayerUID) ?? new ServerAuthPlayerRecord
-                    {
-                        PlayerUid = player.PlayerUID,
-                        RegisteredAtUtc = now,
-                        RegisteredIp = player.IpAddress ?? string.Empty
-                    };
-                    if (!_store.Players.Contains(record))
-                        _store.Players.Add(record);
-
-                    record.PlayerName = player.PlayerName;
-                    record.NormalizedPlayerName = NormalizePlayerName(player.PlayerName);
-                    if (string.IsNullOrWhiteSpace(record.RegisteredIp))
-                        record.RegisteredIp = player.IpAddress ?? string.Empty;
-                    record.LastIp = player.IpAddress ?? string.Empty;
-                    record.LastLoginAtUtc = now;
-                    RememberSession(record.PlayerUid, record.LastIp, now);
-                    SaveStoreUnsafe();
-                }
-                Authenticate(player, Text("已通过游戏账号认证。", "Authenticated with your game account."));
-                break;
-            case "discourse" when _settings.Discourse.Enabled:
-                SendDiscourseChallenge(player, DateTimeOffset.UtcNow);
-                break;
-            case "oauth2" when _settings.OAuth2.Enabled:
-                _ = SendOAuth2ChallengeAsync(player, DateTimeOffset.UtcNow);
-                break;
-            case "password":
-                AuthenticateWithPassword(player, packet.Password ?? string.Empty, packet.ConfirmPassword ?? string.Empty);
-                break;
-        }
-    }
-
-    private void AuthenticateWithPassword(IServerPlayer player, string password, string confirmPassword)
-    {
-        var registering = !HasRegisteredPassword(player);
-        if (!ValidatePasswordLength(password, out var error))
-        {
-            QueueAuthChallenge(player.PlayerUID, error, "serverauth-password-error");
+            _ = SendOAuth2ChallengeAsync(player, now);
             return;
         }
 
-        lock (_storeLock)
+        if (_settings.Discourse.Enabled)
         {
-            var record = FindPlayer(player.PlayerUID);
-            if (registering)
-            {
-                if (!password.Equals(confirmPassword, StringComparison.Ordinal))
-                {
-                    QueueAuthChallenge(player.PlayerUID, Text("两次输入的密码不一致。", "The passwords do not match."), "serverauth-password-confirm-error");
-                    return;
-                }
-                if (IsNicknameTakenByOtherUid(player))
-                {
-                    player.Disconnect(Text("该昵称已由其他 UUID 使用。", "This name is already used by another player."));
-                    return;
-                }
-
-                var now = DateTimeOffset.UtcNow;
-                record ??= new ServerAuthPlayerRecord
-                {
-                    PlayerUid = player.PlayerUID,
-                    PlayerName = player.PlayerName,
-                    NormalizedPlayerName = NormalizePlayerName(player.PlayerName),
-                    RegisteredAtUtc = now,
-                    RegisteredIp = player.IpAddress ?? string.Empty
-                };
-                if (!_store.Players.Contains(record))
-                    _store.Players.Add(record);
-                record.PasswordHash = PasswordHasher.Hash(password);
-                record.PasswordResetRequired = false;
-            }
-            else if (record is null || !PasswordHasher.Verify(password, record.PasswordHash))
-            {
-                QueueAuthChallenge(player.PlayerUID, Text("密码不正确。", "The password is incorrect."), "serverauth-password-login-error");
-                return;
-            }
-
-            var loginAt = DateTimeOffset.UtcNow;
-            record!.LastIp = player.IpAddress ?? string.Empty;
-            record.LastLoginAtUtc = loginAt;
-            RememberSession(record.PlayerUid, record.LastIp, loginAt);
-            SaveStoreUnsafe();
+            SendDiscourseChallenge(player, now);
+            return;
         }
 
-        Authenticate(player, Text("认证成功。", "Authentication complete."), appendCharacterSelectionHint: false);
-    }
-
-    private void QueueAuthChallenge(string playerUid, string message, string taskName)
-    {
-        if (_api is null)
-            return;
-        _api.Event.EnqueueMainThreadTask(() =>
-        {
-            if (_api.World.PlayerByUid(playerUid) is IServerPlayer player)
-                SendLoginPrompt(player, DateTimeOffset.UtcNow);
-        }, taskName);
+        var prompt = HasRegisteredPassword(player)
+            ? Text("请在聊天栏输入 /login <密码> 完成登录。", "Type /login <password> in chat to sign in.")
+            : Text("请在聊天栏输入 /register <密码> <再确认密码> 完成注册。", "Type /register <password> <confirm password> in chat to register.");
+        player.SendMessage(GlobalConstants.GeneralChatGroup, prompt, SystemChatType, null);
     }
 
     private bool IsExternalAuthEnabled()
@@ -563,6 +441,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         }
 
         consumed.value = true;
+        byPlayer.SendMessage(GlobalConstants.GeneralChatGroup, Text("请先完成服务器认证。", "Sign in to the server first."), SystemChatType, null);
     }
 
     private bool OnCanPlaceOrBreakBlock(IServerPlayer byPlayer, BlockSelection blockSel, out string claimant)
@@ -680,6 +559,7 @@ public sealed class VsslAuthServerSystem : ModSystem
     private string Authenticate(
         IServerPlayer player,
         string message,
+        bool sendChatMessage = true,
         bool appendCharacterSelectionHint = true)
     {
         PendingAuthState? pending = null;
@@ -702,6 +582,8 @@ public sealed class VsslAuthServerSystem : ModSystem
             openedCharacterSelection = ReleaseDeferredCharacterSelection(player);
 
         var finalMessage = ComposeAuthMessage(message, openedCharacterSelection, appendCharacterSelectionHint);
+        if (sendChatMessage)
+            player.SendMessage(GlobalConstants.GeneralChatGroup, finalMessage, SystemChatType, null);
         _channel?.SendPacket(new AuthStatePacket
         {
             IsAuthenticated = true,
@@ -767,7 +649,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             string.IsNullOrWhiteSpace(_settings.Discourse.SharedSecret) ||
             string.IsNullOrWhiteSpace(_settings.Discourse.PublicCallbackBaseUrl))
         {
-            QueueAuthMessage(player.PlayerUID, Text("服务器社区认证配置不完整，请联系管理员。", "Community authentication is missing required settings. Contact a server administrator."), "serverauth-discourse-config");
+            player.SendMessage(GlobalConstants.GeneralChatGroup, Text("服务器社区认证配置不完整，请联系管理员。", "Community authentication is missing required settings. Contact a server administrator."), SystemChatType, null);
             return;
         }
 
@@ -790,7 +672,8 @@ public sealed class VsslAuthServerSystem : ModSystem
             };
         }
 
-        var message = Text("认证链接已生成。复制后在浏览器中打开。", "Your sign-in link is ready. Copy it and open it in a browser.");
+        var message = Text("已打开社区认证页面，请在浏览器中完成登录。", "Complete community sign-in in the browser.");
+        player.SendMessage(GlobalConstants.GeneralChatGroup, message, SystemChatType, null);
         _channel?.SendPacket(new AuthChallengePacket
         {
             ChallengeId = nonce,
@@ -1025,7 +908,7 @@ public sealed class VsslAuthServerSystem : ModSystem
 
         if (string.IsNullOrWhiteSpace(externalId))
         {
-            QueueAuthMessage(player.PlayerUID, Text("社区认证缺少 external_id，请联系管理员。", "Community authentication returned no external_id. Contact a server administrator."), "serverauth-discourse-missing-id");
+            player.SendMessage(GlobalConstants.GeneralChatGroup, Text("社区认证缺少 external_id，请联系管理员。", "Community authentication returned no external_id. Contact a server administrator."), SystemChatType, null);
             return;
         }
 
@@ -1081,7 +964,7 @@ public sealed class VsslAuthServerSystem : ModSystem
 
         if (string.IsNullOrWhiteSpace(identity.Subject))
         {
-            QueueAuthMessage(player.PlayerUID, Text("OAuth2 认证缺少稳定用户标识，请联系管理员。", "OAuth2 returned no stable user ID. Contact a server administrator."), "serverauth-oauth2-missing-id");
+            player.SendMessage(GlobalConstants.GeneralChatGroup, Text("OAuth2 认证缺少稳定用户标识，请联系管理员。", "OAuth2 returned no stable user ID. Contact a server administrator."), SystemChatType, null);
             return;
         }
 
@@ -1296,32 +1179,18 @@ public sealed class VsslAuthServerSystem : ModSystem
         }
     }
 
+    private string LoginMethod => _settings.OAuth2.Enabled ? "oauth2" : _settings.Discourse.Enabled ? "discourse" : "password";
+
     private bool HasRememberedSession(IServerPlayer player, DateTimeOffset now)
     {
         if (_settings.RememberSessionMinutes <= 0)
             return false;
         var ip = player.IpAddress ?? string.Empty;
         return _store.Sessions.Any(session =>
+            session.Method == LoginMethod &&
             session.PlayerUid.Equals(player.PlayerUID, StringComparison.OrdinalIgnoreCase) &&
             session.IpAddress.Equals(ip, StringComparison.OrdinalIgnoreCase) &&
             session.ExpiresAtUtc > now);
-    }
-
-    private bool IsOfficialAuthenticationAvailable()
-    {
-        if (_api?.Server?.Config is null)
-            return false;
-
-        try
-        {
-            var property = _api.Server.Config.GetType().GetProperty("VerifyPlayerAuth");
-            return property?.PropertyType == typeof(bool) && property.GetValue(_api.Server.Config) is true;
-        }
-        catch (Exception ex)
-        {
-            _api.Logger.Warning("{0} could not determine whether official player authentication is enabled: {1}", VsslAuthModSystem.LogPrefix, ex.Message);
-            return false;
-        }
     }
 
     private void RememberSession(string playerUid, string ipAddress, DateTimeOffset now)
@@ -1338,6 +1207,7 @@ public sealed class VsslAuthServerSystem : ModSystem
 
         _store.Sessions.Add(new ServerAuthSessionRecord
         {
+            Method = LoginMethod,
             PlayerUid = playerUid,
             IpAddress = ipAddress,
             CreatedAtUtc = now,
@@ -1551,6 +1421,7 @@ public sealed class VsslAuthServerSystem : ModSystem
                 if (_api.World.PlayerByUid(playerUid) is not IServerPlayer player)
                     return;
 
+                player.SendMessage(GlobalConstants.GeneralChatGroup, message, SystemChatType, null);
                 _channel?.SendPacket(new AuthChallengePacket
                 {
                     ChallengeId = challengeId,
@@ -1571,12 +1442,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             () =>
             {
                 if (_api.World.PlayerByUid(playerUid) is IServerPlayer player)
-                    _channel?.SendPacket(new AuthChallengePacket
-                    {
-                        ChallengeId = GenerateNonce(),
-                        Mode = "notice",
-                        Message = message
-                    }, player);
+                    player.SendMessage(GlobalConstants.GeneralChatGroup, message, SystemChatType, null);
             },
             taskName);
     }
@@ -2003,6 +1869,7 @@ public sealed class VsslAuthServerSystem : ModSystem
 
     private sealed class ServerAuthSessionRecord
     {
+        public string Method { get; set; } = string.Empty;
         public string PlayerUid { get; set; } = string.Empty;
         public string IpAddress { get; set; } = string.Empty;
         public DateTimeOffset CreatedAtUtc { get; set; }

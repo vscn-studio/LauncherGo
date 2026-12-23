@@ -61,7 +61,7 @@ internal static class ServerAuthPage
         {
             string query = search.Text?.Trim() ?? "";
             var target = playersProfile;
-            playerTable.Content = ui.Table([(L("玩家", "Player"),150),("UID",170),(L("外部账号", "External account"),190),(L("最近登录", "Last login"),150),(L("状态", "Status"),100),(L("操作", "Actions"),104)],
+            playerTable.Content = ui.Table([(L("玩家", "Player"),150),("UID",170),(L("外部账号", "External account"),190),(L("最近登录", "Last login"),150),(L("状态", "Status"),100),(L("操作", "Actions"),ActionWidth(3))],
                 players.Where(p => new[] {p.PlayerName,p.PlayerUid,p.DiscourseUsername,p.OAuth2Username}.Any(s => s.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 .Select(p =>
                 {
@@ -91,7 +91,7 @@ internal static class ServerAuthPage
                         return Task.CompletedTask;
                     });
                     return new object?[]{p.PlayerName,p.PlayerUid,string.Join(" / ", new[]{p.DiscourseUsername,p.OAuth2Username}.Where(v => v.Length > 0)),
-                        p.LastLoginAtUtc?.ToLocalTime().ToString("g"),p.PasswordResetRequired ? L("待重置", "Reset pending") : p.HasPassword ? L("已注册", "Registered") : L("无密码", "No password"),Actions(info,reset,unbind)};
+                        p.LastLoginAtUtc?.ToLocalTime().ToString("g"),p.PasswordResetRequired ? L("待重置", "Reset pending") : p.HasPassword ? L("已注册", "Registered") : L("无密码", "No password"),RowActions(info, reset, unbind)};
                 }), 0, L("没有匹配的玩家", "No matching players"));
         }
         async Task Refresh()
@@ -101,14 +101,25 @@ internal static class ServerAuthPage
             {
                 var config = await api.Authentication.LoadSettingsAsync(p);
                 var enabled = await api.Authentication.GetAuthModEnabledAsync(p);
-                var deploy = ui.IconButton("Package", L("部署并启用认证模组", "Deploy and enable authentication mod"), async () => { await api.Authentication.EnsureAuthModDeployedAsync(p, enableMod:true); await Refresh(); });
+                var deploy = ui.IconButton("Package", L("部署并启用认证模组", "Deploy and enable authentication mod"), async () =>
+                {
+                    status.Text = "";
+                    await api.Authentication.EnsureAuthModDeployedAsync(p, enableMod: true);
+                    var mod = (await api.Mods.GetModsAsync(p)).FirstOrDefault(m =>
+                        string.Equals(m.ModId, "launchergoauth", StringComparison.OrdinalIgnoreCase));
+                    status.Text = string.IsNullOrWhiteSpace(mod?.Version)
+                        ? L("部署后未能读取认证模组版本。", "Could not read the deployed authentication mod version.")
+                        : string.Format(L("实例 {0} 已部署启动器内置的 ServerAuth {1}。重启服务端后生效。",
+                            "Deployed ServerAuth {1} bundled with the launcher to {0}. Restart the server to load it."), p.Name, mod.Version);
+                    await Refresh();
+                });
                 var edit = ui.IconButton("Settings",L("认证设置", "Authentication settings"), () => ServerAuthSettingsDrawer.OpenAsync(p,api,ui,Refresh));
                 rows.Add([SelectRow(p.Name,p.Id,checkedIds, () => clear.IsEnabled = checkedIds.Count > 0),p.Name,config.Enabled ? L("已启用", "Enabled") : L("已停用", "Disabled"),
                     string.Join(" / ", new[] {config.Discourse.Enabled ? "Discourse" : "",config.OAuth2.Enabled ? "OAuth2 / OIDC" : ""}.Where(s => s.Length > 0)),
                     Switch(L("启用认证模组 · ", "Enable authentication mod · ") + p.Name,enabled, async v => { await api.Authentication.SetAuthModEnabledAsync(p,v); await Refresh(); }, ex => status.Text = ex.Message),
-                    Actions(edit,deploy)]);
+                    RowActions(edit, deploy)]);
             }
-            instances.Content = ui.Table([("",40),(L("实例", "Instance"),115),(L("认证", "Authentication"),64),(L("认证方式", "Authentication method"),120),(L("模组", "Mod"),58),(L("操作", "Actions"),86)],rows,1,L("暂无实例", "No instances"));
+            instances.Content = ui.Table([("",40),(L("实例", "Instance"),115),(L("认证", "Authentication"),64),(L("认证方式", "Authentication method"),120),(L("模组", "Mod"),58),(L("操作", "Actions"),ActionWidth(2))],rows,1,L("暂无实例", "No instances"));
             await ReadPlayers();
         }
         search.TextChanged += (_,_) => ShowPlayers();
@@ -118,6 +129,17 @@ internal static class ServerAuthPage
             (L("玩家", "Players"), "Users", Page(filter, playerTable)), (L("日志", "Logs"), "ScrollText", ui.LogView()));
         page.AttachedToVisualTree += async (_,_) => { try { await Refresh(); } catch(Exception ex) { status.Text = ex.Message; } };
         return page;
+    }
+
+    // Reserve the host cell padding and border in addition to the icon buttons.
+    private static double ActionWidth(int count) => 24 + count * 32 + (count - 1) * 4;
+
+    private static Control RowActions(params Button[] buttons)
+    {
+        var row = Actions(buttons);
+        row.HorizontalAlignment = HorizontalAlignment.Center;
+        row.VerticalAlignment = VerticalAlignment.Center;
+        return row;
     }
 
     private static SelectableTextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };

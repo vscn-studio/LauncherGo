@@ -14,7 +14,7 @@ public sealed class ServerAuthService : IServerAuthService
 {
     private const string AuthModId = "launchergoauth";
     private const string LegacyAuthModId = "serverauth";
-    private const string AuthModVersion = "1.1.2";
+    private const string AuthModVersion = "1.1.3";
     private const string AuthModFolderName = "launchergoauth";
     private const string LegacyAuthModFolderName = "serverauth";
     private const string AuthModDllName = "serverauth.dll";
@@ -483,6 +483,7 @@ public sealed class ServerAuthService : IServerAuthService
 
     private sealed class SessionRecord
     {
+        public string Method { get; set; } = string.Empty;
         public string PlayerUid { get; set; } = string.Empty;
         public string IpAddress { get; set; } = string.Empty;
         public DateTimeOffset CreatedAtUtc { get; set; }
