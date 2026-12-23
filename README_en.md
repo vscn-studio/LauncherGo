@@ -184,7 +184,7 @@ Replace the example path with your Vintage Story installation directory. The pro
 
 ```powershell
 $env:VINTAGE_STORY = 'C:\Games\VintageStory'
-dotnet build .\LauncherGo.Services\EmbeddedMods\VsslAuthMod\VsslAuthMod.csproj -c Release
+dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoAuthMod\LauncherGoAuthMod.csproj -c Release
 ```
 
 After editing an instance’s `ModConfig/serverauth.json` manually, run `/serverauth reload` in the server console to reload its authentication settings. [ServerAuth configuration guide](./docs/serverauth-oauth2.md)

@@ -4870,7 +4870,7 @@ Pontos disponíveis: {0}</value>
     <value>O canal de comando do servidor está indisponível.</value>
   </data>
   <data name="ServerauthTheServerDidNotAcknowledgeTheReload" xml:space="preserve">
-    <value>Verifique se o ServerAuth mod 1.1.1 ou posterior está carregado e reinicie o servidor após a atualização inicial.</value>
+    <value>Verifique se o ServerAuth mod 1.1.2 ou posterior está carregado e reinicie o servidor após a atualização inicial.</value>
   </data>
   <data name="ServerauthTokenEndpoint" xml:space="preserve">
     <value>Ponto final do token</value>

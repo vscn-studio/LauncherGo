@@ -186,7 +186,7 @@ dotnet test .\LauncherGo.Tests\LauncherGo.Tests.csproj -c Release --no-build
 
 ```powershell
 $env:VINTAGE_STORY = 'C:\Games\VintageStory'
-dotnet build .\LauncherGo.Services\EmbeddedMods\VsslAuthMod\VsslAuthMod.csproj -c Release
+dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoAuthMod\LauncherGoAuthMod.csproj -c Release
 ```
 
 手动修改实例的 `ModConfig/serverauth.json` 后，可在服务器控制台执行 `/serverauth reload` 重载认证配置。[ServerAuth 配置说明](./docs/serverauth-oauth2.md)

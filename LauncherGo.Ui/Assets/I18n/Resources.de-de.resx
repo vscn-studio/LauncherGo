@@ -4870,7 +4870,7 @@ Verfügbare Punkte: {0}</value>
     <value>Der Server-Befehlskanal ist nicht verfügbar.</value>
   </data>
   <data name="ServerauthTheServerDidNotAcknowledgeTheReload" xml:space="preserve">
-    <value>Überprüfen Sie, ob ServerAuth mod 1.1.1 oder höher geladen ist und starten Sie den Server nach dem ersten Update neu.</value>
+    <value>Überprüfen Sie, ob ServerAuth mod 1.1.2 oder höher geladen ist und starten Sie den Server nach dem ersten Update neu.</value>
   </data>
   <data name="ServerauthTokenEndpoint" xml:space="preserve">
     <value>Token-Endpunkt</value>

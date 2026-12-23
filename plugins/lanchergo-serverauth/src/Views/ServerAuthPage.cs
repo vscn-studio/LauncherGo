@@ -61,7 +61,7 @@ internal static class ServerAuthPage
         {
             string query = search.Text?.Trim() ?? "";
             var target = playersProfile;
-            playerTable.Content = ui.Table([(L("玩家", "Player"),106),("UID",120),(L("外部账号", "External account"),100),(L("最近登录", "Last login"),135),(L("状态", "Status"),76),(L("操作", "Actions"),66)],
+            playerTable.Content = ui.Table([(L("玩家", "Player"),150),("UID",170),(L("外部账号", "External account"),190),(L("最近登录", "Last login"),150),(L("状态", "Status"),100),(L("操作", "Actions"),104)],
                 players.Where(p => new[] {p.PlayerName,p.PlayerUid,p.DiscourseUsername,p.OAuth2Username}.Any(s => s.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 .Select(p =>
                 {
@@ -69,9 +69,20 @@ internal static class ServerAuthPage
                     {
                         if (target == null || !await ui.ConfirmAsync(L("清除玩家密码", "Clear player password"), $"{target.Name} · {p.PlayerName} ({p.PlayerUid})", L("清除", "Clear"), true)) return;
                         await api.Authentication.ClearPasswordAsync(target, p.PlayerUid);
+                        await ServerAuthReload.ReloadAsync(api.Servers, target.Id);
                         await ReadPlayers();
                     });
                     reset.IsEnabled = p.HasPassword;
+                    var unbind = ui.IconButton("Unlink", L("解绑外部账号", "Unlink external accounts"), async () =>
+                    {
+                        if (target == null || !await ui.ConfirmAsync(L("解绑外部账号", "Unlink external accounts"),
+                                L($"将移除 {p.PlayerName} 的 Discourse 和 OAuth2/OIDC 绑定，并清除记住的会话。", $"This removes {p.PlayerName}'s Discourse and OAuth2/OIDC links and clears remembered sessions."),
+                                L("解绑", "Unlink"), true)) return;
+                        await api.Authentication.UnbindAccountsAsync(target, p.PlayerUid);
+                        await ServerAuthReload.ReloadAsync(api.Servers, target.Id);
+                        await ReadPlayers();
+                    });
+                    unbind.IsEnabled = !string.IsNullOrWhiteSpace(p.DiscourseExternalId) || !string.IsNullOrWhiteSpace(p.OAuth2Subject);
                     var info = ui.IconButton("Info", L("玩家认证详情", "Player authentication details"), () =>
                     {
                         ui.OpenDrawer(p.PlayerName, Fields(("UID", Text(p.PlayerUid)), (L("注册时间", "Registered at"), Text(p.RegisteredAtUtc.ToLocalTime().ToString("g"))),
@@ -80,7 +91,7 @@ internal static class ServerAuthPage
                         return Task.CompletedTask;
                     });
                     return new object?[]{p.PlayerName,p.PlayerUid,string.Join(" / ", new[]{p.DiscourseUsername,p.OAuth2Username}.Where(v => v.Length > 0)),
-                        p.LastLoginAtUtc?.ToLocalTime().ToString("g"),p.PasswordResetRequired ? L("待重置", "Reset pending") : p.HasPassword ? L("已注册", "Registered") : L("无密码", "No password"),Actions(info,reset)};
+                        p.LastLoginAtUtc?.ToLocalTime().ToString("g"),p.PasswordResetRequired ? L("待重置", "Reset pending") : p.HasPassword ? L("已注册", "Registered") : L("无密码", "No password"),Actions(info,reset,unbind)};
                 }), 0, L("没有匹配的玩家", "No matching players"));
         }
         async Task Refresh()

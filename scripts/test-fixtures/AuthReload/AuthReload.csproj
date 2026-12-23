@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../LauncherGo.Services/EmbeddedMods/VsslAuthMod/VsslAuthMod.csproj" />
+    <ProjectReference Include="../../../LauncherGo.Services/EmbeddedMods/LauncherGoAuthMod/LauncherGoAuthMod.csproj" />
     <Reference Include="VintagestoryAPI" HintPath="$(VINTAGE_STORY)/VintagestoryAPI.dll" />
     <Reference Include="VintagestoryLib" HintPath="$(VINTAGE_STORY)/VintagestoryLib.dll" />
     <Reference Include="VSSurvivalMod" HintPath="$(VINTAGE_STORY)/Mods/VSSurvivalMod.dll" />

@@ -6,7 +6,7 @@
   "authors": [
     "VSCN-Studio"
   ],
-  "version": "1.1.1",
+  "version": "1.1.2",
   "side": "universal",
   "requiredOnClient": true,
   "requiredOnServer": true,

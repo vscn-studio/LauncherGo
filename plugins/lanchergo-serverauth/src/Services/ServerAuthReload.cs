@@ -44,8 +44,8 @@ public static class ServerAuthReload
         }
         catch (TimeoutException)
         {
-            throw new TimeoutException(L("未收到认证重载结果。请确认 ServerAuth 模组 1.1.1 或更新版本已加载，首次更新需要重启服务器。",
-                "The server did not acknowledge the reload. Check that ServerAuth mod 1.1.1 or later is loaded and restart the server after the initial update."));
+            throw new TimeoutException(L("未收到认证重载结果。请确认 ServerAuth 模组 1.1.2 或更新版本已加载，首次更新需要重启服务器。",
+                "The server did not acknowledge the reload. Check that ServerAuth mod 1.1.2 or later is loaded and restart the server after the initial update."));
         }
         finally
         {

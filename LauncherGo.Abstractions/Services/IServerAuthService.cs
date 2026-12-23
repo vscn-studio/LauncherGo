@@ -25,6 +25,11 @@ public interface IServerAuthService
         string playerUidOrName,
         CancellationToken cancellationToken = default);
 
+    Task<bool> UnbindAccountsAsync(
+        InstanceProfile profile,
+        string playerUidOrName,
+        CancellationToken cancellationToken = default);
+
     Task EnsureAuthModDeployedAsync(
         InstanceProfile profile,
         CancellationToken cancellationToken = default,

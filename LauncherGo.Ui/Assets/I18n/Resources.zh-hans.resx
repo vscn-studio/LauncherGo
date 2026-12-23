@@ -4869,7 +4869,7 @@
     <value>服务器命令通道不可用。</value>
   </data>
   <data name="ServerauthTheServerDidNotAcknowledgeTheReload" xml:space="preserve">
-    <value>未收到认证重载结果。请确认 ServerAuth 模组 1.1.1 或更新版本已加载，首次更新需要重启服务器。</value>
+    <value>未收到认证重载结果。请确认 ServerAuth 模组 1.1.2 或更新版本已加载，首次更新需要重启服务器。</value>
   </data>
   <data name="ServerauthTokenEndpoint" xml:space="preserve">
     <value>令牌端点</value>

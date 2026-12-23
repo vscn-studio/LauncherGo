@@ -4869,7 +4869,7 @@ Available points: {0}</value>
     <value>The server command channel is unavailable.</value>
   </data>
   <data name="ServerauthTheServerDidNotAcknowledgeTheReload" xml:space="preserve">
-    <value>The server did not acknowledge the reload. Check that ServerAuth mod 1.1.1 or later is loaded and restart the server after the initial update.</value>
+    <value>The server did not acknowledge the reload. Check that ServerAuth mod 1.1.2 or later is loaded and restart the server after the initial update.</value>
   </data>
   <data name="ServerauthTokenEndpoint" xml:space="preserve">
     <value>Token endpoint</value>

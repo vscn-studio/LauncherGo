@@ -25,7 +25,6 @@ public sealed class VsslAuthServerSystem : ModSystem
     private const int MinPasswordLength = 6;
     private const int MaxPasswordLength = 128;
     private const int DiscourseChallengeMinutes = 10;
-    private const EnumChatType SystemChatType = (EnumChatType)4;
 
     private static readonly HttpClient OAuth2HttpClient = new()
     {
@@ -66,6 +65,7 @@ public sealed class VsslAuthServerSystem : ModSystem
     {
         _api = api;
         _channel = api.Network.GetChannel(VsslAuthModSystem.ChannelName);
+        _channel.SetMessageHandler<AuthMethodPacket>(OnAuthMethodSelected);
         _settings = LoadSettings();
         _store = LoadStore();
 
@@ -171,7 +171,6 @@ public sealed class VsslAuthServerSystem : ModSystem
         var finalMessage = Authenticate(
             player,
             Text("注册成功！现在可以移动了！", "Registration complete. You can now move."),
-            sendChatMessage: false,
             appendCharacterSelectionHint: false);
         return TextCommandResult.Success(finalMessage, null);
     }
@@ -209,7 +208,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             SaveStoreUnsafe();
         }
 
-        var finalMessage = Authenticate(player, Text("登录成功，已通过认证。", "Signed in successfully."), sendChatMessage: false);
+        var finalMessage = Authenticate(player, Text("登录成功，已通过认证。", "Signed in successfully."));
         return TextCommandResult.Success(finalMessage, null);
     }
 
@@ -242,7 +241,7 @@ public sealed class VsslAuthServerSystem : ModSystem
         if (parts.Length < 2 || !parts[0].Equals("admin", StringComparison.OrdinalIgnoreCase))
         {
             return TextCommandResult.Error(
-                "Usage: /serverauth reload | admin clearpassword <player> | admin setpassword <player> <password> | admin clearsessions",
+                "Usage: /serverauth reload | admin clearpassword <player> | admin setpassword <player> <password> | admin unbind <player> [discourse|oauth2|all] | admin clearsessions",
                 "");
         }
 
@@ -284,6 +283,36 @@ public sealed class VsslAuthServerSystem : ModSystem
                     SaveStoreUnsafe();
                     return TextCommandResult.Success(Text("密码已更新。", "Password updated."), null);
                 }
+                case "unbind":
+                {
+                    if (parts.Length is < 3 or > 4)
+                        return TextCommandResult.Error(Text("用法：/serverauth admin unbind <玩家> [discourse|oauth2|all]", "Usage: /serverauth admin unbind <player> [discourse|oauth2|all]"), "");
+
+                    var record = FindPlayer(parts[2]);
+                    if (record is null)
+                        return TextCommandResult.Error(Text("找不到该玩家。", "Player not found."), "");
+
+                    var provider = parts.Length == 4 ? parts[3].ToLowerInvariant() : "all";
+                    if (provider is not ("all" or "discourse" or "oauth2"))
+                        return TextCommandResult.Error(Text("认证方式必须是 discourse、oauth2 或 all。", "Provider must be discourse, oauth2, or all."), "");
+
+                    if (provider is "all" or "discourse")
+                    {
+                        record.DiscourseExternalId = string.Empty;
+                        record.DiscourseUsername = string.Empty;
+                        record.DiscourseEmail = string.Empty;
+                    }
+                    if (provider is "all" or "oauth2")
+                    {
+                        record.OAuth2Subject = string.Empty;
+                        record.OAuth2Username = string.Empty;
+                        record.OAuth2DisplayName = string.Empty;
+                        record.OAuth2Email = string.Empty;
+                    }
+                    RemoveSessionsForPlayer(record.PlayerUid);
+                    SaveStoreUnsafe();
+                    return TextCommandResult.Success(Text("已解绑外部账号并清除记住的会话。", "External account unlinked and remembered sessions cleared."), null);
+                }
                 case "clearsessions":
                     _store.Sessions.Clear();
                     SaveStoreUnsafe();
@@ -322,12 +351,6 @@ public sealed class VsslAuthServerSystem : ModSystem
         var now = DateTimeOffset.UtcNow;
         lock (_storeLock)
         {
-            if (IsNicknameTakenByOtherUid(player))
-            {
-                player.Disconnect(Text("该昵称已经被其他 UUID 注册，请联系管理员。", "Another player UUID has already registered this name. Contact a server administrator."));
-                return;
-            }
-
             if (HasRememberedSession(player, now))
             {
                 var record = FindPlayer(player.PlayerUID);
@@ -350,22 +373,114 @@ public sealed class VsslAuthServerSystem : ModSystem
 
     private void SendLoginPrompt(IServerPlayer player, DateTimeOffset now)
     {
-        if (_settings.OAuth2.Enabled)
+        _channel?.SendPacket(new AuthChallengePacket
         {
-            _ = SendOAuth2ChallengeAsync(player, now);
+            ChallengeId = player.PlayerUID,
+            Mode = "select",
+            Message = HasRegisteredPassword(player) ? "login" : "register",
+            AllowsDiscourse = _settings.Discourse.Enabled,
+            AllowsOAuth2 = _settings.OAuth2.Enabled
+        }, player);
+    }
+
+    private void OnAuthMethodSelected(IServerPlayer player, AuthMethodPacket packet)
+    {
+        if (!_settings.Enabled || packet is null || string.IsNullOrWhiteSpace(packet.ChallengeId))
+            return;
+
+        lock (_authLock)
+        {
+            if (!_pendingByUid.TryGetValue(player.PlayerUID, out var pending) ||
+                !pending.PlayerUid.Equals(packet.ChallengeId, StringComparison.Ordinal))
+                return;
+        }
+
+        switch (packet.Method?.Trim().ToLowerInvariant())
+        {
+            case "official":
+                lock (_storeLock)
+                {
+                    RememberSession(player.PlayerUID, player.IpAddress ?? string.Empty, DateTimeOffset.UtcNow);
+                    SaveStoreUnsafe();
+                }
+                Authenticate(player, Text("已通过游戏账号认证。", "Authenticated with your game account."));
+                break;
+            case "discourse" when _settings.Discourse.Enabled:
+                SendDiscourseChallenge(player, DateTimeOffset.UtcNow);
+                break;
+            case "oauth2" when _settings.OAuth2.Enabled:
+                _ = SendOAuth2ChallengeAsync(player, DateTimeOffset.UtcNow);
+                break;
+            case "password":
+                AuthenticateWithPassword(player, packet.Password ?? string.Empty, packet.ConfirmPassword ?? string.Empty);
+                break;
+        }
+    }
+
+    private void AuthenticateWithPassword(IServerPlayer player, string password, string confirmPassword)
+    {
+        var registering = !HasRegisteredPassword(player);
+        if (!ValidatePasswordLength(password, out var error))
+        {
+            QueueAuthChallenge(player.PlayerUID, error, "serverauth-password-error");
             return;
         }
 
-        if (_settings.Discourse.Enabled)
+        lock (_storeLock)
         {
-            SendDiscourseChallenge(player, now);
-            return;
+            var record = FindPlayer(player.PlayerUID);
+            if (registering)
+            {
+                if (!password.Equals(confirmPassword, StringComparison.Ordinal))
+                {
+                    QueueAuthChallenge(player.PlayerUID, Text("两次输入的密码不一致。", "The passwords do not match."), "serverauth-password-confirm-error");
+                    return;
+                }
+                if (IsNicknameTakenByOtherUid(player))
+                {
+                    player.Disconnect(Text("该昵称已由其他 UUID 使用。", "This name is already used by another player."));
+                    return;
+                }
+
+                var now = DateTimeOffset.UtcNow;
+                record ??= new ServerAuthPlayerRecord
+                {
+                    PlayerUid = player.PlayerUID,
+                    PlayerName = player.PlayerName,
+                    NormalizedPlayerName = NormalizePlayerName(player.PlayerName),
+                    RegisteredAtUtc = now,
+                    RegisteredIp = player.IpAddress ?? string.Empty
+                };
+                if (!_store.Players.Contains(record))
+                    _store.Players.Add(record);
+                record.PasswordHash = PasswordHasher.Hash(password);
+                record.PasswordResetRequired = false;
+            }
+            else if (record is null || !PasswordHasher.Verify(password, record.PasswordHash))
+            {
+                QueueAuthChallenge(player.PlayerUID, Text("密码不正确。", "The password is incorrect."), "serverauth-password-login-error");
+                return;
+            }
+
+            var loginAt = DateTimeOffset.UtcNow;
+            record!.LastIp = player.IpAddress ?? string.Empty;
+            record.LastLoginAtUtc = loginAt;
+            RememberSession(record.PlayerUid, record.LastIp, loginAt);
+            SaveStoreUnsafe();
         }
 
-        var prompt = HasRegisteredPassword(player)
-            ? Text("请在聊天栏输入 /login <密码> 完成登录。", "Type /login <password> in chat to sign in.")
-            : Text("请在聊天栏输入 /register <密码> <再确认密码> 完成注册。", "Type /register <password> <confirm password> in chat to register.");
-        player.SendMessage(GlobalConstants.GeneralChatGroup, prompt, SystemChatType, null);
+        Authenticate(player, Text("认证成功。", "Authentication complete."), appendCharacterSelectionHint: false);
+    }
+
+    private void QueueAuthChallenge(string playerUid, string message, string taskName)
+    {
+        if (_api is null)
+            return;
+        _api.Event.EnqueueMainThreadTask(() =>
+        {
+            if (_api.World.PlayerByUid(playerUid) is IServerPlayer player)
+                SendLoginPrompt(player, DateTimeOffset.UtcNow);
+        }, taskName);
     }
 
     private bool IsExternalAuthEnabled()
@@ -414,7 +529,6 @@ public sealed class VsslAuthServerSystem : ModSystem
         }
 
         consumed.value = true;
-        byPlayer.SendMessage(GlobalConstants.GeneralChatGroup, Text("请先完成服务器认证。", "Sign in to the server first."), SystemChatType, null);
     }
 
     private bool OnCanPlaceOrBreakBlock(IServerPlayer byPlayer, BlockSelection blockSel, out string claimant)
@@ -532,7 +646,6 @@ public sealed class VsslAuthServerSystem : ModSystem
     private string Authenticate(
         IServerPlayer player,
         string message,
-        bool sendChatMessage = true,
         bool appendCharacterSelectionHint = true)
     {
         PendingAuthState? pending = null;
@@ -555,8 +668,6 @@ public sealed class VsslAuthServerSystem : ModSystem
             openedCharacterSelection = ReleaseDeferredCharacterSelection(player);
 
         var finalMessage = ComposeAuthMessage(message, openedCharacterSelection, appendCharacterSelectionHint);
-        if (sendChatMessage)
-            player.SendMessage(GlobalConstants.GeneralChatGroup, finalMessage, SystemChatType, null);
         _channel?.SendPacket(new AuthStatePacket
         {
             IsAuthenticated = true,
@@ -622,7 +733,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             string.IsNullOrWhiteSpace(_settings.Discourse.SharedSecret) ||
             string.IsNullOrWhiteSpace(_settings.Discourse.PublicCallbackBaseUrl))
         {
-            player.SendMessage(GlobalConstants.GeneralChatGroup, Text("服务器社区认证配置不完整，请联系管理员。", "Community authentication is missing required settings. Contact a server administrator."), SystemChatType, null);
+            QueueAuthMessage(player.PlayerUID, Text("服务器社区认证配置不完整，请联系管理员。", "Community authentication is missing required settings. Contact a server administrator."), "serverauth-discourse-config");
             return;
         }
 
@@ -645,8 +756,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             };
         }
 
-        var message = Text("已打开社区认证页面，请在浏览器中完成登录。", "Complete community sign-in in the browser.");
-        player.SendMessage(GlobalConstants.GeneralChatGroup, message, SystemChatType, null);
+        var message = Text("认证链接已生成。复制后在浏览器中打开。", "Your sign-in link is ready. Copy it and open it in a browser.");
         _channel?.SendPacket(new AuthChallengePacket
         {
             ChallengeId = nonce,
@@ -881,7 +991,7 @@ public sealed class VsslAuthServerSystem : ModSystem
 
         if (string.IsNullOrWhiteSpace(externalId))
         {
-            player.SendMessage(GlobalConstants.GeneralChatGroup, Text("社区认证缺少 external_id，请联系管理员。", "Community authentication returned no external_id. Contact a server administrator."), SystemChatType, null);
+            QueueAuthMessage(player.PlayerUID, Text("社区认证缺少 external_id，请联系管理员。", "Community authentication returned no external_id. Contact a server administrator."), "serverauth-discourse-missing-id");
             return;
         }
 
@@ -937,7 +1047,7 @@ public sealed class VsslAuthServerSystem : ModSystem
 
         if (string.IsNullOrWhiteSpace(identity.Subject))
         {
-            player.SendMessage(GlobalConstants.GeneralChatGroup, Text("OAuth2 认证缺少稳定用户标识，请联系管理员。", "OAuth2 returned no stable user ID. Contact a server administrator."), SystemChatType, null);
+            QueueAuthMessage(player.PlayerUID, Text("OAuth2 认证缺少稳定用户标识，请联系管理员。", "OAuth2 returned no stable user ID. Contact a server administrator."), "serverauth-oauth2-missing-id");
             return;
         }
 
@@ -1010,6 +1120,8 @@ public sealed class VsslAuthServerSystem : ModSystem
                 StopAuthListener();
         }
         _settings = next;
+        lock (_storeLock)
+            _store = LoadStore();
 
         List<PendingAuthState> pending;
         lock (_authLock)
@@ -1178,7 +1290,7 @@ public sealed class VsslAuthServerSystem : ModSystem
             PlayerUid = playerUid,
             IpAddress = ipAddress,
             CreatedAtUtc = now,
-            ExpiresAtUtc = now.AddMinutes(_settings.RememberSessionMinutes)
+            ExpiresAtUtc = AddMinutesSafely(now, _settings.RememberSessionMinutes)
         });
     }
 
@@ -1388,7 +1500,6 @@ public sealed class VsslAuthServerSystem : ModSystem
                 if (_api.World.PlayerByUid(playerUid) is not IServerPlayer player)
                     return;
 
-                player.SendMessage(GlobalConstants.GeneralChatGroup, message, SystemChatType, null);
                 _channel?.SendPacket(new AuthChallengePacket
                 {
                     ChallengeId = challengeId,
@@ -1409,9 +1520,20 @@ public sealed class VsslAuthServerSystem : ModSystem
             () =>
             {
                 if (_api.World.PlayerByUid(playerUid) is IServerPlayer player)
-                    player.SendMessage(GlobalConstants.GeneralChatGroup, message, SystemChatType, null);
+                    _channel?.SendPacket(new AuthChallengePacket
+                    {
+                        ChallengeId = GenerateNonce(),
+                        Mode = "notice",
+                        Message = message
+                    }, player);
             },
             taskName);
+    }
+
+    private static DateTimeOffset AddMinutesSafely(DateTimeOffset value, int minutes)
+    {
+        try { return value.AddMinutes(minutes); }
+        catch (ArgumentOutOfRangeException) { return DateTimeOffset.MaxValue; }
     }
 
     private static string BuildOAuth2AuthorizationUrl(
@@ -1716,8 +1838,8 @@ public sealed class VsslAuthServerSystem : ModSystem
         public static ServerAuthSettings Normalize(ServerAuthSettings? settings)
         {
             var normalized = settings ?? Default();
-            normalized.LoginTimeoutSeconds = Math.Clamp(normalized.LoginTimeoutSeconds, 10, 600);
-            normalized.RememberSessionMinutes = Math.Clamp(normalized.RememberSessionMinutes, 0, 1440);
+            normalized.LoginTimeoutSeconds = Math.Clamp(normalized.LoginTimeoutSeconds, 10, int.MaxValue);
+            normalized.RememberSessionMinutes = Math.Clamp(normalized.RememberSessionMinutes, 0, int.MaxValue);
             normalized.Discourse ??= new ServerAuthDiscourseSettings();
             normalized.Discourse.BaseUrl = NormalizeUrl(normalized.Discourse.BaseUrl);
             normalized.Discourse.SharedSecret = normalized.Discourse.SharedSecret?.Trim() ?? string.Empty;

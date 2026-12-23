@@ -27,7 +27,7 @@ public sealed class ServerAuthOAuth2SettingsTests
             var installed = Assert.Single(await new InstanceModService(configService).GetModsAsync(profile));
             Assert.Equal("launchergoauth", installed.ModId);
             Assert.Equal("ServerAuth", installed.Name);
-            Assert.Equal("1.1.1", installed.Version);
+            Assert.Equal("1.1.2", installed.Version);
             Assert.Equal("launchergoauth.zip", Path.GetFileName(installed.FilePath));
             Assert.True(await auth.GetAuthModEnabledAsync(profile));
         }
@@ -154,6 +154,56 @@ public sealed class ServerAuthOAuth2SettingsTests
             Assert.Equal("openid profile email", loaded.OAuth2.Scope);
             Assert.Equal("sub", loaded.OAuth2.UserIdClaim);
             Assert.Equal("preferred_username", loaded.OAuth2.UsernameClaim);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task UnbindAccounts_ClearsExternalProvidersAndRememberedSessions()
+    {
+        var directory = Directory.CreateTempSubdirectory("launchergo-auth-unbind-");
+        try
+        {
+            var profile = new InstanceProfile { DirectoryPath = directory.FullName };
+            var storeDirectory = Directory.CreateDirectory(Path.Combine(directory.FullName, "ServerAuth"));
+            await File.WriteAllTextAsync(Path.Combine(storeDirectory.FullName, "players.json"),
+                """{"Players":[{"PlayerUid":"uid-1","PlayerName":"Name","NormalizedPlayerName":"name","DiscourseExternalId":"ext-1","DiscourseUsername":"account","DiscourseEmail":"a@example.test","OAuth2Subject":"sub-1","OAuth2Username":"oauth","OAuth2DisplayName":"OAuth User","OAuth2Email":"o@example.test"}],"Sessions":[{"PlayerUid":"uid-1","IpAddress":"127.0.0.1"}]}""");
+
+            var service = new ServerAuthService(new UnusedServerConfigService());
+
+            Assert.True(await service.UnbindAccountsAsync(profile, "uid-1"));
+            var player = Assert.Single(await service.GetPlayersAsync(profile));
+            Assert.Empty(player.DiscourseExternalId);
+            Assert.Empty(player.DiscourseUsername);
+            Assert.Empty(player.DiscourseEmail);
+            Assert.Empty(player.OAuth2Subject);
+            Assert.Empty(player.OAuth2Username);
+            Assert.Empty(player.OAuth2DisplayName);
+            Assert.Empty(player.OAuth2Email);
+            using var document = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(storeDirectory.FullName, "players.json")));
+            Assert.Empty(document.RootElement.GetProperty("Sessions").EnumerateArray());
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task SaveSettings_AllowsLargeTimeoutAndRememberedSessionRanges()
+    {
+        var directory = Directory.CreateTempSubdirectory("launchergo-auth-range-");
+        try
+        {
+            var profile = new InstanceProfile { DirectoryPath = directory.FullName };
+            var service = new ServerAuthService(new UnusedServerConfigService());
+            await service.SaveSettingsAsync(profile, new ServerAuthSettings { LoginTimeoutSeconds = 50_000, RememberSessionMinutes = 2_000_000 });
+            var settings = await service.LoadSettingsAsync(profile);
+            Assert.Equal(50_000, settings.LoginTimeoutSeconds);
+            Assert.Equal(2_000_000, settings.RememberSessionMinutes);
         }
         finally
         {

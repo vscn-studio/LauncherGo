@@ -59,7 +59,7 @@ public sealed class ServerAuthReloadTests
         var process = FakeProcess.Create();
         var error = await Assert.ThrowsAsync<TimeoutException>(() =>
             ServerAuthReload.ReloadAsync(process.Service, "one", timeout: TimeSpan.FromMilliseconds(20)));
-        Assert.Contains("1.1.1", error.Message);
+        Assert.Contains("1.1.2", error.Message);
         Assert.Null(process.Output);
     }
 

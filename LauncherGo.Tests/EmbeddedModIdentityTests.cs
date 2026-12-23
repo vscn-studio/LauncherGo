@@ -6,7 +6,7 @@ namespace LauncherGo.Tests;
 public sealed class EmbeddedModIdentityTests
 {
     [Theory]
-    [InlineData("launchergoauth", "launchergoauth", "1.1.1", "serverauth.dll", "ServerAuth-1.1.1")]
+    [InlineData("launchergoauth", "launchergoauth", "1.1.2", "serverauth.dll", "ServerAuth-1.1.2")]
     [InlineData("serverbridge", "serverbridge", "3.0.0", "serverbridge.dll", "Server Bridge-3.0.0")]
     public void BundledModFolderName_ComesFromValidatedMetadata(
         string sourceFolder, string modId, string version, string dllName, string expectedFolder)

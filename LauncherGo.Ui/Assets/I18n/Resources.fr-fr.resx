@@ -4870,7 +4870,7 @@ Points disponibles: {0}</value>
     <value>Le canal de commande du serveur n'est pas disponible.</value>
   </data>
   <data name="ServerauthTheServerDidNotAcknowledgeTheReload" xml:space="preserve">
-    <value>Le serveur n'a pas reconnu le rechargement. Vérifiez que ServerAuth mod 1.1.1 ou plus tard est chargé et redémarrez le serveur après la mise à jour initiale.</value>
+    <value>Le serveur n'a pas reconnu le rechargement. Vérifiez que ServerAuth mod 1.1.2 ou plus tard est chargé et redémarrez le serveur après la mise à jour initiale.</value>
   </data>
   <data name="ServerauthTokenEndpoint" xml:space="preserve">
     <value>Fin de l'essai</value>

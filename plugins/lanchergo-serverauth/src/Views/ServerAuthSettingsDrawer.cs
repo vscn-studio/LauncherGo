@@ -14,8 +14,8 @@ internal static class ServerAuthSettingsDrawer
         var service = api.Authentication;
         var saved = await service.LoadSettingsAsync(profile);
         var enabled = new CheckBox { Content = L("启用 ServerAuth", "Enable ServerAuth"), IsChecked = saved.Enabled };
-        var loginTimeout = Number(saved.LoginTimeoutSeconds, 5, 3600);
-        var remember = Number(saved.RememberSessionMinutes, 0, 10080);
+        var loginTimeout = Number(saved.LoginTimeoutSeconds, 10, int.MaxValue);
+        var remember = Number(saved.RememberSessionMinutes, 0, int.MaxValue);
         var discourseEnabled = new CheckBox { Content = L("启用 Discourse", "Enable Discourse"), IsChecked = saved.Discourse.Enabled };
         var discourseBase = new TextBox { Text = saved.Discourse.BaseUrl };
         var discourseSecret = Secret(saved.Discourse.SharedSecret);

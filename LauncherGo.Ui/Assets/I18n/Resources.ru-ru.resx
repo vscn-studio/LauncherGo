@@ -4870,7 +4870,7 @@
     <value>Канал команд сервера недоступен.</value>
   </data>
   <data name="ServerauthTheServerDidNotAcknowledgeTheReload" xml:space="preserve">
-    <value>Сервер не признал перезагрузку.Проверьте, что мод ServerAuth 1.1.1 или более поздней версии загружается и перезапустите сервер после первоначального обновления.</value>
+    <value>Сервер не признал перезагрузку.Проверьте, что мод ServerAuth 1.1.2 или более поздней версии загружается и перезапустите сервер после первоначального обновления.</value>
   </data>
   <data name="ServerauthTokenEndpoint" xml:space="preserve">
     <value>Конечная точка токена</value>

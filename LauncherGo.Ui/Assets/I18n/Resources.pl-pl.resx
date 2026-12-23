@@ -4870,7 +4870,7 @@ Dostępne punkty: {0}</value>
     <value>Kanał poleceń serwera jest niedostępny.</value>
   </data>
   <data name="ServerauthTheServerDidNotAcknowledgeTheReload" xml:space="preserve">
-    <value>Serwer nie potwierdził przeładowania. Sprawdź, czy mod ServerAuth 1.1.1 lub późniejszy jest wczytywany i ponownie uruchom serwer po początkowej aktualizacji.</value>
+    <value>Serwer nie potwierdził przeładowania. Sprawdź, czy mod ServerAuth 1.1.2 lub późniejszy jest wczytywany i ponownie uruchom serwer po początkowej aktualizacji.</value>
   </data>
   <data name="ServerauthTokenEndpoint" xml:space="preserve">
     <value>Punkt końcowy badania Token</value>

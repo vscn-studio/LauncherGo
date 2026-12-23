@@ -14,7 +14,7 @@ public sealed class ServerAuthService : IServerAuthService
 {
     private const string AuthModId = "launchergoauth";
     private const string LegacyAuthModId = "serverauth";
-    private const string AuthModVersion = "1.1.1";
+    private const string AuthModVersion = "1.1.2";
     private const string AuthModFolderName = "launchergoauth";
     private const string LegacyAuthModFolderName = "serverauth";
     private const string AuthModDllName = "serverauth.dll";
@@ -132,6 +132,35 @@ public sealed class ServerAuthService : IServerAuthService
 
         player.PasswordHash = string.Empty;
         player.PasswordResetRequired = true;
+        store.Sessions = store.Sessions
+            .Where(session => !session.PlayerUid.Equals(player.PlayerUid, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        SaveStore(profile, store);
+        return Task.FromResult(true);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> UnbindAccountsAsync(
+        InstanceProfile profile,
+        string playerUidOrName,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(playerUidOrName))
+            return Task.FromResult(false);
+
+        var store = LoadStore(profile);
+        var player = FindPlayer(store, playerUidOrName);
+        if (player is null)
+            return Task.FromResult(false);
+
+        player.DiscourseExternalId = string.Empty;
+        player.DiscourseUsername = string.Empty;
+        player.DiscourseEmail = string.Empty;
+        player.OAuth2Subject = string.Empty;
+        player.OAuth2Username = string.Empty;
+        player.OAuth2DisplayName = string.Empty;
+        player.OAuth2Email = string.Empty;
         store.Sessions = store.Sessions
             .Where(session => !session.PlayerUid.Equals(player.PlayerUid, StringComparison.OrdinalIgnoreCase))
             .ToList();
@@ -320,8 +349,8 @@ public sealed class ServerAuthService : IServerAuthService
         return new ServerAuthSettings
         {
             Enabled = settings.Enabled,
-            LoginTimeoutSeconds = Math.Clamp(settings.LoginTimeoutSeconds <= 0 ? 60 : settings.LoginTimeoutSeconds, 10, 600),
-            RememberSessionMinutes = Math.Clamp(settings.RememberSessionMinutes < 0 ? 30 : settings.RememberSessionMinutes, 0, 1440),
+            LoginTimeoutSeconds = Math.Clamp(settings.LoginTimeoutSeconds <= 0 ? 60 : settings.LoginTimeoutSeconds, 10, int.MaxValue),
+            RememberSessionMinutes = Math.Clamp(settings.RememberSessionMinutes < 0 ? 30 : settings.RememberSessionMinutes, 0, int.MaxValue),
             Discourse = new ServerAuthDiscourseSettings
             {
                 Enabled = discourse.Enabled,
