@@ -49,7 +49,7 @@ internal static class ServerAuthPage
             foreach (var target in targets)
             {
                 await api.Authentication.SaveSettingsAsync(target, new ServerAuthSettings { RememberSessionMinutes = 0 });
-                await ServerAuthReload.ReloadAsync(api.Servers, target.Id);
+                await ServerAuthReload.ReloadAsync(api, target);
             }
             await Refresh();
         });
@@ -81,7 +81,7 @@ internal static class ServerAuthPage
                     {
                         if (target == null || !await ui.ConfirmAsync(L("清除玩家密码", "Clear player password"), $"{target.Name} · {p.PlayerName} ({p.PlayerUid})", L("清除", "Clear"), true)) return;
                         await api.Authentication.ClearPasswordAsync(target, p.PlayerUid);
-                        await ServerAuthReload.ReloadAsync(api.Servers, target.Id);
+                        await ServerAuthReload.ReloadAsync(api, target);
                         await ReadPlayers();
                     });
                     reset.IsEnabled = p.HasPassword;
@@ -91,7 +91,7 @@ internal static class ServerAuthPage
                                 L($"将移除 {p.PlayerName} 的 Discourse 和 OAuth2/OIDC 绑定，并清除记住的会话。", $"This removes {p.PlayerName}'s Discourse and OAuth2/OIDC links and clears remembered sessions."),
                                 L("解绑", "Unlink"), true)) return;
                         if (await unlink(target, p.PlayerUid, CancellationToken.None))
-                            await ServerAuthReload.ReloadAsync(api.Servers, target.Id);
+                            await ServerAuthReload.ReloadAsync(api, target);
                         await ReadPlayers();
                     });
                     if (unbind != null)

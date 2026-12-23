@@ -66,7 +66,7 @@ internal static class ServerAuthSettingsDrawer
             };
             await service.SaveSettingsAsync(profile, settings);
             api.Log(string.Format(L("已保存实例 {0} 的 ServerAuth 配置。", "ServerAuth settings saved for {0}."), profile.Name), "Information");
-            await ServerAuthReload.ReloadAsync(api.Servers, profile.Id);
+            await ServerAuthReload.ReloadAsync(api, profile);
             await reload();
         });
     }
