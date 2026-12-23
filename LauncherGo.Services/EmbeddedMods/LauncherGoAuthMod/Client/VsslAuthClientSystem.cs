@@ -12,6 +12,7 @@ public sealed class VsslAuthClientSystem : ModSystem
     private readonly HashSet<string> _openedChallenges = new(StringComparer.Ordinal);
     private ICoreClientAPI? _clientApi;
     private string _activeChallengeId = string.Empty;
+    private ServerAuthDialog? _activeDialog;
 
     public override bool ShouldLoad(EnumAppSide forSide) => forSide == EnumAppSide.Client;
     public override double ExecuteOrder() => 0.12;
@@ -35,6 +36,7 @@ public sealed class VsslAuthClientSystem : ModSystem
 
     private void OnLeaveWorld()
     {
+        CloseActiveDialog();
         _openedChallenges.Clear();
         _activeChallengeId = string.Empty;
     }
@@ -53,7 +55,7 @@ public sealed class VsslAuthClientSystem : ModSystem
         _activeChallengeId = packet.ChallengeId;
         if (packet.Mode == "notice")
         {
-            new ServerAuthDialog(_clientApi, packet, SendMethod).TryOpen();
+            OpenDialog(packet);
             return;
         }
         if (packet.Mode != "select")
@@ -62,7 +64,31 @@ public sealed class VsslAuthClientSystem : ModSystem
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
                 return;
         }
-        new ServerAuthDialog(_clientApi, packet, SendMethod).TryOpen();
+        OpenDialog(packet);
+    }
+
+    private void OpenDialog(AuthChallengePacket packet)
+    {
+        if (_clientApi is null)
+            return;
+
+        CloseActiveDialog();
+        var dialog = new ServerAuthDialog(_clientApi, packet, SendMethod);
+        _activeDialog = dialog;
+        dialog.OnClosed += () =>
+        {
+            if (ReferenceEquals(_activeDialog, dialog))
+                _activeDialog = null;
+        };
+        dialog.TryOpen();
+    }
+
+    private void CloseActiveDialog()
+    {
+        var dialog = _activeDialog;
+        _activeDialog = null;
+        if (dialog?.IsOpened() == true)
+            dialog.TryClose();
     }
 
     private void SendMethod(string method)
@@ -82,10 +108,11 @@ public sealed class VsslAuthClientSystem : ModSystem
             return;
         _clientApi.Event.EnqueueMainThreadTask(() =>
         {
+            CloseActiveDialog();
             if (packet.OpenCharacterSelection)
                 OpenCharacterSelection();
             if (!string.IsNullOrWhiteSpace(packet.Message))
-                new ServerAuthDialog(_clientApi, new AuthChallengePacket { ChallengeId = Guid.NewGuid().ToString("N"), Mode = "notice", Message = packet.Message }, SendMethod).TryOpen();
+                OpenDialog(new AuthChallengePacket { ChallengeId = Guid.NewGuid().ToString("N"), Mode = "notice", Message = packet.Message });
         }, "serverauth-open-character-selection");
     }
 
@@ -129,42 +156,55 @@ internal sealed class ServerAuthDialog : GuiDialogGeneric
     {
         bool selecting = _packet.Mode == "select";
         bool notice = _packet.Mode == "notice";
-        var bounds = ElementBounds.Fixed(0, 0, 470, selecting ? 300 : notice ? 210 : 230).WithAlignment(EnumDialogArea.CenterMiddle);
-        var composer = capi.Gui.CreateCompo("serverauth-dialog", bounds)
+        int methodCount = (_packet.AllowsOfficial ? 1 : 0) + (_packet.AllowsDiscourse ? 1 : 0) + (_packet.AllowsOAuth2 ? 1 : 0);
+        double dialogHeight = selecting ? Math.Max(250, 166 + methodCount * 50) : notice ? 220 : 260;
+        var bounds = ElementBounds.Fixed(0, 0, 540, dialogHeight).WithAlignment(EnumDialogArea.CenterMiddle);
+        var composer = capi.Gui.CreateCompo("serverauth-dialog-" + _packet.ChallengeId, bounds)
             .AddShadedDialogBG(ElementBounds.Fill, true)
             .AddDialogTitleBar(Text("服务器认证", "Server authentication"), OnTitleBarClose)
-            .BeginChildElements(ElementBounds.Fixed(24, 42, 422, selecting ? 242 : notice ? 152 : 172));
+            .BeginChildElements(ElementBounds.Fixed(30, 48, 480, dialogHeight - 72));
 
         if (notice)
         {
-            composer.AddStaticText(_packet.Message, CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, 0, 410, 82));
-            composer.AddButton(Text("关闭", "Close"), () => { TryClose(); return true; }, ElementBounds.Fixed(0, 96, 410, 36));
+            composer.AddStaticText(_packet.Message, CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, 0, 480, 92));
+            composer.AddButton(Text("关闭", "Close"), () => { TryClose(); return true; }, ElementBounds.Fixed(0, 108, 480, 38));
         }
         else if (selecting)
         {
-            composer.AddStaticText(Text("请选择认证方式", "Choose an authentication method"), CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, 0, 410, 28));
-            composer.AddButton(Text("正版账号认证", "Game account"), () => Select("official"), ElementBounds.Fixed(0, 38, 410, 36));
-            double y = 82;
+            composer.AddStaticText(
+                Text("请选择一种可用的认证方式。认证完成前窗口会保持打开。", "Choose one of the available authentication methods. This window stays open until authentication is complete."),
+                CairoFont.WhiteDetailText(),
+                ElementBounds.Fixed(0, 0, 480, 48));
+
+            double y = 58;
+            if (_packet.AllowsOfficial)
+            {
+                composer.AddButton(Text("Vintage Story 正版账号", "Vintage Story account"), () => Select("official"), ElementBounds.Fixed(0, y, 480, 40));
+                y += 50;
+            }
             if (_packet.AllowsDiscourse)
             {
-                composer.AddButton("Discourse", () => Select("discourse"), ElementBounds.Fixed(0, y, 410, 36));
-                y += 44;
+                composer.AddButton(Text("Discourse 社区账号", "Discourse community account"), () => Select("discourse"), ElementBounds.Fixed(0, y, 480, 40));
+                y += 50;
             }
             if (_packet.AllowsOAuth2)
-                composer.AddButton("OAuth2 / OIDC", () => Select("oauth2"), ElementBounds.Fixed(0, y, 410, 36));
+                composer.AddButton("OAuth2 / OIDC", () => Select("oauth2"), ElementBounds.Fixed(0, y, 480, 40));
+
+            if (methodCount == 0)
+                composer.AddStaticText(Text("服务器当前没有可用的认证方式，请联系管理员。", "No authentication method is currently available. Contact the server administrator."), CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, y, 480, 52));
         }
         else
         {
             var url = (_packet.AuthUrl?.Trim() ?? string.Empty).Replace("^&", "&", StringComparison.Ordinal);
-            composer.AddStaticText(Text("认证链接已生成。复制后在浏览器中打开。", "Your sign-in link is ready. Copy it and open it in a browser."), CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, 0, 410, 52));
-            composer.AddTextInput(ElementBounds.Fixed(0, 56, 410, 38), _ => { }, CairoFont.TextInput(), "authurl");
+            composer.AddStaticText(Text("认证链接已生成。点击“打开浏览器”完成认证，也可以复制链接。认证成功后此窗口会自动关闭。", "Your sign-in link is ready. Open it in your browser or copy the link. This window closes automatically after authentication succeeds."), CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, 0, 480, 64));
+            composer.AddTextInput(ElementBounds.Fixed(0, 72, 480, 38), _ => { }, CairoFont.TextInput(), "authurl");
             composer.GetTextInput("authurl").SetValue(url);
             composer.AddButton(Text("复制链接", "Copy link"), () =>
             {
                 try { capi.Forms.SetClipboardText(url); }
                 catch (Exception ex) { capi.Logger.Warning("Could not copy ServerAuth link: {0}", ex.Message); }
                 return true;
-            }, ElementBounds.Fixed(0, 108, 128, 36));
+            }, ElementBounds.Fixed(0, 126, 230, 40));
             composer.AddButton(Text("打开浏览器", "Open browser"), () =>
             {
                 try
@@ -176,8 +216,7 @@ internal sealed class ServerAuthDialog : GuiDialogGeneric
                     capi.Logger.Warning("Could not open ServerAuth link in a browser: {0}", ex.Message);
                 }
                 return true;
-            }, ElementBounds.Fixed(140, 108, 128, 36));
-            composer.AddButton(Text("关闭", "Close"), () => { TryClose(); return true; }, ElementBounds.Fixed(280, 108, 130, 36));
+            }, ElementBounds.Fixed(250, 126, 230, 40));
         }
 
         SingleComposer = composer.EndChildElements().Compose();
@@ -187,9 +226,20 @@ internal sealed class ServerAuthDialog : GuiDialogGeneric
     private bool Select(string method)
     {
         _sendMethod(method);
-        TryClose();
         return true;
     }
 
-    private void OnTitleBarClose() => TryClose();
+    public override bool OnEscapePressed()
+    {
+        if (_packet.Mode == "notice")
+            return base.OnEscapePressed();
+
+        return true;
+    }
+
+    private void OnTitleBarClose()
+    {
+        if (_packet.Mode == "notice")
+            TryClose();
+    }
 }

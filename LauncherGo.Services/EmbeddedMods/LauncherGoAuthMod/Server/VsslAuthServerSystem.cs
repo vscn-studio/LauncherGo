@@ -379,7 +379,8 @@ public sealed class VsslAuthServerSystem : ModSystem
             Mode = "select",
             Message = HasRegisteredPassword(player) ? "login" : "register",
             AllowsDiscourse = _settings.Discourse.Enabled,
-            AllowsOAuth2 = _settings.OAuth2.Enabled
+            AllowsOAuth2 = _settings.OAuth2.Enabled,
+            AllowsOfficial = IsOfficialAuthenticationAvailable()
         }, player);
     }
 
@@ -398,9 +399,42 @@ public sealed class VsslAuthServerSystem : ModSystem
         switch (packet.Method?.Trim().ToLowerInvariant())
         {
             case "official":
+                if (!IsOfficialAuthenticationAvailable())
+                {
+                    QueueAuthMessage(
+                        player.PlayerUID,
+                        Text(
+                            "此服务器没有启用 Vintage Story 官方账号验证，不能使用正版账号认证。请选择其他认证方式。",
+                            "This server does not verify Vintage Story accounts, so game-account authentication is unavailable. Choose another authentication method."),
+                        "serverauth-official-unavailable");
+                    break;
+                }
+
                 lock (_storeLock)
                 {
-                    RememberSession(player.PlayerUID, player.IpAddress ?? string.Empty, DateTimeOffset.UtcNow);
+                    if (IsNicknameTakenByOtherUid(player))
+                    {
+                        player.Disconnect(Text("该昵称已经被其他 UUID 注册，请联系管理员。", "Another player UUID has already registered this name. Contact a server administrator."));
+                        return;
+                    }
+
+                    var now = DateTimeOffset.UtcNow;
+                    var record = FindPlayer(player.PlayerUID) ?? new ServerAuthPlayerRecord
+                    {
+                        PlayerUid = player.PlayerUID,
+                        RegisteredAtUtc = now,
+                        RegisteredIp = player.IpAddress ?? string.Empty
+                    };
+                    if (!_store.Players.Contains(record))
+                        _store.Players.Add(record);
+
+                    record.PlayerName = player.PlayerName;
+                    record.NormalizedPlayerName = NormalizePlayerName(player.PlayerName);
+                    if (string.IsNullOrWhiteSpace(record.RegisteredIp))
+                        record.RegisteredIp = player.IpAddress ?? string.Empty;
+                    record.LastIp = player.IpAddress ?? string.Empty;
+                    record.LastLoginAtUtc = now;
+                    RememberSession(record.PlayerUid, record.LastIp, now);
                     SaveStoreUnsafe();
                 }
                 Authenticate(player, Text("已通过游戏账号认证。", "Authenticated with your game account."));
@@ -1271,6 +1305,23 @@ public sealed class VsslAuthServerSystem : ModSystem
             session.PlayerUid.Equals(player.PlayerUID, StringComparison.OrdinalIgnoreCase) &&
             session.IpAddress.Equals(ip, StringComparison.OrdinalIgnoreCase) &&
             session.ExpiresAtUtc > now);
+    }
+
+    private bool IsOfficialAuthenticationAvailable()
+    {
+        if (_api?.Server?.Config is null)
+            return false;
+
+        try
+        {
+            var property = _api.Server.Config.GetType().GetProperty("VerifyPlayerAuth");
+            return property?.PropertyType == typeof(bool) && property.GetValue(_api.Server.Config) is true;
+        }
+        catch (Exception ex)
+        {
+            _api.Logger.Warning("{0} could not determine whether official player authentication is enabled: {1}", VsslAuthModSystem.LogPrefix, ex.Message);
+            return false;
+        }
     }
 
     private void RememberSession(string playerUid, string ipAddress, DateTimeOffset now)
