@@ -1,5 +1,6 @@
 using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
+using LauncherGo.ServerAuth.Views;
 using LauncherGo.Services;
 using Xunit;
 
@@ -179,7 +180,9 @@ public sealed class ServerAuthOAuth2SettingsTests
 
             var service = new ServerAuthService(new UnusedServerConfigService());
 
-            Assert.True(await service.UnbindAccountsAsync(profile, "uid-1"));
+            var unlink = ServerAuthPage.BindUnlink(service);
+            Assert.NotNull(unlink);
+            Assert.True(await unlink(profile, "uid-1", default));
             var player = Assert.Single(await service.GetPlayersAsync(profile));
             Assert.Empty(player.DiscourseExternalId);
             Assert.Empty(player.DiscourseUsername);

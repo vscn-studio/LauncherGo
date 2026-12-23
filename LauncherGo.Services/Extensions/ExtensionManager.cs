@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -828,6 +829,12 @@ public sealed partial class ExtensionManager(IServiceProvider services) : IExten
             RedirectStandardError = true
         };
         startInfo.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        if (fileName == "dotnet")
+        {
+            startInfo.Environment["DOTNET_CLI_FORCE_UTF8_ENCODING"] = "1";
+            startInfo.StandardOutputEncoding = Encoding.UTF8;
+            startInfo.StandardErrorEncoding = Encoding.UTF8;
+        }
         // Git for Windows does not automatically use the system proxy used to read the catalog.
         if (catalogRemote?.Scheme == Uri.UriSchemeHttps && !startInfo.Environment.Keys.Any(key =>
                 key.Equals("HTTPS_PROXY", StringComparison.OrdinalIgnoreCase) || key.Equals("ALL_PROXY", StringComparison.OrdinalIgnoreCase)) &&

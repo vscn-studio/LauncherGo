@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using LauncherGo.PluginSdk;
 using LauncherGo.ServerAuth.Services;
@@ -10,8 +11,19 @@ namespace LauncherGo.ServerAuth.Views;
 
 internal static class ServerAuthPage
 {
+    // Both SDK revisions ship as 3.0.0. Bind against the running host even when
+    // NuGet restored an older copy of the interface during installation.
+    internal static Func<InstanceProfile, string, CancellationToken, Task<bool>>? BindUnlink(IServerAuthService service) =>
+        typeof(IServerAuthService).GetMethod("UnbindAccountsAsync",
+            [typeof(InstanceProfile), typeof(string), typeof(CancellationToken)])
+            ?.CreateDelegate<Func<InstanceProfile, string, CancellationToken, Task<bool>>>(service);
+
     public static Control Build(ILauncherGoExtensionApi api, ILauncherGoExtensionUi ui)
     {
+        var unlink = BindUnlink(api.Authentication);
+        var unlinkNotice = Text(L("解绑外部账号需要 LauncherGo 3.0.5-pre.3 或更高版本。请更新并重启启动器。",
+            "Unlinking accounts requires LauncherGo 3.0.5-pre.3 or later. Update and restart the launcher."));
+        unlinkNotice.IsVisible = unlink is null;
         var profiles = api.Instances.GetProfiles();
         var checkedIds = new HashSet<string>();
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -61,7 +73,7 @@ internal static class ServerAuthPage
         {
             string query = search.Text?.Trim() ?? "";
             var target = playersProfile;
-            playerTable.Content = ui.Table([(L("玩家", "Player"),150),("UID",170),(L("外部账号", "External account"),190),(L("最近登录", "Last login"),150),(L("状态", "Status"),100),(L("操作", "Actions"),ActionWidth(3))],
+            playerTable.Content = ui.Table([(L("玩家", "Player"),150),("UID",170),(L("外部账号", "External account"),190),(L("最近登录", "Last login"),150),(L("状态", "Status"),100),(L("操作", "Actions"),ActionWidth(unlink is null ? 2 : 3))],
                 players.Where(p => new[] {p.PlayerName,p.PlayerUid,p.DiscourseUsername,p.OAuth2Username}.Any(s => s.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 .Select(p =>
                 {
@@ -73,16 +85,17 @@ internal static class ServerAuthPage
                         await ReadPlayers();
                     });
                     reset.IsEnabled = p.HasPassword;
-                    var unbind = ui.IconButton("Unlink", L("解绑外部账号", "Unlink external accounts"), async () =>
+                    var unbind = unlink is null ? null : ui.IconButton("Unlink", L("解绑外部账号", "Unlink external accounts"), async () =>
                     {
                         if (target == null || !await ui.ConfirmAsync(L("解绑外部账号", "Unlink external accounts"),
                                 L($"将移除 {p.PlayerName} 的 Discourse 和 OAuth2/OIDC 绑定，并清除记住的会话。", $"This removes {p.PlayerName}'s Discourse and OAuth2/OIDC links and clears remembered sessions."),
                                 L("解绑", "Unlink"), true)) return;
-                        await api.Authentication.UnbindAccountsAsync(target, p.PlayerUid);
-                        await ServerAuthReload.ReloadAsync(api.Servers, target.Id);
+                        if (await unlink(target, p.PlayerUid, CancellationToken.None))
+                            await ServerAuthReload.ReloadAsync(api.Servers, target.Id);
                         await ReadPlayers();
                     });
-                    unbind.IsEnabled = !string.IsNullOrWhiteSpace(p.DiscourseExternalId) || !string.IsNullOrWhiteSpace(p.OAuth2Subject);
+                    if (unbind != null)
+                        unbind.IsEnabled = !string.IsNullOrWhiteSpace(p.DiscourseExternalId) || !string.IsNullOrWhiteSpace(p.OAuth2Subject);
                     var info = ui.IconButton("Info", L("玩家认证详情", "Player authentication details"), () =>
                     {
                         ui.OpenDrawer(p.PlayerName, Fields(("UID", Text(p.PlayerUid)), (L("注册时间", "Registered at"), Text(p.RegisteredAtUtc.ToLocalTime().ToString("g"))),
@@ -91,7 +104,8 @@ internal static class ServerAuthPage
                         return Task.CompletedTask;
                     });
                     return new object?[]{p.PlayerName,p.PlayerUid,string.Join(" / ", new[]{p.DiscourseUsername,p.OAuth2Username}.Where(v => v.Length > 0)),
-                        p.LastLoginAtUtc?.ToLocalTime().ToString("g"),p.PasswordResetRequired ? L("待重置", "Reset pending") : p.HasPassword ? L("已注册", "Registered") : L("无密码", "No password"),RowActions(info, reset, unbind)};
+                        p.LastLoginAtUtc?.ToLocalTime().ToString("g"),p.PasswordResetRequired ? L("待重置", "Reset pending") : p.HasPassword ? L("已注册", "Registered") : L("无密码", "No password"),
+                        unbind == null ? RowActions(info, reset) : RowActions(info, reset, unbind)};
                 }), 0, L("没有匹配的玩家", "No matching players"));
         }
         async Task Refresh()
@@ -126,7 +140,7 @@ internal static class ServerAuthPage
         picker.SelectionChanged += async (_,_) => { try { await ReadPlayers(); } catch(Exception ex) { status.Text = ex.Message; } };
         ui.AddPageAction("RefreshCw",L("刷新", "Refresh"),Refresh);
         var page = IconTabs((L("实例", "Instance"), "Server", Page(Heading(L("认证配置", "Authentication configuration"),clear),instances,status)),
-            (L("玩家", "Players"), "Users", Page(filter, playerTable)), (L("日志", "Logs"), "ScrollText", ui.LogView()));
+            (L("玩家", "Players"), "Users", Page(filter, unlinkNotice, playerTable)), (L("日志", "Logs"), "ScrollText", ui.LogView()));
         page.AttachedToVisualTree += async (_,_) => { try { await Refresh(); } catch(Exception ex) { status.Text = ex.Message; } };
         return page;
     }
