@@ -9,6 +9,7 @@
 /artifacts/portable/
 /artifacts/linux/
 /artifacts/linux-cli/
+/artifacts/release-mods/
 /artifacts/release-notes.md
 
 # VitePress dependencies and generated site

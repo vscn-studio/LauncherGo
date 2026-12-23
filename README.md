@@ -199,6 +199,10 @@ dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoAuthMod\LauncherGoAuth
 dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\LauncherGoServerBridgeMod.csproj -c Release
 ```
 
+### 单独打包游戏模组
+
+在仓库根目录用 PowerShell 7 运行 `./scripts/package-mods.ps1`，可在 `artifacts/release-mods/` 生成 ServerAuth、Server Bridge、Gateway Redirect 和 Server Map 的独立 ZIP。**Publish Release** 工作流会将这四个文件作为附件上传到 [GitHub Releases](https://github.com/vscn-studio/LauncherGo/releases)。
+
 ### 发布 Linux x64 安装包和便携包
 
 在 x86_64 Linux 上安装 .NET 11 SDK、Bash、GNU tar 和 `dpkg-deb`，从仓库根目录运行。生成的两个包位于 `artifacts/linux/`。

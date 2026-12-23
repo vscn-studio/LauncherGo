@@ -8,7 +8,7 @@ on:
       version:
         description: "Version number (for example: 1.2.3)"
         required: true
-        default: "3.0.5-pre.3"
+        default: "3.0.5-pre.4"
         type: string
       channel:
         description: "Release type"
@@ -112,6 +112,10 @@ jobs:
           ./scripts/test-release-metadata.ps1
           ./scripts/verify-dependency-licenses.ps1
 
+      - name: Package standalone Vintage Story mods
+        shell: pwsh
+        run: ./scripts/package-mods.ps1
+
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
@@ -149,7 +153,9 @@ jobs:
           prerelease: ${{ steps.meta.outputs.prerelease }}
           generate_release_notes: false
           body_path: ${{ steps.release_notes.outputs.path }}
+          fail_on_unmatched_files: true
           files: |
+            artifacts/release-mods/*.zip
             artifacts/installer/*.exe
             artifacts/linux/*.tar.gz
             artifacts/linux/*.deb

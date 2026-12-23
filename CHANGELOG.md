@@ -1,5 +1,18 @@
 # 更新日志
 
+## 3.0.5-pre.4 - 2026-12-24
+
+### 独立模组下载
+
+- 在 [GitHub Releases](https://github.com/vscn-studio/LauncherGo/releases) 的附件中可单独下载 ServerAuth、Server Bridge、Gateway Redirect 和 Server Map。每个 ZIP 文件名都包含模组自身的版本号。
+- 手动安装时，将所需的 ZIP 放入实例的 `Mods` 目录，无需解压。若已通过启动器部署同一模组，请避免重复安装。
+
+### 扩展安装
+
+- ServerAuth 3.0.4 修复了安装扩展时因旧版 SDK 缺少 `UnbindAccountsAsync` 而出现的 `CS1061` 编译错误。
+- 如果启动器尚不支持解绑外部账号，ServerAuth 的「玩家」页会隐藏解绑按钮并提示升级。更新并重启启动器后即可使用解绑功能，无需重新安装扩展。
+- 修复安装扩展时 .NET 编译错误中的中文乱码。
+
 ## 3.0.5-pre.3 - 2026-12-24
 
 ### ServerAuth 扩展 3.0.3 与内置模组 1.1.3

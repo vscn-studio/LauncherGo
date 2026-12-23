@@ -197,6 +197,10 @@ The same `VINTAGE_STORY` directory can be used to compile Server Bridge. The mod
 dotnet build .\LauncherGo.Services\EmbeddedMods\LauncherGoServerBridgeMod\LauncherGoServerBridgeMod.csproj -c Release
 ```
 
+### Package individual game mods
+
+Run `./scripts/package-mods.ps1` from the repository root with PowerShell 7 to create separate ZIP files for ServerAuth, Server Bridge, Gateway Redirect and Server Map in `artifacts/release-mods/`. The **Publish Release** workflow uploads all four files as assets on [GitHub Releases](https://github.com/vscn-studio/LauncherGo/releases).
+
 ### Publish both Linux x64 packages
 
 On x86_64 Linux with the .NET 11 SDK, Bash, GNU tar and `dpkg-deb`, run the following from the repository root. Both release files are written to `artifacts/linux/`.
