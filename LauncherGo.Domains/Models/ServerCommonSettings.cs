@@ -45,6 +45,8 @@ public class ServerCommonSettings
 
     public int DieBelowDiskSpaceMb { get; set; } = 400;
 
+    public int LogArchiveRetentionDays { get; set; }
+
     public bool CorruptionProtection { get; set; } = true;
 
     public bool RegenerateCorruptChunks { get; set; }

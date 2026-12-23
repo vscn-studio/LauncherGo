@@ -122,6 +122,7 @@ public static class ServerProcessRelay
         {
             while (!relayCts.IsCancellationRequested && Volatile.Read(ref stopRequested) == 0)
             {
+                Logging.GameLogArchives.Prune(options.DataPath, DateTime.UtcNow);
                 var process = StartServerProcess(options);
                 try
                 {
@@ -186,8 +187,9 @@ public static class ServerProcessRelay
                         ? Players.RelayPlayerAccess.WatchAsync(path, options.DataPath, currentProcessStartedAt.Value.LocalDateTime,
                             (uid, ct) => ServerRelayClient.SendCommandAsync(state, "/kick " + uid, ct), accessCts.Token)
                         : Task.CompletedTask;
+                    var archives = Logging.GameLogArchives.WatchAsync(options.DataPath, accessCts.Token);
                     try { await process.WaitForExitAsync(relayCts.Token); }
-                    finally { await accessCts.CancelAsync(); await access; }
+                    finally { await accessCts.CancelAsync(); await Task.WhenAll(access, archives); }
                 }
                 catch (OperationCanceledException) when (relayCts.IsCancellationRequested)
                 {
@@ -307,6 +309,7 @@ public static class ServerProcessRelay
                 if (options.HideStratumBanner) arguments.Add("--stratum-no-banner");
             }
             arguments.AddRange(["--dataPath", options.DataPath]);
+            arguments.AddRange(Logging.GameLogArchives.LaunchArguments);
             options.Runtime.Configure(process.StartInfo, options.ServerExecutablePath, arguments.ToArray());
             if (!process.Start())
                 throw new InvalidOperationException(ServiceMessages.Get("ServerProcessRelayFailedToStartVintageStoryServerProcess"));

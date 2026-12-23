@@ -44,6 +44,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
             ClientConnectionTimeout = ReadInt(root["ClientConnectionTimeout"], 150),
             MaxChunkRadius = ReadInt(root["MaxChunkRadius"], 12),
             DieBelowDiskSpaceMb = ReadInt(root["DieBelowDiskSpaceMb"], 400),
+            LogArchiveRetentionDays = Logging.GameLogArchives.ReadDays(profile.DirectoryPath),
             CorruptionProtection = ReadBool(root["CorruptionProtection"], true),
             RegenerateCorruptChunks = ReadBool(root["RegenerateCorruptChunks"], false),
             StartupCommands = ReadString(root["StartupCommands"], string.Empty),
@@ -88,6 +89,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
         IReadOnlyList<WorldRuleValue> rules,
         CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(serverSettings.LogArchiveRetentionDays);
         var root = await LoadRootAsync(profile, cancellationToken);
 
         root["ServerName"] = string.IsNullOrWhiteSpace(serverSettings.ServerName)
@@ -187,6 +189,7 @@ public sealed partial class InstanceServerConfigService(ILauncherPreferencesServ
         }
 
         await SaveRootAsync(profile, root, cancellationToken);
+        await Logging.GameLogArchives.SaveDaysAsync(profile.DirectoryPath, serverSettings.LogArchiveRetentionDays, cancellationToken);
     }
 
     public async Task<string> LoadRawJsonAsync(

@@ -70,8 +70,8 @@ internal static class ServerConfigBootstrapper
 
         runtime ??= GameRuntime.ResolveAsync(serverExe, null, default).GetAwaiter().GetResult();
         runtime.Configure(process.StartInfo, serverExe, profile.Engine == ServerEngine.Stratum
-            ? ["--stratum-skip-bootstrap", "--genconfig", "--dataPath", profile.DirectoryPath]
-            : ["--genconfig", "--dataPath", profile.DirectoryPath]);
+            ? ["--stratum-skip-bootstrap", "--genconfig", "--dataPath", profile.DirectoryPath, .. Logging.GameLogArchives.LaunchArguments]
+            : ["--genconfig", "--dataPath", profile.DirectoryPath, .. Logging.GameLogArchives.LaunchArguments]);
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();

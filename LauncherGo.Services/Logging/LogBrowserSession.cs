@@ -10,6 +10,44 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
         "server-debug.log", "server-main.log", "server-worldgen.log"];
     private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private readonly Dictionary<string, LogFileCursor> _files = new(PathComparer);
+    private readonly Dictionary<string, ArchiveHistory> _archives = new(PathComparer);
+
+    private sealed class ArchiveHistory(string directory)
+    {
+        private DateTime? _updated;
+        private List<DirectoryInfo> _remaining = [];
+        private readonly Dictionary<string, string[]> _loaded = new(PathComparer);
+        public bool HasEarlier => _remaining.Count > 0;
+        public IEnumerable<string> Files => _loaded.Values.SelectMany(paths => paths);
+
+        public void Refresh()
+        {
+            var updated = Directory.GetLastWriteTimeUtc(Path.Combine(directory, "Archive"));
+            if (_updated == updated) return;
+            var sessions = GameLogArchives.Sessions(directory).ToDictionary(d => d.FullName, PathComparer);
+            foreach (var path in _loaded.Keys.Except(sessions.Keys, PathComparer).ToArray())
+                _loaded.Remove(path);
+            _remaining = sessions.Values.Where(d => !_loaded.ContainsKey(d.FullName))
+                .OrderBy(d => d.Name, StringComparer.Ordinal).ToList();
+            _updated = updated;
+        }
+
+        public void LoadNext(CancellationToken token)
+        {
+            while (HasEarlier)
+            {
+                token.ThrowIfCancellationRequested();
+                var session = _remaining[^1];
+                _remaining.RemoveAt(_remaining.Count - 1);
+                var files = session.EnumerateFiles().Where(f => GameLogArchives.IsGameLog(f) && f.Length > 0)
+                    .Select(f => f.FullName).ToArray();
+                if (files.Length == 0) continue;
+                _loaded.Add(session.FullName, files);
+                break;
+            }
+        }
+    }
+
     private int _followLatest;
 
     public void FollowLatest() => Interlocked.Exchange(ref _followLatest, 1);
@@ -23,10 +61,16 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
     private LogReadResult ReadFiles(IReadOnlyList<InstanceProfile> profiles, bool loadEarlier, CancellationToken cancellationToken, bool includeLauncher)
     {
         if (Interlocked.Exchange(ref _followLatest, 0) != 0)
+        {
+            _archives.Clear();
             foreach (var cursor in _files.Values) cursor.FollowLatest();
+        }
         var changes = new List<LogFileChange>();
         var errors = new List<string>();
         var seen = new HashSet<string>(PathComparer);
+        var directories = new HashSet<string>(PathComparer);
+        var hasArchives = false;
+        var paging = false;
 
         void ReadFile(LogFileSource file)
         {
@@ -35,7 +79,9 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
             try
             {
                 if (!_files.TryGetValue(file.Path, out var cursor)) _files[file.Path] = cursor = new();
+                paging |= cursor.HasEarlier;
                 if (cursor.Read(file, loadEarlier, cancellationToken) is { } change) changes.Add(change);
+                paging |= cursor.HasEarlier;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -57,16 +103,33 @@ internal sealed class LogBrowserSession(ILogTailService tail) : ILogBrowserSessi
         foreach (var profile in profiles)
         {
             var directory = tail.GetLogDirectory(profile);
+            paging = false;
             if (profile.Engine == ServerEngine.Stratum)
                 ReadFile(new(Path.Combine(directory, "stratum-audit.log"), profile.ToString(), profile.Id));
             foreach (var name in ServerFiles) ReadFile(new(Path.Combine(directory, name), profile.ToString(), profile.Id));
+            if (!directories.Add(directory)) continue;
+            if (!_archives.TryGetValue(directory, out var history)) _archives[directory] = history = new(directory);
+            try
+            {
+                history.Refresh();
+                if (loadEarlier && !paging && !history.Files.Any(path => _files.GetValueOrDefault(path)?.HasEarlier == true))
+                    history.LoadNext(cancellationToken);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add(ex.Message);
+            }
+            hasArchives |= history.HasEarlier;
+            foreach (var path in history.Files)
+                ReadFile(new(path, profile.ToString(), profile.Id));
         }
+        foreach (var path in _archives.Keys.Except(directories, PathComparer).ToArray()) _archives.Remove(path);
         foreach (var path in _files.Keys.Where(p => !seen.Contains(p)).ToArray())
         {
             _files.Remove(path);
             changes.Add(new(path, 0, []));
         }
-        return new(changes, _files.Values.Any(c => c.HasEarlier), errors);
+        return new(changes, hasArchives || _files.Values.Any(c => c.HasEarlier), errors);
     }
 }
 

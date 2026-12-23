@@ -258,6 +258,7 @@ public partial class LauncherMainWindow
         Number(nameof(s.ClientConnectionTimeout), L("连接超时（秒）", "Connection timeout (seconds)"), s.ClientConnectionTimeout, 1, int.MaxValue, v => s.ClientConnectionTimeout = v);
         Number(nameof(s.MaxChunkRadius), L("最大区块半径", "Maximum chunk radius"), s.MaxChunkRadius, 1, int.MaxValue, v => s.MaxChunkRadius = v);
         Number(nameof(s.DieBelowDiskSpaceMb), L("最低剩余磁盘空间（MB）", "Minimum free disk space (MB)"), s.DieBelowDiskSpaceMb, -1, int.MaxValue, v => s.DieBelowDiskSpaceMb = v);
+        Number(nameof(s.LogArchiveRetentionDays), L("日志存档保留天数（0 为永久）", "Log archive days (0 keeps all)"), s.LogArchiveRetentionDays, 0, int.MaxValue, v => s.LogArchiveRetentionDays = v);
         Toggle(nameof(s.VerifyPlayerAuth), L("验证玩家身份", "Verify player authentication"), s.VerifyPlayerAuth, v => s.VerifyPlayerAuth = v);
         Toggle(nameof(s.AllowPvP), L("允许 PvP", "Allow PvP"), s.AllowPvP, v => s.AllowPvP = v);
         Toggle(nameof(s.AllowFireSpread), L("允许火焰蔓延", "Allow fire spread"), s.AllowFireSpread, v => s.AllowFireSpread = v);

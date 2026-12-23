@@ -49,6 +49,7 @@ public partial class LauncherMainWindow
         "ClientConnectionTimeout" => L("服务端等待客户端响应的最长时间，以秒计。", "Maximum time in seconds to wait for a client to respond."),
         "MaxChunkRadius" => L("每位玩家周围最多加载的区块半径。较大值会增加服务器负载。", "Maximum chunk radius around each player. Larger values increase server load."),
         "DieBelowDiskSpaceMb" => L("可用磁盘空间低于此阈值时服务端停止，以 MB 计。", "Free disk space threshold in MB below which the server stops."),
+        "LogArchiveRetentionDays" => L("按最后写入时间保留 Logs/Archive 中的游戏日志。0 表示永久保留，请留意磁盘空间。启动时和运行期间每小时检查一次。", "Keep game logs in Logs/Archive for this many days after the last write. Set 0 to keep all archives and monitor disk space. Cleanup runs on startup and hourly while running."),
         "VerifyPlayerAuth" => L("连接时验证玩家的游戏账号身份。", "Verify the player's game account when connecting."),
         "AllowPvP" => L("允许玩家对其他玩家造成伤害。", "Allow players to deal damage to one another."),
         "AllowFireSpread" => L("允许火焰从着火位置蔓延到附近方块。", "Allow fire to spread to nearby blocks."),
