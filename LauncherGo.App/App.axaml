@@ -135,10 +135,9 @@
             <Setter Property="FontFamily" Value="{StaticResource LauncherUiFont}" />
             <Setter Property="FontSize" Value="{DynamicResource LauncherToolTipSize}" />
         </Style>
-        <Style Selector=":is(Window):not(.strongFocus) :is(Control)">
-            <Setter Property="FocusAdorner" Value="{x:Null}" />
-        </Style>
-        <Style Selector=":is(Window).strongFocus :is(Control)">
+        <!-- A window class selector here keeps detached CheckBox icon containers subscribed to the window.
+             Only the focus adorner needs to track changes to LauncherFocusHintsEnabled. -->
+        <Style Selector=":is(Window) :is(Control)">
             <Setter Property="FocusAdorner">
                 <Template><Border BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource TextBoxFocusBorderBrush}"
                                   IsVisible="{DynamicResource LauncherFocusHintsEnabled}" IsHitTestVisible="False" /></Template>
