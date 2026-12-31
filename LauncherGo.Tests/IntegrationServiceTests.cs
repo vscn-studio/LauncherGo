@@ -492,6 +492,158 @@ public sealed class IntegrationServiceTests : IDisposable
         Assert.True((bool)row["banned"]!);
     }
 
+    [Fact]
+    public async Task BotDistinguishesIncompleteAndEmptyComparisonsAndKeepsChangesBeyondTheModelLimit()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var ct = deadline.Token;
+        using var services = new ServiceCollection().AddSingleton(_profiles).AddSingleton(_servers)
+            .AddSingleton<IModVersionHistory, ModVersionHistory>().BuildServiceProvider();
+        var settings = LocalMcpSettings();
+        await using var server = new McpService(services);
+        await server.StartAsync(settings, ct);
+        await using var session = await RobotMcpSession.ConnectAsync(settings, () => null, ct);
+        using var metadata = new HttpClient(new AnnouncementMetadata());
+        Task<string> Ask() => Vs2QQProcessService.BuildModAnnouncementAsync(new() { UseMcp = true },
+            "对比上次开服和当前磁盘模组清单，生成更新公告", session, metadata, _ => { }, ct);
+
+        var mods = _workspace.CreateSubdirectory("Mods");
+        ModVersionHistory.RecordLaunch(_workspace.FullName, DateTimeOffset.UtcNow, ct);
+        Assert.EndsWith("【添加模组】\n无\n【更新模组】\n无\n【删除模组】\n无", await Ask());
+        using (var locked = File.Open(Path.Combine(mods.FullName, "broken.zip"), FileMode.Create, FileAccess.Write, FileShare.None))
+            Assert.Contains("未生成公告", await Ask());
+
+        for (int n = 0; n < 250; n++)
+            File.WriteAllText(Path.Combine(mods.FullName, $"unidentified-package-{n:D3}.zip"), "invalid");
+        var modelReply = await session.CallAsync("compare_mod_snapshots", """{"instanceId":"a","fromId":1}""", ct);
+        Assert.Contains("[Tool output truncated]", modelReply.Text);
+        var announcement = await Ask();
+        Assert.Contains("【251】unidentified-package-249.zip", announcement);
+        Assert.DoesNotContain("truncated", announcement);
+        Assert.EndsWith("【删除模组】\n无", announcement);
+    }
+
+    private sealed class AnnouncementReleases : IModUpdateService
+    {
+        public Task<ModUpdateCheckResult> CheckAsync(ModEntry mod, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<ModRelease>> GetReleasesAsync(string modId, CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<ModRelease>>([
+                new("future.zip", "1.0.45", "", "") { Changelog = "Uninstalled" },
+                new("other.zip", "1.0.44", "", "") { Changelog = "Unrelated package" },
+                new("current.zip", "1.0.44", "", "") { Changelog = "Current fixes" },
+                new("middle.zip", "1.0.43", "", "") { Changelog = new string('x', 25000) + "Intermediate fixes" },
+                new("old.zip", "1.0.42", "", "") { Changelog = "Already installed" }
+            ]);
+    }
+
+    private sealed class AnnouncementMetadata : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            var response = request.RequestUri!.AbsolutePath switch
+            {
+                "/api/mod/vsslssmod" => """
+                    {"mod":{"urlalias":"slssmod","name":"Seraph Living Survival Simulation","text":"Stale description","releases":[
+                        {"modidstr":"other","filename":"other.zip"},
+                        {"modidstr":"vsslssmod","filename":"middle.zip"},
+                        {"modidstr":"vsslssmod","filename":"current.zip"}]}}
+                    """,
+                "/api/mod/clothingzfightfix" => """{"mod":{"assetid":89706,"modid":123,"text":"<p>Fix clipping</p>"}}""",
+                "/api/mod/retired" => """{"mod":{"urlalias":"old-page","text":"Original function"}}""",
+                _ => """{"statuscode":404}"""
+            };
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(response) });
+        }
+    }
+
+    [Fact]
+    public async Task BotBuildsAnnouncementFromScopedMcpHistoryAndKeepsEveryReleaseEvenIfAiOmitsRows()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var ct = deadline.Token;
+        void Write(string id, string version)
+        {
+            var path = Path.Combine(_workspace.CreateSubdirectory("Mods/" + id).FullName, "modinfo.json");
+            File.WriteAllText(path, $$"""{"modid":"{{id}}","name":"{{id}}","version":"{{version}}"}""");
+        }
+        Write("vsslssmod", "1.0.42");
+        Write("retired", "1.1");
+        ModVersionHistory.RecordLaunch(_workspace.FullName, DateTimeOffset.Parse("2026-12-30T01:00Z"), ct);
+        Directory.Delete(Path.Combine(_workspace.FullName, "Mods", "retired"), true);
+        Write("vsslssmod", "1.0.43");
+        ModVersionHistory.RecordLaunch(_workspace.FullName, DateTimeOffset.Parse("2026-12-30T03:00Z"), ct);
+        Write("vsslssmod", "1.0.44");
+        Write("clothingzfightfix", "1.0.1");
+        Write("private", "1.0");
+        var settings = LocalMcpSettings();
+        using var services = new ServiceCollection().AddSingleton(_profiles).AddSingleton(_servers)
+            .AddSingleton<IModVersionHistory, ModVersionHistory>().AddSingleton<IModUpdateService, AnnouncementReleases>()
+            .BuildServiceProvider();
+        await using var server = new McpService(services);
+        await server.StartAsync(settings, ct);
+        await using var session = await RobotMcpSession.ConnectAsync(settings, () => _profiles.GetProfiles().ToArray(), ct);
+        using var metadata = new HttpClient(new AnnouncementMetadata());
+
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
+        await using var ai = builder.Build();
+        var sources = new List<string>();
+        ai.MapPost("/chat/completions", async (HttpRequest request) =>
+        {
+            var call = await request.ReadFromJsonAsync<JsonObject>(ct);
+            var input = JsonNode.Parse((string)call!["messages"]![1]!["content"]!)!;
+            var results = new JsonArray();
+            foreach (var row in input["sources"]!.AsArray())
+            {
+                var source = (string)(row!["changelog"] ?? row["description"])!;
+                sources.Add(source);
+                if (source == "Original function") continue;
+                results.Add(new JsonObject
+                {
+                    ["id"] = (int)row["id"]!,
+                    ["name"] = (string)row["modId"]! == "vsslssmod" ? "生存模拟" : "服装修复",
+                    ["summary"] = source switch
+                    {
+                        "Current fixes" => "https://mods.vintagestory.at/vsslssmod",
+                        "Fix clipping" => "修复穿模",
+                        _ => source.Contains("Intermediate fixes") ? "中间版本修复" : "改进"
+                    }
+                });
+            }
+            return Results.Json(new { choices = new[] { new { message = new { content = results.ToJsonString() } } } });
+        });
+        await ai.StartAsync(ct);
+        var options = new RobotAiSettings { UseMcp = true, BaseUrl = ai.Urls.Single(), Model = "test" };
+        Task<string> Ask(string prompt) => Vs2QQProcessService.BuildModAnnouncementAsync(options, prompt, session, metadata, _ => { }, ct);
+        const string request = "对比前磁盘模组清单模组清单与2026年12月30日10点正在运行时的模组清单，识别新增、更新、删除的模组，并生成简明更新公告。\n【更新时间】\nYYYY-MM-DD HH:mm 北京时间";
+        Assert.Contains("有权访问", await Ask("实例=b " + request));
+        Assert.Contains("没有找到", await Ask(request.Replace("30日", "29日")));
+        Assert.Empty(sources);
+
+        var announcement = await Ask(request);
+        Assert.Contains("【添加模组】\n【1】服装修复（clothingzfightfix） 1.0.1\nhttps://mods.vintagestory.at/show/mod/89706\n修复穿模", announcement);
+        Assert.Contains("【2】private 1.0\n未查到 ModDB 链接", announcement);
+        Assert.Contains("【更新模组】\n【1】生存模拟（Seraph Living Survival Simulation） 1.0.42 → 1.0.44\nhttps://mods.vintagestory.at/slssmod", announcement);
+        Assert.Contains("1.0.43：", announcement);
+        Assert.Contains("中间版本修复\n1.0.44：Current fixes", announcement);
+        Assert.Contains("【删除模组】\n【1】retired 1.1\nhttps://mods.vintagestory.at/old-page\nOriginal function", announcement);
+        Assert.DoesNotContain("https://mods.vintagestory.at/vsslssmod", announcement);
+        Assert.DoesNotContain("\n\n", announcement);
+        Assert.Equal(25000, sources.Sum(s => s.TakeWhile(c => c == 'x').Count()));
+        Assert.DoesNotContain(sources, s => s is "Uninstalled" or "Unrelated package" or "Already installed" or "Stale description");
+        Assert.Contains(server.GetLog(), line => line.Contains("compare_mod_snapshots"));
+        Assert.Contains(server.GetLog(), line => line.Contains("get_mod_changelog"));
+        var later = await Ask(request.Replace("30日10点", "30日12点"));
+        Assert.Contains("【删除模组】\n无", later);
+        Assert.Contains("1.0.43 → 1.0.44", later);
+        Assert.DoesNotContain("中间版本修复", later);
+        var launches = await Ask("对比最近两次开服的模组清单，生成更新公告");
+        Assert.Contains("1.0.42 → 1.0.43", launches);
+        Assert.Contains("【添加模组】\n无", launches);
+        Assert.DoesNotContain("1.0.44", launches);
+    }
+
     private static McpSettings LocalMcpSettings()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);

@@ -24,10 +24,15 @@ internal sealed record ModDbNewsItem(
     public string? LatestChangelog { get; init; }
     public string AuthorKey => string.IsNullOrWhiteSpace(Author) ? "mod:" + ModId : Author.Trim();
 
-    public string PageUrl => "https://mods.vintagestory.at/" +
-        (string.IsNullOrWhiteSpace(UrlAlias)
-            ? "show/mod/" + AssetId.ToString(CultureInfo.InvariantCulture)
-            : Uri.EscapeDataString(UrlAlias.Trim().Trim('/')));
+    public string PageUrl => ResolvePageUrl(UrlAlias, AssetId) ?? "";
+
+    internal static string? ResolvePageUrl(string? alias, long assetId)
+    {
+        var slug = alias?.Trim().Trim('/');
+        if (!string.IsNullOrWhiteSpace(slug) && slug is not ("." or "..") && !slug.Contains('/') && !slug.Contains('\\'))
+            return "https://mods.vintagestory.at/" + Uri.EscapeDataString(slug);
+        return assetId > 0 ? "https://mods.vintagestory.at/show/mod/" + assetId.ToString(CultureInfo.InvariantCulture) : null;
+    }
 
     public string? ImageUrl => IsModDbImage(Logo) ? Logo : null;
 

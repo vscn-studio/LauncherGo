@@ -33,6 +33,7 @@ public sealed class QQBotAttachmentTests
     [Theory]
     [InlineData("整理服务器启动教程，发给我 Markdown 文档", ModListExportFormat.Markdown)]
     [InlineData("对比两次开服的模组清单，导出为 .md", ModListExportFormat.Markdown)]
+    [InlineData("按最近两次开服模组清单生成更新公告，发给我 TXT 文件", ModListExportFormat.Txt)]
     [InlineData("把本服已停用的模组整理成 txt 文件", ModListExportFormat.Txt)]
     public void GeneratedDocumentsKeepTheirRequestedFormat(string prompt, ModListExportFormat expected)
     {

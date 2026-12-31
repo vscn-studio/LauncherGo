@@ -1,5 +1,17 @@
 # QQ Bot extension changelog
 
+## 3.0.18
+
+### 服务器模组更新公告
+
+- 管理员用 `/ai` 对比开服清单并生成模组更新公告时，机器人先通过 MCP 核实新增、更新和删除项。未开启 MCP 或无法完成对比时会提示原因。
+- 公告使用 ModDB 返回的页面别名或资源 ID。机器人按实际升级范围读取作者日志，分批总结各版本内容，保留中间版本并标明缺失的资料。
+
+### Server mod update announcements
+
+- When an admin asks `/ai` for a mod update announcement comparing launch inventories, the bot uses MCP to verify additions, updates and removals first. It reports unavailable MCP access or failed comparisons.
+- Links use the page alias or asset ID returned by ModDB. The bot reads author notes for the installed upgrade range, summarizes releases in batches and flags missing information.
+
 ## 3.0.17
 
 ### 多群和多服聊天

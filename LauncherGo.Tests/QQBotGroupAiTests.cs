@@ -109,6 +109,33 @@ public sealed class QQBotGroupAiTests
         Assert.Null(await Vs2QQProcessService.FetchModDbItemAsync(client, alias, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData("对比前磁盘模组清单模组清单与2026年12月30日10点正在运行时的模组清单，生成简明更新公告。", 0)]
+    [InlineData("生成模组公告，对比当前目录与 2026年12月30日 10时05分的开服清单", 5)]
+    [InlineData("比较当前磁盘模组与 2026-12-30 10:30 的快照，生成更新公告", 30)]
+    [InlineData("Compare mods on disk to the snapshot at 2026-12-30T02:20:00Z for an update announcement", 20)]
+    public void AnnouncementUsesTheRequestedInventoryTime(string prompt, int minute)
+    {
+        Assert.True(Vs2QQProcessService.IsModAnnouncement(prompt));
+        Assert.True(Vs2QQProcessService.TryAnnouncementTime(prompt, out var instant));
+        Assert.Equal(new DateTimeOffset(2026, 12, 30, 2, minute, 0, TimeSpan.Zero), instant);
+    }
+
+    [Fact]
+    public async Task AnnouncementRequiresMcpAndDoesNotInterceptOtherQuestions()
+    {
+        Assert.False(Vs2QQProcessService.IsModAnnouncement("对比两次开服模组清单，导出为 .md"));
+        Assert.False(Vs2QQProcessService.IsModAnnouncement("帮我写一个模组更新公告的模板"));
+        Assert.False(Vs2QQProcessService.TryAnnouncementTime("2026年12月32日10点", out _));
+        Assert.False(Vs2QQProcessService.TryAnnouncementTime("2026-12-30 10:00 和 2026-12-31 10:00", out _));
+        const string prompt = "对比上次开服和当前目录的模组，生成更新公告";
+        using var client = new HttpClient();
+        async Task<string> Ask(bool enabled) => await Vs2QQProcessService.BuildModAnnouncementAsync(
+            new() { UseMcp = enabled }, prompt, null, client, _ => { }, default);
+        Assert.Contains("允许 /ai", await Ask(false));
+        Assert.Contains("启动 LauncherGo MCP", await Ask(true));
+    }
+
     private sealed class ModDbHandler(Func<string, string> respond) : HttpMessageHandler
     {
         public List<string> Paths { get; } = [];

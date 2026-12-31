@@ -212,20 +212,29 @@ internal sealed partial class Vs2QQProcessService
 
     private static async Task<ModDbNewsItem?> GetModDbDetailsAsync(HttpClient client, string modId, CancellationToken token)
     {
+        var record = await GetModDbRecordAsync(client, modId, token);
+        return record is { } mod ? ReadModDbItem(mod) : null;
+    }
+
+    private static async Task<JsonElement?> GetModDbRecordAsync(HttpClient client, string modId, CancellationToken token)
+    {
         var url = "https://mods.vintagestory.at/api/mod/" + Uri.EscapeDataString(modId);
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.UserAgent.ParseAdd("LauncherGo-QQBot/3.0");
         using var response = await client.SendAsync(request, token);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         response.EnsureSuccessStatusCode();
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
-        if (doc.RootElement.TryGetProperty("statuscode", out var status) && status.ToString() != "200")
+        var root = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
+        if (root.TryGetProperty("statuscode", out var status) && status.ToString() != "200")
         {
             if (status.ToString() == "404") return null;
             throw new InvalidDataException("ModDB returned an unsuccessful status code.");
         }
-        var mod = doc.RootElement.TryGetProperty("mod", out var single) ? single : default;
-        if (mod.ValueKind != JsonValueKind.Object) return null;
+        return root.TryGetProperty("mod", out var mod) && mod.ValueKind == JsonValueKind.Object ? mod : null;
+    }
+
+    private static ModDbNewsItem ReadModDbItem(JsonElement mod)
+    {
         string Get(string key) => mod.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
         long Number(string key) => mod.TryGetProperty(key, out var value) && long.TryParse(value.ToString(), out var number) ? number : 0;
         var tags = mod.TryGetProperty("tags", out var tagList) && tagList.ValueKind == JsonValueKind.Array
@@ -324,7 +333,8 @@ internal sealed partial class Vs2QQProcessService
         if (Has(@"(?:如何|怎么)(?:才能)?(?:导出|发送|生成)|\bhow (?:to|can I|do I)\b")) return null;
 
         var modList = Has(@"(?:模组|mods?)[\s的]*(?:列表|清单|名单|表格|list|inventory)|(?:清单|列表).{0,10}(?:模组|mods?)|(?:本服|服务器|当前实例|已安装).{0,8}(?:模组|mods?)|\b(?:installed mods|list of mods)\b")
-            && !Has(@"对比|比较|变更|更新日志|推荐|教程|指南|仅列|只列|仅导出|只导出|已停用|已禁用|已启用|\b(?:compare|changes|disabled|enabled only|recommend|guide|tutorial)\b");
+            && !Has(@"对比|比较|变更|更新日志|推荐|教程|指南|仅列|只列|仅导出|只导出|已停用|已禁用|已启用|\b(?:compare|changes|disabled|enabled only|recommend|guide|tutorial)\b")
+            && !IsModAnnouncement(prompt);
         return modList || format is ModListExportFormat.Markdown or ModListExportFormat.Txt
             ? (format, modList) : null;
     }
@@ -342,6 +352,7 @@ internal sealed partial class Vs2QQProcessService
             return;
         }
         var attachment = ParseAiAttachment(prompt);
+        var announcement = IsModAnnouncement(prompt);
         if (!await _aiGate.WaitAsync(0, token))
         {
             await ReplyAsync(runtime, message, L("AI 正在回答上一条消息。", "The assistant is answering another message."), token);
@@ -375,7 +386,9 @@ internal sealed partial class Vs2QQProcessService
                 }
             }
             await using var mcp = connection;
-            reply = await AskAiAsync(ai, prompt, mcp, results, attachment?.Format, timeout.Token);
+            reply = announcement
+                ? await BuildModAnnouncementAsync(ai, prompt, mcp, PublicContentHttp, EmitOutput, timeout.Token)
+                : await AskAiAsync(ai, prompt, mcp, results, attachment?.Format, timeout.Token);
             if (attachment is { } file)
             {
                 sendingFile = true;
@@ -400,8 +413,9 @@ internal sealed partial class Vs2QQProcessService
                 : PartialAiReply(results, cause);
         }
         finally { _aiGate.Release(); }
+        var literal = announcement && Regex.IsMatch(prompt, @"纯文本|plain[ -]?text", RegexOptions.IgnoreCase);
         foreach (var part in SplitOneBotMessages(NormalizeAiReply(reply).Split('\n')))
-            await ReplyAsync(runtime, message, RobotOneBotMessageBuilder.BuildTextMessage(part), token);
+            await ReplyAsync(runtime, message, RobotOneBotMessageBuilder.BuildTextMessage(part), token, literal);
     }
 
     private ModDbDailyNewsScheduler CreateModDbDailyNewsScheduler(Vs2QQRuntimeContext runtime) => new(

@@ -246,14 +246,14 @@ internal sealed partial class Vs2QQProcessService
         return QqNumberMentionRegex.Replace(text ?? string.Empty, L("@用户", "@user"));
     }
 
-    private async Task ReplyAsync(Vs2QQRuntimeContext runtime, JsonObject eventPayload, JsonNode message, CancellationToken cancellationToken)
+    private async Task ReplyAsync(Vs2QQRuntimeContext runtime, JsonObject eventPayload, JsonNode message, CancellationToken cancellationToken, bool literal = false)
     {
         if (IsGroupMessage(eventPayload))
         {
             var groupId = GetInt64(eventPayload, "group_id");
             if (groupId > 0)
             {
-                await runtime.OneBot.SendGroupMsgAsync(groupId, message, cancellationToken);
+                await runtime.OneBot.SendGroupMsgAsync(groupId, message, cancellationToken, literal);
                 return;
             }
         }
@@ -261,7 +261,7 @@ internal sealed partial class Vs2QQProcessService
         var userId = GetInt64(eventPayload, "user_id");
         if (userId > 0)
         {
-            await runtime.OneBot.SendPrivateMsgAsync(userId, message, cancellationToken);
+            await runtime.OneBot.SendPrivateMsgAsync(userId, message, cancellationToken, literal);
         }
     }
 

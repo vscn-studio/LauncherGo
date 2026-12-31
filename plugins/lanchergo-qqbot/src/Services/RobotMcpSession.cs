@@ -61,6 +61,23 @@ internal sealed class RobotMcpSession : IAsyncDisposable
 
     public async Task<ToolReply> CallAsync(string name, string arguments, CancellationToken token)
     {
+        var reply = await CallCoreAsync(name, arguments, token);
+        return reply with { Text = Limit(reply.Text) };
+    }
+
+    // The announcement renderer consumes complete JSON locally. Keep the model's text
+    // limits out of this path, but apply the same instance and argument checks.
+    public async Task<T> ReadAsync<T>(string name, object arguments, CancellationToken token)
+    {
+        if (!IsReadOnly(name)) throw new InvalidDataException($"Read-only tool unavailable: {name}");
+        var reply = await CallCoreAsync(name, JsonSerializer.Serialize(arguments), token);
+        if (reply.IsError) throw new InvalidDataException($"MCP query failed: {name}");
+        return JsonSerializer.Deserialize<T>(reply.Text, JsonSerializerOptions.Web)
+            ?? throw new InvalidDataException($"Missing tool response: {name}");
+    }
+
+    private async Task<ToolReply> CallCoreAsync(string name, string arguments, CancellationToken token)
+    {
         var allowed = _getScope();
         if (!_tools.TryGetValue(name, out var tool) || allowed != null && !IsInstanceTool(tool))
             return new("Tool unavailable in this conversation.", true);
@@ -155,7 +172,7 @@ internal sealed class RobotMcpSession : IAsyncDisposable
             }
             catch (JsonException) { /* Older MCP servers may return one JSON object per line. */ }
         }
-        return new(Limit(output));
+        return new(output);
     }
 
     private static string FilterRows(CallToolResult result, Func<JsonElement, bool> include)
@@ -169,7 +186,7 @@ internal sealed class RobotMcpSession : IAsyncDisposable
                 foreach (var item in root.EnumerateArray()) AddRow(item);
             else AddRow(root);
         }
-        return Limit(JsonSerializer.Serialize(rows));
+        return JsonSerializer.Serialize(rows);
 
         void AddRow(JsonElement item)
         {
