@@ -6,7 +6,7 @@ LauncherGo 扩展使用 .NET 11 和随启动器分发的 `LauncherGo.PluginSdk`�
 
 ## 项目结构
 
-仓库中的四个参考扩展采用相同的目录约定。简单扩展只需保留用到的目录。扩展入口由启动器加载，游戏模组由 Vintage Story 加载；需要两端配合时，可参考 Server Map 随扩展分发服务端模组的做法。
+仓库中的参考扩展采用相同的目录约定。简单扩展只需保留用到的目录。扩展入口由启动器加载，游戏模组由 Vintage Story 加载。需要两端配合时，可参考 Server Map 随扩展分发服务端模组的做法。
 
 ```text
 MyExtension/
@@ -65,7 +65,7 @@ MyExtension/
 
 ## 构建和安装
 
-Git 安装使用 `git`，编译源码需要支持 .NET 11 的 SDK。LauncherGo 安装目录下的 `extensions/packages` 包含 SDK 及其宿主依赖。本仓库的四个参考扩展通过 `plugins/Directory.Build.targets` 引用工作树中的 SDK，可以直接运行以下命令。
+Git 安装使用 `git`，编译源码需要支持 .NET 11 的 SDK。LauncherGo 安装目录下的 `extensions/packages` 包含 SDK 及其宿主依赖。本仓库的参考扩展通过 `plugins/Directory.Build.targets` 引用工作树中的 SDK，可以直接运行以下命令。
 
 ```powershell
 dotnet build LauncherGo.slnx -c Release
@@ -171,7 +171,7 @@ public sealed class ServerToolsExtension : ILauncherGoExtension
 - 自定义 HTTP 网关可在扩展生命周期内启动 ASP.NET Core 服务。项目需要添加 `Microsoft.AspNetCore.App` framework reference，并在 `StopAsync` 中停止服务。
 - 地图和管理界面通过 `GetPages` 与 `CreatePage` 实现。页面可组合 Avalonia 控件并调用实例、玩家和桥接 API。
 
-`plugins/` 下的参考扩展目录 `lanchergo-qqbot`、`lanchergo-serverauth`、`lanchergo-gataway` 和 `lanchergo-servermap` 提供 QQ Bot、ServerAuth、TCP Gateway 和 Server Map。复杂设置使用右侧抽屉。清单中的扩展信息使用英文，界面可通过 `LauncherGoExtensionPage.ChineseTitle` 和 `ExtensionLayout.L` 提供中英文文本。Server Bridge 随启动器部署到每个实例，扩展可继续通过宿主桥接 API 获取数据。
+`plugins/` 下的参考扩展目录 `lanchergo-qqbot`、`lanchergo-serverauth`、`lanchergo-gataway`、`lanchergo-servermap` 和 `lanchergo-mvlmodpack` 提供 QQ Bot、ServerAuth、TCP Gateway、Server Map 和 MVL Modpack。复杂设置使用右侧抽屉。清单中的扩展信息使用英文，界面可通过 `LauncherGoExtensionPage.ChineseTitle` 和 `ExtensionLayout.L` 提供中英文文本。Server Bridge 随启动器部署到每个实例，扩展可继续通过宿主桥接 API 获取数据。
 
 接口的参数、返回值和取消令牌以 3.0.0 源码为准。需要读性能报告时，使用 `api.GetService<IServerReportService>()` 获取服务，`ListReports(profile)` 列出实例本地报告，`ReadAsync(path, token)` 读取 JSON/GZip，`CaptureAsync(profile, profilerSeconds, token)` 请求在线采集。省略采样秒数会生成健康报告。[SDK 入口](../LauncherGo.PluginSdk/ExtensionContracts.cs) · [宿主服务契约](../LauncherGo.Abstractions/Services) · [报告服务](../LauncherGo.Abstractions/Services/IServerReportService.cs)
 
@@ -218,4 +218,4 @@ public Task StopAsync(CancellationToken token)
 | 安装后没有页面 | 在「已安装」启用，查看「扩展 → 日志」。核对入口 DLL、完整类型名、公开无参构造函数及页面 ID。源码仓库修改后需重新导入。 |
 | 重启或卸载时文件被占用 | 到扩展日志中查看停用错误，确认工作进程、文件流及监听器已在停止流程中释放。持久数据放在 `api.DataDirectory`。 |
 
-[ServerAuth](../plugins/lanchergo-serverauth) · [QQ Bot](../plugins/lanchergo-qqbot) · [Server Map](../plugins/lanchergo-servermap) · [TCP Gateway](../plugins/lanchergo-gataway)
+[ServerAuth](../plugins/lanchergo-serverauth) · [QQ Bot](../plugins/lanchergo-qqbot) · [Server Map](../plugins/lanchergo-servermap) · [TCP Gateway](../plugins/lanchergo-gataway) · [MVL Modpack](../plugins/lanchergo-mvlmodpack)

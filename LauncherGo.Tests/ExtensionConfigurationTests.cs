@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.IO.Compression;
 using System.Text.Json.Nodes;
@@ -5,6 +7,7 @@ using LauncherGo.Abstractions.Services;
 using LauncherGo.Domains.Models;
 using LauncherGo.Gateway.Services;
 using LauncherGo.Gateway.Configuration;
+using LauncherGo.MvlModpack;
 using LauncherGo.ServerMap;
 using LauncherGo.ServerMap.Services;
 using LauncherGo.Services;
@@ -25,6 +28,7 @@ public sealed class ExtensionConfigurationTests : IDisposable
             .AddSingleton<ILauncherPreferencesService>(new Preferences(_root.FullName))
             .AddSingleton<IInstanceProfileService, InstanceProfileService>()
             .AddSingleton<IInstanceServerConfigService, InstanceServerConfigService>()
+            .AddSingleton<IInstanceModService, InstanceModService>()
             .AddSingleton(System.Reflection.DispatchProxy.Create<IServerProcessService, ServerAdministrationTests.ServerProxy>())
             .AddSingleton<IInstanceHookService, InstanceHookService>()
             .AddLogging().BuildServiceProvider();
@@ -32,6 +36,92 @@ public sealed class ExtensionConfigurationTests : IDisposable
 
     private ExtensionManager.ExtensionApi Api(string id) =>
         new(_provider, id, _root.CreateSubdirectory(id).FullName, (_, _) => { });
+
+    [Fact]
+    public void MvlVersionKeepsLeadingZerosAndAdvancesForChangesInTheSameMinute()
+    {
+        var now = new DateTime(2026, 1, 2, 0, 24, 50);
+        Assert.Equal("2026.0102.0024", ModpackManifest.NextVersion(now, null));
+        Assert.Equal("2026.0102.0025", ModpackManifest.NextVersion(now, "2026.0102.0024"));
+        Assert.Equal("2027.0101.0000", ModpackManifest.NextVersion(new DateTime(2026, 12, 31, 23, 59, 0), "2026.1231.2359"));
+    }
+
+    [Fact]
+    public async Task MvlPublishesOnlyTheManifestAndKeepsItsIdentityAcrossRestartsAndPortChanges()
+    {
+        var api = Api("mvlmodpack");
+        var instance = _root.CreateSubdirectory("测试服");
+        File.WriteAllText(Path.Combine(instance.FullName, "serverconfig.json"), """{"WorldConfig":{"DisabledMods":["disabled@1.2.3"]}}""");
+        var profile = api.Instances.ImportProfile(instance.FullName, ServerEngine.Vanilla, "v1.22.1", "");
+        void WriteMod(string folder, string id, string side = "Universal", string version = "1.2.3")
+        {
+            var path = instance.CreateSubdirectory("Mods/" + folder);
+            File.WriteAllText(Path.Combine(path.FullName, "modinfo.json"), JsonSerializer.Serialize(new { modid = id, name = "模组", version, side }));
+        }
+        WriteMod("server", "serverbridge", "server");
+        WriteMod("disabled", "disabled");
+        WriteMod("invalid", "bad-id");
+        WriteMod("missing", "missing", version: "unknown");
+
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var settings = new ModpackSettings(true, ((IPEndPoint)listener.LocalEndpoint).Port);
+        listener.Stop();
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false });
+        var extension = new MvlModpackExtension();
+        try
+        {
+            await extension.StartAsync(api, default);
+            var publisher = extension.ForProfile(profile.Id);
+            Assert.False(publisher.IsRunning);
+            await publisher.ConfigureAsync(settings);
+            var url = settings.ManifestUrl;
+            Assert.Equal("mvl://modpack/v1/import?url=" + Uri.EscapeDataString(url), settings.ImportUrl);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync(url)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri(new Uri(url), "/"))).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(new Uri(new Uri(url), "/Mods/test.zip"))).StatusCode);
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.PostAsync(url, null)).StatusCode);
+
+            WriteMod("test", "Test2");
+            WriteMod("duplicate", "test2");
+            WriteMod("client", "client", "Client", "1.0.0-pre.1");
+            await publisher.ReadAsync(default, force: true);
+            var response = await client.GetAsync(url);
+            Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+            var text = await response.Content.ReadAsStringAsync();
+            var pack = JsonNode.Parse(text)!;
+            Assert.Equal("测试服", (string?)pack["modpackName"]);
+            Assert.Equal("1.22.1", (string?)pack["gameVersion"]);
+            Assert.Matches(@"^mvl[a-z0-9]+$", (string?)pack["modpackId"]);
+            Assert.Matches(@"^\d{4}\.\d{4}\.\d{4}$", (string?)pack["modpackVersion"]);
+            var mods = pack["mods"]!.AsArray();
+            Assert.Equal(new[] { "client", "test2" }, mods.Select(mod => (string?)mod!["modId"]));
+            Assert.Equal("1.0.0-pre.1", (string?)mods[0]!["version"]);
+            Assert.Equal("模组", (string?)mods[0]!["name"]);
+            Assert.All(mods, mod => Assert.Equal(3, mod!.AsObject().Count));
+
+            listener.Start();
+            var moved = settings with { Port = ((IPEndPoint)listener.LocalEndpoint).Port };
+            await Assert.ThrowsAnyAsync<IOException>(() => publisher.ConfigureAsync(moved));
+            Assert.Equal(text, await client.GetStringAsync(url));
+            listener.Stop();
+            await publisher.ConfigureAsync(moved);
+            await extension.StopAsync(default);
+            await extension.StartAsync(api, default);
+            publisher = extension.ForProfile(profile.Id);
+            Assert.Equal(text, await client.GetStringAsync(moved.ManifestUrl));
+            WriteMod("client", "client", "Client", "1.0.0");
+            await publisher.ReadAsync(default, force: true);
+            var updated = JsonNode.Parse(await client.GetStringAsync(moved.ManifestUrl))!;
+            Assert.Equal((string?)pack["modpackId"], (string?)updated["modpackId"]);
+            Assert.NotEqual((string?)pack["modpackVersion"], (string?)updated["modpackVersion"]);
+            Assert.Equal("1.0.0", (string?)updated["mods"]![0]!["version"]);
+            await publisher.ConfigureAsync(moved with { Enabled = false });
+            using var released = new TcpListener(IPAddress.Loopback, moved.Port);
+            released.Start();
+        }
+        finally { await extension.StopAsync(default); }
+    }
 
     [Fact]
     public async Task GatewayDeploysAndRepairsRedirectZipWithoutRenamingAnInstalledArchive()

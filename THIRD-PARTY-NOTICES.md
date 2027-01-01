@@ -17,7 +17,7 @@ The generic MIT template is not a replacement for these component notices.
 
 ## LauncherGo License
 
-LauncherGo source, first-party embedded mod code and the original code of the four official extensions are licensed under MIT.
+LauncherGo source, first-party embedded mod code and the original code of the official extensions are licensed under MIT.
 See `LICENSE`.
 
 ## Runtime NuGet Dependencies
@@ -87,6 +87,7 @@ Their copyright notices and SIL Open Font License 1.1 are included in `THIRD-PAR
 | QQ Bot | [MIT](plugins/lanchergo-qqbot/LICENSE) | [OneBot protocol, SQLite dependencies and Server Bridge](plugins/lanchergo-qqbot/NOTICE.md) |
 | Server Map | [MIT](plugins/lanchergo-servermap/LICENSE) | [Adapted renderer, routing, icons and web libraries](plugins/lanchergo-servermap/THIRD-PARTY-NOTICES.md) |
 | TCP Gateway | [MIT](plugins/lanchergo-gataway/LICENSE) | [Gateway Redirect mod license](plugins/lanchergo-gataway/src/Resources/launchergoredirect/LICENSE.txt) |
+| MVL Modpack | [MIT](plugins/lanchergo-mvlmodpack/LICENSE) | Uses the LauncherGo SDK and ASP.NET Core. |
 
 The map extension distributes the web assets with their original licenses under `src/Resources/WebRoot/`. The accompanying `servermap.zip` contains the mod's license and third-party notices.
 

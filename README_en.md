@@ -98,6 +98,7 @@ Open **Extensions → Extension library → Available** to install from the onli
 | QQ Bot | Configure OneBot connections, groups and AI per instance. Supports group Q&A, semantic ModDB search, scheduled posts and incoming webhooks. Administrators can use `/ai` with MCP to search logs, manage instances and saves, and compare mod versions. Available tools depend on administrator permissions and group bindings. |
 | Server Map | Per-instance web maps, map mod deployment, rendering progress and cache management. |
 | TCP Gateway | Multi-backend routing, health checks, player transfers and maintenance draining. |
+| MVL Modpack | Publish a `modpack.json` import link for MVL with a separate switch and port for each instance. |
 
 Extensions run in the launcher process. Install code from trusted sources. Network hooks can deliver the bridge and extension events available to an instance over HTTP or SMTP. [Extension development guide](./docs/extensions.en-US.md) · [Official extension sources](./plugins)
 
@@ -219,6 +220,6 @@ Run this command from the repository root with PowerShell 7, the .NET 11 SDK and
 
 ## License and Notices
 
-The original code of LauncherGo and its four official extensions is licensed under MIT. Each extension includes its own `LICENSE`. Debian packages install copyright notices, licenses and source references in `/usr/share/doc/launchergo/copyright`. [Project license](./LICENSE) · [Copyright notice](./NOTICE) · [Component inventory and sources](./THIRD-PARTY-NOTICES.md) · [Third-party license texts](./THIRD-PARTY-LICENSES)
+The original code of LauncherGo and its official extensions is licensed under MIT. Each extension includes its own `LICENSE`. Debian packages install copyright notices, licenses and source references in `/usr/share/doc/launchergo/copyright`. [Project license](./LICENSE) · [Copyright notice](./NOTICE) · [Component inventory and sources](./THIRD-PARTY-NOTICES.md) · [Third-party license texts](./THIRD-PARTY-LICENSES)
 
 Copyright `Copyright (c) 2026 HansJack`. The project is maintained by HansJack, a member of VSCN-Studio.

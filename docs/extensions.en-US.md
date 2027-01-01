@@ -73,7 +73,7 @@ Install the .NET 11 SDK to build from source. Standalone projects can restore th
 </configuration>
 ```
 
-The four extensions in this repository reference the SDK in the working tree through `plugins/Directory.Build.targets`. To build and test the repository, run these commands from its root.
+The extensions in this repository reference the SDK in the working tree through `plugins/Directory.Build.targets`. To build and test the repository, run these commands from its root.
 
 ```powershell
 dotnet build LauncherGo.slnx -c Release
@@ -211,4 +211,4 @@ Prefix event IDs with the extension ID and provide both English and Chinese labe
 | The extension has no page | Enable it under **Installed** and open **Extensions → Logs**. Check the DLL, entry type, public parameterless constructor and page ID. Reimport the source folder after editing it. |
 | Restart or uninstall reports a locked file | Inspect the extension's stop errors and check that workers, file streams and listeners were released. Store settings under `api.DataDirectory`. |
 
-Working extensions in this repository cover authentication, per-instance chat, a web map and multi-backend routing. [ServerAuth](../plugins/lanchergo-serverauth) · [QQ Bot](../plugins/lanchergo-qqbot) · [Server Map](../plugins/lanchergo-servermap) · [TCP Gateway](../plugins/lanchergo-gataway)
+Working extensions in this repository cover authentication, per-instance chat, a web map, multi-backend routing and modpack publishing. [ServerAuth](../plugins/lanchergo-serverauth) · [QQ Bot](../plugins/lanchergo-qqbot) · [Server Map](../plugins/lanchergo-servermap) · [TCP Gateway](../plugins/lanchergo-gataway) · [MVL Modpack](../plugins/lanchergo-mvlmodpack)

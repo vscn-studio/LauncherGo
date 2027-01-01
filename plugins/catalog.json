@@ -5,6 +5,7 @@
     { "id": "serverauth", "directory": "plugins/lanchergo-serverauth" },
     { "id": "qqbot", "directory": "plugins/lanchergo-qqbot" },
     { "id": "servermap", "directory": "plugins/lanchergo-servermap" },
-    { "id": "gateway", "directory": "plugins/lanchergo-gataway" }
+    { "id": "gateway", "directory": "plugins/lanchergo-gataway" },
+    { "id": "mvlmodpack", "directory": "plugins/lanchergo-mvlmodpack" }
   ]
 }

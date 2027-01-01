@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "id": "mvlmodpack",
+  "name": "MVL Modpack",
+  "version": "3.0.0",
+  "description": "Publish an MVL modpack.json link for each server instance on a dedicated HTTP port.",
+  "author": "VSCN-Studio",
+  "entryAssembly": "LauncherGo.MvlModpackExtension.dll",
+  "entryType": "LauncherGo.MvlModpack.MvlModpackExtension",
+  "projectFile": "src/MvlModpackExtension.csproj"
+}

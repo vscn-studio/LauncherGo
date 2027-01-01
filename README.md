@@ -98,8 +98,9 @@ LauncherGo 3.0 系列面向 Vintage Story 服主，集中管理服务器版本�
 | QQ Bot | 按实例配置 OneBot 连接、群组和 AI。支持群聊问答、ModDB 语义搜索和定时推送、入站 Webhook 通知。管理员可通过 `/ai` 调用 MCP 查询日志、管理实例和存档、对比模组版本。可用工具取决于管理员权限和群绑定。 |
 | Server Map | 部署地图模组，管理每个实例的网页地图、渲染进度和缓存。 |
 | TCP Gateway | 管理多后端路由、健康检查、玩家转移和维护疏散。 |
+| MVL Modpack | 按实例设置发布开关和端口，生成 MVL 可导入的 `modpack.json` 链接。 |
 
-扩展运行在启动器进程内，请选择可信来源。网络钩子会根据实例启用的桥接事件及扩展功能提供可订阅的事件，通过 HTTP 或 SMTP 投递。[扩展开发指南](./docs/extensions.md) · [四个扩展的源码](./plugins)
+扩展运行在启动器进程内，请选择可信来源。网络钩子会根据实例启用的桥接事件及扩展功能提供可订阅的事件，通过 HTTP 或 SMTP 投递。[扩展开发指南](./docs/extensions.md) · [官方扩展源码](./plugins)
 
 ## 数据与运行方式
 
@@ -221,6 +222,6 @@ bash scripts/package-linux.sh
 
 ## 许可证与声明
 
-LauncherGo 和四个官方扩展的原创代码采用 MIT 许可证。每个扩展根目录都有自己的 `LICENSE`。Debian 安装版可在 `/usr/share/doc/launchergo/copyright` 查阅版权、许可及源码来源。[项目许可证](./LICENSE) · [版权声明](./NOTICE) · [组件清单与源码](./THIRD-PARTY-NOTICES.md) · [第三方许可全文](./THIRD-PARTY-LICENSES)
+LauncherGo 和官方扩展的原创代码采用 MIT 许可证。每个扩展根目录都有自己的 `LICENSE`。Debian 安装版可在 `/usr/share/doc/launchergo/copyright` 查阅版权、许可及源码来源。[项目许可证](./LICENSE) · [版权声明](./NOTICE) · [组件清单与源码](./THIRD-PARTY-NOTICES.md) · [第三方许可全文](./THIRD-PARTY-LICENSES)
 
 版权所有 `Copyright (c) 2026 HansJack`。项目由 HansJack 维护，隶属于 VSCN-Studio。

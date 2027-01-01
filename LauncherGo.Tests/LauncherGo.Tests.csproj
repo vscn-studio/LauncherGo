@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\plugins\lanchergo-gataway\src\GatewayExtension.csproj" />
+    <ProjectReference Include="..\plugins\lanchergo-mvlmodpack\src\MvlModpackExtension.csproj" />
     <ProjectReference Include="..\plugins\lanchergo-qqbot\src\QQBotExtension.csproj" />
     <ProjectReference Include="..\plugins\lanchergo-serverauth\src\ServerAuthExtension.csproj" />
     <ProjectReference Include="..\plugins\lanchergo-servermap\src\ServerMapExtension.csproj" />
