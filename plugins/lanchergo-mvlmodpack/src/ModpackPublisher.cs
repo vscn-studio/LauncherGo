@@ -8,26 +8,16 @@ using static LauncherGo.PluginSdk.ExtensionLayout;
 
 namespace LauncherGo.MvlModpack;
 
-internal sealed record ModpackSettings(bool Enabled = false, int Port = 42422, string Host = "127.0.0.1")
-{
-    [JsonIgnore] public string ManifestUrl => new UriBuilder(Uri.UriSchemeHttp, Host, Port, ModpackEndpoint.Path).Uri.AbsoluteUri;
-    [JsonIgnore] public string ImportUrl => "mvl://modpack/v1/import?url=" + Uri.EscapeDataString(ManifestUrl);
-
-    public void Validate()
-    {
-        if (Port is < 1 or > 65535)
-            throw new InvalidDataException(L("端口范围为 1 到 65535。", "Enter a port between 1 and 65535."));
-        if (Uri.CheckHostName(Host) == UriHostNameType.Unknown)
-            throw new InvalidDataException(L("请填写域名或 IP 地址。", "Enter a domain name or IP address."));
-    }
-}
-
 internal sealed class ModpackPublisher
 {
+    // Omit unset metadata so existing packs keep their original JSON and version fingerprint.
+    private static readonly JsonSerializerOptions ManifestJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
     private sealed record State(ModpackSettings Settings, string? Fingerprint = null, string? Version = null);
     private readonly ILauncherGoExtensionApi _api;
     private readonly string _profileId;
-    private readonly string _modpackId;
     private readonly ExtensionSettingsFile<State> _file;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private State _state = new(new());
@@ -41,10 +31,11 @@ internal sealed class ModpackPublisher
         _api = api;
         _profileId = profileId;
         var digest = SHA256.HashData(Encoding.UTF8.GetBytes(profileId));
-        _modpackId = "mvl" + Convert.ToHexStringLower(digest.AsSpan(0, 16));
-        _file = new(Path.Combine(api.DataDirectory, _modpackId), () => new(new()));
+        DefaultModpackId = "mvl" + Convert.ToHexStringLower(digest.AsSpan(0, 16));
+        _file = new(Path.Combine(api.DataDirectory, DefaultModpackId), () => new(new()));
     }
 
+    public string DefaultModpackId { get; }
     public ModpackSettings Settings => _state.Settings;
     public bool IsRunning => _server != null;
     public string? Version => _state.Version;
@@ -69,7 +60,7 @@ internal sealed class ModpackPublisher
 
     public async Task ConfigureAsync(ModpackSettings settings, CancellationToken token = default)
     {
-        settings.Validate();
+        settings = settings.Validated();
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
@@ -142,8 +133,8 @@ internal sealed class ModpackPublisher
         var profile = _api.Instances.GetProfileById(_profileId)
             ?? throw new InvalidOperationException(L("实例已移除。", "Instance removed."));
         var mods = await _api.Mods.GetModsAsync(profile, token).ConfigureAwait(false);
-        var manifest = ModpackManifest.Create(profile, _modpackId, mods);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest, JsonSerializerOptions.Web);
+        var manifest = ModpackManifest.Create(profile, Settings, DefaultModpackId, mods);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest, ManifestJson);
         var fingerprint = Convert.ToHexString(SHA256.HashData(bytes));
         if (_state.Fingerprint != fingerprint || string.IsNullOrEmpty(Version))
         {
@@ -152,6 +143,6 @@ internal sealed class ModpackPublisher
             _state = next;
         }
         ModCount = manifest.Mods.Length;
-        return JsonSerializer.SerializeToUtf8Bytes(manifest with { ModpackVersion = Version! }, JsonSerializerOptions.Web);
+        return JsonSerializer.SerializeToUtf8Bytes(manifest with { ModpackVersion = Version! }, ManifestJson);
     }
 }

@@ -96,14 +96,60 @@ internal static class ModpackPage
         var draft = publisher.Settings;
         var port = Integer(Math.Clamp(draft.Port, 1, 65535), 1, 65535, value => draft = draft with { Port = value });
         var host = Input(draft.Host, value => draft = draft with { Host = value.Trim() });
-        var fields = Fields((L("监听端口", "Listen port"), port), (L("分享链接的域名或 IP", "Domain or IP for sharing"), host));
-        fields.Children.Add(new TextBlock
+        var publishing = Fields((L("监听端口", "Listen port"), port), (L("分享链接的域名或 IP", "Domain or IP for sharing"), host));
+        publishing.Children.Add(new TextBlock
         {
             Text = L("服务监听所有网络接口。127.0.0.1 仅供本机导入，分享给玩家时请填写他们能访问的地址。",
                 "The service listens on all interfaces. Use 127.0.0.1 for local imports or a host players can reach for sharing."),
             TextWrapping = TextWrapping.Wrap
         });
-        ui.OpenForm(L("整合包设置 · ", "Modpack settings · ") + profile.Name, fields,
-            () => apply(publisher, draft with { Enabled = publisher.Settings.Enabled }));
+
+        var id = new TextBox { Text = draft.ModpackId, PlaceholderText = publisher.DefaultModpackId };
+        var name = new TextBox { Text = draft.ModpackName, PlaceholderText = profile.Name };
+        var icon = new TextBox { Text = draft.ModpackIcon, PlaceholderText = "https://example.org/icon.png" };
+        var summary = new TextBox { Text = draft.ModpackSummary };
+        var description = new TextBox
+        {
+            Text = draft.ModpackDescription, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 100,
+            PlaceholderText = L("MVL 导入时优先显示这段介绍，留空时显示摘要。",
+                "MVL shows this description on import and falls back to the summary when empty.")
+        };
+        var authors = new TextBox { Text = string.Join(", ", draft.ModpackAuthors ?? []) };
+        var tags = new TextBox { Text = string.Join(", ", draft.ModpackTags ?? []) };
+        var website = new TextBox { Text = draft.ModpackWebsite, PlaceholderText = "https://example.org" };
+        var details = Fields(
+            (L("整合包名称", "Pack name"), name),
+            (L("整合包 ID", "Pack ID"), id),
+            (L("整合包图标链接", "Pack icon URL"), icon),
+            (L("摘要", "Summary"), summary),
+            (L("整合包介绍", "Pack description"), description),
+            (L("作者（用逗号分隔）", "Authors (comma-separated)"), authors),
+            (L("标签（用逗号分隔）", "Tags (comma-separated)"), tags),
+            (L("整合包官网", "Pack website"), website));
+        details.Children.Insert(2, new TextBlock
+        {
+            Text = L("留空使用实例的默认 ID。MVL 会把不同 ID 识别为不同整合包。",
+                "Leave blank to use the instance's default ID. MVL treats different IDs as separate packs."),
+            TextWrapping = TextWrapping.Wrap
+        });
+        var tabs = IconTabs((L("发布", "Publishing"), "Globe", publishing), (L("整合包信息", "Pack details"), "Package", details));
+        ui.OpenForm(L("整合包设置 · ", "Modpack settings · ") + profile.Name, tabs, () => apply(publisher, draft with
+        {
+            Enabled = publisher.Settings.Enabled,
+            ModpackId = id.Text,
+            ModpackName = name.Text,
+            ModpackIcon = icon.Text,
+            ModpackSummary = summary.Text,
+            ModpackDescription = description.Text,
+            ModpackAuthors = SplitList(authors.Text),
+            ModpackTags = SplitList(tags.Text),
+            ModpackWebsite = website.Text
+        }));
+    }
+
+    private static string[]? SplitList(string? text)
+    {
+        var values = (text ?? "").Split([',', '，', ';', '；'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return values.Length == 0 ? null : values.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }

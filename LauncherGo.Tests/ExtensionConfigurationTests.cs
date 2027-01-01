@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.IO.Compression;
 using System.Text.Json.Nodes;
@@ -44,6 +45,88 @@ public sealed class ExtensionConfigurationTests : IDisposable
         Assert.Equal("2026.0102.0024", ModpackManifest.NextVersion(now, null));
         Assert.Equal("2026.0102.0025", ModpackManifest.NextVersion(now, "2026.0102.0024"));
         Assert.Equal("2027.0101.0000", ModpackManifest.NextVersion(new DateTime(2026, 12, 31, 23, 59, 0), "2026.1231.2359"));
+    }
+
+    [Fact]
+    public async Task MvlPreservesLegacyVersionAndPublishesCustomDetailsAcrossRestarts()
+    {
+        var api = Api("mvlmodpack");
+        var instance = _root.CreateSubdirectory("Vintage");
+        File.WriteAllText(Path.Combine(instance.FullName, "serverconfig.json"), "{}");
+        var profile = api.Instances.ImportProfile(instance.FullName, ServerEngine.Vanilla, "1.22.1", "");
+        var mod = instance.CreateSubdirectory("Mods/test");
+        File.WriteAllText(Path.Combine(mod.FullName, "modinfo.json"), """{"modid":"test","version":"1.0","name":"Test"}""");
+
+        var publisher = new ModpackPublisher(api, profile.Id);
+        var originalId = publisher.DefaultModpackId;
+        var original = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            gameVersion = "1.22.1", modpackId = originalId, modpackName = "Vintage",
+            mods = new[] { new { modId = "test", version = "1.0", name = "Test" } }, modpackVersion = ""
+        });
+        const string oldVersion = "2026.0102.0024";
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        var directory = Directory.CreateDirectory(Path.Combine(api.DataDirectory, originalId));
+        File.WriteAllText(Path.Combine(directory.FullName, "settings.json"), JsonSerializer.Serialize(new
+        {
+            Settings = new { Enabled = true, Port = port, Host = "127.0.0.1" },
+            Fingerprint = Convert.ToHexString(SHA256.HashData(original)), Version = oldVersion
+        }));
+
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false });
+        try
+        {
+            await publisher.StartAsync(default);
+            var url = publisher.Settings.ManifestUrl;
+            var legacy = JsonNode.Parse(await client.GetStringAsync(url))!;
+            Assert.Equal(originalId, (string?)legacy["modpackId"]);
+            Assert.Equal(oldVersion, (string?)legacy["modpackVersion"]);
+
+            var custom = publisher.Settings with
+            {
+                ModpackId = " MyPack2 ", ModpackName = "四季服", ModpackIcon = "https://example.org/icon.png",
+                ModpackSummary = "生存服", ModpackDescription = "四季轮转\r\n欢迎加入！",
+                ModpackAuthors = ["Alice Smith", "小李"], ModpackTags = ["探索", "建造"], ModpackWebsite = "https://example.org"
+            };
+            await publisher.ConfigureAsync(custom);
+            var text = await client.GetStringAsync(url);
+            var pack = JsonNode.Parse(text)!;
+            Assert.Equal("mypack2", (string?)pack["modpackId"]);
+            Assert.Equal(custom.ModpackName, (string?)pack["modpackName"]);
+            Assert.Equal(custom.ModpackIcon, (string?)pack["modpackIcon"]);
+            Assert.Equal(custom.ModpackSummary, (string?)pack["modpackSummary"]);
+            Assert.Equal("四季轮转\n欢迎加入！", (string?)pack["modpackDescription"]);
+            Assert.Equal(custom.ModpackAuthors, pack["modpackAuthors"]!.Deserialize<string[]>());
+            Assert.Equal(custom.ModpackTags, pack["modpackTags"]!.Deserialize<string[]>());
+            Assert.Equal(custom.ModpackWebsite, (string?)pack["modpackWebsite"]);
+            Assert.NotEqual(oldVersion, (string?)pack["modpackVersion"]);
+
+            await publisher.StopAsync();
+            publisher = new ModpackPublisher(api, profile.Id);
+            await publisher.StartAsync(default);
+            Assert.Equal(text, await client.GetStringAsync(url));
+            await Assert.ThrowsAsync<InvalidDataException>(() => publisher.ConfigureAsync(custom with { ModpackId = "1pack" }));
+            await Assert.ThrowsAsync<InvalidDataException>(() => publisher.ConfigureAsync(custom with { ModpackIcon = "file:///icon.png" }));
+            await Assert.ThrowsAsync<InvalidDataException>(() => publisher.ConfigureAsync(custom with { ModpackWebsite = "https://user@example.org" }));
+            Assert.Equal(text, await client.GetStringAsync(url));
+
+            await publisher.ConfigureAsync(custom with { ModpackDescription = "新的介绍" });
+            var edited = JsonNode.Parse(await client.GetStringAsync(url))!;
+            Assert.NotEqual((string?)pack["modpackVersion"], (string?)edited["modpackVersion"]);
+            Assert.Equal("新的介绍", (string?)edited["modpackDescription"]);
+
+            await publisher.ConfigureAsync(custom with { ModpackId = "0012" });
+            Assert.Equal("0012", (string?)JsonNode.Parse(await client.GetStringAsync(url))!["modpackId"]);
+            await publisher.ConfigureAsync(new ModpackSettings(true, port) { ModpackId = " ", ModpackName = "", ModpackIcon = "" });
+            var reset = JsonNode.Parse(await client.GetStringAsync(url))!;
+            Assert.Equal(originalId, (string?)reset["modpackId"]);
+            Assert.Equal("Vintage", (string?)reset["modpackName"]);
+            Assert.False(reset.AsObject().ContainsKey("modpackIcon"));
+        }
+        finally { await publisher.StopAsync(); }
     }
 
     [Fact]

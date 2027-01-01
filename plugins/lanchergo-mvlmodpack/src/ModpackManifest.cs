@@ -9,7 +9,18 @@ internal sealed record ModpackManifest(string GameVersion, string ModpackId, str
 {
     internal sealed record Mod(string ModId, string Version, string Name);
 
-    public static ModpackManifest Create(InstanceProfile profile, string modpackId, IReadOnlyList<ModEntry> installed)
+    public string? ModpackIcon { get; init; }
+    public string? ModpackSummary { get; init; }
+    public string? ModpackDescription { get; init; }
+    public string[]? ModpackAuthors { get; init; }
+    public string[]? ModpackTags { get; init; }
+    public string? ModpackWebsite { get; init; }
+
+    internal static bool IsValidModId(string id) =>
+        id.Length > 0 && char.IsAsciiLetter(id[0]) && id.All(char.IsAsciiLetterOrDigit);
+
+    public static ModpackManifest Create(InstanceProfile profile, ModpackSettings settings, string defaultId,
+        IReadOnlyList<ModEntry> installed)
     {
         var gameVersion = profile.Version.Trim().TrimStart('v', 'V');
         if (string.IsNullOrWhiteSpace(gameVersion) || gameVersion.Equals("unknown", StringComparison.OrdinalIgnoreCase))
@@ -22,8 +33,7 @@ internal sealed record ModpackManifest(string GameVersion, string ModpackId, str
             if (entry.IsDisabled || entry.Side.Equals("Server", StringComparison.OrdinalIgnoreCase)) continue;
             var id = entry.ModId.Trim().ToLowerInvariant();
             var version = entry.Version.Trim();
-            if (id.Length == 0 || !char.IsAsciiLetter(id[0]) || !id.All(char.IsAsciiLetterOrDigit) ||
-                version.Length == 0 || version.Equals("unknown", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!IsValidModId(id) || version.Length == 0 || version.Equals("unknown", StringComparison.OrdinalIgnoreCase)) continue;
 
             var mod = new Mod(id, version, string.IsNullOrWhiteSpace(entry.Name) ? id : entry.Name.Trim());
             if (!mods.TryAdd(id, mod) && mods[id].Version != version)
@@ -32,7 +42,17 @@ internal sealed record ModpackManifest(string GameVersion, string ModpackId, str
 
         if (mods.Count == 0)
             throw new InvalidDataException(L("没有可发布的通用或客户端模组。", "No universal or client mods to publish."));
-        return new(gameVersion, modpackId, string.IsNullOrWhiteSpace(profile.Name) ? modpackId : profile.Name.Trim(), [.. mods.Values]);
+        var modpackId = settings.ModpackId ?? defaultId;
+        var name = settings.ModpackName ?? (string.IsNullOrWhiteSpace(profile.Name) ? modpackId : profile.Name.Trim());
+        return new(gameVersion, modpackId, name, [.. mods.Values])
+        {
+            ModpackIcon = settings.ModpackIcon,
+            ModpackSummary = settings.ModpackSummary,
+            ModpackDescription = settings.ModpackDescription,
+            ModpackAuthors = settings.ModpackAuthors,
+            ModpackTags = settings.ModpackTags,
+            ModpackWebsite = settings.ModpackWebsite
+        };
     }
 
     public static string NextVersion(DateTime now, string? previousVersion)
